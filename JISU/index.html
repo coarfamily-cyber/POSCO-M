@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611282305">
+  <meta name="jisu-build" content="202611290800">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -6193,6 +6193,11 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   #chiefBubble .cb-foot{color:var(--cb-ink2); border-top:1px solid rgba(120,96,72,.14);}
   #chiefBubble .cb-foot button{color:#5B4E42 !important;}
   #chiefBubble .cb-foot button:hover{color:var(--cb-acc) !important;}
+  /* 대화 기억 표시 — 2026-11-29: 지금 몇 턴을 기억 중인지, 옆의 '새 대화'로 비운다 */
+  #chiefBubble .cb-foot #cbMem{flex:0 0 auto; font-size:8.5px; font-weight:700; color:#8A7A66; white-space:nowrap;}
+  #chiefBubble .cb-foot #cbMem[hidden]{display:none;}
+  #chiefBubble .cb-foot #cbNewChat{color:#0F766E !important;}
+  #chiefBubble .cb-foot #cbNewChat:hover{color:#0B5B54 !important;}
 
   /* ── 폭 확장(데스크탑만): 1366 이하에서는 현행 436px, 1920 에서 541px, 상한 560px ─────
      검색창 폭 규칙은 여기에 없다 — syncSearchWidth() 가 '말풍선 오른쪽 끝 − 검색 왼쪽'으로
@@ -17684,7 +17689,7 @@ paint()})();</script>
           전송
         </button>
       </form>
-      <div class="cb-foot"><span>기록만 읽어 답합니다 · 마감은 버튼으로만</span><button type="button" id="cbKeyToggle">키 설정</button></div>
+      <div class="cb-foot"><span>기록만 읽어 답합니다 · 마감은 버튼으로만</span><span id="cbMem" hidden></span><button type="button" id="cbNewChat" title="대화 맥락 비우기">새 대화</button><button type="button" id="cbKeyToggle">키 설정</button></div>
     </div>
 
    </div>
@@ -18060,12 +18065,135 @@ paint()})();</script>
     }catch(_){}
   }
 
+  /* ══ ①-b 연속 대화 기억 (2026-11-29 수뽕 님 선택 ③) ═════════════════════
+     사용자 질문과 비서실장 답을 최근 최대 10턴(=16메시지)·24시간·8,000자로 유지하고,
+     Gemini 요청의 contents 에 user/model 교대 턴으로 함께 보낸다.
+       · 그래서 "그거 3동으로 옮겨줘", "아까 말한 중복 건 다시 알려줘" 같은
+         후속 질문을 알아듣는다. (숫자는 항상 이번에 새로 계산한 [집계]가 우선)
+       · 저장: localStorage jisu-chief-history-v1 — 실수로 닫거나 새로고침해도 이어진다.
+       · 자동 브리핑(07:40·17:40)도 model 턴으로 들어가 브리핑 꼬리 질문을 읽는다.
+       · 헤더 아래 '새 대화' 버튼이 맥락을 비운다. */
+  var HIST_KEY = 'jisu-chief-history-v1';
+  var HIST_MAX_MSGS = 16, HIST_MAX_TURNS = 10, HIST_MAX_CHARS = 8000, HIST_MAX_AGE = 24 * 3600 * 1000;
+  var HIST_ACK = '{"reply":"알겠습니다. 최신 집계를 기준으로 답하겠습니다.","actions":[]}';
+  var histMem = { v:1, at:0, msgs:[] };
+
+  function histSanitize(list){
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function(m){
+      if(!m || typeof m !== 'object') return;
+      var r = m.r === 'm' ? 'm' : (m.r === 'u' ? 'u' : '');
+      var t = String(m.t == null ? '' : m.t).replace(/\s+$/, '');
+      if(!r || !t.trim()) return;
+      var at = Number(m.at);
+      out.push({ r:r, t:t.slice(0, 2000), at:(isFinite(at) && at > 0) ? at : Date.now(),
+        k:String(m.k || ''), id:String(m.id || '') });
+    });
+    return out;
+  }
+  function histTurnsOf(a){ var n = 0; (a || []).forEach(function(m){ if(m.r === 'u') n++; }); return n; }
+  function histCharsOf(a){ return (a || []).reduce(function(s, m){ return s + m.t.length; }, 0); }
+  /* 너무 오래된(24시간)·10턴 초과·16메시지 초과·8,000자 초과는 오래된 것부터 버린다 */
+  function histTrim(list, nowMs){
+    var now = nowMs || Date.now();
+    var ms = histSanitize(list).filter(function(m){ return now - m.at < HIST_MAX_AGE; });
+    while(ms.length && histTurnsOf(ms) > HIST_MAX_TURNS){
+      var i = 0; while(i < ms.length && ms[i].r !== 'u') i++;
+      ms.splice(0, i + 1);
+    }
+    if(ms.length > HIST_MAX_MSGS) ms = ms.slice(ms.length - HIST_MAX_MSGS);
+    while(ms.length > 1 && histCharsOf(ms) > HIST_MAX_CHARS) ms.shift();
+    return ms;
+  }
+  function histLoad(){
+    var raw = null;
+    try{ raw = JSON.parse(localStorage.getItem(HIST_KEY) || 'null'); }catch(_){ raw = null; }
+    var msgs = histTrim(raw && raw.msgs, Date.now());
+    histMem = { v:1, at:(raw && Number(raw.at)) || 0, msgs:msgs };
+    return histMem;
+  }
+  function histSave(){
+    histMem.at = Date.now();
+    var rec = { v:1, at:histMem.at, msgs:histMem.msgs };
+    try{ localStorage.setItem(HIST_KEY, JSON.stringify(rec)); }
+    catch(_){
+      /* 저장 공간이 부족하면 오래된 절반을 버리고 한 번 더 (대화 때문에 화면이 멈추면 안 된다) */
+      try{
+        histMem.msgs = histMem.msgs.slice(Math.floor(histMem.msgs.length / 2));
+        localStorage.setItem(HIST_KEY, JSON.stringify({ v:1, at:histMem.at, msgs:histMem.msgs }));
+      }catch(__){}
+    }
+    histBadge();
+    return histMem.msgs;
+  }
+  function histPush(role, text, meta){
+    var t = String(text == null ? '' : text).replace(/\s+$/, '');
+    if(!t.trim()) return false;
+    histLoad();
+    var last = histMem.msgs[histMem.msgs.length - 1];
+    /* 같은 브리핑(id)은 한 번만 — 새로고침·실시간 수신으로 두 번 들어가지 않게 */
+    if(meta && meta.k === 'brief' && meta.id && last && last.k === 'brief' && last.id === String(meta.id)) return false;
+    var m = { r:(role === 'm' ? 'm' : 'u'), t:t.slice(0, 2000), at:Date.now() };
+    if(meta && meta.k){ m.k = String(meta.k); if(meta.id) m.id = String(meta.id); }
+    histMem.msgs.push(m);
+    histMem.msgs = histTrim(histMem.msgs, m.at);
+    histSave();
+    return true;
+  }
+  function histClear(){
+    histMem = { v:1, at:Date.now(), msgs:[] };
+    try{ localStorage.removeItem(HIST_KEY); }catch(_){}
+    histBadge();
+  }
+  function histTurns(){ return histTurnsOf(histMem.msgs); }
+  function histBadge(){
+    var el = $('cbMem');
+    if(!el) return;
+    var n = histTurns();
+    if(n > 0){ el.textContent = '맥락 ' + n + '턴'; el.hidden = false; }
+    else { el.textContent = ''; el.hidden = true; }
+  }
+  /* 화면용 HTML(코드 집계 답변)을 대화 기억에 넣을 글자로 */
+  function plainOf(html){
+    return String(html == null ? '' : html)
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(li|p|div)>/gi, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+      .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  /* 같은 역할이 붙어 있으면 한 덩어리로 — Gemini 는 user/model 교대를 요구한다 */
+  function altMerge(list){
+    var out = [];
+    list.forEach(function(c){
+      var last = out[out.length - 1];
+      if(last && last.role === c.role) last.parts[0].text += '\n\n' + c.parts[0].text;
+      else out.push({ role:c.role, parts:[{ text:c.parts[0].text }] });
+    });
+    return out;
+  }
+  /* 요청 본문: [규칙+집계](user) → 준비 답(model) → 이전 대화(user/model 교대) → 이번 질문(user)
+     · 대화가 없으면 예전과 똑같이 한 덩어리(user)로 합쳐진다(altMerge).
+     · 이전 대화의 숫자보다 방금 계산한 [집계]가 우선한다는 한 줄을 질문 끝에 붙인다. */
+  function buildChiefContents(text, snap, hist){
+    /* hist 를 넘기면 그 목록만 쓴다(이번 질문을 두 번 넣지 않기 위해 ask 가 '질문 전' 목록을 넘긴다) */
+    var msgsIn = Array.isArray(hist) ? hist : histMem.msgs;
+    var q = '[사용자]\n' + String(text == null ? '' : text);
+    var raw = [{ role:'user', parts:[{ text:systemPrompt(snap) }] }];
+    if(msgsIn && msgsIn.length){
+      raw.push({ role:'model', parts:[{ text:HIST_ACK }] });
+      msgsIn.forEach(function(m){ raw.push({ role:(m.r === 'm' ? 'model' : 'user'), parts:[{ text:m.t }] }); });
+      q += '\n\n(위 [집계]는 방금 계산한 최신 값입니다. 이전 대화에 나온 숫자와 다르면 [집계]를 우선하세요.)';
+    }
+    raw.push({ role:'user', parts:[{ text:q }] });
+    return altMerge(raw);
+  }
+
   function systemPrompt(snap){
     return [
       '당신은 POSCO-M 지수 통합 관제 대시보드의 사내 비서실장입니다.',
       '아래 [집계] 는 대시보드 코드가 방금 계산한 실제 값입니다. 숫자는 반드시 이 값만 쓰고, 없는 값은 추측하지 말고 "기록에 없습니다"라고 답하세요.',
       '공장 규칙: 구역은 출고·입고·포장·피치·환경·생산A~H, 하루 두 교대(08시·18시), 파렛트는 288 EA = 1대, HH·SH 는 입고 품목 코드입니다.',
       '말투: 현장에서 바로 알아듣는 짧은 한국어(2~4문장). 핵심 숫자는 **굵게** 표시.',
+      '앞에 이전 대화(질문·답변)와 자동 브리핑이 함께 오면 그 맥락을 이어서 답하세요. "그거", "아까 말한", "방금 브리핑" 은 그 대화에서 가리키는 대상을 찾아 답하고, 숫자는 항상 아래 [집계]를 우선하세요.',
       '',
       '실행 지시(작업 완료, 새 작업·공지·특이사항 등록, 이월 표시)를 받으면 절대 스스로 처리했다고 말하지 말고, reply 에 "무엇을 할지"만 한 줄로 쓰고 actions 에 실행 항목을 넣으세요. 사용자가 [적용 확인]을 누르면 그때 반영됩니다.',
       'actions 항목 형식:',
@@ -18092,10 +18220,9 @@ paint()})();</script>
     try{ return JSON.parse(s.slice(a, b + 1)); }catch(_){ return null; }
   }
 
-  function callGemini(key, text, snap){
-    var prompt = systemPrompt(snap) + '\n\n[사용자]\n' + text;
+  function callGemini(key, text, snap, hist){
     var body = {
-      contents:[{ role:'user', parts:[{ text:prompt }] }],
+      contents:buildChiefContents(text, snap, hist),
       generationConfig:{ temperature:0.2, maxOutputTokens:900, responseMimeType:'application/json' }
     };
     var lastErr = '';
@@ -18544,19 +18671,25 @@ paint()})();</script>
     if(state.briefing) markBriefingSeen(state.briefing);   /* 브리핑을 읽고 말을 걸었으면 확인한 것 */
     var snap = buildChiefContextSnapshot();
     var key = getKey();
+    /* 이번 질문 전까지의 대화 — 본문에는 이 목록만 넣고, 이번 질문은 아래에서 한 번만 붙인다 */
+    var hist = histLoad().msgs.slice();
+    histPush('u', text);          /* 화면·저장에는 바로 남긴다(요청이 실패해도 질문은 기억) */
     if(!key){
       showKeyBox(true);
-      addMsg('sys', localAnswer(snap, text) + '<br><span class="cb-keyhint">지금은 코드 집계로만 답합니다. 무료 키를 저장하면 자유로운 질문과 실행까지 됩니다.</span>');
+      var local = localAnswer(snap, text);
+      addMsg('sys', local + '<br><span class="cb-keyhint">지금은 코드 집계로만 답합니다. 무료 키를 저장하면 자유로운 질문과 실행까지 됩니다.</span>');
+      histPush('m', plainOf(local));
       return Promise.resolve(false);
     }
     state.busy = true;
     var t = typing();
-    return callGemini(key, text, snap).then(function(res){
+    return callGemini(key, text, snap, hist).then(function(res){
       t.remove();
       var reply = res && res.reply ? String(res.reply) : '';
       if(!reply) reply = '답변을 만들지 못했습니다. 다시 한 번 말씀해 주세요.';
       addMsg('ai', fmt(reply));
       var acts = normalizeActions(res && res.actions, snap);
+      histPush('m', reply + (acts.length ? '\n(제안한 실행 — 사용자 확인 대기: ' + acts.map(describeAction).join(' / ') + ')' : ''));
       if(acts.length){
         state.pending = acts;
         var el = addMsg('sys', planHtml(acts));
@@ -18590,7 +18723,33 @@ paint()})();</script>
     addMsg('sys', '<b>적용 결과</b> ' + okN + '/' + plan.length + '건 반영' +
       '<ul class="cb-plan">' + lines.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
       (okN < plan.length ? '<br><span class="cb-keyhint">반영되지 않은 항목은 대시보드에서 직접 등록해 주세요.</span>' : ''));
+    /* 다음 질문에서 "그거 다 됐어?" 를 알 수 있게 결과도 기억에 남긴다 */
+    histPush('m', '[적용 결과] ' + okN + '/' + plan.length + '건 반영 — ' + lines.join(' / '));
     return okN === plan.length;
+  }
+
+  /* ── 대화 복원 / 새 대화 ────────────────────────────────────────────────
+     새로고침해도 최근 대화를 그대로 다시 펼친다(저장된 맥락 + 화면).
+     브리핑은 말풍선에 따로 표시되므로 복원할 때는 건너뛰고, 대화(질문·답)만 되살린다. */
+  function restoreHistory(){
+    var list = histLoad().msgs.filter(function(m){ return m.r === 'u' || m.k !== 'brief'; }).slice(-6);
+    if(!list.length){ histBadge(); return false; }
+    var n = histTurns();
+    addMsg('sys', '<span class="cb-keyhint">이전 대화 <b>' + n + '턴</b>을 이어서 보고 있습니다 · <b>새 대화</b>를 누르면 맥락이 비워집니다.</span>');
+    list.forEach(function(m){ addMsg(m.r === 'u' ? 'me' : 'ai', fmt(m.t)); });
+    histBadge();
+    if(!getKey()) showKeyBox(true);
+    scrollEnd();
+    return true;
+  }
+  function clearChat(){
+    if(state.briefing) markBriefingSeen(state.briefing);
+    state.briefing = null;
+    state.pending = null;
+    histClear();
+    state.greeted = true;
+    if(msgs) while(msgs.firstChild) msgs.removeChild(msgs.firstChild);
+    greeting();
   }
 
   /* ── 열기 / 닫기 ── */
@@ -18605,7 +18764,7 @@ paint()})();</script>
       btn.setAttribute('aria-expanded', 'true');
       place();          /* 높이가 먼저 정해지고 (모바일은 줄어들 수 있다) */
       buildPaths();     /* 그 높이에 맞춰 꼬리까지 한 장의 유리 외곽선을 그린다 */
-      if(!state.greeted && msgs && !msgs.children.length){ state.greeted = true; greeting(); }
+      if(!state.greeted && msgs && !msgs.children.length){ state.greeted = true; if(!restoreHistory()) greeting(); }
       else if(msgs) scrollEnd();
       var inp = $('cbInput'); if(inp && window.innerWidth > 900){ try{ inp.focus({ preventScroll:true }); }catch(_){} }
     }
@@ -18756,6 +18915,8 @@ paint()})();</script>
     var el = addMsg('ai', '<b>' + esc(title) + '</b>' + (body ? '<br>' + fmt(body) : ''));
     el.setAttribute('data-cb-briefing', id);
     state.briefing = id;
+    /* 브리핑도 대화 맥락(model 턴)으로 남긴다 — "아까 브리핑에서 말한 중복 건"을 알아듣는다 */
+    try{ histPush('m', '[자동 브리핑 · ' + title + ']\n' + body.slice(0, 1200), { k:'brief', id:id }); }catch(_){}
     try{ renderBriefPhotos(el, b); }catch(_){}
     scrollEnd();
     /* 브리핑은 길다 — 맥 끝(인사 뒤)이 아니라 첫 줄(제목)부터 읽을 수 있게 그 자리로 올린다 */
@@ -18800,10 +18961,12 @@ paint()})();</script>
     var lt = e.target.closest && e.target.closest('[data-cb-later]');
     if(lt){
       e.preventDefault();
+      var skipped = state.pending;
       state.pending = null;
       var acts = lt.closest('.cb-msg');
       if(acts){ var box = acts.querySelector('.cb-acts'); if(box) box.remove(); }
       addMsg('sys', '알겠습니다. 실행하지 않았습니다. 필요할 때 다시 말씀해 주세요.');
+      if(skipped && skipped.length) histPush('m', '[사용자 선택] 실행하지 않음 — ' + skipped.map(describeAction).join(' / '));
       return;
     }
     var ph = e.target.closest && e.target.closest('[data-photo-zone]');
@@ -18827,6 +18990,12 @@ paint()})();</script>
     showKeyBox(!keyBox.classList.contains('is-on'));
     if(keyBox.classList.contains('is-on') && keyInput && !keyInput.value){ try{ keyInput.focus(); }catch(_){} }
   });
+  var newChatBtn = $('cbNewChat');
+  if(newChatBtn) newChatBtn.addEventListener('click', function(e){
+    e.preventDefault(); e.stopPropagation();
+    clearChat();
+  });
+  try{ histLoad(); histBadge(); }catch(_){}   /* 새로고침 직후 기억 턴 표시 */
   if(keySave) keySave.addEventListener('click', function(){
     var v = keyInput ? keyInput.value.trim() : '';
     if(!v) return;
@@ -18847,6 +19016,12 @@ paint()})();</script>
     buildSnapshot:buildChiefContextSnapshot, snapshotBrief:snapshotBrief,
     getPending:function(){ return state.pending; },
     applyPlan:applyPlan,
+    /* 연속 대화 기억 — 테스트·진단용 */
+    history:function(){ return JSON.parse(JSON.stringify(histLoad().msgs)); },
+    turns:histTurns, clearHistory:clearChat, restoreHistory:restoreHistory,
+    historyKey:HIST_KEY,
+    histDebug:function(){ return { key:HIST_KEY, turns:histTurns(), badge:(($('cbMem') || {}).textContent) || '',
+      msgs:JSON.parse(JSON.stringify(histMem.msgs)) }; },
     hasKey:function(){ return !!getKey(); },
     /* 자동 브리핑(07:40·17:40) — 테스트·진단용 */
     checkBriefing:checkBriefing, showBriefing:showBriefingMessage,
@@ -18867,7 +19042,10 @@ paint()})();</script>
     tailMx:tailMx, anchorX:anchorX, lastPlace:function(){ return lastG; }, place:place,
     syncSearchWidth:syncSearchWidth, searchWidthFor:searchWidthFor,
     bubbleRightFor:bubbleRightFor, bubbleWidthFor:bubbleWidthFor,
-    glassOffset:{x:GLASS_DX, y:GLASS_DY}
+    glassOffset:{x:GLASS_DX, y:GLASS_DY},
+    buildContents:buildChiefContents, histTrim:histTrim, histPush:histPush, histClear:histClear,
+    histLoad:histLoad, plainOf:plainOf,
+    histLimits:{ msgs:HIST_MAX_MSGS, turns:HIST_MAX_TURNS, chars:HIST_MAX_CHARS, age:HIST_MAX_AGE }
   };
   })();
   </script>
