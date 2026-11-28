@@ -105,6 +105,31 @@ test('사이드바 제목줄 오른쪽 끝에 비서실장 아이콘이 있고, 
   } finally { softClose(p.w); }
 });
 
+/* 2026-11-29 수뽕 님 "비서실장 텍스트 없애주고 무료 flash lite 텍스트도 없애줘" */
+test('캐릭터 아래 \'비서실장\' 알약과 말풍선 \'무료 Flash-Lite\' 문구가 없다', async () => {
+  const p = await loadPage({});
+  try {
+    const w = p.w, doc = w.document;
+    const btn = doc.getElementById('jisuChiefBtn');
+    /* ① 사이드바: 3D 캐릭터만 — 이름 알약·검은 배경·안의 점 모두 없다 */
+    assert.equal(btn.querySelector('.jisu-chief-label'), null, "'비서실장' 알약이 남아 있다");
+    assert.equal(btn.querySelector('.jcb-dot'), null, '알약 안의 점이 남아 있다');
+    assert.equal(btn.textContent.trim(), '', '캐릭터 버튼에 글자가 남아 있다: ' + btn.textContent.trim());
+    assert.equal(btn.getAttribute('aria-label'), '지수 비서실장 열기', '접근성 이름이 사라졌다');
+    assert.equal(btn.getAttribute('title'), '지수 비서실장', 'hover 이름이 사라졌다');
+    assert.ok(btn.querySelector('img.jcb-hero'), '3D 캐릭터가 사라졌다');
+    /* ② 말풍선 상단 알약: '대시보드 연동' 만 — 무료·Flash-Lite 표기 없음 */
+    const badge = doc.getElementById('chiefBubble').querySelector('.cb-badge');
+    assert.equal(badge.textContent.trim(), '대시보드 연동', '상단 알약 문구: ' + badge.textContent.trim());
+    assert.ok(!/Flash|무료|flash/i.test(badge.textContent), '알약에 Flash-Lite 표기가 남아 있다');
+    assert.equal(badge.querySelector('i').getAttribute('aria-hidden'), 'true');
+    /* ③ 키 안내 문구도 'Gemini API 키' 기준 */
+    const html = doc.documentElement.outerHTML;
+    assert.ok(!/무료 Flash-Lite 키/.test(html), '키 안내에 무료 Flash-Lite 표기가 남아 있다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
 test('아이콘 재클릭·✕·Esc·바깥 클릭 네 가지로 닫힌다', async () => {
   const p = await loadPage({});
   try {
@@ -705,7 +730,7 @@ test('키가 없으면 안내하고, 전용 키 → 기존 일괄등록 키 순�
     await w.jisuChief.ask('오늘 남은 작업 요약');
     await sleep(80);
     const txt = w.document.getElementById('cbMsgs').textContent;
-    assert.ok(/무료 Flash-Lite 키/.test(txt), '키 안내가 없다: ' + txt);
+    assert.ok(/Gemini API 키/.test(txt), '키 안내가 없다: ' + txt);
     assert.ok(w.document.getElementById('cbKeyBox').classList.contains('is-on'), '키 입력칸이 열리지 않았다');
 
     w.localStorage.setItem('jisu-gemini-key', 'AIzaFALLBACK');
