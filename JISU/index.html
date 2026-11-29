@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611290848">
+  <meta name="jisu-build" content="202611290940">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -6959,9 +6959,9 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
             <button type="button" id="czGemGuideBtn" class="gem-guide-btn" aria-expanded="false">🔒 지수가 확인</button>
             <div id="czGemStatus" class="gem-key-st"></div>
             <div id="czGemGuideBox" class="gem-guide-box" hidden>
-              <b>📌 달력 일괄등록 Gemini 무료 AI 연동 안내</b><br>
-              • ✨ Gemini 무료 API 키 입력 + <b>키 저장</b> + <b>무료 키 발급 ↗</b>으로 1번만 저장해 두세요.<br>
-              • <b>Gemini Flash-Lite(하루 500회 무료)</b>가 지시서 표에서 <b>2공장</b> 차량번호·수량·날짜를 먼저 읽고, 키가 없거나 한도가 차면 기존 무료 OCR로 자동 전환됩니다.<br>
+              <b>📌 달력 일괄등록 Gemini AI 연동 안내</b><br>
+              • ✨ Gemini API 키 입력 + <b>키 저장</b> + <b>무료 키 발급 ↗</b>으로 1번만 저장해 두세요.<br>
+              • <b>Gemini API</b>가 지시서 표에서 <b>2공장</b> 차량번호·수량·날짜를 먼저 읽고, 키가 없거나 한도가 차면 기존 OCR로 자동 전환됩니다.<br>
               • <b>첨부한 이미지를 작업 카드에도 함께 올리기</b> 체크가 켜져 있어 텍스트와 함께 지시서 원본 사진도 작업 카드에 같이 띄울 수 있습니다.
             </div>
           </div>
@@ -8004,7 +8004,73 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         window.jisuOpenGallery([{id:it.id,at:it.at,name:it.text||'첨부 이미지',data:it.img}],0,null);
       }
     },true);
-    submit.addEventListener('click',()=>{const t=getTarget();if(!t&&kind!=='notice'){sel.focus();return;}let v=text.value.trim();if(!v&&!pendingCmdImg){text.focus();return;}const urg=/^[!！]/.test(v); if(urg) v=v.replace(/^[!！]+\s*/,''); if(!v&&!pendingCmdImg){text.focus();return;}v=v.replace(/[a-z]/g,c=>c.toUpperCase());const all=load();const norm=v?(window.jisuNormUnitFor?window.jisuNormUnitFor(v,t):(window.jisuNormUnit?window.jisuNormUnit(v):v)).replace(/[a-z]/g,c=>c.toUpperCase()):'첨부 이미지';const rec={id:Date.now().toString(36),target:t||'*',kind,text:norm,at:nowStr(),day:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())};if(pendingCmdImg){ rec.img=pendingCmdImg; const autoTon=v&&window.jisuCalcFactory2Tons?window.jisuCalcFactory2Tons(v):''; if(autoTon) rec.tonText=autoTon; }if(urg) rec.urgent=true;try{const u=localStorage.getItem('jisu-user');if(u)rec.by=u;}catch(_){}const fr=document.getElementById('cmdFrom'),to=document.getElementById('cmdTo');if(fr&&to&&fr.value&&to.value&&fr.value!==to.value){rec.from=fr.value;rec.to=to.value;}const _amPm=(window.jisuAmPmSplitText?window.jisuAmPmSplitText(norm,kind):[norm]);if(_amPm.length>1){rec.text=_amPm[0];all.push(rec);_amPm.slice(1).forEach(function(tx,ix){const c={};Object.keys(rec).forEach(function(k){c[k]=rec[k];});c.id=rec.id+'-'+(ix+1);c.text=tx;delete c.img;delete c.tonText;all.push(c);});}else{all.push(rec);}save(all);if(window.jisuSendNtfy)window.jisuSendNtfy(rec);if(pendingCmdImg&&!rec.tonText&&window.jisuGeminiReadImage){let gk='';try{gk=(localStorage.getItem('jisu-gemini-key')||'').trim();}catch(_){}if(gk){const imgCopy=pendingCmdImg,rid=rec.id;window.jisuGeminiReadImage(gk,imgCopy).then(txt=>{const tt=window.jisuCalcFactory2Tons?window.jisuCalcFactory2Tons(txt):'';if(tt){const a=load();const it=a.find(x=>x.id===rid);if(it){it.tonText=tt;save(a);render();}}}).catch(()=>{});}}text.value='';if(fr)fr.value='';if(to)to.value='';pendingCmdImg=null;const cw=document.getElementById('cmdImgWrap'),ct=document.getElementById('cmdImgThumb');if(cw)cw.style.display='none';if(ct)ct.src='';render();});
+    /* 등록 한 건을 실제로 쓰는 곳 — 사이드바 [등록] 버튼과 비서실장 다리(addCommand)가 같이 부른다.
+       입력 검사·정규화·오전/오후 분리·첨부 사진 톤수 읽기·알림·저장은 앱의 기존 규칙 그대로다.
+       사이드바 입력칸(#cmdTarget·#cmdText)과 첨부 대기 사진(pendingCmdImg)은 여기서 건드리지 않는다
+       — 비서실장이 등록해도 지수가 쓰던 글이나 대기 사진이 지워지지 않는다. */
+    function commitCommand(opt){
+      opt = opt || {};
+      const target = String(opt.target == null ? '' : opt.target);
+      const kindV = opt.kind === 'notice' ? 'notice' : 'instruction';
+      const img = opt.img || null;
+      let v = String(opt.text == null ? '' : opt.text).trim();
+      const urg = !!opt.urgent || /^[!！]/.test(v);   /* 비서실장 다리는 urgent 를 따로 넘긴다(글에 ! 를 붙이지 않는다) */
+      if(urg) v = v.replace(/^[!！]+\s*/, '');
+      if(!v && !img) return null;
+      v = v.replace(/[a-z]/g, c => c.toUpperCase());
+      const all = load();
+      const norm = v ? (window.jisuNormUnitFor ? window.jisuNormUnitFor(v, target) : (window.jisuNormUnit ? window.jisuNormUnit(v) : v)).replace(/[a-z]/g, c => c.toUpperCase()) : '첨부 이미지';
+      const rec = { id:Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), target:target || '*', kind:kindV, text:norm, at:nowStr(), day:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()) };
+      if(img){ rec.img = img; const autoTon = v && window.jisuCalcFactory2Tons ? window.jisuCalcFactory2Tons(v) : ''; if(autoTon) rec.tonText = autoTon; }
+      if(urg) rec.urgent = true;
+      try{ const u = localStorage.getItem('jisu-user'); if(u && u.trim()) rec.by = u.trim(); }catch(_){}
+      if(opt.from && opt.to && opt.from !== opt.to){ rec.from = opt.from; rec.to = opt.to; }
+      const _amPm = (window.jisuAmPmSplitText ? window.jisuAmPmSplitText(norm, kindV) : [norm]);
+      if(_amPm.length > 1){
+        rec.text = _amPm[0]; all.push(rec);
+        _amPm.slice(1).forEach(function(tx, ix){
+          const c = {}; Object.keys(rec).forEach(function(k){ c[k] = rec[k]; });
+          c.id = rec.id + '-' + (ix + 1); c.text = tx; delete c.img; delete c.tonText; all.push(c);
+        });
+      } else { all.push(rec); }
+      save(all);
+      if(window.jisuSendNtfy) window.jisuSendNtfy(rec);
+      if(img && !rec.tonText && window.jisuGeminiReadImage){
+        let gk = ''; try{ gk = (localStorage.getItem('jisu-gemini-key') || '').trim(); }catch(_){}
+        if(gk){
+          const imgCopy = img, rid = rec.id;
+          window.jisuGeminiReadImage(gk, imgCopy).then(txt => {
+            const tt = window.jisuCalcFactory2Tons ? window.jisuCalcFactory2Tons(txt) : '';
+            if(tt){ const a = load(); const it = a.find(x => x.id === rid); if(it){ it.tonText = tt; save(a); render(); } }
+          }).catch(() => {});
+        }
+      }
+      return rec;
+    }
+    /* 비서실장 다리 — 사이드바 폼을 흉내내지 않고 위 함수를 그대로 부른다(폼에 쓰던 글·사진 무간섭) */
+    try{
+      if(window.jisuChiefBridge) window.jisuChiefBridge.addCommand = function(a){
+        a = a || {};
+        const rec = commitCommand({ text:a.text, target:a.target, kind:(a.type === 'add_notice' ? 'notice' : 'instruction'), urgent:!!a.urgent });
+        if(!rec) return false;
+        render();
+        return true;
+      };
+    }catch(_){}
+    submit.addEventListener('click',()=>{
+      const t=getTarget();
+      if(!t&&kind!=='notice'){ sel.focus(); return; }
+      const fr=document.getElementById('cmdFrom'), to=document.getElementById('cmdTo');
+      const rec=commitCommand({ text:text.value, target:t, kind:kind, img:pendingCmdImg,
+        from:(fr&&fr.value)||'', to:(to&&to.value)||'' });
+      if(!rec){ if(!text.value.trim()&&!pendingCmdImg) sel.focus(); else text.focus(); return; }
+      text.value='';
+      if(fr)fr.value=''; if(to)to.value='';
+      pendingCmdImg=null;
+      const cw=document.getElementById('cmdImgWrap'), ct=document.getElementById('cmdImgThumb');
+      if(cw)cw.style.display='none'; if(ct)ct.src='';
+      render();
+    });
     function cmdDelete(id){
       /* 수정 중이던 카드를 지우면 수정 상태(editCmdId)도 같이 지운다 — 남아 있으면 같은 id 가 다시 생겼을 때 엉뚱한 카드가 수정 모드로 보인다 */
       if(editCmdId!==null && editCmdId===id){ editCmdId=null; editCmdDraft=null; }
@@ -9453,12 +9519,20 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0.1}})
             });
             let j=null; try{ j=await r.json(); }catch(_){ j=null; }
-            if(!r.ok){ lastErr=(j&&j.error&&j.error.message)||('HTTP '+r.status); continue; }
+            if(!r.ok){
+              lastErr=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+              /* 400·401·403(잘못된 키·권한·요청)은 다음 모델에서도 똑같이 실패한다 — 한 번만 부르고 끝낸다(호출부는 OCR로 전환) */
+              if(r.status===400||r.status===401||r.status===403){ const fe=new Error(lastErr); fe.fatal=true; throw fe; }
+              continue;
+            }
             const raw=(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('').trim();
             const txt=cleanGeminiText(raw);
             if(txt) return txt;
             lastErr='빈 응답';
-          }catch(e){ lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(30초)':(e&&e.message||'요청 실패'); }
+          }catch(e){
+            if(e&&e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 다음 모델로 넘기지 않는다 */
+            lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(30초)':(e&&e.message||'요청 실패');
+          }
           finally{ if(timer) clearTimeout(timer); }
         }
         throw new Error(lastErr||'Gemini 응답 없음');
@@ -14582,7 +14656,6 @@ paint()})();</script>
   function payloadOfKey(k){
     var raw; try{ raw=lsGet(k); }catch(_){ return null; }
     if(raw==null) return null;
-    if(k==='jisu-gemini-key'){ try{ return JSON.stringify(String(raw).trim()); }catch(_){ return null; } }
     var v; try{ v=JSON.parse(raw); }catch(_){ return null; }
     if(k==='jisu-commands-v1'&&Array.isArray(v)) v=v.filter(function(x){ return x&&x.id!=='demo_dispatch_1'; });
     try{ return JSON.stringify(v); }catch(_){ return null; }
@@ -15043,9 +15116,6 @@ paint()})();</script>
       var mergedLocal=mergeUnitIntoLocal(k,json);
       if(mergedLocal==null) return;
       k=keyOf(k); json=mergedLocal;
-    }
-    if(k==='jisu-gemini-key'){
-      try{ json=String(JSON.parse(json)||'').trim(); }catch(_){ json=String(json||'').trim(); }
     }
     /* 금일작업은 각 기기의 기본 예시(demo_dispatch_1)를 유지한 상태로 반영한다 (DB에는 올리지 않음) */
     if(k==='jisu-commands-v1'){
@@ -17311,18 +17381,26 @@ paint()})();</script>
     ib.filter(function (p) { return isToday(p) && isImg(p.data); }).forEach(function (p) { list.push(Object.assign({}, p, { zone: 'inbound', name: p.name || ('입고_' + p.id + '.jpg'), dataUrl: p.data })); });
     pt.filter(function (p) { return isToday(p) && isImg(p.data); }).forEach(function (p) { list.push(Object.assign({}, p, { zone: 'pitch', name: p.name || ('피치_' + p.id + '.jpg'), dataUrl: p.data })); });
     zn.filter(function (p) { return isToday(p) && isImg(p.data); }).forEach(function (p) { list.push(Object.assign({}, p, { zone: p.zone, name: p.name || ((p.zone || '현장') + '_' + p.id + '.jpg'), dataUrl: p.data })); });
-    /* 클라우드에 올라간 당일 사진(읽기 전용) */
+    /* 클라우드에 올라간 당일 사진(읽기 전용)
+       · 주소를 고정 문자열로 박지 않고 JISU_FIREBASE_CONFIG.databaseURL 을 따른다(이관 때 블록만 바꿔도 따라온다).
+       · 로그인 게이트가 켜져 있으면 jisuAuthInfo() 의 토큰을 ?auth= 로 붙여 읽는다 → 인증 규칙으로 바꿔도 401 로 조용히 빠지지 않는다.
+         (게이트가 꺼진 지금은 토큰 없이 읽어 기존 공개 모드와 똑같이 동작한다) */
     try {
-      var r = await fetch('https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app/jisu/photos.json');
-      if (r && r.ok) {
-        var all = (await r.json()) || {};
-        Object.keys(all).forEach(function (z) {
-          var recs = all[z] || {};
-          Object.keys(recs).forEach(function (id) {
-            var p = recs[id];
-            if (p && isToday(p) && isImg(p.data)) list.push(Object.assign({}, p, { id: p.id || id, zone: z, name: p.name || (z + '_' + id + '.jpg'), dataUrl: p.data }));
+      var dbBase = String((window.JISU_FIREBASE_CONFIG && window.JISU_FIREBASE_CONFIG.databaseURL) || '').replace(/\/+$/, '');
+      if (dbBase) {
+        var dbRoot = String(window.JISU_DB_ROOT || 'jisu').replace(/^\/+|\/+$/g, '');
+        var ai = (typeof window.jisuAuthInfo === 'function') ? await window.jisuAuthInfo() : null;
+        var r = await fetch(dbBase + '/' + dbRoot + '/photos.json' + (ai && ai.token ? ('?auth=' + encodeURIComponent(ai.token)) : ''));
+        if (r && r.ok) {
+          var all = (await r.json()) || {};
+          Object.keys(all).forEach(function (z) {
+            var recs = all[z] || {};
+            Object.keys(recs).forEach(function (id) {
+              var p = recs[id];
+              if (p && isToday(p) && isImg(p.data)) list.push(Object.assign({}, p, { id: p.id || id, zone: z, name: p.name || (z + '_' + id + '.jpg'), dataUrl: p.data }));
+            });
           });
-        });
+        }
       }
     } catch (e) {}
     var byId = new Map();
@@ -18024,7 +18102,7 @@ paint()})();</script>
     return L.join('\n');
   }
 
-  /* ══ ② AI 호출 (무료 Gemini Flash-Lite) ═════════════════════════════ */
+  /* ══ ② AI 호출 (Gemini API) ══════════════════════════════════════════ */
   var KEY_CHIEF = 'jisu-chief-gemini-key';
   var KEY_FALLBACK = 'jisu-gemini-key';
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
@@ -18215,7 +18293,10 @@ paint()})();</script>
         return r.json().catch(function(){ return null; }).then(function(j){
           if(!r.ok){
             lastErr = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            if(r.status === 400 || r.status === 401 || r.status === 403) throw new Error(lastErr);
+            /* 400·401·403(잘못된 키·권한·요청)은 다음 모델로 바꿔도 똑같이 실패한다 — 재요청하지 않고 바로 끝낸다 */
+            if(r.status === 400 || r.status === 401 || r.status === 403){
+              var fatalErr = new Error(lastErr); fatalErr.fatal = true; throw fatalErr;
+            }
             return next();
           }
           var raw = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [])
@@ -18226,6 +18307,7 @@ paint()})();</script>
           return next();
         });
       }).catch(function(e){
+        if(e && e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 아래 재시도로 넘기지 않는다 */
         if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(30초)';
         else lastErr = (e && e.message) || '요청 실패';
         return next();
@@ -18306,23 +18388,18 @@ paint()})();</script>
     return false;
   }
 
-  /* 새 작업·공지: 사이드바의 실제 등록 폼을 그대로 눌러 준다(정규화·하루 기록·
-     Firebase 동기화·10초 깜빡임·알림 규칙이 모두 앱과 같아진다). */
+  /* 새 작업·공지: 사이드바 폼의 DOM(#cmdTarget·#cmdText·#cmdSubmit)을 직접 건드리지 않는다.
+     사이드바에 쓰던 글이나 첨부 대기 사진(pendingCmdImg)을 비서실장 등록이 덮어쓰지 않도록,
+     앱이 내주는 등록 다리(jisuChiefBridge.addCommand → commitCommand)로 등록한다.
+     정규화·오전/오후 분리·톤수·jisuSendNtfy·화면/상태 갱신은 다리 안에서 앱과 같은 규칙으로 돈다. */
   function submitCommandForm(a){
-    var sub = $('cmdSubmit');
-    var sel = $('cmdTarget'), ta = $('cmdText');
-    if(!sub || !sel || !ta) return false;
+    var b = bridge();
+    if(!b || typeof b.addCommand !== 'function') return false;
     var before = arr('jisu-commands-v1').length;
-    var kind = a.type === 'add_notice' ? 'notice' : 'instruction';
-    var kb = document.querySelector('[data-cmd-kind="' + kind + '"]');
-    if(kb) kb.click();
-    if(validTarget(a.target)){ sel.value = a.target; } else { sel.value = ''; }
-    try{ sel.dispatchEvent(new Event('change', { bubbles:true })); }catch(_){}
-    ta.value = (a.urgent ? '! ' : '') + a.text;
-    try{ ta.dispatchEvent(new Event('input', { bubbles:true })); }catch(_){}
-    try{ sub.click(); }catch(_){}
-    if(arr('jisu-commands-v1').length > before) return true;
-    /* 폼을 눌렀는데 아무것도 등록되지 않았으면 직접 쓰지 않고 실패로 알린다 */
+    var ok = false;
+    try{ ok = !!b.addCommand({ type:a.type, target:a.target, text:a.text, urgent:!!a.urgent }); }catch(_){ ok = false; }
+    if(ok) return true;
+    if(arr('jisu-commands-v1').length > before) return true;   /* 다리가 true 를 못 줘도 실제로 등록됐으면 성공 */
     return false;
   }
 
@@ -18338,6 +18415,11 @@ paint()})();</script>
     try{ var u = localStorage.getItem('jisu-user'); if(u && u.trim()) m.by = u.trim(); }catch(_){}
     all.push(m);
     try{ localStorage.setItem('jisu-memos-v1', JSON.stringify(all)); }catch(_){ return false; }
+    /* 저장만 하고 끝내면 같은 탭 화면은 새로고침 전까지 그대로다 — 특이사항·카드·상태를 바로 다시 그린다
+       (다른 탭·기기의 Firebase 동기화 알림은 setItem 감지가 그대로 처리한다) */
+    try{ if(window.jisuMemoRender) window.jisuMemoRender(); }catch(_){}
+    try{ if(window.jisuCmdRender) window.jisuCmdRender(); }catch(_){}
+    try{ if(window.jisuStateRefresh) window.jisuStateRefresh(); }catch(_){}
     return true;
   }
 
@@ -18349,6 +18431,33 @@ paint()})();</script>
   var svg = bubble.querySelector('.cb-svg'), glass = bubble.querySelector('.cb-glass'), sheen = bubble.querySelector('.cb-glass-sheen');
   var RAD = 26, GLASS_DX = 40, GLASS_DY = 30;
   var state = { busy:false, pending:null, greeted:false, briefing:null };
+
+  /* 실행 계획은 '마지막 한 벌(state.pending)'이 아니라 카드마다 따로 묶는다.
+     · 계획 카드가 여러 장 쌓여도 [적용 확인]·나중에는 자기 카드의 계획만 실행한다.
+     · 말풍선을 닫았다 열어도(close 가 state.pending 을 비운다) 카드에 붙은 계획은 남아 있다.
+     · state.pending 은 마지막 계획으로 계속 두어 getPending() 등 기존 내부 API 를 그대로 쓴다. */
+  var PLAN_BIND = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  var PLAN_LIST = [];
+  function bindPlan(el, acts){
+    if(!el || !acts) return;
+    try{ if(PLAN_BIND){ PLAN_BIND.set(el, acts); return; } }catch(_){}
+    PLAN_LIST.push({ el:el, acts:acts });
+  }
+  function boundPlan(el){
+    if(!el) return null;
+    try{ if(PLAN_BIND){ var v = PLAN_BIND.get(el); if(v) return v; } }catch(_){}
+    for(var i = PLAN_LIST.length - 1; i >= 0; i--){ if(PLAN_LIST[i].el === el) return PLAN_LIST[i].acts; }
+    return null;
+  }
+  /* 카드의 계획을 꺼내고 묶음을 지운다 — 같은 계획을 두 번 실행하지 않는다 */
+  function takePlan(el){
+    var acts = boundPlan(el);
+    if(!acts) return null;
+    try{ if(PLAN_BIND) PLAN_BIND.delete(el); }catch(_){}
+    PLAN_LIST = PLAN_LIST.filter(function(x){ return x.el !== el; });
+    if(state.pending === acts) state.pending = null;
+    return acts;
+  }
 
   function n(v){ return Math.round(v * 100) / 100; }
   /* 데스크탑: 왼쪽 위 모서리 꼬리 — 둥근 모서리를 대신해 그 자리에서 캐릭터 쪽으로 뻗어 나간다.
@@ -18670,13 +18779,14 @@ paint()})();</script>
         state.pending = acts;
         var el = addMsg('sys', planHtml(acts));
         el.setAttribute('data-cb-plan', '1');
+        bindPlan(el, acts);
       }
       state.busy = false;
       return true;
     }).catch(function(e){
       t.remove(); state.busy = false;
       var msg = String((e && e.message) || e || '');
-      if(/quota|RESOURCE_EXHAUSTED|429/i.test(msg)) msg = '무료 사용량 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요. (하루 500회·분당 15회)';
+      if(/quota|RESOURCE_EXHAUSTED|429/i.test(msg)) msg = '무료 사용량 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.';
       else if(/API key|API_KEY|403/i.test(msg)) msg = 'API 키가 올바르지 않습니다. 아래 [키 설정]에서 무료 Gemini 키를 다시 넣어 주세요.';
       addMsg('ai', '<span class="cb-err">' + esc(msg) + '</span>');
       return false;
@@ -18684,8 +18794,8 @@ paint()})();</script>
   }
 
   function applyPlan(el){
-    var plan = state.pending;
-    state.pending = null;
+    var plan = takePlan(el);
+    if(!plan && !el){ plan = state.pending; state.pending = null; }   /* 인자 없이 부르는 예전 방식 호환 */
     var actsEl = el && el.querySelector ? el.querySelector('.cb-acts') : null;
     if(actsEl) actsEl.remove();
     if(!plan || !plan.length) return false;
@@ -18937,9 +19047,8 @@ paint()})();</script>
     var lt = e.target.closest && e.target.closest('[data-cb-later]');
     if(lt){
       e.preventDefault();
-      var skipped = state.pending;
-      state.pending = null;
       var acts = lt.closest('.cb-msg');
+      var skipped = takePlan(acts);
       if(acts){ var box = acts.querySelector('.cb-acts'); if(box) box.remove(); }
       addMsg('sys', '알겠습니다. 실행하지 않았습니다. 필요할 때 다시 말씀해 주세요.');
       if(skipped && skipped.length) histPush('m', '[사용자 선택] 실행하지 않음 — ' + skipped.map(describeAction).join(' / '));
