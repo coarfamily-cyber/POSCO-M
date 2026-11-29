@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611292135">
+  <meta name="jisu-build" content="202611292145">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -18939,11 +18939,10 @@ paint()})();</script>
     return g;
   }
 
-  /* ── 상단 검색창 오른쪽 끝 = 비서실장 말풍선 오른쪽 끝 (2026-11-28 3차 지시) ─────────────
-     말풍선 자리: left = 사이드바 오른쪽 + 20 (화면 밖으로 넘칠 때만 오른쪽 16px 여백까지 당김) — geometry() 와 같은 규칙.
+  /* ── 상단 검색창 좌·우 끝 = 비서실장 말풍선 본체 좌·우 끝 (2026-11-29) ─────────────
+     말풍선 자리: left = 사이드바 오른쪽 + 144 (화면 밖으로 넘칠 때만 오른쪽 16px 여백까지 당김) — geometry() 와 같은 규칙.
      말풍선 폭: CSS clamp(436px, 436px + (100vw − 1366px) × 0.19, 560px) — 화면 폭에 따라 달라진다.
-     그래서 검색창 폭은 고정값이 아니라 매번 '말풍선 오른쪽 끝 − 검색창 왼쪽'으로 계산해 넣는다.
-     창 폭·사이드바 폭이 어떻게 바뀌어도 두 끝선이 1px 안에서 일치하고, 오른쪽 시계·로그인 칩은 침범하지 않는다. */
+     검색창은 말풍선 본체의 왼쪽과 오른쪽을 기준선으로 맞춘다. 시계·로그인 칩이 침범하지 않으면 그 폭을 적용한다. */
   var CB_GAP = 144, CB_EDGE = 16, CB_CLOCK_GAP = 8;
   var hdrBox = $('hdrSearchBox'), hdrClock = $('liveClock');
   /* 검색창이 없거나 데스크탑이 아니면 손대지 않는다 */
@@ -18954,21 +18953,25 @@ paint()})();</script>
     return Math.min(560, Math.max(436, 436 + (vw - 1366) * 0.19));
   }
   /* geometry() 의 왼쪽 자리 규칙 그대로 → 말풍선 오른쪽 끝 좌표 */
-  function bubbleRightFor(vw, sideRight, bubbleW){
+  function bubbleLeftFor(vw, sideRight, bubbleW){
     var left = Math.round(sideRight + CB_GAP);
     if(left + bubbleW > vw - CB_EDGE) left = Math.max(12, vw - bubbleW - CB_EDGE);
-    return left + bubbleW;
+    return left;
   }
-  /* 검색창 왼쪽·말풍선 오른쪽·시계 왼쪽으로 폭을 되짚는다 (순수 함수) */
+  function bubbleRightFor(vw, sideRight, bubbleW){
+    return bubbleLeftFor(vw, sideRight, bubbleW) + bubbleW;
+  }
+  /* 검색창 왼쪽·말풍선 좌·우 끝·시계 왼쪽으로 폭과 위치를 되짚는다 (순수 함수) */
   function searchWidthFor(o){
     if(!(o && o.vw > 900)) return null;
+    var bubbleLeft = o.bubbleLeft != null ? o.bubbleLeft : o.boxLeft;
     var right = o.bubbleRight;
     var limit = (o.clockLeft != null && o.clockLeft > 0) ? o.clockLeft - CB_CLOCK_GAP : o.vw - CB_EDGE;
     if(right > limit) right = limit;
-    var w = right - o.boxLeft;
+    var w = right - bubbleLeft;
     if(!(w > 0)) return null;
-    return { width:Math.round(w * 100) / 100, right:right,
-             aligned:Math.abs(right - o.bubbleRight) < 0.5 };
+    return { width:Math.round(w * 100) / 100, left:bubbleLeft, right:right,
+             aligned:Math.abs(right - o.bubbleRight) < 0.5 && Math.abs(bubbleLeft - (o.bubbleLeft != null ? o.bubbleLeft : bubbleLeft)) < 0.5 };
   }
   /* 말풍선의 실제 폭(소수 포함) — 닫혀 있으면 잠깐 띄워 잰다(그리는 사이가 없어 화면에 보이지 않는다) */
   function bubbleWidthNow(vw){
@@ -18996,24 +18999,40 @@ paint()})();</script>
       hdrBox.removeAttribute('data-cb-edge');
       return null;
     }
+    var headerEl = hdrBox.closest ? hdrBox.closest('header') : null;
+    var headerZoom = 1;
+    if(headerEl){
+      var hz = parseFloat(getComputedStyle(headerEl).zoom);
+      if(isFinite(hz) && hz > 0) headerZoom = hz;
+    }
     var boxLeft = o.boxLeft;
     if(boxLeft == null){
+      hdrBox.style.removeProperty('position');
+      hdrBox.style.removeProperty('left');
+      hdrBox.style.removeProperty('width');
       var br = hdrBox.getBoundingClientRect();
-      if(!br || !(br.width > 0)){ hdrBox.style.removeProperty('width'); hdrBox.removeAttribute('data-cb-edge'); return null; }
-      boxLeft = br.left;
+      if(!br || !(br.width > 0)){ hdrBox.style.removeProperty('width'); hdrBox.style.removeProperty('position'); hdrBox.style.removeProperty('left'); hdrBox.removeAttribute('data-cb-edge'); return null; }
+      boxLeft = br.left / headerZoom;
     }
     var sideRight = o.sideRight;
     if(sideRight == null) sideRight = side ? side.getBoundingClientRect().right : 0;
     var bw = o.bubbleWidth != null ? o.bubbleWidth : bubbleWidthNow(vw);
     var clockLeft = o.clockLeft;
     if(clockLeft == null) clockLeft = hdrClock ? hdrClock.getBoundingClientRect().left : null;
-    var bubbleRight = bubbleRightFor(vw, sideRight, bw);
-    var fit = searchWidthFor({ vw:vw, boxLeft:boxLeft, bubbleRight:bubbleRight, clockLeft:clockLeft });
-    if(!fit){ hdrBox.style.removeProperty('width'); hdrBox.removeAttribute('data-cb-edge'); return null; }
+    var bubbleLeft = bubbleLeftFor(vw, sideRight, bw);
+    var bubbleRight = bubbleLeft + bw;
+    var bubbleLeftCss = bubbleLeft / headerZoom;
+    var bubbleRightCss = bubbleRight / headerZoom;
+    var clockLeftCss = clockLeft != null ? clockLeft / headerZoom : null;
+    var fit = searchWidthFor({ vw:vw, boxLeft:boxLeft, bubbleLeft:bubbleLeftCss, bubbleRight:bubbleRightCss, clockLeft:clockLeftCss });
+    if(!fit){ hdrBox.style.removeProperty('width'); hdrBox.style.removeProperty('position'); hdrBox.style.removeProperty('left'); hdrBox.removeAttribute('data-cb-edge'); return null; }
+    var leftOffset = Math.round((bubbleLeftCss - boxLeft) * 100) / 100;
+    hdrBox.style.setProperty('position', 'relative', 'important');
+    hdrBox.style.setProperty('left', leftOffset + 'px', 'important');
     hdrBox.style.setProperty('width', fit.width + 'px', 'important');
     hdrBox.setAttribute('data-cb-edge', String(Math.round(bubbleRight)));
-    return { vw:vw, boxLeft:boxLeft, bubbleWidth:bw, bubbleRight:bubbleRight,
-             width:fit.width, right:fit.right, aligned:fit.aligned };
+    return { vw:vw, boxLeft:boxLeft, bubbleWidth:bw, bubbleLeft:bubbleLeft, bubbleRight:bubbleRight,
+             width:fit.width, left:fit.left, right:fit.right, aligned:fit.aligned, leftOffset:leftOffset };
   }
   /* 레이아웃이 바뀔 때마다 다시 맞춘다 — 첫 로드·폰트·리사이즈·글자 크기 변화·사이드바 폭 변화 */
   function syncSoon(){
