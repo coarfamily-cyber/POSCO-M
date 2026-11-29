@@ -89,13 +89,17 @@ async function loadPage(seed, opt) {
 const snap = (w, day) => plain(w.eval(`window.buildChiefContextSnapshot(${day ? JSON.stringify(day) : ''})`));
 
 /* ───────────────── 1. 화면: 버튼 위치·말풍선 여닫기 ───────────────── */
-test('사이드바 제목줄 오른쪽 끝에 비서실장 아이콘이 있고, 말풍선은 처음엔 닫혀 있다', async () => {
+test('사이드바 오른쪽 위 테두리에 비서실장 캐릭터가 걸쳐 있고, 말풍선은 처음엔 닫혀 있다', async () => {
   const p = await loadPage({});
   try {
     const btn = p.w.document.getElementById('jisuChiefBtn');
     const bubble = p.w.document.getElementById('chiefBubble');
     assert.ok(btn && bubble, '버튼·말풍선이 없다');
-    assert.ok(btn.closest('.side-title-row'), '버튼이 금일작업·공지 등록 제목줄 안에 없다');
+    /* 2026-11-29 수뽕 님 지시: 제목줄 안 인라인 아이콘이 아니라 사이드바 오른쪽 위 테두리에 걸친다.
+       jsdom 기본 폭 1024(>900) = 데스크탑 → body 직속 + is-docked-top (자리 계산은 syncChiefDock).
+       제목줄 안에 남는 경우(키오스크·작업자 화면)는 tests/chief-ledge-20261129.test.js 가 따로 검사한다. */
+    assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스(is-docked-top)가 없다');
+    assert.equal(btn.parentElement, p.w.document.body, '데스크탑인데 body 직속으로 옮겨지지 않았다(사이드바 overflow 에 잘린다)');
     assert.equal(btn.querySelector('img').getAttribute('src').slice(0, 15), 'data:image/png;', '아이콘은 data URI(오프라인에서도 바로 표시)');
     assert.equal(btn.getAttribute('aria-expanded'), 'false');
     assert.equal(bubble.getAttribute('aria-hidden'), 'true');

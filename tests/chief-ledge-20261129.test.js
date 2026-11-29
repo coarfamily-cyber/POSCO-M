@@ -1,0 +1,276 @@
+// 실행: NODE_PATH=<jsdom 설치 경로> node --test tests/chief-ledge-20261129.test.js
+//        (개별 실행: NODE_PATH=<jsdom 설치 경로> node tests/chief-ledge-20261129.test.js JISU/index.html)
+// 2026-11-29 수뽕 님 지시 — tmp/patch-20261129-final 의 두 기능만 최신본에 병합한 회귀 테스트.
+//   ① 캐릭터 팔·다리 걸침 배치 (syncChiefDock)
+//      · 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 제목줄 안에 두면 머리가 잘린다
+//        → #jisuChiefBtn 을 body 직속으로 옮겨 position:fixed, 사이드바 오른쪽 위 테두리에 건다.
+//      · 모바일(≤900px): 사이드바(position:relative) 안 맨 앞에 두고 top:-52px / right:8px 로 위 테두리에 건다.
+//      · 키오스크(?kiosk=1)·작업자(?zone=) 화면은 예전처럼 제목줄 안(걸침 없음).
+//      · '비서실장' 글자·알약(.jisu-chief-label·.jisu-chief-pill-dock)은 넣지 않는다 — 3D 캐릭터만.
+//   ② 엑셀 collectPhotos() 작업자 구역 사진 분기
+//      · 인증 게이트에 작업자로 로그인(claims.role!=='admin' && claims.zone)했으면 /jisu/photos/{구역}.json 만 조회
+//        (인증 규칙이 관리자용 /photos.json 전체 조회를 막는다). 토큰은 지금처럼 ?auth=, 주소는 JISU_FIREBASE_CONFIG.databaseURL.
+// 회귀 테스트 — jsdom + 가짜 Firebase + 가짜 IndexedDB. 네트워크·운영 DB·푸시 서버로 나가지 않는다.
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert/strict');
+const { test } = require('node:test');
+const { JSDOM, VirtualConsole } = require('jsdom');
+const { makeFakeFirebase } = require('./integration/fakefb');
+
+const ROOT = path.join(__dirname, '..');
+const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(ROOT, 'JISU', 'index.html');
+const html = fs.readFileSync(FILE, 'utf8');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const DEFAULT_DB = 'https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+const opened = [];
+function softClose(w) {
+  try { w.__jisuClosed = true; } catch (_) { }
+  try { (w.__jisuTimers || new Set()).forEach(id => { try { w.clearTimeout(id); w.clearInterval(id); } catch (_) { } }); } catch (_) { }
+  try { (w.__jisuTimers || new Set()).clear(); } catch (_) { }
+}
+if (typeof test.after === 'function') test.after(async () => {
+  opened.forEach(softClose); await sleep(200);
+  opened.forEach(w => { try { w.close(); } catch (_) { } }); await sleep(300);
+});
+
+/* 페이지 하나 띄우기 — 밖으로 나가는 요청은 전부 가짜 응답(사진 요청은 구역별 더미를 돌려준다) */
+async function loadPage(opt) {
+  opt = opt || {};
+  const errors = [], urls = [];
+  const photoJson = opt.photoJson || {};
+  const vc = new VirtualConsole();
+  const envOnly = m => /Not implemented: HTMLCanvasElement\.prototype\.getContext/.test(m);
+  vc.on('jsdomError', e => { const m = String(e.message || e); if (!envOnly(m)) errors.push('jsdom: ' + m.slice(0, 200)); });
+  vc.on('error', (...a) => errors.push('error: ' + a.map(String).join(' ').slice(0, 200)));
+  const fidb = require('fake-indexeddb');
+  const fake = makeFakeFirebase();
+  const dom = new JSDOM(html, {
+    url: opt.url || 'https://jisu.test/POSCO-M/JISU/index.html',
+    runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      w.firebase = fake.firebase;
+      w.indexedDB = fidb.indexedDB;
+      ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
+      w.alert = () => { }; w.confirm = () => true;
+      w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() { }, removeListener() { }, addEventListener() { }, removeEventListener() { } }));
+      w.ResizeObserver = w.ResizeObserver || class { observe() { } unobserve() { } disconnect() { } };
+      w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
+      w.scrollTo = () => { };
+      w.fetch = (url, opts) => {
+        const u = String(url);
+        urls.push(u);
+        const pathOnly = u.split('?')[0];
+        let key = null;
+        if (/\/photos\.json$/.test(pathOnly)) key = '_all';
+        else { const m = /\/photos\/([^/]+)\.json$/.exec(pathOnly); if (m) key = decodeURIComponent(m[1]); }
+        if (key !== null) {
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(photoJson[key] || {}), text: () => Promise.resolve('') });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      };
+      w.JISU_SCHEDULE_APPLY_TIME = { hour: 23, minute: 59 };
+      w.__jisuClosed = false; w.__jisuTimers = new Set();
+      const _st = w.setTimeout.bind(w), _si = w.setInterval.bind(w);
+      w.setTimeout = (fn, ms, ...a) => { const id = _st(() => { w.__jisuTimers.delete(id); if (!w.__jisuClosed) fn(...a); }, ms); w.__jisuTimers.add(id); return id; };
+      w.setInterval = (fn, ms, ...a) => { const id = _si(() => { if (!w.__jisuClosed) fn(...a); }, ms); w.__jisuTimers.add(id); return id; };
+    }
+  });
+  opened.push(dom.window);
+  await sleep(opt.wait || 1700);
+  return { w: dom.window, errors, urls };
+}
+
+/* jsdom 은 레이아웃이 없다 — 사이드바 사각형을 실제 화면처럼 흉내내 자리 계산을 검사한다 */
+function stubLayout(w, o) {
+  const doc = w.document;
+  const side = doc.getElementById('cmdSide');
+  const rect = (r) => () => ({ x: r.left, y: r.top, left: r.left, top: r.top, right: r.left + r.width, bottom: r.top + r.height, width: r.width, height: r.height });
+  if (side) side.getBoundingClientRect = rect(o);
+  Object.defineProperty(w, 'innerWidth', { value: o.vw, configurable: true });
+  w.dispatchEvent(new w.Event('resize'));
+  return side;
+}
+
+/* ───────────────── 1. 스타일·마크업: 걸침 CSS 는 있고, 글자 알약은 없다 ───────────────── */
+test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실장 글자·알약은 없다', async () => {
+  const p = await loadPage({});
+  try {
+    const doc = p.w.document;
+    const cssEl = doc.getElementById('jisu-chief-3d-style');
+    assert.ok(cssEl, '비서실장 3D 스타일이 없다');
+    const css = cssEl.textContent;
+    /* 위아래 둥둥(jcbFloat) 대신 걸친 자리에서 숨쉬는 회전(jcbLedgeBreath) */
+    assert.ok(/#jisuChiefBtn \.jcb-float\{[^}]*animation:none/.test(css), '팔·다리 걸침에서 위아래 흔들림이 꺼지지 않았다');
+    assert.ok(/@keyframes jcbLedgeBreath\{/.test(css), '걸침 숨쉬기 애니메이션(jcbLedgeBreath)이 없다');
+    assert.ok(/@keyframes jcbLedgeBreath\{[\s\S]*?rotate\(-1\.5deg\)/.test(css), '숨쉬기 회전이 빠졌다');
+    /* 데스크탑: body 직속 fixed, 머리 잘림 0 → 사이드바·헤더보다 위 */
+    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*position:fixed/.test(css), '데스크탑 걸침이 fixed 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*z-index:9990/.test(css), '데스크탑 걸침 z-index 가 낮다(머리가 잘린다)');
+    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:92px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다');
+    /* 모바일: 사이드바 위 테두리(top:-52px) + 스크롤 시 함께 이동(absolute) */
+    assert.ok(/aside#cmdSide\.cmd-side\{[^}]*margin-top:52px/.test(css), '모바일에서 사이드바 위 공간(margin-top:52px)이 없다');
+    assert.ok(/aside#cmdSide\.cmd-side\{[^}]*overflow:visible/.test(css), '모바일에서 사이드바가 캐릭터를 자른다(overflow)');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*position:absolute/.test(css), '모바일 걸침이 absolute 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*top:-52px/.test(css), '모바일 걸침이 사이드바 위 테두리에 있지 않다');
+    /* 키오스크에서는 걸침을 숨긴다 */
+    assert.ok(/html\.kiosk #jisuChiefBtn\.is-docked-top/.test(css), '키오스크에서 걸침 캐릭터를 숨기지 않는다');
+    /* 수뽕 님 지시: 글자·알약은 넣지 않는다 */
+    assert.ok(!/\.jisu-chief-label\{/.test(css), "'비서실장' 글자 알약 스타일이 다시 들어왔다");
+    assert.ok(!/\.jisu-chief-pill-dock\{/.test(css), '데스크탑용 비서실장 알약(.jisu-chief-pill-dock)이 들어왔다');
+    const btn = doc.getElementById('jisuChiefBtn');
+    assert.equal(btn.querySelector('.jisu-chief-label'), null, "'비서실장' 알약 요소가 생겼다");
+    assert.equal(btn.textContent.trim(), '', '캐릭터 버튼에 글자가 생겼다: ' + btn.textContent.trim());
+    assert.equal(doc.querySelector('.jisu-chief-pill-dock'), null, '데스크탑 알약 요소가 생겼다');
+    /* 말풍선 상단 알약도 그대로 '대시보드 연동' — 무료 Flash-Lite 표기가 되살아나지 않았다 */
+    assert.equal(doc.getElementById('chiefBubble').querySelector('.cb-badge').textContent.trim(), '대시보드 연동');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+/* ───────────────── 2. 데스크탑: body 직속 fixed, 사이드바 오른쪽 위 테두리에 걸친다 ───────────────── */
+test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른쪽 위 테두리에 걸친다', async () => {
+  const p = await loadPage({});
+  try {
+    const doc = p.w.document;
+    const btn = doc.getElementById('jisuChiefBtn');
+    stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
+    assert.equal(btn.parentElement, doc.body, '사이드바 밖(body 직속)으로 옮겨지지 않았다 — overflow 에 머리가 잘린다');
+    assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
+    assert.equal(btn.classList.contains('is-docked-mobile'), false, '데스크탑인데 모바일 걸침 클래스가 붙었다');
+    /* 왼쪽 = 사이드바 오른쪽 끝 − 캐릭터 폭(104) − 6, 위 = 사이드바 위 끝 − 56 (테두리에 걸친다) */
+    assert.equal(btn.style.left, (400 + 16 - 104 - 6) + 'px', '가로 자리: ' + btn.style.left);
+    assert.equal(btn.style.top, (120 - 56) + 'px', '세로 자리: ' + btn.style.top);
+    assert.ok(parseInt(btn.style.top, 10) < 120, '캐릭터가 사이드바 위 테두리보다 아래에 있다');
+    /* 사이드바 위 끝이 화면 꼭대기에 가까우면(헤더가 짧을 때) 캐릭터 머리가 잘리지 않게 내린다 */
+    stubLayout(p.w, { vw: 1920, top: 20, left: 16, width: 400, height: 880 });
+    const top = parseInt(btn.style.top, 10);
+    assert.ok(top >= 30, '머리 잘림 방지로 내려가지 않았다(사이드바 위 20px 인데 top=' + top + ')');
+    assert.ok(top + 84 - 108 >= 8, '계산상 캐릭터 머리가 화면 위로 나간다: top=' + top);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+/* ───────────────── 3. 모바일: 사이드바 안 absolute, 위 테두리에 걸친다 ───────────────── */
+test('모바일 412: 캐릭터가 사이드바 안 맨 앞 absolute 로 위 테두리에 걸린다', async () => {
+  const p = await loadPage({});
+  try {
+    const doc = p.w.document;
+    const btn = doc.getElementById('jisuChiefBtn');
+    const side = stubLayout(p.w, { vw: 412, top: 150, left: 14, width: 384, height: 1200 });
+    assert.equal(btn.parentElement, side, '모바일에서 사이드바 안에 있지 않다');
+    assert.equal(side.firstChild, btn, '캐릭터가 사이드바 맨 앞에 있지 않다');
+    assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 걸침 클래스가 없다');
+    assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 걸침 클래스가 남아 있다');
+    /* 자리는 CSS(top:-52px·right:8px)가 잡는다 — 스크롤하면 사이드바와 함께 움직인다(absolute) */
+    assert.equal(btn.style.left, '', '인라인 left 가 남아 있다: ' + btn.style.left);
+    assert.equal(btn.style.top, '', '인라인 top 이 남아 있다: ' + btn.style.top);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+/* ───────────────── 4. 창 폭을 바꾸면 걸침 자리가 따라 바뀐다 ───────────────── */
+test('창 폭을 바꾸면 데스크탑↔모바일 걸침이 따라 바뀐다 (새로고침 없이)', async () => {
+  const p = await loadPage({});
+  try {
+    const doc = p.w.document;
+    const btn = doc.getElementById('jisuChiefBtn');
+    const side = doc.getElementById('cmdSide');
+    stubLayout(p.w, { vw: 1366, top: 110, left: 16, width: 300, height: 800 });
+    assert.equal(btn.classList.contains('is-docked-top'), true);
+    stubLayout(p.w, { vw: 600, top: 100, left: 14, width: 572, height: 1000 });
+    assert.equal(btn.parentElement, side, '좁은 폭으로 바꿨는데 사이드바 안으로 돌아오지 않았다');
+    assert.equal(btn.classList.contains('is-docked-mobile'), true);
+    stubLayout(p.w, { vw: 1600, top: 100, left: 16, width: 330, height: 900 });
+    assert.equal(btn.parentElement, doc.body, '넓은 폭으로 바꿨는데 body 직속으로 옮겨지지 않았다');
+    assert.equal(btn.classList.contains('is-docked-top'), true);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+/* ───────────────── 5. 키오스크·작업자 화면은 예전처럼 제목줄 안 (걸침 없음) ───────────────── */
+for (const [label, url] of [['키오스크 ?kiosk=1', 'https://jisu.test/POSCO-M/JISU/index.html?kiosk=1'],
+                            ['작업자 ?zone=production-a', 'https://jisu.test/POSCO-M/JISU/index.html?zone=production-a']]) {
+  test(label + ': 걸침 없이 제목줄 안에 그대로 있고, 걸침 클래스·인라인 자리가 없다', async () => {
+    const p = await loadPage({ url });
+    try {
+      const doc = p.w.document;
+      const btn = doc.getElementById('jisuChiefBtn');
+      stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
+      assert.ok(btn.closest('.side-title-row'), label + ': 제목줄 안에 없다');
+      assert.equal(btn.classList.contains('is-docked-top'), false, label + ': 데스크탑 걸침 클래스가 붙었다');
+      assert.equal(btn.classList.contains('is-docked-mobile'), false, label + ': 모바일 걸침 클래스가 붙었다');
+      assert.equal(btn.style.left, '', label + ': 인라인 left 가 남아 있다');
+      assert.equal(btn.style.top, '', label + ': 인라인 top 이 남아 있다');
+      assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    } finally { softClose(p.w); }
+  });
+}
+
+/* ───────────────── 6. 엑셀 사진: 작업자 구역 분기 (onlyZone) ───────────────── */
+const photoUrl = (zoneKey) => zoneKey
+  ? DEFAULT_DB + '/jisu/photos/' + encodeURIComponent(zoneKey) + '.json'
+  : DEFAULT_DB + '/jisu/photos.json';
+const zoneShots = (zone) => ({ [zone]: { 'p1': { id: 'p1', at: today + ' 09:10', day: today, name: '입고_1.jpg', data: 'data:image/jpeg;base64,AAAA' } } });
+/* jsdom 은 이미지를 실제로 디코딩하지 않아 imgSize() 의 onload 가 영영 안 온다 —
+   사진 크기 측정만 가짜 Image 로 대신한다(앱 코드는 그대로). */
+function stubImage(w) {
+  w.Image = class {
+    constructor() { this.naturalWidth = 300; this.naturalHeight = 210; }
+    set src(v) { this._src = v; if (this.onload) setTimeout(() => { try { this.onload(); } catch (_) { } }, 0); }
+    get src() { return this._src; }
+  };
+}
+
+test('작업자 로그인(claims.zone)이면 자기 구역 사진만 읽는다 — /photos/{구역}.json', async () => {
+  const p = await loadPage({ photoJson: { inbound: { 'p1': { id: 'p1', at: today + ' 09:10', day: today, name: '입고_1.jpg', data: 'data:image/jpeg;base64,AAAA' } } } });
+  try {
+    const w = p.w;
+    w.JISU_FIREBASE_CONFIG.databaseURL = DEFAULT_DB;
+    w.jisuAuthInfo = () => Promise.resolve({ token: 'TOK-W', claims: { role: 'worker', zone: 'inbound' } });
+    stubImage(w);
+    const res = await w.jisuDailyReport.collect(today);
+    const hits = p.urls.filter(u => /\/photos(\/|\.json)/.test(u));
+    assert.ok(hits.length >= 1, '사진 주소를 부르지 않았다');
+    assert.equal(hits[hits.length - 1], photoUrl('inbound') + '?auth=TOK-W', '작업자 조회 주소: ' + hits[hits.length - 1]);
+    assert.ok(!hits.some(u => /\/photos\.json/.test(u)), '작업자인데 관리자용 전체(/photos.json)를 불렀다');
+    const mine = (res.photos || []).filter(x => x.zone === 'inbound');
+    assert.equal(mine.length, 1, '구역 사진이 보고서 사진 목록에 안 들어왔다: ' + JSON.stringify(res.photos));
+    assert.equal(mine[0].name, '입고_1.jpg');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+test('관리자 로그인은 예전처럼 전체 /photos.json 을 읽고, 토큰은 ?auth= 로 붙는다', async () => {
+  const p = await loadPage({ photoJson: { _all: { inbound: zoneShots('inbound').inbound } } });
+  try {
+    const w = p.w;
+    w.JISU_FIREBASE_CONFIG.databaseURL = DEFAULT_DB;
+    w.jisuAuthInfo = () => Promise.resolve({ token: 'TOK-A', claims: { role: 'admin', zone: 'inbound' } });
+    stubImage(w);
+    const res = await w.jisuDailyReport.collect(today);
+    const hits = p.urls.filter(u => /\/photos(\/|\.json)/.test(u));
+    assert.equal(hits[hits.length - 1], photoUrl('') + '?auth=TOK-A', '관리자 조회 주소: ' + hits[hits.length - 1]);
+    assert.ok(!hits.some(u => /\/photos\/inbound\.json/.test(u)), '관리자인데 구역 경로로 샜다');
+    assert.equal((res.photos || []).length, 1, '전체 조회 사진이 안 들어왔다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});
+
+test('로그인 게이트가 꺼져 있으면(토큰·권한 없음) 지금처럼 전체를 토큰 없이 읽는다', async () => {
+  const p = await loadPage({ photoJson: { _all: { inbound: zoneShots('inbound').inbound } } });
+  try {
+    const w = p.w;
+    w.JISU_FIREBASE_CONFIG.databaseURL = DEFAULT_DB;
+    w.jisuAuthInfo = () => Promise.resolve(null);
+    stubImage(w);
+    const res = await w.jisuDailyReport.collect(today);
+    const hits = p.urls.filter(u => /\/photos(\/|\.json)/.test(u));
+    assert.equal(hits[hits.length - 1], photoUrl(''), '게이트 꺼짐 주소: ' + hits[hits.length - 1]);
+    assert.equal((res.photos || []).length, 1, '종전과 같이 전체 사진이 들어와야 한다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(p.w); }
+});

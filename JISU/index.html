@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611290940">
+  <meta name="jisu-build" content="202611291020">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -5835,7 +5835,65 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   }
 
   /* '비서실장' 알약은 제거됨(2026-11-29 수뽕 님 "비서실장 텍스트 없애줘") — 3D 캐릭터만 남긴다.
-     이름은 aria-label="지수 비서실장 열기" 로 스크린리더에 그대로 남아 있다. */
+     이름은 aria-label="지수 비서실장 열기" 로 스크린리더에 그대로 남아 있다.
+     (2026-11-29 걸침 배치에서도 글자·알약은 다시 넣지 않는다 — 캐릭터만.) */
+
+  /* ── 2026-11-29: 팔·다리 걸침 캐릭터 — 사이드바 오른쪽 위 테두리에 걸쳐 앉는다 ─────────────
+     · 위아래 흔들림(translateY)은 끄고, 걸친 자리에서 살짝 숨쉬는 회전(jcbLedgeBreath)만 남긴다.
+     · 자리 계산은 스크립트 syncChiefDock() 이 한다(데스크탑 body 직속 fixed / 모바일 사이드바 absolute). */
+  #jisuChiefBtn .jcb-float{animation:none !important; transform:none !important;}
+  #jisuChiefBtn .jcb-tilt{transform-origin:48% 88% !important; animation:jcbLedgeBreath 3.8s cubic-bezier(.45,.05,.55,.95) infinite !important;}
+  #jisuChiefBtn:hover{transform:none !important;}
+  #jisuChiefBtn:hover .jcb-tilt, #jisuChiefBtn.is-open .jcb-tilt{animation-play-state:paused !important; transform:rotate(-2.2deg) scale(1.03) !important; transition:transform .24s ease;}
+  @keyframes jcbLedgeBreath{
+    0%, 100%{transform:rotate(0deg) scale(1, 1);}
+    35%{transform:rotate(-1.5deg) scale(1.012, .99);}
+    70%{transform:rotate(1.1deg) scale(.994, 1.01);}
+  }
+  /* 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 안에 두면 머리가 잘린다 —
+     body 직속 fixed 로 옮겨 헤더·검색창·사이드바보다 위(z-index:9990)에 걸친다(머리 잘림 0). */
+  #jisuChiefBtn.is-docked-top{
+    position:fixed !important;
+    z-index:9990 !important;
+    width:104px !important; height:84px !important;
+    min-width:104px !important; min-height:84px !important;
+    padding:0 !important; margin:0 !important;
+    justify-content:flex-end !important;
+    overflow:visible !important;
+    pointer-events:auto !important;
+  }
+  #jisuChiefBtn.is-docked-top .jcb-stage{width:104px !important; height:84px !important; align-items:flex-end !important; overflow:visible !important;}
+  #jisuChiefBtn.is-docked-top .jcb-hero{width:92px !important; height:auto !important;}
+  #jisuChiefBtn.is-docked-top .jcb-shadow{display:none !important;}
+  #jisuChiefBtn.is-docked-top .jcb-glow{width:82px; height:58px; margin:-29px 0 0 -41px;}
+  html.kiosk #jisuChiefBtn.is-docked-top,
+  body.worker-zone-only #jisuChiefBtn.is-docked-top{
+    display:none !important;
+  }
+  /* 모바일(≤900px): 사이드바를 position:relative 로 두고 위 테두리에 걸친다 — 스크롤하면 사이드바와 함께 움직인다. */
+  @media (max-width:900px){
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
+      position:relative !important;
+      overflow:visible !important;
+      margin-top:52px !important;
+    }
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile{
+      position:absolute !important;
+      top:-52px !important;
+      right:8px !important;
+      left:auto !important;
+      z-index:9990 !important;
+      width:86px !important; height:70px !important;
+      min-width:86px !important; min-height:70px !important;
+      padding:0 !important; margin:0 !important;
+      justify-content:flex-end !important;
+      overflow:visible !important;
+    }
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-stage{width:86px !important; height:70px !important; align-items:flex-end !important; overflow:visible !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-hero{width:84px !important; height:auto !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-shadow{display:none !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-glow{width:68px; height:48px; margin:-24px 0 0 -34px;}
+  }
 
   /* 제목줄 정렬 */
   #cmdSide .side-title-row{align-items:center !important;}
@@ -17384,15 +17442,23 @@ paint()})();</script>
     /* 클라우드에 올라간 당일 사진(읽기 전용)
        · 주소를 고정 문자열로 박지 않고 JISU_FIREBASE_CONFIG.databaseURL 을 따른다(이관 때 블록만 바꿔도 따라온다).
        · 로그인 게이트가 켜져 있으면 jisuAuthInfo() 의 토큰을 ?auth= 로 붙여 읽는다 → 인증 규칙으로 바꿔도 401 로 조용히 빠지지 않는다.
-         (게이트가 꺼진 지금은 토큰 없이 읽어 기존 공개 모드와 똑같이 동작한다) */
+         (게이트가 꺼진 지금은 토큰 없이 읽어 기존 공개 모드와 똑같이 동작한다)
+       · 작업자(?zone=) 로그인은 자기 구역 사진만 읽는다 — 인증 규칙이 /jisu/photos/{구역} 만 열어 주므로
+         관리자용 /photos.json 전체 조회는 권한 오류가 된다. claims.role·zone 을 보고 조회 경로를 나눈다. */
     try {
       var dbBase = String((window.JISU_FIREBASE_CONFIG && window.JISU_FIREBASE_CONFIG.databaseURL) || '').replace(/\/+$/, '');
       if (dbBase) {
         var dbRoot = String(window.JISU_DB_ROOT || 'jisu').replace(/^\/+|\/+$/g, '');
         var ai = (typeof window.jisuAuthInfo === 'function') ? await window.jisuAuthInfo() : null;
-        var r = await fetch(dbBase + '/' + dbRoot + '/photos.json' + (ai && ai.token ? ('?auth=' + encodeURIComponent(ai.token)) : ''));
+        var authQ = (ai && ai.token) ? ('?auth=' + encodeURIComponent(ai.token)) : '';
+        var onlyZone = (ai && ai.claims && ai.claims.role !== 'admin' && ai.claims.zone) ? String(ai.claims.zone) : '';
+        var photoUrl = onlyZone
+          ? (dbBase + '/' + dbRoot + '/photos/' + encodeURIComponent(onlyZone) + '.json' + authQ)
+          : (dbBase + '/' + dbRoot + '/photos.json' + authQ);
+        var r = await fetch(photoUrl);
         if (r && r.ok) {
-          var all = (await r.json()) || {};
+          var raw = (await r.json()) || {};
+          var all = onlyZone ? (function () { var o = {}; o[onlyZone] = raw; return o; })() : raw;
           Object.keys(all).forEach(function (z) {
             var recs = all[z] || {};
             Object.keys(recs).forEach(function (id) {
@@ -18426,6 +18492,54 @@ paint()})();</script>
   /* ══ ④ 말풍선 UI ══════════════════════════════════════════════════ */
   var btn = $('jisuChiefBtn'), bubble = $('chiefBubble'), side = $('cmdSide');
   if(!btn || !bubble) return;
+  /* ── 팔·다리 걸침 배치 (2026-11-29 수뽕 님 지시) ─────────────────────────────
+     · 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 제목줄 안에 두면 캐릭터 머리가 잘린다.
+       → #jisuChiefBtn 을 body 로 옮겨 position:fixed 로 사이드바 오른쪽 위 테두리에 걸친다.
+     · 모바일(≤900px): 사이드바(position:relative) 맨 앞에 두고 top:-52px 로 위 테두리에 걸친다.
+     · 키오스크·작업자(?zone=) 화면은 지금처럼 제목줄 안에 그대로 둔다(걸침 없음). */
+  var btnHomeWrap = btn.parentElement;
+  function syncChiefDock(){
+    try{
+      /* 창이 닫힌 뒤 늦게 도는 리스너(테스트·탭 종료)에서는 아무것도 건드리지 않는다 */
+      if(!btn || !side || !bubble || !document || !document.documentElement || !document.body) return;
+      var hiddenMode = document.documentElement.classList.contains('kiosk') ||
+        document.documentElement.classList.contains('worker-zone-only') ||
+        document.body.classList.contains('worker-zone-only');
+      var isDesk = window.innerWidth > 900 && !hiddenMode;
+      var isMob = window.innerWidth <= 900 && !hiddenMode;
+      if(isDesk && side){
+        if(btn.parentElement !== document.body) document.body.appendChild(btn);
+        btn.classList.remove('is-docked-mobile');
+        btn.classList.add('is-docked-top');
+        var sr = side.getBoundingClientRect();
+        if(sr && sr.width > 0){
+          var bw = 104;
+          btn.style.left = Math.round(sr.right - bw - 6) + 'px';
+          /* 머리 잘림 0: 캐릭터 높이만큼은 화면 위로 올라가지 못하게 막는다.
+             (헤더가 짧아 사이드바 위 끝이 높아도 머리가 화면 밖으로 나가지 않는다) */
+          var hh = 0;
+          try{ hh = btn.querySelector('.jcb-hero').getBoundingClientRect().height || 0; }catch(_){}
+          if(!(hh > 0)) hh = 108;
+          btn.style.top = Math.max(Math.round(sr.top - 56), Math.round(hh - 76), 2) + 'px';
+        }
+      }else if(isMob && side){
+        if(btn.parentElement !== side) side.insertBefore(btn, side.firstChild);
+        btn.classList.remove('is-docked-top');
+        btn.classList.add('is-docked-mobile');
+        btn.style.left = ''; btn.style.top = '';
+      }else{
+        btn.classList.remove('is-docked-top', 'is-docked-mobile');
+        btn.style.left = ''; btn.style.top = '';
+        if(btnHomeWrap && btn.parentElement !== btnHomeWrap) btnHomeWrap.insertBefore(btn, btnHomeWrap.firstChild);
+      }
+      /* 자리가 바뀌면 열려 있는 말풍선도 그 자리 기준으로 다시 놓는다(꼬리가 캐릭터와 어긋나지 않게) */
+      if(bubble.classList.contains('is-open')) place();
+    }catch(_){}
+  }
+  syncChiefDock();
+  window.addEventListener('resize', syncChiefDock);
+  window.addEventListener('load', syncChiefDock);
+  try{ if(typeof ResizeObserver === 'function' && side){ new ResizeObserver(syncChiefDock).observe(side); } }catch(_){}
   var msgs = $('cbMsgs'), input = $('cbInput'), form = $('cbForm');
   var keyBox = $('cbKeyBox'), keyInput = $('cbKeyInput'), keySave = $('cbKeySave'), keyToggle = $('cbKeyToggle');
   var svg = bubble.querySelector('.cb-svg'), glass = bubble.querySelector('.cb-glass'), sheen = bubble.querySelector('.cb-glass-sheen');
