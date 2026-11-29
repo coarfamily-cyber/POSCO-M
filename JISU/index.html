@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611292120">
+  <meta name="jisu-build" content="202611292135">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -19561,6 +19561,81 @@ paint()})();</script>
       micBtn.style.background = "#2563eb";
       micBtn.style.transform = "scale(1.0)";
     }
+  });
+  </script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) return;
+
+    let selectedFemaleVoice = null;
+    const femaleNamePattern = /(heami|yumi|sunhi|sun-hi|seoyeon|seo-yeon|sora|nara|female|woman|여성|여자)/i;
+
+    function refreshChiefVoices() {
+      const voices = window.speechSynthesis.getVoices() || [];
+      const korean = voices.filter(v => /^ko(?:-|$)/i.test(v.lang || '') || /(korean|한국어|한국)/i.test(v.name || ''));
+      selectedFemaleVoice = korean.find(v => femaleNamePattern.test(v.name || '')) ||
+                           korean.find(v => /zira|linda|samantha|victoria|aria|jenny|hazel|susan/i.test(v.name || '')) ||
+                           korean[0] || null;
+    }
+
+    refreshChiefVoices();
+    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshChiefVoices);
+    } else if ('onvoiceschanged' in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = refreshChiefVoices;
+    }
+
+    function plainChiefReply(html) {
+      const holder = document.createElement('div');
+      holder.innerHTML = html || '';
+      return (holder.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    let lastSpokenSignature = '';
+    function speakChiefReply(element) {
+      if (!element || !element.textContent) return;
+      const text = plainChiefReply(element.innerHTML);
+      if (!text) return;
+      const signature = text.slice(0, 500);
+      if (signature === lastSpokenSignature) return;
+      lastSpokenSignature = signature;
+
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ko-KR';
+        utterance.rate = 1.0;
+        utterance.pitch = 1.08;
+        utterance.volume = 1.0;
+        if (selectedFemaleVoice) utterance.voice = selectedFemaleVoice;
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {}
+    }
+
+    const chiefMessages = document.getElementById('cbMsgs');
+    if (!chiefMessages) return;
+
+    const chiefVoiceObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof HTMLElement)) return;
+          if (node.classList && (node.classList.contains('cb-msg') &&
+              (node.classList.contains('ai') || node.classList.contains('sys')))) {
+            if (node.classList.contains('sys') && (node.getAttribute('data-cb-plan') === '1' || node.querySelector('[data-cb-plan]'))) return;
+            speakChiefReply(node);
+          }
+        });
+      });
+    });
+
+    chiefVoiceObserver.observe(chiefMessages, { childList: true, subtree: false });
+
+    window.jisuChiefVoice = {
+      stop: function(){ try{ window.speechSynthesis.cancel(); }catch(_){} },
+      speak: speakChiefReply,
+      selected: function(){ return selectedFemaleVoice ? { name:selectedFemaleVoice.name, lang:selectedFemaleVoice.lang } : null; },
+      refresh: refreshChiefVoices
+    };
   });
   </script>
 
