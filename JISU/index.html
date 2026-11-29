@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611292040">
+  <meta name="jisu-build" content="202611292105">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -17990,6 +17990,12 @@ paint()})();</script>
           전송
         </button>
       </form>
+      <div class="voice-command-container" style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
+        <button id="voiceCommandBtn" type="button" title="음성 명령 시작" style="background: #2563eb; color: white; border: none; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+          🎙️
+        </button>
+        <span id="voiceStatus" style="font-size: 13px; color: #64748b;">마이크 버튼을 누르고 음성으로 지시하세요 (예: "A구역 출고 현황 요약해줘")</span>
+      </div>
       <div class="cb-foot"><span>기록만 읽어 답합니다 · 마감은 버튼으로만</span><span id="cbMem" hidden></span><button type="button" id="cbNewChat" title="대화 맥락 비우기">새 대화</button><button type="button" id="cbKeyToggle">키 설정</button></div>
     </div>
 
@@ -19486,6 +19492,69 @@ paint()})();</script>
     histLimits:{ msgs:HIST_MAX_MSGS, turns:HIST_MAX_TURNS, chars:HIST_MAX_CHARS, age:HIST_MAX_AGE }
   };
   })();
+  </script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const micBtn = document.getElementById('voiceCommandBtn');
+    const statusSpan = document.getElementById('voiceStatus');
+    const chatInput = document.getElementById('cbInput');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!micBtn || !statusSpan || !chatInput) return;
+
+    if (!SpeechRecognition) {
+      statusSpan.textContent = "현재 브라우저는 음성 인식을 지원하지 않습니다.";
+      micBtn.disabled = true;
+      micBtn.style.opacity = "0.5";
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'ko-KR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    let isRecording = false;
+
+    micBtn.addEventListener('click', () => {
+      if (!isRecording) {
+        recognition.start();
+      } else {
+        recognition.stop();
+      }
+    });
+
+    recognition.onstart = () => {
+      isRecording = true;
+      micBtn.style.background = "#dc2626";
+      micBtn.style.transform = "scale(1.1)";
+      statusSpan.textContent = "듣고 있는 중입니다... 말씀하세요.";
+    };
+
+    recognition.onresult = (event) => {
+      const speechResult = event.results[0][0].transcript;
+      chatInput.value = speechResult;
+      chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+      statusSpan.textContent = '인식된 명령: "' + speechResult + '"';
+    };
+
+    recognition.onerror = (event) => {
+      console.error('음성 인식 오류:', event.error);
+      statusSpan.textContent = "음성 인식 중 오류가 발생했습니다. 다시 시도해 주세요.";
+      resetMicState();
+    };
+
+    recognition.onend = () => {
+      resetMicState();
+    };
+
+    function resetMicState() {
+      isRecording = false;
+      micBtn.style.background = "#2563eb";
+      micBtn.style.transform = "scale(1.0)";
+    }
+  });
   </script>
 
 </body>
