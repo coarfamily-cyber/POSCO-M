@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611291020">
+  <meta name="jisu-build" content="202611291120">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -5126,22 +5126,9 @@ html:not(.kiosk) body:not(.worker-zone-only) > header .hs-logo{
   width:38px !important; height:38px !important;
   filter:drop-shadow(0 6px 16px rgba(0,0,0,.55));
 }
-/* ● LIVE : 반투명 유리 칩 */
-html:not(.kiosk) body:not(.worker-zone-only) > header h1 + span{
-  background:rgba(255,255,255,.12) !important;
-  border:1px solid rgba(255,255,255,.24) !important;
-  color:#EAFBEA !important;
-  -webkit-backdrop-filter:blur(12px) saturate(150%) !important;
-  backdrop-filter:blur(12px) saturate(150%) !important;
-  box-shadow:var(--nv-hi), 0 6px 18px rgba(0,0,0,.35) !important;
-  padding:4px 10px !important;
-  font-weight:800 !important;
-  letter-spacing:.02em;
-}
-html:not(.kiosk) body:not(.worker-zone-only) > header h1 + span > span{
-  background:#5EE85E !important;
-  box-shadow:0 0 10px rgba(94,232,94,.95) !important;
-}
+/* ● LIVE 칩 제거(2026-11-29 수뽕 님: "[#31959] Live 없애고 검색창도 오른쪽으로 조금만 줄여") —
+   칩이 사라져 마크업도 규칙도 없다. (남겨 두면 h1 + span 이 뒤따르는 #jisuDbBadge 를
+   유리 칩 모양으로 덮어써서 DB 배지 색이 깨진다) */
 html:not(.kiosk) body:not(.worker-zone-only) > header #jisuSysInfoBtn{
   background:rgba(255,255,255,.12) !important;
   border:1px solid rgba(255,255,255,.24) !important;
@@ -5151,11 +5138,15 @@ html:not(.kiosk) body:not(.worker-zone-only) > header #jisuSysInfoBtn{
   width:20px !important; height:20px !important;
 }
 
-/* 반투명 유리 검색바: 가운데 대신 제목 바로 뒤(왼쪽)에 일정 간격으로 붙인다(11-22) */
+/* 반투명 유리 검색바: 가운데 대신 제목 바로 뒤(왼쪽)에 일정 간격으로 붙인다(11-22)
+   2026-11-29 수뽕 님: "[#31959] Live 없애고 검색창도 오른쪽으로 조금만 줄여"
+   · LIVE 칩이 빠지면서 왼쪽 제목 묶음이 67px 짧아져 검색창 시작점이 그만큼 왼쪽으로 당겨졌다.
+     → 그 67px 을 되돌리고 요청대로 20px 더 오른쪽에서 시작한다(합 +87px).
+   · 오른쪽 끝선은 syncSearchWidth() 가 말풍선 오른쪽 끝에 1px 안으로 계속 맞춘다(폭이 20px 줄 뿐). */
 html:not(.kiosk) body:not(.worker-zone-only) .hdr-search-wrap{
   flex:1 1 auto !important;
   justify-content:flex-start !important;
-  padding:0 8px 0 clamp(8px, calc((100vw - 900px) * 0.09), 48px) !important;
+  padding:0 8px 0 clamp(95px, calc((100vw - 900px) * 0.09 + 87px), 135px) !important;
   min-width:180px !important;
 }
 html:not(.kiosk) body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5) .hdr-search-box{
@@ -5371,7 +5362,6 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   html:not(.kiosk) body:not(.worker-zone-only) > header{padding:10px 10px 6px !important; gap:8px !important; background:transparent !important;}
   html:not(.kiosk) body:not(.worker-zone-only) > header h1{font-size:12.5px !important; letter-spacing:-.01em !important;}
   html:not(.kiosk) body:not(.worker-zone-only) > header .hs-logo{width:28px !important; height:28px !important;}
-  html:not(.kiosk) body:not(.worker-zone-only) > header h1 + span{font-size:10px !important; padding:3px 6px !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .hdr-search-wrap{display:none !important;}
   html:not(.kiosk) body:not(.worker-zone-only) > header #jisuSysInfoBtn{display:none !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .hdr-tools .xlsx-btn{display:none !important;}
@@ -6314,9 +6304,6 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
-        <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 flex-shrink-0">
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse"></span> LIVE
-        </span>
         <span id="jisuDbBadge" title="Firebase 실시간 DB 연결 상태 (PC ↔ 모바일 동기화)" style="display:none;padding:2px 8px;font-size:10.5px;font-weight:800;border-radius:9999px;border:1px solid rgba(148,163,184,0.45);background:rgba(148,163,184,0.12);color:#cbd5e1;white-space:nowrap;flex-shrink:0;">DB 대기</span>
         <span style="position:relative;display:inline-flex;align-items:center;flex-shrink:0;">
           <button type="button" id="jisuSysInfoBtn" aria-label="자동 저장 및 DB 운영 안내" aria-expanded="false" title="운영 안내 보기" style="width:18px;height:18px;border-radius:9999px;border:1px solid rgba(255,255,255,0.28);background:rgba(255,255,255,0.08);color:#e2e8f0;font-size:11px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">!</button>
@@ -18498,6 +18485,45 @@ paint()})();</script>
      · 모바일(≤900px): 사이드바(position:relative) 맨 앞에 두고 top:-52px 로 위 테두리에 걸친다.
      · 키오스크·작업자(?zone=) 화면은 지금처럼 제목줄 안에 그대로 둔다(걸침 없음). */
   var btnHomeWrap = btn.parentElement;
+  /* 헤더 왼쪽 묶음(로고·제목·배지·안내 버튼)의 오른쪽 끝 — 캐릭터가 이 위로 걸치면 제목이 가린다 */
+  function hdrLeftGroupRight(){
+    try{
+      var h = document.querySelector('body > header');
+      var g = h && h.firstElementChild;
+      var r = g && g.getBoundingClientRect();
+      return (r && r.width > 0) ? r.right : 0;
+    }catch(_){ return 0; }
+  }
+  /* 헤더 아래 끝 — 제목 줄이 끝나는 선 */
+  function hdrBottomEdge(){
+    try{
+      var h = document.querySelector('body > header');
+      var r = h && h.getBoundingClientRect();
+      return (r && r.height > 0) ? r.bottom : 0;
+    }catch(_){ return 0; }
+  }
+  /* ── 캐릭터 자리 (순수 함수) ─────────────────────────────────────────────
+     · 기본: 사이드바 오른쪽 위 테두리에 걸친다 — left = 사이드바 오른쪽 − 폭 − 6,
+       top = 사이드바 위 − 56 (머리가 화면 위로 잘리지 않게).
+     · 2026-11-29 수뽕 님: LIVE 칩을 없앤 뒤 좁은 화면(≲1800px)에서는 캐릭터 머리가
+       '지수 통합 관제 상황실' 제목 끝과 '!' 안내 버튼을 가렸다 → 제목 묶음과 가로로
+       겹치면 헤더 아래로 내려 사이드바 안쪽 위 테두리에 앉힌다. 넓은 화면(1920)은 그대로. */
+  function chiefDockPos(o){
+    o = o || {};
+    var boxW = o.boxW > 0 ? o.boxW : 104, boxH = o.boxH > 0 ? o.boxH : 84;
+    var left = Math.round((o.sideRight || 0) - boxW - 6);
+    var heroH = o.heroH > 0 ? o.heroH : 108;
+    var top = Math.max(Math.round((o.sideTop || 0) - 56), Math.round(heroH - 76), 2);
+    var groupRight = o.leftGroupRight || 0;
+    var hdrBottom = o.headerBottom || 0;
+    var overlapsTitle = (groupRight > 0 && left < groupRight + 8 && hdrBottom > 0);
+    if(overlapsTitle){
+      /* 머리가 버튼 상자 위로 솟는 높이만큼 더 내려야 머리 끝이 헤더 아래에 온다 */
+      var over = Math.max(0, heroH - boxH);
+      top = Math.max(top, Math.round(hdrBottom + 2 + over));
+    }
+    return { left:left, top:top, onHeader:!overlapsTitle };
+  }
   function syncChiefDock(){
     try{
       /* 창이 닫힌 뒤 늦게 도는 리스너(테스트·탭 종료)에서는 아무것도 건드리지 않는다 */
@@ -18514,13 +18540,16 @@ paint()})();</script>
         var sr = side.getBoundingClientRect();
         if(sr && sr.width > 0){
           var bw = 104;
-          btn.style.left = Math.round(sr.right - bw - 6) + 'px';
           /* 머리 잘림 0: 캐릭터 높이만큼은 화면 위로 올라가지 못하게 막는다.
              (헤더가 짧아 사이드바 위 끝이 높아도 머리가 화면 밖으로 나가지 않는다) */
           var hh = 0;
           try{ hh = btn.querySelector('.jcb-hero').getBoundingClientRect().height || 0; }catch(_){}
           if(!(hh > 0)) hh = 108;
-          btn.style.top = Math.max(Math.round(sr.top - 56), Math.round(hh - 76), 2) + 'px';
+          /* 자리 규칙은 chiefDockPos() 한 곳 — 제목과 겹치면 헤더 아래로 내려 앉는다 */
+          var pos = chiefDockPos({ sideRight:sr.right, sideTop:sr.top, heroH:hh, boxW:bw, boxH:84,
+                                   leftGroupRight:hdrLeftGroupRight(), headerBottom:hdrBottomEdge() });
+          btn.style.left = pos.left + 'px';
+          btn.style.top = pos.top + 'px';
         }
       }else if(isMob && side){
         if(btn.parentElement !== side) side.insertBefore(btn, side.firstChild);
@@ -18650,8 +18679,13 @@ paint()})();</script>
       mode = 'leftTop';
       left = Math.round(o.sideRight + 20);
       top = Math.round(Math.max(12, o.btnTop - 4));
+      /* 2026-11-29 수뽕 님: "데스크탑에서 검색창 가려지면 안된다 검색창 밑으로 나오게"
+         — 말풍선은 상단 검색창을 덮지 않고 그 밑에서 시작한다.
+         하한 = 검색창 아래 + 10px, 최소 헤더 아래 + 6px (화면 아래로 넘칠 때 당겨 올려도 이 선 아래) */
+      var minTop = Math.round(Math.max(12, (o.boxBottom > 0 ? o.boxBottom + 10 : 0), (o.headerBottom > 0 ? o.headerBottom + 6 : 0)));
+      if(top < minTop) top = minTop;
       if(left + W > o.vw - 16) left = Math.max(12, o.vw - W - 16);
-      if(top + H > o.vh - 12) top = Math.max(12, o.vh - H - 12);
+      if(top + H > o.vh - 12) top = Math.max(minTop, o.vh - H - 12);
     }else{
       /* 모바일: 꼬리(26) + 여백(2) 만큼만 아이콘 아래에서 시작한다 — 캐릭터를 절대 덮지 않는다.
          화면 아래로 넘칠 때는 위로 밀어 올리지 않고(그러면 캐릭터를 덮는다) 높이만 줄여
@@ -18682,14 +18716,23 @@ paint()})();</script>
     var mobile = window.innerWidth <= 900;
     /* 지난번에 줄여 둔 높이를 먼저 풀고 자연 높이로 다시 잰다 */
     bubble.style.maxHeight = '';
+    /* 상단 검색창·헤더 아래 끝 — 데스크탑에서 말풍선이 그 위로 올라가지 않게 한다 */
+    var boxEl = document.getElementById('hdrSearchBox');
+    var hdrEl = document.querySelector('body > header');
+    var boxBottom = 0, headerBottom = 0;
+    try{ if(boxEl){ var br = boxEl.getBoundingClientRect(); boxBottom = br.height > 0 ? br.bottom : 0; } }catch(_){}
+    try{ if(hdrEl){ var hr = hdrEl.getBoundingClientRect(); headerBottom = hr.height > 0 ? hr.bottom : 0; } }catch(_){}
     var g = geometry({ vw:window.innerWidth, vh:window.innerHeight, sideRight:s.right, btnTop:r.top, btnBottom:r.bottom,
       btnRight:r.right || null, btnCenterX:r.width ? (r.left + r.right) / 2 : null,
+      boxBottom:boxBottom, headerBottom:headerBottom,
       bubbleW:bubble.offsetWidth, bubbleH:bubble.offsetHeight });
     lastG = g;
     if(mobile){
       /* 화면 아래로 넘치면 자리(top)를 올리지 않고 높이만 줄인다 — 올리면 캐릭터를 덮는다 */
       bubble.style.maxHeight = Math.min(bubble.offsetHeight || g.maxHeight, g.maxHeight) + 'px';
     }
+    /* 데스크탑은 높이가 고정(404px)이라 검색창 밑으로 내려도(≈ top 71 + 404 = 475) 화면 안에 들어온다 —
+       높이를 줄이지 않는다(기존 규칙 그대로). */
     bubble.style.left = g.left + 'px';
     bubble.style.top = g.top + 'px';
     return g;
@@ -18901,7 +18944,7 @@ paint()})();</script>
       t.remove(); state.busy = false;
       var msg = String((e && e.message) || e || '');
       if(/quota|RESOURCE_EXHAUSTED|429/i.test(msg)) msg = '무료 사용량 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.';
-      else if(/API key|API_KEY|403/i.test(msg)) msg = 'API 키가 올바르지 않습니다. 아래 [키 설정]에서 무료 Gemini 키를 다시 넣어 주세요.';
+      else if(/API key|API_KEY|403/i.test(msg)) msg = 'API 키가 올바르지 않습니다. 아래 [키 설정]에서 Gemini API 키를 다시 넣어 주세요.';
       addMsg('ai', '<span class="cb-err">' + esc(msg) + '</span>');
       return false;
     });
@@ -19240,6 +19283,7 @@ paint()})();</script>
     outerLeftTop:outerLeftTop, outerTop:outerTop, leftTail:LEFT_TAIL, buildPaths:buildPaths,
     tailMx:tailMx, anchorX:anchorX, lastPlace:function(){ return lastG; }, place:place,
     syncSearchWidth:syncSearchWidth, searchWidthFor:searchWidthFor,
+    chiefDockPos:chiefDockPos,
     bubbleRightFor:bubbleRightFor, bubbleWidthFor:bubbleWidthFor,
     glassOffset:{x:GLASS_DX, y:GLASS_DY},
     buildContents:buildChiefContents, histTrim:histTrim, histPush:histPush, histClear:histClear,
