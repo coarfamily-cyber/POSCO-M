@@ -1,0 +1,309 @@
+{
+  "schema": 1,
+  "purpose": "POSCO-M 일괄등록(달력 메신저 공지) 파서 회귀 케이스. 실제로 났던 버그를 그대로 재현한다. 새 버그가 나면 고친 뒤 여기에 입력 1건을 추가한다.",
+  "target": "JISU/index.html @ jisu-build 202611291400",
+  "dateTokens": {
+    "TODAY": "기준일 = 오늘(KST) 또는 일괄등록에서 고른 날짜",
+    "D1": "TODAY + 1일",
+    "D2": "TODAY + 2일",
+    "D3": "TODAY + 3일",
+    "R1": "이번 달 5일 (같은 달 범위 테스트용 고정일)"
+  },
+  "expectShape": "rows[] = {date, target, kind, text, urgent?, tonText?} · warn = 미리보기 경고 문자열에 포함되어야 하는 조각(없으면 null)",
+  "howToRun": [
+    "node tests/batch-simulation.test.js JISU/index.html",
+    "node tests/dispatch-clean-20261125.test.js JISU/index.html",
+    "node tests/ampm-nospace-20261127.test.js JISU/index.html",
+    "python3 tests/batch_0800_apply_test.py"
+  ],
+  "cases": [
+    {
+      "id": "batch-001",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "날짜 헤더 표기(한글·M/D·점)가 한 가지만 읽히던 문제",
+      "defaultTarget": "inbound",
+      "input": "11월 20일\n입고 사각박스 640EA",
+      "expect": { "rows": [{ "date": "2026-11-20", "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" }], "warn": null }
+    },
+    {
+      "id": "batch-002",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "요일만 적힌 줄 '(목)' 이 오늘 작업 카드로 생성됨",
+      "defaultTarget": "inbound",
+      "input": "(목)\n입고 사각박스 640EA",
+      "expect": { "rows": [{ "date": "TODAY", "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" }], "warn": null }
+    },
+    {
+      "id": "batch-003",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "번호 목록 '1. 11/20' 의 '1.' 이 '1월 11일'로 오독됨",
+      "defaultTarget": "inbound",
+      "input": "1. 11/20 입고 사각박스 640EA",
+      "expect": { "rows": [{ "date": "2026-11-20", "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" }], "warn": null }
+    },
+    {
+      "id": "batch-004",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "월을 넘는 기간 헤더가 시작일 하루로만 등록됨",
+      "defaultTarget": "inbound",
+      "input": "11/28~12/2\n입고 사각박스 640EA",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-28", "text": "사각박스 640 EA" },
+          { "date": "2026-11-29", "text": "사각박스 640 EA" },
+          { "date": "2026-11-30", "text": "사각박스 640 EA" },
+          { "date": "2026-12-01", "text": "사각박스 640 EA" },
+          { "date": "2026-12-02", "text": "사각박스 640 EA" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-005",
+      "from": "tests/batch-simulation.test.js §A · bugfix-20261123 A-17",
+      "bug": "해를 넘는 범위(12/29~1/3)에서 끝 날짜 연도를 같은 해로 읽어 범위가 뒤집히고 31일이 생성됨",
+      "defaultTarget": "inbound",
+      "input": "12/29~1/3\n입고 사각박스 640EA",
+      "expect": {
+        "rows": [
+          { "date": "2026-12-29" }, { "date": "2026-12-30" }, { "date": "2026-12-31" },
+          { "date": "2027-01-01" }, { "date": "2027-01-02" }, { "date": "2027-01-03" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-006",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "'부터 ~ 까지' 기간의 '까지' 가 작업 카드 글자로 남음",
+      "defaultTarget": "inbound",
+      "input": "2026년 11월 20일부터 2026년 11월 22일까지\n입고 사각박스 640EA",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "text": "사각박스 640 EA" },
+          { "date": "2026-11-21", "text": "사각박스 640 EA" },
+          { "date": "2026-11-22", "text": "사각박스 640 EA" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-007",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "없는 날짜 '11/32' 가 작업 글자로 등록되고, 앞 기간 날짜 수만큼 복사됨",
+      "defaultTarget": "inbound",
+      "input": "11/28~11/30\n입고 사각박스 640EA\n11/32\n입고 확인용 10EA",
+      "expect": {
+        "rows": [
+          { "date": "TODAY", "text": "확인용 10 EA" },
+          { "date": "2026-11-28", "text": "사각박스 640 EA" },
+          { "date": "2026-11-29", "text": "사각박스 640 EA" },
+          { "date": "2026-11-30", "text": "사각박스 640 EA" }
+        ],
+        "warn": "없는 날짜"
+      }
+    },
+    {
+      "id": "batch-008",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "분수·설비 표기 '1/2호기' 가 1월 2일 날짜로 오독됨",
+      "defaultTarget": "environment",
+      "input": "1/2호기 청소 09:00",
+      "expect": { "rows": [{ "date": "TODAY", "target": "environment", "kind": "instruction", "text": "1/2호기 청소 09:00" }], "warn": null }
+    },
+    {
+      "id": "batch-009",
+      "from": "tests/batch-simulation.test.js §A",
+      "bug": "전각 숫자·전각 슬래시가 든 날짜를 읽지 못함",
+      "defaultTarget": "inbound",
+      "input": "１１／２０\n입고 사각박스 ６４０ＥＡ",
+      "expect": { "rows": [{ "date": "2026-11-20", "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" }], "warn": null }
+    },
+    {
+      "id": "batch-010",
+      "from": "tests/batch-simulation.test.js §B",
+      "bug": "대괄호 구역·공장간 이송 하위 키가 기본 대상으로 떨어짐",
+      "defaultTarget": "inbound",
+      "input": "11/20\n[출고] RAS-2 20 TON\n2공장→1공장 20 TON",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "RAS-2 20 TON" },
+          { "date": "2026-11-20", "target": "outbound:2공장→1공장", "kind": "instruction", "text": "2공장→1공장 20 TON" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-011",
+      "from": "tests/batch-simulation.test.js §B",
+      "bug": "'### 공지' 의 기호가 카드 글자로 남고 공지 분류가 안 됨",
+      "defaultTarget": "inbound",
+      "input": "11/20\n1. 입고 사각박스 640EA\n### 공지 안전점검\n▶ 생산C 30EA",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" },
+          { "date": "2026-11-20", "target": "*", "kind": "notice", "text": "안전점검" },
+          { "date": "2026-11-20", "target": "production-c", "kind": "instruction", "text": "30 EA" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-012",
+      "from": "tests/batch-simulation.test.js §B",
+      "bug": "여러 동을 한 줄에 쓴 '2~3동 20 TON' 이 물량을 두 배로 만듦",
+      "defaultTarget": "inbound",
+      "input": "11/20\n2~3동 20 TON",
+      "expect": { "rows": [{ "date": "2026-11-20", "target": "2", "kind": "instruction", "text": "2~3동 20 TON" }], "warn": null }
+    },
+    {
+      "id": "batch-013",
+      "from": "tests/batch-simulation.test.js §C",
+      "bug": "단위 표기(kg·t·EA)가 제각각으로 저장됨",
+      "defaultTarget": "inbound",
+      "input": "11/20\n입고 1,200 kg\n피치 50t\n입고 1,200,000원",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "text": "1,200 KG" },
+          { "date": "2026-11-20", "target": "pitch", "text": "50 TON" },
+          { "date": "2026-11-20", "text": "1,200,000원" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-014",
+      "from": "tests/batch-simulation.test.js §C",
+      "bug": "배차 여러 건의 날짜 묶음 합계(13.2 TON)가 모든 카드에 붙음",
+      "defaultTarget": "inbound",
+      "input": "11/20\n출고 12가3456 660 KG / 20 P\n출고 34나5678 660 KG / 15 P",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "12가3456 660 KG / 20 P", "tonText": "1대 · 13.2 TON" },
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "34나5678 660 KG / 15 P", "tonText": "1대 · 9.9 TON" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-015",
+      "from": "tests/batch-simulation.test.js §C",
+      "bug": "사각박스·공지 카드에도 배차 톤수가 붙음",
+      "defaultTarget": "inbound",
+      "input": "오늘\n입고 사각박스 100EA\n[공지] 내일 안전점검\n출고 12가3456 660 KG / 20 P",
+      "expect": {
+        "rows": [
+          { "target": "inbound", "text": "사각박스 100 EA", "tonText": null },
+          { "target": "*", "kind": "notice", "text": "내일 안전점검", "tonText": null },
+          { "target": "outbound", "text": "12가3456 660 KG / 20 P", "tonText": "1대 · 13.2 TON" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-016",
+      "from": "tests/dispatch-clean-20261125.test.js §A·B (#29184)",
+      "bug": "배차 줄에 차종·구간·하차지가 붙어 카드가 길어짐",
+      "defaultTarget": "inbound",
+      "input": "11/20\n경기80바5120 | 윙바디 | 창원 | 동방물류센터 | 660 KG | 20 P | 오전 9시 | 13.2 TON",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "경기80바5120 · 660 KG / 20 P · 오전 9시 · 13.2 TON" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-017",
+      "from": "tests/dispatch-clean-20261125.test.js §C",
+      "bug": "배차표 정리 규칙이 일반 이동작업·공지 문장까지 지움",
+      "defaultTarget": "inbound",
+      "input": "11/20\n2공장→1공장 20 TON\n윙바디 차량 2공장 → 1공장 이동\n동방물류센터 납품 일정 확인",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "kind": "instruction", "text": "2공장→1공장 20 TON" },
+          { "date": "2026-11-20", "text": "윙바디 차량 2공장 → 1공장 이동" },
+          { "date": "2026-11-20", "text": "동방물류센터 납품 일정 확인" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-018",
+      "from": "tests/ampm-nospace-20261127.test.js",
+      "bug": "'오후HH' 처럼 공백 없는 라벨을 두 작업으로 나누지 못함",
+      "defaultTarget": "outbound",
+      "input": "11/20\n오전 HH 54 TON, 오후HH 36 TON",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "오전 HH 54 TON", "tonText": "90 TON" },
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "오후 HH 36 TON", "tonText": null }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-019",
+      "from": "tests/ampm-nospace-20261127.test.js · batch-simulation.test.js §C",
+      "bug": "오전/오후 분리 규칙이 물량·조사·시간 표기까지 잘라 냄",
+      "defaultTarget": "outbound",
+      "input": "11/20\n출고 20 TON 오전, 30 TON 오후\n오전에 피치 오후에 출고\n오전 공지 오후 공지",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "20 TON 오전, 30 TON 오후" },
+          { "date": "2026-11-20", "target": "pitch", "kind": "instruction", "text": "오전에 피치 오후에 출고" },
+          { "date": "2026-11-20", "target": "*", "kind": "notice", "text": "오전 공지 오후 공지" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-020",
+      "from": "tests/ampm-nospace-20261127.test.js",
+      "bug": "이미 나뉜 카드를 다시 열 때 또 나뉘어 글자가 바뀜",
+      "defaultTarget": "outbound",
+      "input": "11/20\n오전 HH 54 TON\n오후 HH 36 TON",
+      "expect": {
+        "rows": [
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "오전 HH 54 TON" },
+          { "date": "2026-11-20", "target": "outbound", "kind": "instruction", "text": "오후 HH 36 TON" }
+        ],
+        "warn": null
+      }
+    },
+    {
+      "id": "batch-021",
+      "from": "tests/batch-simulation.test.js §D",
+      "bug": "같은 내용을 두 번 등록해도 경고 없이 두 카드가 생김",
+      "defaultTarget": "inbound",
+      "input": "11/20\n입고 사각박스 640EA\n입고 사각박스 640EA",
+      "expect": { "rows": [{ "date": "2026-11-20", "text": "사각박스 640 EA" }], "warn": "같은 내용" }
+    },
+    {
+      "id": "batch-022",
+      "from": "tests/batch-simulation.test.js §D",
+      "bug": "내용 없는 '특이사항' 머리말만으로 빈 카드가 생김",
+      "defaultTarget": "memo",
+      "input": "11/20\n특이사항",
+      "expect": { "rows": [], "warn": null }
+    },
+    {
+      "id": "batch-023",
+      "from": "tests/batch_0800_apply_test.py",
+      "bug": "일괄등록한 미래 예약이 08시 반영에서 톤수·오전/오후·파렛트 환산이 어긋남",
+      "defaultTarget": "inbound",
+      "input": "11/25\n입고 사각박스 640 EA\n출고 12가3456 660 KG / 20 P\n특이사항 도색 냄새 심함\n공지 안전점검 있습니다\n포장 12 EA 오전\n포장 24 EA 오후",
+      "expect": {
+        "scheduleCards": [
+          { "target": "inbound", "kind": "instruction", "text": "사각박스 640 EA" },
+          { "target": "outbound", "kind": "instruction", "text": "12가3456 660 KG / 20 P", "tonText": "1대 · 13.2 TON" },
+          { "target": "inbound", "kind": "memo", "text": "도색 냄새 심함" },
+          { "target": "*", "kind": "notice", "text": "안전점검 있습니다" },
+          { "target": "packaging", "kind": "instruction", "text": "12 EA 오전" },
+          { "target": "packaging", "kind": "instruction", "text": "24 EA 오후" }
+        ],
+        "warn": null
+      }
+    }
+  ]
+}
