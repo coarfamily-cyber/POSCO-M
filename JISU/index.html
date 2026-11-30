@@ -2761,7 +2761,7 @@
     .rv-box .rv-count,.rv-box .rv-colh,.rv-box .rv-colh.ok,.rv-box .rv-colh:not(.ok),.rv-box .rv-dh{color:#e5e7eb !important;}
     /* 생산 버튼: 건물(C·D동) 가운데를 기준으로 건물 폭에 4칸 고르게 배치 → 모니터 크기가 달라도 한쪽으로 몰리지 않음 */
     .prod-grid{left:69.9% !important;transform:translate(-50%,-50%) !important;min-width:27.2%;grid-template-columns:repeat(4,minmax(max-content,1fr)) !important;justify-items:center;column-gap:6px !important;}
-    .prod-grid.prod-grid-d{left:70% !important;}
+    .prod-grid.prod-grid-d{left:69.9% !important;}
     .prod-grid > .hotspot-wrapper .hotspot-pill{width:auto !important;}
     /* 지도 폭에 맞춰 생산 버튼 크기 조절(작은 모니터에서 건물 밖으로 삐져나가지 않게), 큰 화면은 지금 크기 그대로 */
     #mapStage{container-type:inline-size;}
@@ -5486,8 +5486,8 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   #hotspot-packaging{left:60.9% !important;}
   #hotspot-pitch{left:72.4% !important;}
   #hotspot-packaging-d{left:61.0% !important;}
-  #mapStage .bldg-badge[data-bldg="D"]{left:69.4% !important;}
-  #mapStage .bldg-badge[data-bldg="C"]{left:69.4% !important; top:30.5% !important; font-size:8.6px !important; padding:.20em .50em !important;}
+  #mapStage .bldg-badge[data-bldg="D"]{left:83.2% !important;}
+  #mapStage .bldg-badge[data-bldg="C"]{left:83.2% !important; top:32% !important; font-size:8.6px !important; padding:.20em .50em !important;}
 }
 
 /* 360px 폰: 지도 폭이 344px로 더 좁아지므로 표식 글자를 한 단계 더 줄여 겹침을 막는다 */
@@ -8479,7 +8479,24 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const ids2=['hotspot-production-e','hotspot-production-f','hotspot-production-g','hotspot-production-h'];
       const wraps2=ids2.map(id=>document.getElementById(id));
       let grid2=null; if(wraps2.every(Boolean)){ grid2=document.createElement('div'); grid2.className='prod-grid prod-grid-d'; stage.appendChild(grid2); wraps2.forEach(w=>grid2.appendChild(w)); }
-      const place2=()=>{ if(!grid2) return; grid2.style.left=grid.style.left; grid2.style.transform=grid.style.transform; };
+      /* 3동(E~H) 그리드는 2동(A~D) 그리드의 '실제로 그려진 상자'를 그대로 복사한다.
+         캡슐 글자 폭(C vs G)이 달라도 두 그리드의 칸 경계·중심이 정확히 같아진다(폰 포함). */
+      const place2=()=>{ if(!grid2) return;
+        const sr=stage.getBoundingClientRect(); const gr=grid.getBoundingClientRect();
+        if(!sr.width || !gr.width) return;
+        const gcs=getComputedStyle(grid);
+        grid2.style.setProperty('width', gr.width.toFixed(2)+'px', 'important');
+        grid2.style.setProperty('left', ((gr.left+gr.width/2-sr.left)/sr.width*100).toFixed(4)+'%', 'important');
+        grid2.style.setProperty('transform', 'translate(-50%,-50%)', 'important');
+        grid2.style.setProperty('grid-template-columns', gcs.gridTemplateColumns, 'important');
+        grid2.style.setProperty('column-gap', gcs.columnGap, 'important');
+        /* %로 넣은 중심은 소수점 해상도 때문에 0.4px까지 어긋난다 — 한 번 더 재서 px로 보정 */
+        const fix = gr.left - grid2.getBoundingClientRect().left;
+        if (Math.abs(fix) > 0.02) {
+          const cur = parseFloat(getComputedStyle(grid2).left) || 0;
+          grid2.style.setProperty('left', (cur + fix).toFixed(2)+'px', 'important');
+        }
+      };
       /* 포장(3동)은 생산 F 버튼의 가로 위치를 따라간다(5세로열). 세로는 마크업 기본값(71.5%) 그대로 —
          3동 라벨을 2동과 같은 지붕 위쪽 자리로 옮겨도 이 버튼이 같이 어긋나지 않게 라벨과 분리했다(2026-11-30). */
       const packD=document.getElementById('hotspot-packaging-d');
@@ -8491,7 +8508,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const place4=()=>{ if(!envW||!aLbl) return; const sr=stage.getBoundingClientRect(), ar=aLbl.getBoundingClientRect(), eb=envW.querySelector('.hotspot-pill').getBoundingClientRect(); envW.style.left=((ar.right+8+eb.width/2-sr.left)/sr.width*100).toFixed(3)+'%'; envW.style.top=((ar.top+ar.height/2-sr.top)/sr.height*100).toFixed(3)+'%'; };
       const placeAll=()=>{ place(); place2(); requestAnimationFrame(()=>{ place3(); place4(); }); };
       placeAll(); window.addEventListener('resize',()=>{ placeAll(); setTimeout(placeAll,450); }); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(placeAll);
-      if(window.ResizeObserver){ const ro=new ResizeObserver(()=>placeAll()); [stage,firstBtn,pack].forEach(el=>{ if(el) ro.observe(el); }); }
+      if(window.ResizeObserver){ const ro=new ResizeObserver(()=>placeAll()); [stage,firstBtn,pack,grid].forEach(el=>{ if(el) ro.observe(el); }); }
     })();
   })();
   </script>
@@ -20330,12 +20347,16 @@ paint()})();</script>
    2동은 위 버튼 줄과 생산 A~D 줄 사이 지붕 위쪽에 그대로 둔다.
    ═══════════════════════════════════════════════════════════════════════════ */
 @media (min-width: 901px) {
-  #mapStage .bldg-badge[data-bldg="C"] { left: 69.4% !important; top: 30% !important; }
-  #mapStage .bldg-badge[data-bldg="D"] { left: 69.4% !important; top: 66.8% !important; }
+  /* 2동 = 창고 아래 · 포장(2동)/피치 와 같은 가로 줄(20.3%) · 생산D 세로열(83.2%) 위쪽
+     3동 = 포장(3동) 과 같은 가로 줄(71.5%) · 생산H 세로열(83.2%) 위쪽 — 두 라벨이 정확히 같은 세로열 */
+  #mapStage .bldg-badge[data-bldg="C"] { left: 83.2% !important; top: 20.3% !important; }
+  #mapStage .bldg-badge[data-bldg="D"] { left: 83.2% !important; top: 71.5% !important; }
 }
 @media (max-width: 900px) {
-  #mapStage .bldg-badge[data-bldg="C"] { top: 45.6% !important; }
-  #mapStage .bldg-badge[data-bldg="D"] { left: 73% !important; top: 60.5% !important; }
+  /* 폰은 지도가 400px 안팎이라 포장(2동) 캡슐 오른쪽과 2동 라벨이 닿는다 —
+     같은 세로열(83.2%)은 그대로 두고 세로만 위 버튼 줄과 생산A~D 줄 사이로 내린다 */
+  #mapStage .bldg-badge[data-bldg="C"] { left: 83.2% !important; top: 32% !important; }
+  #mapStage .bldg-badge[data-bldg="D"] { left: 83.2% !important; top: 71.5% !important; }
   #mapStage .bldg-badge[data-bldg="W"] { left: 84% !important; }
 }
 
@@ -20354,8 +20375,9 @@ paint()})();</script>
   }
   .p3-view #mapStage #hotspot-inbound { top: 68.4% !important; left: 45.5% !important; }
   .p3-view #mapStage #hotspot-packaging-d { top: 68.8% !important; left: 58.9% !important; }
-  .p3-view #mapStage .prod-grid.prod-grid-d { top: 86.2% !important; left: 67% !important; }
+  /* 2동(A~D)·3동(E~H) 그리드는 같은 중심선에 놓는다 — 칸 폭은 place2 가 2동 그리드에서 그대로 복사 */
   .p3-view #mapStage .prod-grid:not(.prod-grid-d) { left: 68.9% !important; }
+  .p3-view #mapStage .prod-grid.prod-grid-d { top: 86.2% !important; left: 68.9% !important; }
   .p3-view #mapStage #hotspot-outbound { left: 46.2% !important; }
   .p3-view #mapStage #hotspot-packaging { left: 60.3% !important; }
   .p3-view #mapStage #hotspot-pitch { left: 74.4% !important; }
@@ -20371,7 +20393,7 @@ paint()})();</script>
   .p3-view #mapStage #hotspot-inbound { left: 45.5% !important; }
   .p3-view #mapStage #hotspot-packaging-d { left: 61.9% !important; }
   .p3-view #mapStage .prod-grid:not(.prod-grid-d) { left: 68.0% !important; }
-  .p3-view #mapStage .prod-grid.prod-grid-d { left: 66.2% !important; }
+  .p3-view #mapStage .prod-grid.prod-grid-d { left: 68.0% !important; }
   #mapStage .bldg-badge[data-bldg="W"] { left: 88% !important; }
 }
 
@@ -20508,14 +20530,17 @@ paint()})();</script>
       for (i = 0; i < row.length; i++) need += row[i].pw;
       need += gap * (row.length - 1);
       var left = sr.left + 3, right = sr.right - 3;
-      /* 동 표시 라벨(1동·2동·3동·창고)은 옮기지 않고, 그 자리를 피해서 줄을 놓는다 */
-      var top = row[0].pt, bot = row[0].pb, mid = 0;
-      row.forEach(function (it) { top = Math.min(top, it.pt); bot = Math.max(bot, it.pb); mid += it.cx; });
-      mid = mid / row.length;
+      /* 동 표시 라벨(1동·2동·3동·창고)은 옮기지 않고, '그 라벨과 실제로 마주치는 버튼'만 피한다.
+         줄 전체를 라벨 하나로 밀면 줄 끝의 포장(2·3동)·피치가 생산 열에서 2px씩 비켜서므로,
+         라벨과 세로·가로로 겹치는(닿을 수 있는) 버튼이 있을 때만 줄을 밀어낸다. */
       (labels || []).forEach(function (lb) {
-        if (lb.b <= top || lb.t >= bot) return;           /* 세로로 마주치지 않으면 무관 */
-        if ((lb.l + lb.r) / 2 >= mid) right = Math.min(right, lb.l - gap);
-        else left = Math.max(left, lb.r + gap);
+        row.forEach(function (it) {
+          if (lb.b <= it.pt || lb.t >= it.pb) return;                 /* 세로로 마주치지 않으면 무관 */
+          var iL = it.cx - it.pw / 2, iR = it.cx + it.pw / 2;
+          if (lb.l - gap >= iR || lb.r + gap <= iL) return;           /* 가로로 떨어져 있으면 무관 */
+          if ((lb.l + lb.r) / 2 >= it.cx) right = Math.min(right, lb.l - gap);
+          else left = Math.max(left, lb.r + gap);
+        });
       });
       if (need > right - left) return;                    /* 자리가 아예 없으면 그대로 둔다 */
       var c = row.map(function (it) { return it.cx; });
@@ -20551,6 +20576,7 @@ paint()})();</script>
       var grid = it.wrap.parentElement && it.wrap.parentElement.classList && it.wrap.parentElement.classList.contains('prod-grid');
       if (grid || !dx) {
         if (it.wrap.dataset && it.wrap.dataset.p3dx) { it.wrap.style.removeProperty('transform'); delete it.wrap.dataset.p3dx; }
+        it.dx = 0;                       /* 격자 안 버튼은 자리를 지킨다 — cx 를 옮겨 잰 값으로 기둥 높이를 재지 않게 */
       } else {
         it.wrap.style.transform = 'translate(calc(-50% + ' + dx.toFixed(1) + 'px), -50%)';
         it.wrap.dataset.p3dx = dx.toFixed(1);
@@ -20563,12 +20589,19 @@ paint()})();</script>
      버튼은 고정이므로 기둥 꼭대기만 본다: 꼭대기 = 구역 중심(캡슐 뒤) - W - h.
      x 범위가 겹치는 '위쪽' 구역의 버튼 아랫변 + 여백보다 아래에서 멈추도록
      구역마다 높이 상한(hCap)을 잰다 → 버튼·기둥 상자끼리 겹치지 않는다.          */
-  function fitGeometry(items, geo, stageRect) {
+  function fitGeometry(items, geo, stageRect, labels) {
     var margin = geo.narrow ? 2.5 : 3;
     var tallest = 0;
     items.forEach(function (it) {
       /* 지도 위쪽 밖으로 나가지 않게 */
       var cap = it.cy - stageRect.top - geo.W - 2;
+      /* 동 표시 라벨(2동·3동 등)도 기둥이 넘지 않게 — 라벨 바로 위에서 멈춘다
+         (3동 라벨은 생산H 세로열 위에 있어 기둥과 겹칠 수 있다) */
+      (labels || []).forEach(function (lb) {
+        if (lb.b >= it.cy) return;                                  /* 위쪽 라벨만 */
+        if (Math.abs(it.cx - (lb.l + lb.r) / 2) >= (lb.r - lb.l) / 2 + geo.W + 2) return;
+        cap = Math.min(cap, it.cy - lb.b - geo.W - margin);
+      });
       items.forEach(function (u) {
         if (u === it) return;
         if (u.cy >= it.cy) return;                              /* 위쪽 구역만 */
@@ -20720,7 +20753,7 @@ paint()})();</script>
     });
     spreadRows(items, sr, labels);
     applyRowOffsets(items);
-    fitGeometry(items, geo, sr);
+    fitGeometry(items, geo, sr, labels);
 
     /* 3) 기둥 다시 그리기 (같은 높이·같은 폭이면 그대로 둬 깜빡임 없이) */
     items.forEach(function (it) {
