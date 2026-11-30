@@ -1,5 +1,5 @@
 // 실행: NODE_PATH=<jsdom 설치 경로> node tests/daily-report-20261126.test.js JISU/index.html
-// 2026-11-26 지시: ① 일일보고서 엑셀을 수뽕 님 지정 17시트 양식 그대로 ② 일간·주간·월간 보고서는
+// 2026-11-26 지시: ① 일일보고서 엑셀을 수뽕 님 지정 17시트 양식 그대로(실제 저장은 16시트, 2026-11-30 확인창 문구도 16개로) ② 일간·주간·월간 보고서는
 // 자동으로 받지 않고 다운로드 전 확인 요청을 거친다. jsdom + 가짜 Firebase + 가짜 IndexedDB.
 // 네트워크·운영 DB·푸시 서버로 나가지 않는다.
 const fs = require('fs');
@@ -130,6 +130,14 @@ function clickConfirm(w, yes) {
     ok('확인 요청에 파일명이 보인다', () => {
       const f = w.document.querySelector('#dlConfirmFile').textContent;
       assert.ok(/POSCO-M_JISU_일일보고서_구역별_\d{8}\.xlsx/.test(f), f);
+    });
+    /* 2026-11-30 지시: 실제 생성 시트 수(16개)와 확인창 문구가 어긋나지 않게 한다 */
+    ok('확인 요청 문구는 실제 생성 시트 수(16개)와 같다', () => {
+      const desc = w.document.querySelector('#dlConfirmDesc').textContent;
+      const meta = w.document.querySelector('#dlConfirmMeta').textContent;
+      assert.ok(/16개 시트/.test(desc), 'desc: ' + desc);
+      assert.ok(!/17개 시트/.test(desc), 'desc에 17개 시트가 남음: ' + desc);
+      assert.ok(!/17개 시트/.test(meta), 'meta에 17개 시트가 남음: ' + meta);
     });
     clickConfirm(w, false);
     await sleep(400);
