@@ -113,7 +113,7 @@ test('연속 질문: 두 번째 요청의 contents 에 직전 질문·답변이 
     /* 첫 질문은 대화가 없으니 예전과 같은 한 덩어리(user 1개) */
     const c1 = bodyAt(p, 0);
     assert.equal(c1.contents.length, 1, '첫 요청에 이전 대화가 섞였다: ' + c1.contents.map(x => x.role).join(','));
-    assert.ok(/\[집계\]/.test(texts(c1)[0]) && /■ 금일작업: 전체 1건/.test(texts(c1)[0]), '규칙+집계가 첫 메시지에 없다');
+    assert.ok(/\[집계\]/.test(texts(c1)[0]) && /■ 금일작업( 상세[^:]*)?: 전체 1건/.test(texts(c1)[0]), '규칙+집계가 첫 메시지에 없다');
 
     /* 두 번째 요청: [규칙+집계] → 준비 답 → 질문1 → 답1 → 질문2 */
     const c2 = bodyAt(p, 1);
