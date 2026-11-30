@@ -4059,7 +4059,7 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
     }
     /* 미리보기에서 항목 빼기·구역 바꾸기 (2026-11-25) — 기존 배지 모양 그대로 */
     .cz-batch-ck{
-      flex: 0 0 auto; width: 14px; height: 14px; margin: 0 1px 0 0;
+      flex: 0 0 auto; width: 18px; height: 18px; margin: 0 2px 0 0;
       accent-color: #38bdf8; cursor: pointer;
     }
     .cz-batch-item.is-off{ opacity: .42; }
@@ -4077,7 +4077,7 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
       opacity: .8; vertical-align: 1px; pointer-events: none;
     }
     .cz-batch-zone-wrap:has(.cz-batch-zone:focus-visible){ outline: 2px solid #7dd3fc; outline-offset: 1px; border-radius: 6px; }
-    .cz-batch-txt{ min-width: 0; overflow-wrap: anywhere; }
+    .cz-batch-txt{ min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
     .cz-batch-item:last-child {
       border-bottom: none;
     }
@@ -10196,6 +10196,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /^입니다\.?$/,
         /^이상입니다\.?$/
       ];
+      /* 비입고·비출고 안내 줄 (2026-12-01 수뽕 님 지시) — "알루미늄 파우치백은 12월9일은 입고 없을 예정입니다."
+         처럼 바로 위 날짜의 작업으로 잡히면 안 되는 안내 문구. 숫자·단위(16kg)가 섞여 있어도 버린다(아래 단위 가드와 무관). */
+      const nonInoutNotice=/(?:입고|출고|반입|반출)\s*[가는은이도요]?\s*(?:예정\s*[가는은이도요]?\s*)?[가는은이도요]?\s*없/u;
+      /* '특이사항'·'공지'로 명시한 줄은 작업·공지 등록 대상이므로 위 규칙에서 빼 둔다 */
+      const memoNoticeHead=/^(?:\[\s*(?:특이\s*사항|공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|공지(?:사항)?)\s*】|(?:특이\s*사항|공지(?:사항)?)(?=[\s:：\/\-]|$))/;
       let curDate=null, curDates=null;
       const fallbackDate=(picked && /^\d{4}-\d{2}-\d{2}$/.test(picked))?picked:kstToday();
       const groups=new Map();
@@ -10208,6 +10213,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 배차 줄에 붙은 차종·구간·하차지 꼬리표 제거 (2026-11-25 #29184) — 차량번호 없는 줄은 그대로 */
         clean=stripDispatchTail(clean).replace(/[\s\-–—*•·|▶◀▷◁►◄●○■□◆◇★☆※#~～]+$/u,'').trim();
         if(!clean) return;
+        /* "12월9일 비입고" 같이 비입고·비출고만 적은 줄은 안내 문구다 — 날짜 뒤에 붙어도 작업으로 등록하지 않는다 */
+        if(/^비\s*(?:입고|출고)(?:\s*(?:예정|없음|예정\s*없음))?$/.test(clean)) return;
         const memoDefault=(defTarget==='memo');   /* 기본 대상 목록에서 '특이사항'을 고른 경우 — 모든 줄을 특이사항으로 */
         const tgtDefault=(defTarget&&defTarget!=='memo')?defTarget:'inbound';
         const MEMO_HEAD=/^(?:\[\s*특이\s*사항\s*\]|\(\s*특이\s*사항\s*\)|【\s*특이\s*사항\s*】|특이\s*사항)(?=[\s:：/\-]|$)/;
@@ -10251,6 +10258,17 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
            차량번호가 있는 배차표 안에서만 버린다 (2026-11-25 #29184). 일반 이동작업·공지 줄은 그대로 둔다. */
         if((prevDispatchRow||sheetHasCarRow)&&isDispatchTailOnlyLine(line)) continue;
         prevDispatchRow=Boolean(extractCarPlate(line));
+        /* 비입고·비출고 안내("… 입고 없을 예정입니다")는 바로 위 날짜의 작업이 아니다 — 숫자·단위가 있어도 버린다.
+           단, 안내 문구 뒤에 실제 수량·단위가 붙은 줄(… 없이 입고 20 TON)은 작업이므로 그대로 두고,
+           '특이사항'·'공지'로 명시한 줄도 작업·공지이므로 그대로 둔다 (2026-12-01 수뽕 님 지시) */
+        const noticeHit=line.match(nonInoutNotice);
+        if(noticeHit && !memoNoticeHead.test(stripBatchLead(line))){
+          /* 안내 문구 뒤에 또 다른 입고·출고 작업과 수량이 붙어 있으면("출고 없이 입고 20 TON") 그 줄은 작업이다 */
+          const rest=line.slice(noticeHit.index+noticeHit[0].length);
+          const restWork=/(?:입고|출고|반입|반출|상차|하차|출하|진행|작업)/.test(rest)
+            && /\d+\s*(?:TON|톤|EA|개|BAG|kg|KG|set|SET|PLT|박스|파레트|팔레트|파렛트)/i.test(rest);
+          if(!restWork) continue;
+        }
         if(!/\d+\s*(?:TON|톤|EA|개|BAG|kg|set|PLT|박스|파레트|팔레트|파렛트)/i.test(line) && ignoreRes.some(r=>r.test(line))) continue;
         const md=isMultiDateHeader(line);
         if(md && md.dates.length){
@@ -10426,6 +10444,22 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           st.target=t.value; batchRowState.set(zk,st); renderBatchPreview(); return;
         }
       });
+      /* 항목 글자를 눌러도 그 줄의 체크가 토글된다(포함↔제외).
+         구역 select·체크박스를 직접 누른 경우는 위 change 처리에 맡겨 이중 토글을 막는다 (2026-12-01) */
+      batchPreview.addEventListener('click',e=>{
+        const t=e.target;
+        if(!t||!t.closest) return;
+        if(t.closest('.cz-batch-zone-wrap')||t.closest('.cz-batch-zone')||t.closest('.cz-batch-ck')) return;
+        const txt=t.closest('.cz-batch-txt');
+        if(!txt) return;
+        const row=txt.closest('.cz-batch-item');
+        const ck=row&&row.querySelector('.cz-batch-ck');
+        if(!ck) return;
+        const bk=ck.getAttribute('data-bk');
+        if(!bk) return;
+        const st=batchRowState.get(bk)||{};
+        st.off=!st.off; batchRowState.set(bk,st); ck.checked=!st.off; renderBatchPreview();
+      });
     }
 
     if(batchText){
@@ -10446,7 +10480,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const pastGroups=parsedBatchData.filter(g=>g.date<today);
         if(pastGroups.length){
           const pastCnt=pastGroups.reduce((s,g)=>s+g.items.filter(it=>!it._off).length,0);
-          if(!confirm('지난 날짜('+pastCnt+'건)가 포함되어 있습니다. 마감 기록으로 저장할까요?')) return;
+          /* 남은 지난 날짜 항목이 0건(모두 체크 해제)이면 확인창 없이 저장한다 (2026-12-01) */
+          if(pastCnt>0 && !confirm('지난 날짜('+pastCnt+'건)가 포함되어 있습니다. 마감 기록으로 저장할까요?')) return;
         }
         let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
         const sch=load(SKEY);

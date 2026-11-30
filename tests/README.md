@@ -36,6 +36,7 @@
 | 날씨 눈·비 교차확인(met.no 맑음 + wttr.in 눈/비 · 오탐 필터 유지) | `node tests/weather-crosscheck.test.js JISU/index.html` |
 | ?zone= 없는 구역 → 관리자 화면 · 저장값 자동 복구(로컬·DB 수신) · 생산 작업자 화면 격자 해제 (2026-11-25) | `node tests/zone-and-recovery.test.js JISU/index.html` |
 | 일괄등록 집중 시뮬레이션(날짜·구역·톤수·분류·저장·미리보기 체크/구역 변경) 회귀 (2026-11-25) | `node tests/batch-simulation.test.js JISU/index.html` |
+| **일괄등록 선택 등록 개선**(2026-12-01 수뽕 님 승인) — ① `…은 12월9일은 입고 없을 예정입니다.` `입고 없음` `입고 예정 없음` `출고 예정 없음` 같은 비입고·비출고 안내 줄은 바로 위 날짜 작업으로 잡히지 않는다(숫자·단위 `16kg` 가 섞여도, 단위 가드와 무관) · `특이사항`/`공지`로 명시한 줄과 안내 뒤에 실제 물량이 붙은 줄(`출고 없이 입고 20 TON`)은 그대로 ② 미리보기에서 지난 날짜 항목을 모두 체크 해제하면 `지난 날짜(0건)` 확인창 없이 체크된 항목만 저장(남아 있으면 예전처럼 확인) ③ `.cz-batch-ck` 18×18 · 항목 글자(`.cz-batch-txt`) 클릭으로 포함/제외 토글(구역 select·체크박스는 이중 토글 없음) | `node tests/batch-non-inout-20261201.test.js JISU/index.html` |
 | 일괄등록 미래 예약 → 08시 스크립트 반영(톤수·공지·특이사항·오전/오후·파렛트) (2026-11-25) | `python3 tests/batch_0800_apply_test.py` |
 | 배차 지시서 일괄등록 — 차종·구간·하차지 제거 후 '차량번호 · 수량 · 시간 · 톤수' 한 줄 (2026-11-25 #29184) | `node tests/dispatch-clean-20261125.test.js JISU/index.html` |
 | 실제 SDK + 에뮬레이터 종단 간 | `npx firebase emulators:exec --only database,auth --project demo-jisu \"node tests/integration/e2e-emulator.js JISU/index.html\"` |
