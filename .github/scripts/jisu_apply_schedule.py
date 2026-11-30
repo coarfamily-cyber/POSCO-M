@@ -643,8 +643,14 @@ def mirror_zones(cmds: list, rev: int) -> None:
 
 
 # ---------------------------------------------------------------- 알림
-def notify_new(recs: list) -> None:
-    """새 카드 ntfy 알림 (기존 동작 그대로)"""
+def notify_new(recs: list, web_push: bool = True) -> None:
+    """새 카드 ntfy 알림 (기존 동작 그대로)
+
+    H-2: 08시 정기 실행(morning=True)에서는 Web Push 를 보내지 않는다(web_push=False).
+    바로 뒤 morning_tail() → send_push_notifications() 가 구역별 + 관리자 요약 1건을 한 번에 보내므로,
+    여기서 개별 발송까지 하면 같은 작업지시에 대해 작업자는 2회, 관리자는 N+1회 중복 알림을 받는다.
+    ntfy.sh 알림은 그대로 보낸다.
+    """
     for rec in recs:
         try:
             base = str(rec.get("target") or "*").split(":")[0] or "*"
@@ -664,6 +670,9 @@ def notify_new(recs: list) -> None:
                 }, ensure_ascii=False).encode("utf-8")
                 _request("https://ntfy.sh/", "POST", payload, {"Content-Type": "application/json"})
             # PWA Web Push 연동 (선택적 인증 토큰 지원)
+            if not web_push:
+                print(f"[jisu] 08시 정기 실행 — 개별 Web Push 는 생략(요약 발송이 대신함): {base}")
+                continue
             try:
                 push_url = os.environ.get("JISU_PUSH_API_URL", "https://posco-m.vercel.app/api/push").strip()
                 if push_url:
@@ -779,7 +788,7 @@ def run_v2(dry: bool = False) -> int:
             print(f"[jisu] (v2) 완료 — 완료 초기화 {closed_cnt}건 · 카드 {added}건 추가 · 특이사항 {len(new_memos)}건 추가 · 예약 {marked}건 applied 마킹")
             if not dry and added > 0:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
-                notify_new([r for r in cmds[-added:] if not r.get("closed")])
+                notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
             morning_tail(added_items, cmds, dry, morning, v2=True)
             return 0
         time.sleep(1)
@@ -839,7 +848,7 @@ def run(dry: bool = False) -> int:
                 mirror_zones(cmds, t)
             if not dry and added > 0:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
-                notify_new([r for r in cmds[-added:] if not r.get("closed")])
+                notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
             morning_tail(added_items, cmds, dry, morning)
             return 0
         time.sleep(1)   # 다른 기기 저장과 겹침 → 다시 읽고 재계산
