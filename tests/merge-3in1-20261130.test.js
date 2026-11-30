@@ -17,7 +17,7 @@ const html = fs.readFileSync(FILE, 'utf8');
 const ASSETS = path.join(__dirname, '..', 'JISU', 'assets');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* JPEG 헤더에서 가로·세로 픽셀만 읽는다 (외부 라이브러리 없이) */
+/* 이미지 파일에서 가로·세로 픽셀만 읽는다 (외부 라이브러리 없이 JPEG·WebP 헤더만 파싱) */
 function jpegSize(buf) {
   let i = 2;
   while (i < buf.length) {
@@ -31,6 +31,26 @@ function jpegSize(buf) {
     i += 2 + len;
   }
   return null;
+}
+/* WebP: RIFF....WEBP + (VP8X 확장폭/높이 또는 VP8/VP8L 프레임 머리) — 2026-11-30 4차 지도 3종이 webp */
+function webpSize(buf) {
+  if (buf.length < 30 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const kind = buf.toString('ascii', 12, 16);
+  if (kind === 'VP8X') {
+    return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+  }
+  if (kind === 'VP8 ') {
+    return { w: buf.readUInt16LE(26) & 0x3FFF, h: buf.readUInt16LE(28) & 0x3FFF };
+  }
+  if (kind === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return { w: (b & 0x3FFF) + 1, h: ((b >> 14) & 0x3FFF) + 1 };
+  }
+  return null;
+}
+function imageSize(p) {
+  const buf = fs.readFileSync(p);
+  return /\.[Ww][Ee][Bb][Pp]$/.test(p) ? webpSize(buf) : jpegSize(buf);
 }
 
 const opened = [];
@@ -100,22 +120,25 @@ test('Smart Context — 질문별 선별 함수·전체 스냅샷·기존 규칙
 
 /* ── ③ 4K UHD 지도·스타일 ──────────────────────────────────────────────────── */
 test('4K UHD — 3840 지도 3장 + 전용 CSS + DPR 상한 3 + 캐시 버스팅', () => {
-  /* 2026-11-30 3차: 맑음 지도(plant-map.jpg)는 수뽕 님 첨부 '건물·버튼 정렬' AFTER 본(원본 1920×1072)을
-     4K 파이프라인에 맞춰 2배(3840×2144)로 올려 넣었다. 비·눈 지도 2장은 종전 3840 그대로. */
-  ['plant-map.jpg', 'plant-map-rain.jpg', 'plant-map-snow.jpg'].forEach(f => {
+  /* 2026-11-30 4차: 수뽕 님 첨부 진짜 4K 정렬 지도 3종 중 '원근 수정본' webp(3840×2143/2144)로 교체. */
+  ['plant-map.webp', 'plant-map-rain.webp', 'plant-map-snow.webp'].forEach(f => {
     const p = path.join(ASSETS, f);
     assert.ok(fs.existsSync(p), f + ' 가 없다');
-    const size = jpegSize(fs.readFileSync(p));
+    const size = imageSize(p);
     assert.ok(size && size.w >= 3840, f + ' 가 4K 폭이 아니다: ' + JSON.stringify(size));
     assert.ok(size.h >= 2000, f + ' 세로가 UHD 급이 아니다: ' + JSON.stringify(size));
   });
+  /* webp 실제 픽셀: 맑음 3840×2143 · 비 3840×2144 · 눈 3840×2143 */
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map.webp')), { w: 3840, h: 2143 }, '맑은 지도가 3840×2143 이 아니다');
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-rain.webp')), { w: 3840, h: 2144 }, '비 지도가 3840×2144 가 아니다');
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-snow.webp')), { w: 3840, h: 2143 }, '눈 지도가 3840×2143 이 아니다');
   assert.match(html, /<style id="jisu-4k-uhd-css">/, '4K 전용 CSS 블록이 없다');
   assert.match(html, /@media \(min-width: 2400px\)/, '2400px 이상 최적화 규칙이 없다');
   assert.match(html, /@media \(min-width: 3200px\)/, '3200px 이상 규칙이 없다');
   assert.match(html, /#mapStage > img\.map-bg \{/, '지도 배경 이미지 규칙이 없다');
   assert.match(html, /DPR=Math\.min\(3, window\.devicePixelRatio\|\|1\);/, 'DPR 상한이 3이 아니다');
-  assert.match(html, /src="\.\/assets\/plant-map\.jpg\?v=202611302155"/, '지도 캐시 버스팅(v=202611302155)이 없다');
-  assert.match(html, /var PHOTO=\{ clear:'\.\/assets\/plant-map\.jpg\?v=202611302155', rain:'\.\/assets\/plant-map-rain\.jpg\?v=202611302155', snow:'\.\/assets\/plant-map-snow\.jpg\?v=202611302155' \};/,
+  assert.match(html, /src="\.\/assets\/plant-map\.webp\?v=202611302305"/, '지도 캐시 버스팅(v=202611302305)이 없다');
+  assert.match(html, /var PHOTO=\{ clear:'\.\/assets\/plant-map\.webp\?v=202611302305', rain:'\.\/assets\/plant-map-rain\.webp\?v=202611302305', snow:'\.\/assets\/plant-map-snow\.webp\?v=202611302305' \};/,
     '날씨별 지도 3장의 캐시 버스팅이 없다');
 });
 

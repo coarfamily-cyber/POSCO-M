@@ -81,7 +81,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'met:cloudy:0.0', wttr: 'wttr:332:Moderate snow:0.2' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('1 met.no clear + wttr Moderate snow(332, 0.2mm) → snow', () => assert.equal(fx.state(), 'snow'));
-    ok('1 눈이면 조감도 snow 사진', () => assert.ok(/plant-map-snow\.jpg/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('1 눈이면 조감도 snow 사진', () => assert.ok(/plant-map-snow\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('1 눈이면 조감도 판에 weather-snow 캡슐 클래스', () => {
       const stage = w.document.getElementById('mapStage');
       assert.ok(stage.classList.contains('weather-snow'), 'class=' + stage.className);
@@ -100,7 +100,7 @@ function ok(name, fn) {
     const w = p.w, fx = w.jisuWeatherFx;
     ok('2 met.no clear + wttr Patchy heavy snow(335, 0.3mm) → clear (오탐 차단)', () => assert.equal(fx.state(), 'clear'));
     ok('2 맑음이면 기본 조감도 · 캡슐 클래스 없음', () => {
-      assert.ok(/plant-map\.jpg/.test(fx.photo()), 'photo=' + fx.photo());
+      assert.ok(/plant-map\.webp/.test(fx.photo()), 'photo=' + fx.photo());
       assert.equal(w.document.getElementById('mapStage').classList.contains('weather-snow'), false);
     });
     ok('2 JS 오류 0', () => assert.deepEqual(p.errors, []));
@@ -122,7 +122,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'metfail', wttr: 'wttr:296:Light rain:0.5' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('4 met.no 실패 + wttr Light rain(296, 0.5mm) → rain', () => assert.equal(fx.state(), 'rain'));
-    ok('4 비면 조감도 rain 사진', () => assert.ok(/plant-map-rain\.jpg/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('4 비면 조감도 rain 사진', () => assert.ok(/plant-map-rain\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('4 JS 오류 0', () => assert.deepEqual(p.errors, []));
     p.dom.window.close();
   }

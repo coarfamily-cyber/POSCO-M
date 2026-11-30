@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611302140">
+  <meta name="jisu-build" content="202611302305">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -4759,7 +4759,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.jpg, 1120×625)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202611302305, 3840×2143 = 4K 원근 수정본, 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -5486,8 +5486,8 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   #hotspot-packaging{left:60.9% !important;}
   #hotspot-pitch{left:72.4% !important;}
   #hotspot-packaging-d{left:61.0% !important;}
-  #mapStage .bldg-badge[data-bldg="D"]{left:73.2% !important;}
-  #mapStage .bldg-badge[data-bldg="C"]{left:68.6% !important; top:31.5% !important; font-size:8.6px !important; padding:.20em .50em !important;}
+  #mapStage .bldg-badge[data-bldg="D"]{left:69.4% !important;}
+  #mapStage .bldg-badge[data-bldg="C"]{left:69.4% !important; top:30.5% !important; font-size:8.6px !important; padding:.20em .50em !important;}
 }
 
 /* 360px 폰: 지도 폭이 344px로 더 좁아지므로 표식 글자를 한 단계 더 줄여 겹침을 막는다 */
@@ -6584,7 +6584,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.jpg?v=202611302155" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202611302305" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -8480,10 +8480,13 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const wraps2=ids2.map(id=>document.getElementById(id));
       let grid2=null; if(wraps2.every(Boolean)){ grid2=document.createElement('div'); grid2.className='prod-grid prod-grid-d'; stage.appendChild(grid2); wraps2.forEach(w=>grid2.appendChild(w)); }
       const place2=()=>{ if(!grid2) return; grid2.style.left=grid.style.left; grid2.style.transform=grid.style.transform; };
-      /* 포장(3동)은 생산 E 버튼 가로 위치만 따라간다. 세로는 마크업 기본값(71.5%) 그대로 —
+      /* 포장(3동)은 생산 F 버튼의 가로 위치를 따라간다(5세로열). 세로는 마크업 기본값(71.5%) 그대로 —
          3동 라벨을 2동과 같은 지붕 위쪽 자리로 옮겨도 이 버튼이 같이 어긋나지 않게 라벨과 분리했다(2026-11-30). */
       const packD=document.getElementById('hotspot-packaging-d');
-      const place3=()=>{ if(!packD||!wraps2[0]) return; const sr=stage.getBoundingClientRect(); const eb=wraps2[0].querySelector('.hotspot-pill').getBoundingClientRect(); packD.style.left=((eb.left+eb.width/2-sr.left)/sr.width*100).toFixed(3)+'%'; };
+      /* 5개 세로열(출고·입고 45.5 / 생산A·E / 포장(2·3동)·생산B·F / 피치·생산C·G / 생산D·H) 라인 맞춤 —
+         2동 포장은 생산B, 피치·시험동은 생산C, 3동 포장은 생산F 캡슐의 가로 중심을 그대로 따라간다.
+         모니터·폰 어느 폭에서도 실제로 그려진 생산 버튼 중심을 재서 맞추므로 세로 라인이 어긋나지 않는다. */
+      const place3=()=>{ const sr=stage.getBoundingClientRect(); if(!sr.width) return; const setCol=(el,w)=>{ if(!el||!w) return; const r=w.querySelector('.hotspot-pill').getBoundingClientRect(); el.style.setProperty('left', ((r.left+r.width/2-sr.left)/sr.width*100).toFixed(3)+'%', 'important'); }; setCol(document.getElementById('hotspot-packaging'), wraps[1]); setCol(document.getElementById('hotspot-pitch'), wraps[2]); setCol(packD, wraps2[1]); };
       const envW=document.getElementById('hotspot-environment'), aLbl=document.querySelector('[data-bldg="A"]');
       const place4=()=>{ if(!envW||!aLbl) return; const sr=stage.getBoundingClientRect(), ar=aLbl.getBoundingClientRect(), eb=envW.querySelector('.hotspot-pill').getBoundingClientRect(); envW.style.left=((ar.right+8+eb.width/2-sr.left)/sr.width*100).toFixed(3)+'%'; envW.style.top=((ar.top+ar.height/2-sr.top)/sr.height*100).toFixed(3)+'%'; };
       const placeAll=()=>{ place(); place2(); requestAnimationFrame(()=>{ place3(); place4(); }); };
@@ -16304,9 +16307,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.jpg        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.jpg   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.jpg   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202611302305        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202611302305   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202611302305   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -16321,7 +16324,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.jpg?v=202611302155', rain:'./assets/plant-map-rain.jpg?v=202611302155', snow:'./assets/plant-map-snow.jpg?v=202611302155' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202611302305', rain:'./assets/plant-map-rain.webp?v=202611302305', snow:'./assets/plant-map-snow.webp?v=202611302305' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -20349,8 +20352,8 @@ paint()})();</script>
     min-width: 1.05em;
     font-size: .62em;
   }
-  .p3-view #mapStage #hotspot-inbound { top: 68.4% !important; left: 47.9% !important; }
-  .p3-view #mapStage #hotspot-packaging-d { top: 68.8% !important; left: 61.6% !important; }
+  .p3-view #mapStage #hotspot-inbound { top: 68.4% !important; left: 45.5% !important; }
+  .p3-view #mapStage #hotspot-packaging-d { top: 68.8% !important; left: 58.9% !important; }
   .p3-view #mapStage .prod-grid.prod-grid-d { top: 86.2% !important; left: 67% !important; }
   .p3-view #mapStage .prod-grid:not(.prod-grid-d) { left: 68.9% !important; }
   .p3-view #mapStage #hotspot-outbound { left: 46.2% !important; }
@@ -20365,7 +20368,7 @@ paint()})();</script>
   .p3-view #mapStage #hotspot-outbound { left: 46.2% !important; }
   .p3-view #mapStage #hotspot-packaging { left: 59.9% !important; }
   .p3-view #mapStage #hotspot-pitch { left: 74.9% !important; }
-  .p3-view #mapStage #hotspot-inbound { left: 47.5% !important; }
+  .p3-view #mapStage #hotspot-inbound { left: 45.5% !important; }
   .p3-view #mapStage #hotspot-packaging-d { left: 61.9% !important; }
   .p3-view #mapStage .prod-grid:not(.prod-grid-d) { left: 68.0% !important; }
   .p3-view #mapStage .prod-grid.prod-grid-d { left: 66.2% !important; }

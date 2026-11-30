@@ -307,13 +307,20 @@ test('3동 라벨 = 2동과 같은 건물 위쪽 자리 · 포장(3동) 버튼�
     /* 2동 라벨은 그대로 (지붕 위쪽) */
     const cStyle = c.getAttribute('style') || '';
     assert.match(cStyle, /left:\s*69\.4%/, '2동 라벨 위치가 바뀌었다: ' + cStyle);
-    /* 라벨 이동이 포장(3동) 버튼 위치를 끌고 가지 않도록 place3 가 라벨을 읽지 않는다 */
+    /* 라벨 이동이 포장(3동) 버튼 위치를 끌고 가지 않도록 place3 가 라벨을 읽지 않는다(세로는 라벨과 분리) */
     const place3 = html.slice(html.indexOf('const place3='), html.indexOf('const place4='));
     assert.ok(place3.indexOf('dLbl') === -1 && place3.indexOf('style.top') === -1, 'place3 가 아직 3동 라벨로 세로 위치를 잡는다');
+    /* 5세로열: 포장(2동)=생산B, 피치=생산C, 포장(3동)=생산F 의 '실제 캡슐 중심'을 재서 맞춘다 (11-30 4차) */
+    assert.match(place3, /setCol\(document\.getElementById\('hotspot-packaging'\), wraps\[1\]\)/, 'place3 가 포장(2동)을 생산B 열에 맞추지 않는다');
+    assert.match(place3, /setCol\(document\.getElementById\('hotspot-pitch'\), wraps\[2\]\)/, 'place3 가 피치를 생산C 열에 맞추지 않는다');
+    assert.match(place3, /setCol\(packD, wraps2\[1\]\)/, 'place3 가 포장(3동)을 생산F 열에 맞추지 않는다');
     const packD = w.document.getElementById('hotspot-packaging-d');
     assert.match(packD.getAttribute('style') || '', /top:\s*71\.5%/, '포장(3동) 기본 세로 위치가 71.5%가 아니다');
-    /* 좁은 화면에서는 CSS 로 68.8% 에 놓는다 */
-    assert.match(html, /#hotspot-packaging-d \{ top: 68\.8% !important; left: 61\.6% !important; \}/, '좁은 화면 포장(3동) 위치 규칙이 없다');
+    /* 좁은 화면에서는 CSS 로 68.8% 에 놓고, 가로는 생산F 열(58.9%)에서 시작한다 */
+    assert.match(html, /#hotspot-packaging-d \{ top: 68\.8% !important; left: 58\.9% !important; \}/, '좁은 화면 포장(3동) 위치 규칙이 없다');
+    /* 출고·입고는 같은 세로열(45.5%) — 좁은 화면 규칙도 같은 열을 지킨다 */
+    assert.match(html, /@media \(max-width: 900px\) \{[\s\S]{0,1400}#hotspot-inbound \{ top: 68\.4% !important; left: 45\.5% !important; \}/,
+      '좁은 화면 입고가 45.5% 열에 있지 않다');
   } finally { softClose(w); }
 });
 
