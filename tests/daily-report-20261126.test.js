@@ -13,6 +13,15 @@ const html = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const todayKst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const mdKst = todayKst.slice(5, 7) + '. ' + todayKst.slice(8, 10) + '.';
+/* 달력 예약은 '앞으로 올 일정'만 [예정] 줄로 보고서에 남는다 — 지난 날짜 예약은 08시 적용 규칙이
+   마감 기록(closed)으로 옮겨 [예정] 에서 빠진다. 날짜를 고정하면 그날이 지나는 순간 테스트가 깨지므로
+   늘 '내일'로 만든다(2026-11-30). */
+const tomorrowKst = (() => {
+  const [y, m, d] = todayKst.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + 1));
+  return t.toISOString().slice(0, 10);
+})();
+const mdTomorrow = tomorrowKst.slice(5, 7) + '-' + tomorrowKst.slice(8, 10);
 
 const results = [];
 function ok(name, fn) {
@@ -86,7 +95,7 @@ const seedWork = {
   'jisu-env-v1': JSON.stringify({ round: 2, u: { '1,2': { subs: { '분체': { s: 'done', ts: '09:10', td: '09:35', day: todayKst }, '충진기': { s: 'work', ts: '10:00', day: todayKst } } } }, a: { subs: { '2호기': { s: 'done', ts: '11:00', td: '11:20', day: todayKst }, '3호기': { s: '' } } } }),
   'jisu-memos-v1': JSON.stringify([{ id: 'm1', target: 'outbound', tag: 'issue', text: '파렛트 파손 2건', at: mdKst + ' 10:00', by: '김지수', day: todayKst },
     { id: 'm2', target: '*', tag: 'issue', text: '공장 전체 정전 예정', at: mdKst + ' 09:00', by: '김지수', day: todayKst }]),
-  'jisu-schedule-v1': JSON.stringify([{ id: 's1', date: '2026-11-28', target: 'outbound', kind: 'instruction', text: 'RAS-2 20 TON', applied: false, by: '김지수' }]),
+  'jisu-schedule-v1': JSON.stringify([{ id: 's1', date: tomorrowKst, target: 'outbound', kind: 'instruction', text: 'RAS-2 20 TON', applied: false, by: '김지수' }]),
   'jisu-user': '김지수'
 };
 
@@ -194,7 +203,7 @@ function clickConfirm(w, yes) {
       const files = I.zipRead(w.__jisuLastReport.bytes);
       const s16 = I.utf8Decode(files.get('xl/worksheets/sheet16.xml'));
       assert.ok(/18:00 마감 전 완료 수량 최종 확인/.test(s16), '공지 없음');
-      assert.ok(/\[예정 11-28\]/.test(s16), '예정 없음');
+      assert.ok(new RegExp('\\[예정 ' + mdTomorrow + '\\]').test(s16), '예정 없음');
       assert.ok(/\[특이사항\]/.test(s16), '전체 특이사항 없음');
     });
     ok('일일보고서 생성 중 JS 오류 없음', () => assert.deepEqual(errors, []));
@@ -241,9 +250,11 @@ function clickConfirm(w, yes) {
     await sleep(300);
     ok('PPT 취소 → 다운로드 0건', () => assert.equal(countDownloads(w), 0));
     pptBtn.click();
-    await sleep(250);
+    /* 확인창이 실제로 'PPT' 요청으로 바뀐 것을 확인한 뒤에 저장을 누른다(예전엔 250ms 고정 대기라
+       기계가 느릴 때 이전 요청을 누르는 경우가 있었다). */
+    for (let i = 0; i < 40 && !(/보고서\(PPT\)/.test(confirmTitle(w))); i++) await sleep(50);
     clickConfirm(w, true);
-    await sleep(800);
+    await sleep(1500);
     ok('PPT 확인 → .pptx 한 건 저장', () => {
       assert.equal(countDownloads(w), 1, JSON.stringify(w.__downloads));
       assert.ok(/\.pptx$/.test(w.__downloads[0]), w.__downloads[0]);

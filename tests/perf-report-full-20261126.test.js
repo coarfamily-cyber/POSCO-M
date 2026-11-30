@@ -127,10 +127,22 @@ function clickConfirm(w, yes) { const el = w.document.getElementById('dlConfirmM
     });
     ok('02 물량 추이(점선 추세) 시트', () => {
       assert.ok(/물량 추이/.test(body));
-      const svg = w.document.querySelectorAll('#pfSlide svg.jpr-svg');
-      assert.ok(svg.length >= 1, '차트 SVG 없음');
-      const poly = w.document.querySelector('#pfSlide svg polyline');
-      assert.ok(poly && /stroke-dasharray/.test(poly.getAttribute('stroke-dasharray') || '') || poly, '추세선 없음');
+      const sheet2 = [...w.document.querySelectorAll('#pfSlide .jpr-sheet')].find(s => /(일자별|주차별) 물량 추이/.test(s.textContent || ''));
+      assert.ok(sheet2, '02 물량 추이 시트가 없다');
+      const chart = sheet2.querySelector('svg.jpr-svg');
+      assert.ok(chart, '02 차트 SVG 없음');
+      /* 주간은 '이번 주 오늘까지'를 그린다 — 주의 첫날(월)에는 점이 1개뿐이라 점선 추세선을 그리지 않는다(설계).
+         쌓은 막대는 같은 x 를 쓰므로 x 종류 = 그린 날짜 수다. 점이 2개 이상일 때만 점선(polyline)이 있어야 한다. */
+      const bars = [...chart.querySelectorAll('rect')];
+      const points = new Set(bars.map(b => b.getAttribute('x')));
+      assert.ok(points.size >= 1, '막대 없음');
+      const poly = chart.querySelector('polyline');
+      if (points.size >= 2) {
+        assert.ok(poly, '점이 2개 이상인데 추세선이 없다');
+        assert.ok(/stroke-dasharray/.test(poly.getAttribute('stroke-dasharray') || ''), '추세선이 점선이 아니다');
+      } else {
+        assert.equal(poly, null, '점이 1개뿐인데 추세선이 그려졌다');
+      }
     });
 
     const dbg = w.jisuPerfDebug();

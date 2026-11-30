@@ -97,40 +97,37 @@ test('상단 LIVE 배지가 마크업에서 사라졌고, LIVE 전용 CSS 규칙
   } finally { softClose(p.w); }
 });
 
-/* ─────────────── 2. 검색창 왼쪽 여백 +20px · 오른쪽 끝선은 말풍선 끝선 그대로 ─────────────── */
-test('검색창이 오른쪽에서 20px 줄고(왼쪽 +20px), 오른쪽 끝은 1920·1366·1280 모두 말풍선 끝선과 1px 안', async () => {
+/* ─────────────── 2. 검색창은 말풍선 본체 좌·우 끝에 맞추고, 시계·로그인 칩은 침범하지 않는다 ─────────────── */
+test('검색창 좌·우 끝 = 말풍선 본체 좌·우 끝 (1920·1366), 1280 은 시계 앞에서 멈춘다', async () => {
   const p = await loadPage({});
   try {
     const w = p.w, T = w.jisuChiefTest;
-    /* CSS 의 왼쪽 여백식: clamp(95px, (100vw - 900px) * 0.09 + 87px, 135px) */
-    const pad = vw => Math.min(135, Math.max(95, (vw - 900) * 0.09 + 87));
-    assert.ok(Math.abs(pad(1920) - 135) < 1e-6, '1920 여백: ' + pad(1920));
-    assert.ok(Math.abs(pad(1366) - 128.94) < 0.01, '1366 여백: ' + pad(1366));
-    assert.ok(Math.abs(pad(1280) - 121.2) < 0.01, '1280 여백: ' + pad(1280));
-    /* 격리 Chromium 실측(2026-11-29): LIVE 제거 뒤 검색창 랩 왼쪽 = 284.96~284.97,
-       바뀌기 전 검색창 왼쪽·말풍선 오른쪽·시계 왼쪽 */
+    /* 2026-11-29 20:53 반영: 검색창은 말풍선 본체의 왼쪽·오른쪽을 기준선으로 맞춘다(왼쪽 = 사이드바 오른쪽 + 144).
+       격리 Chromium 실측값(2026-11-30): 사이드바 오른쪽·검색창 자연 위치·시계 왼쪽·말풍선 폭. */
     const cases = [
-      { vw: 1920, vh: 1080, wrapLeft: 284.97, before: 399.86, sideRight: 409.59, clockLeft: 1518.52, bubbleW: 541.25 },
-      { vw: 1366, vh: 768, wrapLeft: 284.96, before: 393.8, sideRight: 304, clockLeft: 964.52, bubbleW: 436 },
-      { vw: 1280, vh: 800, wrapLeft: 284.96, before: 386.05, sideRight: 304, clockLeft: 878.52, bubbleW: 436 }
+      { vw: 1920, vh: 1080, sideRight: 409.59, boxLeft: 419.97, clockLeft: 1518.52, bubbleW: 541.25 },
+      { vw: 1366, vh: 768, sideRight: 304, boxLeft: 413.9, clockLeft: 964.52, bubbleW: 436 },
+      { vw: 1280, vh: 800, sideRight: 304, boxLeft: 406.16, clockLeft: 878.52, bubbleW: 436 }
     ];
     for (const c of cases) {
-      const boxLeft = c.wrapLeft + pad(c.vw);
-      assert.ok(Math.abs(boxLeft - (c.before + 20)) < 0.5,
-        c.vw + 'px 검색창 왼쪽이 20px 만 오른쪽으로 가지 않았다: ' + boxLeft.toFixed(2) + ' (기대 ' + (c.before + 20).toFixed(2) + ')');
-      const g = T.geometry({ vw: c.vw, vh: c.vh, sideRight: c.sideRight, btnTop: 80, btnBottom: 116, bubbleW: c.bubbleW, bubbleH: 404 });
-      const bubbleRight = g.left + c.bubbleW;
-      const fit = T.searchWidthFor({ vw: c.vw, boxLeft: boxLeft, bubbleRight: bubbleRight, clockLeft: c.clockLeft });
+      const bubbleRight = T.bubbleRightFor(c.vw, c.sideRight, c.bubbleW);
+      const bubbleLeft = Math.round(bubbleRight - c.bubbleW);
+      assert.equal(bubbleLeft, Math.round(c.sideRight + 144), c.vw + 'px 말풍선 왼쪽: ' + bubbleLeft);
+      const fit = T.searchWidthFor({ vw: c.vw, boxLeft: c.boxLeft, bubbleLeft: bubbleLeft, bubbleRight: bubbleRight, clockLeft: c.clockLeft });
       assert.ok(fit, c.vw + 'px 폭 계산이 비었다');
-      assert.ok(Math.abs((boxLeft + fit.width) - bubbleRight) < 0.5,
-        c.vw + 'px 검색창 오른쪽 ' + (boxLeft + fit.width).toFixed(2) + ' ≠ 말풍선 ' + bubbleRight.toFixed(2));
-      assert.ok(fit.aligned, c.vw + 'px 시계 때문에 끝선이 잘렸다');
-      assert.ok(c.clockLeft - (boxLeft + fit.width) >= 8, c.vw + 'px 시계·로그인 칩을 침범한다');
-      /* 검색창이 캐릭터(사이드바 오른쪽 − 6)보다 오른쪽에서 시작한다 */
-      assert.ok(boxLeft >= c.sideRight - 6 + 15, c.vw + 'px 검색창이 캐릭터에 붙어 있다: ' + boxLeft.toFixed(2));
-      /* 폭은 20px 줄었다 */
-      const before = T.searchWidthFor({ vw: c.vw, boxLeft: c.before, bubbleRight: bubbleRight, clockLeft: c.clockLeft });
-      assert.ok(Math.abs((before.width - fit.width) - 20) < 0.5, c.vw + 'px 폭이 20px 줄지 않았다: ' + (before.width - fit.width).toFixed(2));
+      assert.equal(fit.left, bubbleLeft, c.vw + 'px 검색창 왼쪽: ' + fit.left);
+      /* 검색창은 절대 시계·로그인 칩을 덮지 않는다 */
+      assert.ok(c.clockLeft - fit.right >= 8, c.vw + 'px 시계·로그인 칩을 침범한다: ' + (c.clockLeft - fit.right).toFixed(2));
+      if (bubbleRight <= c.clockLeft - 8) {
+        assert.ok(Math.abs(fit.right - bubbleRight) < 0.5, c.vw + 'px 검색창 오른쪽 ' + fit.right.toFixed(2) + ' ≠ 말풍선 ' + bubbleRight.toFixed(2));
+        assert.equal(fit.aligned, true, c.vw + 'px 에서 끝선이 맞지 않았다');
+        assert.ok(Math.abs(fit.width - c.bubbleW) < 0.5, c.vw + 'px 검색창 폭이 말풍선 폭과 다르다: ' + fit.width);
+      } else {
+        /* 1280: 말풍선 오른쪽(884)이 시계(878.52)보다 오른쪽이라 검색창은 시계 앞에서 멈춘다 */
+        assert.ok(Math.abs(fit.right - (c.clockLeft - 8)) < 0.5, c.vw + 'px 검색창 오른쪽 ' + fit.right.toFixed(2) + ' ≠ 시계 앞 ' + (c.clockLeft - 8));
+        assert.equal(fit.aligned, false, c.vw + 'px 에서 시계를 덮는데 끝선이 맞다고 나온다');
+        assert.ok(fit.width < c.bubbleW, c.vw + 'px 검색창이 시계를 덮는다: ' + fit.width);
+      }
     }
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
@@ -170,8 +167,8 @@ test('캐릭터 자리(chiefDockPos): 1920 은 그대로 걸치고, 1366·1280 �
   } finally { softClose(p.w); }
 });
 
-/* ─────────────── 4. 실제 배치(DOM): 1366 에서 캐릭터가 제목 줄 아래로 내려간다 ─────────────── */
-test('1366 폭: 캐릭터가 제목 묶음과 겹치면 헤더 아래로 내려가고, 1920 에서는 걸친 자리 그대로다', async () => {
+/* ─────────────── 4. 실제 배치(DOM): 좁은 데스크탑에서도 사이드바 오른쪽 위 테두리에 매달린다 ─────────────── */
+test('1366·1920 폭: 캐릭터가 사이드바 오른쪽 위 테두리에 매달리고 제목 묶음과 겹치지 않는다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -187,20 +184,19 @@ test('1366 폭: 캐릭터가 제목 묶음과 겹치면 헤더 아래로 내려�
       group.getBoundingClientRect = () => ({ x: hdrRect.left, y: hdrRect.top, left: hdrRect.left, top: hdrRect.top, right: groupRight, bottom: hdrRect.top + 56, width: groupRight - hdrRect.left, height: 56 });
       p.w.dispatchEvent(new p.w.Event('resize'));
     };
-    /* 1366: 사이드바 오른쪽 304, 헤더 아래 80, 제목 묶음 오른쪽 275 → 왼쪽 194 로 겹친다 */
-    stub(1366, { top: 86, left: 16, width: 288, height: 660 }, { top: 0, left: 0, width: 1366, height: 80 }, 275);
-    assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
-    assert.equal(btn.style.left, '194px', '1366 가로 자리: ' + btn.style.left);
-    const top1366 = parseInt(btn.style.top, 10);
-    assert.ok(top1366 >= 82, '1366 에서 캐릭터를 내리지 않았다: top=' + top1366);
-    /* 캐릭터 상자(194~298)가 제목(끝 247)과 가로로 겹치므로, 머리 끝이 헤더(80) 아래여야 한다 */
-    const heroH = 108; /* jsdom 은 캐릭터 이미지 높이 0 → 폴백 108 */
-    assert.ok(top1366 - Math.max(0, heroH - 84) >= 80, '캐릭터 머리가 제목 줄에 남아 있다: top=' + top1366);
-    /* 1920: 제목 묶음 오른쪽 275 < 캐릭터 왼쪽 300 → 예전처럼 헤더에 걸친다
-       (jsdom 은 캐릭터 이미지 높이 0 → 폴백 108, 그래서 top = 108 − 76 = 32) */
-    stub(1920, { top: 86, left: 16, width: 393.59, height: 978 }, { top: 0, left: 0, width: 1920, height: 80 }, 275);
-    assert.equal(btn.style.left, '300px', '1920 가로 자리: ' + btn.style.left);
-    assert.equal(btn.style.top, '32px', '1920 세로 자리: ' + btn.style.top);
+    /* 2026-11-29 20:00 첨부 반영본: 자리 = 사이드바 오른쪽 − 17, 사이드바 위 + 8 (두 폭 모두 같다) */
+    for (const [vw, sideRect] of [[1366, { top: 86, left: 16, width: 288, height: 660 }],
+                                  [1920, { top: 86, left: 16, width: 393.59, height: 978 }]]) {
+      stub(vw, sideRect, { top: 0, left: 0, width: vw, height: 80 }, 275);
+      assert.equal(btn.classList.contains('is-docked-top'), true, vw + 'px 데스크탑 걸침 클래스가 없다');
+      const sideRight = sideRect.left + sideRect.width;
+      assert.equal(btn.style.left, (Math.round(sideRight - 17)) + 'px', vw + 'px 가로 자리: ' + btn.style.left);
+      assert.equal(btn.style.top, '94px', vw + 'px 세로 자리: ' + btn.style.top);
+      /* 캐릭터 상자(사이드바 오른쪽 − 17 부터)가 제목 묶음(끝 275)과 겹치지 않는다 */
+      assert.ok(Math.round(sideRight - 17) > 275, vw + 'px 캐릭터가 제목 묶음을 덮는다');
+      /* 머리가 화면 위로 나가지 않는다 */
+      assert.ok(parseInt(btn.style.top, 10) >= 8, vw + 'px 캐릭터 머리가 화면 위로 나간다');
+    }
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
@@ -219,8 +215,10 @@ test('데스크탑 말풍선은 검색창을 덮지 않고 그 밑(검색창 아
     assert.equal(g19.top, 86, '1920 말풍선 top: ' + g19.top);
     /* 꼬리 끝은 캐릭터(위 30~114) 안쪽을 가리킨다 — 각도가 어색하지 않다 */
     assert.ok(g19.tail.y >= 86 && g19.tail.y <= 114, '꼬리가 캐릭터를 벗어난다: y=' + g19.tail.y);
-    assert.ok(g19.tail.x <= 300 + 104 && g19.tail.x >= 300 - 8, '꼬리 x 가 캐릭터 밖이다: ' + g19.tail.x);
-    assert.equal(g19.left, 430, '왼쪽 자리는 그대로: ' + g19.left);
+    /* 캐릭터 상자 = 사이드바 오른쪽 − 17 부터 106px (1920 실측 392.59~498.59) — 꼬리 끝이 그 오른쪽 곁을 가리킨다 */
+    const charLeft = 409.59 - 17, charRight = charLeft + 106;
+    assert.ok(g19.tail.x >= charRight - 30 && g19.tail.x <= charRight + 40, '꼬리 x 가 캐릭터 밖이다: ' + g19.tail.x);
+    assert.equal(g19.left, 554, '왼쪽 자리(사이드바 오른쪽 + 144): ' + g19.left);
     /* 1366 실측: 캐릭터 위 94(좁은 화면이라 내려앉음) → 기존 식 그대로면 90, 하한 86 */
     const g13 = T.geometry({ vw: 1366, vh: 768, sideRight: 304, btnTop: 94, btnBottom: 178,
       boxBottom: 61.06, headerBottom: 80, bubbleW: 436, bubbleH: 404 });
@@ -239,13 +237,13 @@ test('데스크탑 말풍선은 검색창을 덮지 않고 그 밑(검색창 아
     const bubble = doc.getElementById('chiefBubble');
     Object.defineProperty(w, 'innerWidth', { value: 1920, configurable: true });
     Object.defineProperty(w, 'innerHeight', { value: 1080, configurable: true });
-    btn.getBoundingClientRect = rectOf({ top: 30, left: 300, width: 104, height: 84 });
+    btn.getBoundingClientRect = rectOf({ top: 30, left: 392.59, width: 106, height: 140 });
     side.getBoundingClientRect = rectOf({ top: 86, left: 16, width: 393.59, height: 978 });
     hdr.getBoundingClientRect = rectOf({ top: 0, left: 0, width: 1920, height: 80 });
     box.getBoundingClientRect = rectOf({ top: 23.06, left: 419.97, width: 551.27, height: 38 });
     const placed = T.place();
     assert.equal(bubble.style.top, '86px', 'place() 가 말풍선을 검색창 밑으로 내리지 않았다: ' + bubble.style.top);
-    assert.equal(bubble.style.left, '430px');
+    assert.equal(bubble.style.left, '554px', '말풍선 왼쪽(사이드바 오른쪽 + 144): ' + bubble.style.left);
     assert.equal(placed.tail.y, 106, '꼬리 끝이 캐릭터 손 쪽이 아니다: ' + placed.tail.y);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }

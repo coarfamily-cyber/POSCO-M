@@ -4,8 +4,10 @@
 //   ① 캐릭터 팔·다리 걸침 배치 (syncChiefDock)
 //      · 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 제목줄 안에 두면 머리가 잘린다
 //        → #jisuChiefBtn 을 body 직속으로 옮겨 position:fixed, 사이드바 오른쪽 위 테두리에 건다.
-//      · 모바일(≤900px): 사이드바(position:relative) 안 맨 앞에 두고 top:-52px / right:8px 로 위 테두리에 건다.
-//      · 키오스크(?kiosk=1)·작업자(?zone=) 화면은 예전처럼 제목줄 안(걸침 없음).
+//      · 모바일(≤900px): body 직속 fixed, 화면 오른쪽 끝에서 12px 밖으로 매달린다(right:-12px) — 스크롤해도 우측 고정.
+//        (2026-11-29 20:00 수뽕 님 첨부 대시보드 반영본에서 사이드바 안 absolute → 화면 우측 매달림으로 바뀌었다.
+//         이 테스트는 그 배포본 기준으로 자리 계산식을 고정한다.)
+//      · 키오스크(?kiosk=1)·작업자(?zone=) 화면은 예전처럼 제목줄 안(걸침 없음) — 걸침 클래스도 숨긴다.
 //      · '비서실장' 글자·알약(.jisu-chief-label·.jisu-chief-pill-dock)은 넣지 않는다 — 3D 캐릭터만.
 //   ② 엑셀 collectPhotos() 작업자 구역 사진 분기
 //      · 인증 게이트에 작업자로 로그인(claims.role!=='admin' && claims.zone)했으면 /jisu/photos/{구역}.json 만 조회
@@ -110,12 +112,11 @@ test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실�
     /* 데스크탑: body 직속 fixed, 머리 잘림 0 → 사이드바·헤더보다 위 */
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*position:fixed/.test(css), '데스크탑 걸침이 fixed 가 아니다');
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*z-index:9990/.test(css), '데스크탑 걸침 z-index 가 낮다(머리가 잘린다)');
-    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:92px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다');
-    /* 모바일: 사이드바 위 테두리(top:-52px) + 스크롤 시 함께 이동(absolute) */
-    assert.ok(/aside#cmdSide\.cmd-side\{[^}]*margin-top:52px/.test(css), '모바일에서 사이드바 위 공간(margin-top:52px)이 없다');
-    assert.ok(/aside#cmdSide\.cmd-side\{[^}]*overflow:visible/.test(css), '모바일에서 사이드바가 캐릭터를 자른다(overflow)');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*position:absolute/.test(css), '모바일 걸침이 absolute 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*top:-52px/.test(css), '모바일 걸침이 사이드바 위 테두리에 있지 않다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:106px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다');
+    /* 모바일: 화면 오른쪽 끝에서 12px 밖으로 매달린다(스크롤해도 우측 고정) */
+    assert.ok(/@media \(max-width:900px\)[\s\S]*?#jisuChiefBtn\.is-docked-mobile\{[^}]*position:fixed/.test(css), '모바일 매달림이 fixed 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일 캐릭터가 화면 오른쪽 끝에 매달려 있지 않다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*top:76px/.test(css), '모바일 캐릭터 세로 자리가 다르다');
     /* 키오스크에서는 걸침을 숨긴다 */
     assert.ok(/html\.kiosk #jisuChiefBtn\.is-docked-top/.test(css), '키오스크에서 걸침 캐릭터를 숨기지 않는다');
     /* 수뽕 님 지시: 글자·알약은 넣지 않는다 */
@@ -131,8 +132,8 @@ test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실�
   } finally { softClose(p.w); }
 });
 
-/* ───────────────── 2. 데스크탑: body 직속 fixed, 사이드바 오른쪽 위 테두리에 걸친다 ───────────────── */
-test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른쪽 위 테두리에 걸친다', async () => {
+/* ───────────────── 2. 데스크탑: body 직속 fixed, 사이드바 오른쪽 위 테두리에 매달린다 ───────────────── */
+test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른쪽 위 테두리에 매달린다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -141,33 +142,32 @@ test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른�
     assert.equal(btn.parentElement, doc.body, '사이드바 밖(body 직속)으로 옮겨지지 않았다 — overflow 에 머리가 잘린다');
     assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-mobile'), false, '데스크탑인데 모바일 걸침 클래스가 붙었다');
-    /* 왼쪽 = 사이드바 오른쪽 끝 − 캐릭터 폭(104) − 6, 위 = 사이드바 위 끝 − 56 (테두리에 걸친다) */
-    assert.equal(btn.style.left, (400 + 16 - 104 - 6) + 'px', '가로 자리: ' + btn.style.left);
-    assert.equal(btn.style.top, (120 - 56) + 'px', '세로 자리: ' + btn.style.top);
-    assert.ok(parseInt(btn.style.top, 10) < 120, '캐릭터가 사이드바 위 테두리보다 아래에 있다');
-    /* 사이드바 위 끝이 화면 꼭대기에 가까우면(헤더가 짧을 때) 캐릭터 머리가 잘리지 않게 내린다 */
-    stubLayout(p.w, { vw: 1920, top: 20, left: 16, width: 400, height: 880 });
+    /* 2026-11-29 20:00 첨부 반영본: 사이드바 우측 세로 모서리 상단에 손을 걸고 매달린다
+       → 왼쪽 = 사이드바 오른쪽 − 17, 위 = 사이드바 위 + 8 (화면 위로는 8px 아래까지) */
+    assert.equal(btn.style.left, (400 + 16 - 17) + 'px', '가로 자리: ' + btn.style.left);
+    assert.equal(btn.style.top, (120 + 8) + 'px', '세로 자리: ' + btn.style.top);
+    /* 사이드바 위 끝이 화면 꼭대기에 가까우면 캐릭터 머리가 잘리지 않게 8px 아래로 막는다 */
+    stubLayout(p.w, { vw: 1920, top: 0, left: 16, width: 400, height: 880 });
     const top = parseInt(btn.style.top, 10);
-    assert.ok(top >= 30, '머리 잘림 방지로 내려가지 않았다(사이드바 위 20px 인데 top=' + top + ')');
-    assert.ok(top + 84 - 108 >= 8, '계산상 캐릭터 머리가 화면 위로 나간다: top=' + top);
+    assert.ok(top >= 8, '머리 잘림 방지로 내려가지 않았다(top=' + top + ')');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-/* ───────────────── 3. 모바일: 사이드바 안 absolute, 위 테두리에 걸친다 ───────────────── */
-test('모바일 412: 캐릭터가 사이드바 안 맨 앞 absolute 로 위 테두리에 걸린다', async () => {
+/* ───────────────── 3. 모바일: body 직속 fixed, 화면 오른쪽 끝에 매달린다 ───────────────── */
+test('모바일 412: 캐릭터가 body 직속 fixed 로 화면 오른쪽 끝에 매달린다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
     const side = stubLayout(p.w, { vw: 412, top: 150, left: 14, width: 384, height: 1200 });
-    assert.equal(btn.parentElement, side, '모바일에서 사이드바 안에 있지 않다');
-    assert.equal(side.firstChild, btn, '캐릭터가 사이드바 맨 앞에 있지 않다');
+    /* 2026-11-29 20:00 첨부 반영본: 사이드바 안 absolute → 화면 우측 매달림(fixed)으로 바뀌었다 */
+    assert.equal(btn.parentElement, doc.body, '모바일에서 캐릭터가 body 직속이 아니다');
     assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 걸침 클래스가 남아 있다');
-    /* 자리는 CSS(top:-52px·right:8px)가 잡는다 — 스크롤하면 사이드바와 함께 움직인다(absolute) */
+    /* 가로 자리는 CSS(right:-12px)가 잡는다. 세로는 헤더 아래(jsdom 은 헤더 높이 0 → 76px) */
     assert.equal(btn.style.left, '', '인라인 left 가 남아 있다: ' + btn.style.left);
-    assert.equal(btn.style.top, '', '인라인 top 이 남아 있다: ' + btn.style.top);
+    assert.equal(btn.style.top, '76px', '모바일 세로 자리: ' + btn.style.top);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
@@ -178,14 +178,14 @@ test('창 폭을 바꾸면 데스크탑↔모바일 걸침이 따라 바뀐다 (
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
-    const side = doc.getElementById('cmdSide');
     stubLayout(p.w, { vw: 1366, top: 110, left: 16, width: 300, height: 800 });
     assert.equal(btn.classList.contains('is-docked-top'), true);
+    assert.equal(btn.parentElement, doc.body);
     stubLayout(p.w, { vw: 600, top: 100, left: 14, width: 572, height: 1000 });
-    assert.equal(btn.parentElement, side, '좁은 폭으로 바꿨는데 사이드바 안으로 돌아오지 않았다');
-    assert.equal(btn.classList.contains('is-docked-mobile'), true);
+    assert.equal(btn.classList.contains('is-docked-mobile'), true, '좁은 폭으로 바꿨는데 모바일 걸침이 아니다');
+    assert.equal(btn.classList.contains('is-docked-top'), false);
     stubLayout(p.w, { vw: 1600, top: 100, left: 16, width: 330, height: 900 });
-    assert.equal(btn.parentElement, doc.body, '넓은 폭으로 바꿨는데 body 직속으로 옮겨지지 않았다');
+    assert.equal(btn.parentElement, doc.body, '넓은 폭으로 바꿨는데 body 직속이 아니다');
     assert.equal(btn.classList.contains('is-docked-top'), true);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }

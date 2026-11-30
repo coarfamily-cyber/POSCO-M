@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611301137">
+  <meta name="jisu-build" content="202611301544">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -5919,6 +5919,10 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   #jisuChiefBtn.is-docked-top .jcb-hero{width:106px !important; height:auto !important;}
   #jisuChiefBtn.is-docked-top .jcb-shadow{display:none !important;}
   #jisuChiefBtn.is-docked-top .jcb-glow{width:82px; height:58px; margin:-29px 0 0 -41px;}
+  /* 2026-11-30 실측: 달력·실적 같은 전체 화면 창(.cal-modal)을 열면 캐릭터(z 9990)가 창(z 120) 위에 떠서
+     달력 첫 주 칸·실적 창 왼쪽을 가렸다(1920 7,992px² · 1366 12,460px²). 창이 열려 있는 동안만 창 뒤로 내린다. */
+  html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only):has(.cal-modal:not([hidden])) #jisuChiefBtn,
+  body:has(.cal-modal:not([hidden])) #jisuChiefBtn{ z-index:110 !important; }
   html.kiosk #jisuChiefBtn.is-docked-top,
   body.worker-zone-only #jisuChiefBtn.is-docked-top{
     display:none !important;
@@ -8752,8 +8756,12 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     function fitCard(wrap){
       const card=wrap.querySelector(':scope > .expand-card'); if(!card) return;
       if(!wrap.classList.contains('is-open')){ reset(card); return; } /* keep up/down + sideways position while it fades out (no flash) */
+      /* 작업자 ?zone= 화면은 카드가 지도 위 팝업이 아니라 화면을 채우는 한 장이다(아래 CSS).
+         데스크탑 폭에서도 팝업 자리계산(인라인 transform·width)을 하면 카드가 오른쪽으로 16px 밀려
+         가로 스크롤이 생기고 오른쪽이 잘렸다(2026-11-30 실측: 1920 에서 문서 폭 1936). */
+      if(document.body.classList.contains('worker-zone-only') ||
+         document.documentElement.classList.contains('worker-zone-only')){ reset(card); return; }
       if(window.innerWidth<=900){
-        if(document.body.classList.contains('worker-zone-only')){ reset(card); return; }
         /* 모바일·태블릿 관리자 모드: .hotspot-wrapper의 transform / #mapStage의 container-type 때문에 fixed 기준이 버튼에 갇히므로 뷰포트 기준 좌표로 역산해 화면 안에 고정한다 */
         card.style.setProperty('transition','opacity 0.16s ease','important');
         /* [11-18] 화면 전체를 덮지 않는 '둥근 유리 팝업' — 폰 340×580, 태블릿 480×640 기준으로 화면에 맞게 축소 */
@@ -9376,10 +9384,20 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const addBox=$('czText').closest('.cz-add'); if(addBox) addBox.hidden=past; const note=modal.querySelector('.cal-note'); if(note) note.hidden=past;
       if(past && !items.length) $('czList').innerHTML='';
       drawHist(picked,today);
-      const inp=$('czList').querySelector('[data-cz-input]'); if(inp){ inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length); }
+      const inp=$('czList').querySelector('[data-cz-input]'); if(inp){ focusKeepScroll(inp); inp.setSelectionRange(inp.value.length,inp.value.length); }
     }
-    function openZoom(day){ picked=day; histOpenDay=null; editing=null; $('czMsg').textContent=''; $('czMsg').className='cz-msg'; if(window.jisuSetBatchView) window.jisuSetBatchView(false); draw(); drawZoom(); setTimeout(()=>{ if(!$('czText').disabled) $('czText').focus(); },30); }
-    function open(){ const t=kstToday().split('-').map(Number); view=[t[0],t[1]-1]; picked=kstToday(); histOpenDay=null; editing=null; if(window.jisuSetBatchView) window.jisuSetBatchView(false); draw(); drawZoom(); modal.hidden=false; setTimeout(()=>$('czText').focus(),30); }
+    /* 입력칸에 포커스를 주면 브라우저가 그 칸을 보이게 하려고 달력 창(.cal-box)을 아래로 스크롤해
+       월 제목·요일·앞 주가 화면 밖으로 밀렸다(2026-11-30 실측: 1280×800 에서 scrollTop 307 → 머리 y=-154).
+       포커스만 주고 창 스크롤은 그대로 둔다. */
+    function focusKeepScroll(el){
+      if(!el || typeof el.focus!=='function') return;
+      const box=modal.querySelector('.cal-box');
+      const keep=box?box.scrollTop:0;
+      try{ el.focus({preventScroll:true}); }catch(_){ try{ el.focus(); }catch(__){ } }
+      if(box && box.scrollTop!==keep) box.scrollTop=keep;
+    }
+    function openZoom(day){ picked=day; histOpenDay=null; editing=null; $('czMsg').textContent=''; $('czMsg').className='cz-msg'; if(window.jisuSetBatchView) window.jisuSetBatchView(false); draw(); drawZoom(); setTimeout(()=>{ if(!$('czText').disabled) focusKeepScroll($('czText')); },30); }
+    function open(){ const t=kstToday().split('-').map(Number); view=[t[0],t[1]-1]; picked=kstToday(); histOpenDay=null; editing=null; if(window.jisuSetBatchView) window.jisuSetBatchView(false); draw(); drawZoom(); modal.hidden=false; setTimeout(()=>focusKeepScroll($('czText')),30); }
     window.jisuCalOpenDay=function(day){
       const p=String(day||'').split('-').map(Number);
       if(p.length===3 && !isNaN(p[0]) && !isNaN(p[1]) && !isNaN(p[2])){ view=[p[0],p[1]-1]; picked=day; }
@@ -18831,7 +18849,9 @@ paint()})();</script>
         btn.classList.remove('is-docked-top');
         btn.classList.add('is-docked-mobile');
         btn.style.left = '';
-        var mhb = headerBottom();
+        var mhb = hdrBottomEdge();   /* 2026-11-30: headerBottom() 이라는 없는 함수를 부르고 있었다 —
+                                        예외가 빈 catch 로 삼켜져 모바일에서 인라인 top 이 안 잡히고,
+                                        아래 '열린 말풍선 다시 놓기(place)' 까지 건너뛰었다. */
         btn.style.top = (mhb > 0 ? Math.max(66, Math.round(mhb + 10)) : 76) + 'px';
       }else{
         btn.classList.remove('is-docked-top', 'is-docked-mobile');

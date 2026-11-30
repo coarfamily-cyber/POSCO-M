@@ -461,12 +461,12 @@ test('말풍선은 승인된 크림 그라데이션: 크림→라떼 4색·순�
   } finally { softClose(p.w); }
 });
 
-/* ─────────────── 2-e. 상단 검색창 오른쪽 끝 = 비서실장 말풍선 오른쪽 끝 (2026-11-28 3차 지시) ─────────────── */
-test('데스크탑 어떤 폭에서도 상단 검색창 오른쪽 끝 = 말풍선 오른쪽 끝 (1920·1600·1366·1280, 시계 침범 없음)', async () => {
+/* ─────────────── 2-e. 상단 검색창 좌·우 끝 = 비서실장 말풍선 본체 좌·우 끝 (2026-11-29 20:53 반영) ─────────────── */
+test('데스크탑 어떤 폭에서도 상단 검색창이 말풍선 본체 좌·우 끝에 맞고 시계를 덮지 않는다 (1920·1600·1366·1280)', async () => {
   const p = await loadPage({});
   try {
     const w = p.w, T = w.jisuChiefTest;
-    /* 격리 Chromium 실측값(2026-11-28): 사이드바 오른쪽·검색창 왼쪽·시계 왼쪽·말풍선 폭 */
+    /* 격리 Chromium 실측값(2026-11-30): 사이드바 오른쪽·검색창 자연 위치·시계 왼쪽·말풍선 폭 */
     const cases = [
       { vw: 1920, vh: 1080, sideRight: 409.59, boxLeft: 400.86, clockLeft: 1518.52, bubbleW: 541.25 },
       { vw: 1600, vh: 900, sideRight: 344, boxLeft: 400.86, clockLeft: 1198.52, bubbleW: 480.453 },
@@ -477,24 +477,33 @@ test('데스크탑 어떤 폭에서도 상단 검색창 오른쪽 끝 = 말풍�
       /* 화면 폭 → 말풍선 폭 식이 CSS clamp 와 같아야 한다(여기가 틀리면 끝선도 틀어진다) */
       assert.ok(Math.abs(T.bubbleWidthFor(c.vw) - c.bubbleW) < 0.6,
         c.vw + 'px 폭 식이 CSS 와 다르다: ' + T.bubbleWidthFor(c.vw) + ' vs ' + c.bubbleW);
-      /* 말풍선 자리는 geometry() 가 정한다 — 그 오른쪽 끝에 검색창을 맞춘다 */
-      const g = T.geometry({ vw: c.vw, vh: c.vh, sideRight: c.sideRight, btnTop: 80, btnBottom: 116, bubbleW: c.bubbleW, bubbleH: 404 });
-      const bubbleRight = g.left + c.bubbleW;
-      const fit = T.searchWidthFor({ vw: c.vw, boxLeft: c.boxLeft, bubbleRight, clockLeft: c.clockLeft });
+      /* 말풍선 자리: 왼쪽 = 사이드바 오른쪽 + 144 (geometry() 와 같은 규칙) */
+      const bubbleRight = T.bubbleRightFor(c.vw, c.sideRight, c.bubbleW);
+      const bubbleLeft = Math.round(bubbleRight - c.bubbleW);
+      assert.equal(bubbleLeft, Math.round(c.sideRight + 144), c.vw + 'px 말풍선 왼쪽: ' + bubbleLeft);
+      const fit = T.searchWidthFor({ vw: c.vw, boxLeft: c.boxLeft, bubbleLeft: bubbleLeft, bubbleRight: bubbleRight, clockLeft: c.clockLeft });
       assert.ok(fit, c.vw + 'px 폭 계산이 비었다');
-      assert.ok(Math.abs((c.boxLeft + fit.width) - bubbleRight) < 0.02,
-        c.vw + 'px 검색창 오른쪽 ' + (c.boxLeft + fit.width).toFixed(2) + ' ≠ 말풍선 ' + bubbleRight.toFixed(2));
-      assert.ok(fit.aligned, c.vw + 'px 시계 때문에 끝선이 잘렸다');
-      assert.ok(c.clockLeft - (c.boxLeft + fit.width) >= 8, c.vw + 'px 시계·로그인 칩을 침범한다');
+      assert.equal(fit.left, bubbleLeft, c.vw + 'px 검색창 왼쪽: ' + fit.left);
+      assert.ok(c.clockLeft - fit.right >= 8, c.vw + 'px 시계·로그인 칩을 침범한다: ' + (c.clockLeft - fit.right).toFixed(2));
+      if (bubbleRight <= c.clockLeft - 8) {
+        assert.ok(Math.abs(fit.right - bubbleRight) < 0.5, c.vw + 'px 검색창 오른쪽 ' + fit.right.toFixed(2) + ' ≠ 말풍선 ' + bubbleRight.toFixed(2));
+        assert.ok(fit.aligned, c.vw + 'px 끝선이 맞지 않았다');
+        assert.ok(Math.abs(fit.width - c.bubbleW) < 0.5, c.vw + 'px 검색창 폭이 말풍선 폭과 다르다: ' + fit.width);
+      } else {
+        /* 1280: 말풍선 오른쪽(884)이 시계(878.52)보다 오른쪽 — 검색창은 시계 앞에서 멈춘다 */
+        assert.ok(Math.abs(fit.right - (c.clockLeft - 8)) < 0.5, c.vw + 'px 검색창 오른쪽 ' + fit.right.toFixed(2) + ' ≠ 시계 앞 ' + (c.clockLeft - 8));
+        assert.equal(fit.aligned, false, c.vw + 'px 시계를 덮는데 끝선이 맞다고 나온다');
+        assert.ok(fit.width < c.bubbleW, c.vw + 'px 검색창이 시계를 덮는다: ' + fit.width);
+      }
     }
-    /* 기준점(승인 브리프): 1920 에서 말풍선 541px·right 971px, 검색창 left 401 → 폭 570px */
-    const g19 = T.geometry({ vw: 1920, vh: 1080, sideRight: 409.59, btnTop: 80, btnBottom: 116, bubbleW: 541.25, bubbleH: 404 });
-    assert.equal(Math.round(g19.left), 430);
-    assert.equal(Math.round(g19.left + 541.25), 971);
-    const fit19 = T.searchWidthFor({ vw: 1920, boxLeft: 400.86, bubbleRight: g19.left + 541.25, clockLeft: 1518.52 });
-    assert.ok(Math.abs(fit19.width - 570.39) < 0.05, '1920 검색창 폭이 570px 대가 아니다: ' + fit19.width);
+    /* 기준점(2026-11-30 격리 Chromium 실측): 1920 말풍선 left 554 · right 1095.25 · 검색창 left 554 · 폭 541.25 */
+    const g19 = T.geometry({ vw: 1920, vh: 1080, sideRight: 409.59, btnTop: 30, btnBottom: 170, bubbleW: 541.25, bubbleH: 404 });
+    assert.equal(Math.round(g19.left), 554);
+    assert.equal(Math.round(g19.left + 541.25), 1095);
+    const fit19 = T.searchWidthFor({ vw: 1920, boxLeft: 400.86, bubbleLeft: 554, bubbleRight: 1095.25, clockLeft: 1518.52 });
+    assert.ok(Math.abs(fit19.width - 541.25) < 0.05, '1920 검색창 폭이 말풍선 폭과 다르다: ' + fit19.width);
 
-    /* 실제 DOM 배선 — 가짜 rect 를 물리고 syncSearchWidth() 를 부르면 그 폭이 !important 로 들어간다 */
+    /* 실제 DOM 배선 — 가짜 rect 를 물리고 syncSearchWidth() 를 부르면 그 자리·폭이 !important 로 들어간다 */
     const box = w.document.getElementById('hdrSearchBox');
     const side = w.document.getElementById('cmdSide');
     const clock = w.document.getElementById('liveClock');
@@ -505,12 +514,13 @@ test('데스크탑 어떤 폭에서도 상단 검색창 오른쪽 끝 = 말풍�
     box.getBoundingClientRect = rect({ x: 400.86, w: 430 });
     const r = T.syncSearchWidth({ bubbleWidth: 541.25 });
     assert.ok(r, '검색창 폭 동기화가 아무것도 하지 않았다');
-    assert.ok(Math.abs(r.width - 570.39) < 0.05, '동기화 폭이 ' + r.width + ' (570.39 기대)');
+    assert.ok(Math.abs(r.width - 541.25) < 0.05, '동기화 폭이 ' + r.width + ' (541.25 기대)');
     assert.equal(box.style.getPropertyValue('width'), r.width + 'px');
     assert.equal(box.style.getPropertyPriority('width'), 'important', '기존 430px !important 규칙을 이기지 못한다');
-    assert.equal(box.getAttribute('data-cb-edge'), '971', '검색창에 맞춘 끝선 좌표가 남지 않는다');
+    assert.equal(box.style.getPropertyValue('left'), (554 - 400.86) + 'px', '검색창을 말풍선 왼쪽으로 옮기지 않았다: ' + box.style.getPropertyValue('left'));
+    assert.equal(box.getAttribute('data-cb-edge'), '1095', '검색창에 맞춘 끝선 좌표가 남지 않는다');
 
-    /* 모바일(<=900px)에서는 검색창 폭을 건드리지 않고, 데스크탑 1366 으로 돌아오면 다시 좁힌다 */
+    /* 모바일(<=900px)에서는 검색창 폭을 건드리지 않고, 데스크탑 1366 으로 돌아오면 다시 맞춘다 */
     assert.equal(T.syncSearchWidth({ vw: 412, boxLeft: 20, bubbleWidth: 388, sideRight: 398, clockLeft: 260 }), null);
     assert.ok(!box.style.getPropertyValue('width'), '모바일에서 데스크탑 검색창 폭이 남아 있다');
     Object.defineProperty(w, 'innerWidth', { value: 1366, configurable: true });
@@ -518,13 +528,14 @@ test('데스크탑 어떤 폭에서도 상단 검색창 오른쪽 끝 = 말풍�
     clock.getBoundingClientRect = rect({ x: 964.52, w: 120 });
     box.getBoundingClientRect = rect({ x: 394.8, w: 365.2 });
     const r2 = T.syncSearchWidth({ bubbleWidth: 436 });
-    assert.ok(r2 && Math.abs((394.8 + r2.width) - (324 + 436)) < 0.02,
-      '1366 에서 검색창 오른쪽이 말풍선(760)과 어긋난다: ' + (r2 && (394.8 + r2.width)));
+    assert.ok(r2 && Math.abs(r2.left - 448) < 0.5, '1366 검색창 왼쪽이 말풍선 왼쪽(448)이 아니다: ' + (r2 && r2.left));
+    assert.ok(r2 && Math.abs((r2.left + r2.width) - (448 + 436)) < 0.02,
+      '1366 검색창 오른쪽이 말풍선(884)과 어긋난다: ' + (r2 && (r2.left + r2.width)));
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-test('창 폭을 새로고침 없이 바꾸면 검색창 폭도 그 폭의 말풍선 끝선으로 다시 맞춘다', async () => {
+test('창 폭을 새로고침 없이 바꾸면 검색창 자리·폭도 그 폭의 말풍선 기준으로 다시 맞춘다', async () => {
   const p = await loadPage({});
   try {
     const w = p.w, doc = w.document;
@@ -539,18 +550,20 @@ test('창 폭을 새로고침 없이 바꾸면 검색창 폭도 그 폭의 말�
       box.getBoundingClientRect = rect({ x: boxLeft, w: 430 });
       w.dispatchEvent(new w.Event('resize'));
     };
+    /* 말풍선 왼쪽 = 사이드바 오른쪽 + 144 → 검색창 왼쪽도 그 자리, 폭 = 말풍선 폭(시계에 막히면 그 앞까지) */
     apply(1920, 393.59, 400.86, 1518.52);
     await sleep(520);
     const w1920 = parseFloat(box.style.getPropertyValue('width'));
-    assert.ok(Math.abs(w1920 - 570.4) < 0.2, '1920 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
+    assert.ok(Math.abs(w1920 - 541.25) < 0.3, '1920 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
+    assert.ok(Math.abs(parseFloat(box.style.getPropertyValue('left')) - 153.14) < 0.3, '1920 검색창 왼쪽: ' + box.style.getPropertyValue('left'));
     apply(1600, 328, 400.86, 1198.52);
     await sleep(520);
     const w1600 = parseFloat(box.style.getPropertyValue('width'));
-    assert.ok(Math.abs(w1600 - 443.6) < 0.2, '1600 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
+    assert.ok(Math.abs(w1600 - 480.45) < 0.3, '1600 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
     apply(1366, 288, 394.8, 964.52);
     await sleep(520);
     const w1366 = parseFloat(box.style.getPropertyValue('width'));
-    assert.ok(Math.abs(w1366 - 365.2) < 0.2, '1366 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
+    assert.ok(Math.abs(w1366 - 436) < 0.3, '1366 검색창 폭이 다시 맞춰지지 않았다: ' + box.style.getPropertyValue('width'));
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
