@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611292200">
+  <meta name="jisu-build" content="202611301137">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -7598,6 +7598,62 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       if(/→|->|⇒|>/.test(t)) return true;
       return false;
     }
+    /* 🖼️ 이월 카드 사진 승계 (2026-11-30)
+       · 이월로 새 카드가 만들어질 때 사진(img)·톤수(tonText)를 같이 넘긴다 — rollover·[잔량 이월]·[날짜 변경] 모두.
+       · 예전에 사진 없이 이월된 카드는 이월 사슬(carryFrom) → 원본 카드(originId) → 원본 달력 예약
+         (jisu-schedule-v1 · 카드 id 's' + 예약 id) 순서로 사진을 찾아 화면에 보여준다.
+       · 찾기만 한다 — localStorage·DB 에는 쓰지 않는다(읽기 전용). 사진은 문자열 참조만 넘기므로 복사 비용은 없다. */
+    let carryImgIdx=null, carryImgIdxAt=0, carryImgIdxSig='';
+    function carryImgMaps(){
+      const t0=Date.now();
+      /* 같은 렌더·같은 순간에 카드마다 localStorage 를 다시 읽지 않는다(사진이 큰 카드 목록에서 복사 낭비 방지) */
+      if(carryImgIdx && (t0-carryImgIdxAt)<300) return carryImgIdx;
+      let cr='[]', sr='[]';
+      try{ cr=localStorage.getItem(KEY)||'[]'; }catch(_){}
+      try{ sr=(localStorage.getItem('jisu-schedule-v1')||'[]')+(localStorage.getItem('jisu-schedules-v1')||''); }catch(_){}
+      const now=Date.now();
+      const sig=cr.length+':'+sr.length+':'+cr.slice(-24)+':'+sr.slice(-24);
+      if(carryImgIdx && carryImgIdxSig===sig){ carryImgIdxAt=now; return carryImgIdx; }
+      let all=[], sch=[];
+      try{ all=JSON.parse(cr); }catch(_){ all=[]; }
+      try{ sch=JSON.parse(localStorage.getItem('jisu-schedule-v1')||'[]'); }catch(_){ sch=[]; }
+      const byId={}, schById={};
+      (Array.isArray(all)?all:[]).forEach(r=>{ if(r&&r.id!=null&&!byId[String(r.id)]) byId[String(r.id)]=r; });
+      (Array.isArray(sch)?sch:[]).forEach(s=>{ if(s&&s.id!=null&&!schById[String(s.id)]) schById[String(s.id)]=s; });
+      try{ const old=JSON.parse(localStorage.getItem('jisu-schedules-v1')||'[]'); (Array.isArray(old)?old:[]).forEach(s=>{ if(s&&s.id!=null&&!schById[String(s.id)]) schById[String(s.id)]=s; }); }catch(_){}
+      carryImgIdx={byId:byId,schById:schById}; carryImgIdxAt=now; carryImgIdxSig=sig;
+      return carryImgIdx;
+    }
+    function cmdImgOf(x){
+      try{
+        if(!x||typeof x!=='object') return '';
+        if(x.img) return x.img;
+        /* 이월·예약에서 온 카드만 원본을 찾는다(일반 카드에 엉뚱한 사진을 붙이지 않는다) */
+        if(!(x.carryFrom||x.originId||x.carryCount||x.carriedTo||x.carried||x.sched)) return '';
+        const map=carryImgMaps(), byId=map.byId, schById=map.schById;
+        const origins=[];
+        let cur=x, seen={}, hops=0;
+        while(cur&&hops++<40){
+          if(cur.img) return cur.img;
+          if(cur.originId) origins.push(String(cur.originId));
+          const pid=cur.carryFrom?String(cur.carryFrom):'';
+          if(!pid||seen[pid]) break;
+          seen[pid]=1;
+          cur=byId[pid]||null;
+        }
+        origins.push(String(x.id||''));
+        for(const oid of origins){ const p=byId[oid]; if(p&&p.img) return p.img; }
+        /* 원본 달력 예약: 카드 id = 's' + 예약 id (오전/오후로 나뉜 '-1' 카드는 사진이 없다) */
+        for(const oid of origins){
+          const cid=String(oid||'').replace(/-\d+$/,'');
+          if(cid.charAt(0)!=='s'||cid.length<2) continue;
+          const s=schById[cid.slice(1)];
+          if(s&&s.img) return s.img;
+        }
+        return '';
+      }catch(_){ return ''; }
+    }
+    window.jisuCmdImgOf=cmdImgOf;   /* 이월 만들기(rollover·잔량 이월·날짜 변경)가 같은 규칙으로 사진을 넘긴다 */
     /* 사이드바 카드 인라인 수정 상태 (공지·금일작업 공용, 관리자 화면 전용) */
     var editCmdId=null, editCmdDraft=null;
     function itemHtml(x,withDel,withAdminEdit){
@@ -7605,7 +7661,8 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const cmdEditing=editCmdId!==null&&editCmdId===x.id;
       const adminEdit=!!withAdminEdit&&x.id!=='demo_dispatch_1'&&!document.documentElement.classList.contains('worker-zone-only');
       let right='';
-      const imgSrc = x.img ? (window.JisuCore ? window.JisuCore.safeImgSrc(x.img) : '') : '';
+      const imgData = cmdImgOf(x);
+      const imgSrc = imgData ? (window.JisuCore ? window.JisuCore.safeImgSrc(imgData) : '') : '';
       const hasImg = Boolean(imgSrc);
       if(isWork){
         const isGoalDone = !!(x.completed || (g && x.done != null && x.done !== '' && !isNaN(Number(x.done)) && Number(x.done) === Number(g.n)));
@@ -7739,7 +7796,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         const isWorkerView = document.documentElement.classList.contains('worker-zone-only');
         const canAdminDelCompleted = !isWorkerView;
         const emptyCmdMsg = isWorkerView ? '등록된 금일작업·공지가 없습니다.' : '등록된 금일작업·공지가 없습니다. 왼쪽에서 등록하세요.';
-        box.innerHTML='<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span></div>'+ns.map(x=>{const nImg=x.img?(window.JisuCore?window.JisuCore.safeImgSrc(x.img):''):'';return '<div class="cmd-notice-banner'+(nImg?' has-img':'')+'"><b>공지</b><span>'+(x.text&&x.text!=='첨부 이미지'?esc(x.text):'')+(nImg?'<button type="button" class="cmd-card-img-btn" data-cmd-img-open="'+esc(x.id)+'"><img src="'+nImg+'" alt="공지 이미지"></button>':'')+'</span><time>'+esc(x.at)+'</time></div>';}).join('')+(items.length?ws.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'<div class="cmd-empty">'+emptyCmdMsg+'</div>');
+        box.innerHTML='<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span></div>'+ns.map(x=>{const nData=cmdImgOf(x);const nImg=nData?(window.JisuCore?window.JisuCore.safeImgSrc(nData):''):'';return '<div class="cmd-notice-banner'+(nImg?' has-img':'')+'"><b>공지</b><span>'+(x.text&&x.text!=='첨부 이미지'?esc(x.text):'')+(nImg?'<button type="button" class="cmd-card-img-btn" data-cmd-img-open="'+esc(x.id)+'"><img src="'+nImg+'" alt="공지 이미지"></button>':'')+'</span><time>'+esc(x.at)+'</time></div>';}).join('')+(items.length?ws.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'<div class="cmd-empty">'+emptyCmdMsg+'</div>');
       });
       document.querySelectorAll('[data-toggle-zone],[data-bldg]').forEach(b=>{
         const k=b.getAttribute('data-toggle-zone')||b.getAttribute('data-bldg');
@@ -8137,8 +8194,9 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       e.stopPropagation();
       const id=btn.getAttribute('data-cmd-img-open');
       const it=load().find(x=>x.id===id);
-      if(it&&it.img&&window.jisuOpenGallery){
-        window.jisuOpenGallery([{id:it.id,at:it.at,name:it.text||'첨부 이미지',data:it.img}],0,null);
+      const data=it?cmdImgOf(it):'';
+      if(it&&data&&window.jisuOpenGallery){
+        window.jisuOpenGallery([{id:it.id,at:it.at,name:it.text||'첨부 이미지',data:data}],0,null);
       }
     },true);
     /* 등록 한 건을 실제로 쓰는 곳 — 사이드바 [등록] 버튼과 비서실장 다리(addCommand)가 같이 부른다.
@@ -10489,6 +10547,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const atOf=day=>{ const p=day.split('-'); return p[1]+'. '+p[2]+'. 00:00'; };
     const tomorrow=()=>fmtDay(new Date(new Date(kstToday()+'T12:00:00+09:00').getTime()+864e5));
     function redraw(){ if(window.jisuCmdRender) window.jisuCmdRender(); else refresh(); }
+    /* 🖼️ 이월되는 카드가 가져갈 사진 — 자기 사진 → 이월 사슬 → 원본 카드 → 원본 달력 예약 순서(2026-11-30).
+       화면 쪽(window.jisuCmdImgOf)과 같은 규칙을 쓰고, 없으면 자기 사진이라도 넘긴다. */
+    function carryImgOf(x){
+      try{ const v=window.jisuCmdImgOf?window.jisuCmdImgOf(x):(x&&x.img||''); return v||''; }catch(_){ return (x&&x.img)||''; }
+    }
 
     /* 자정 이월 + 매일 08시/18시 완료 작업 자동 숨김 정리(달력 기록·통계에는 유지) */
     function rollover(){
@@ -10532,13 +10595,23 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         const d=dayOf(x); if(!d||d>=today) return; changed=true;
         if(x.kind==='notice' || x.completed){ x.closed=true; return; }
+        /* [잔량 이월]·[날짜 변경]으로 이미 넘긴 카드는 또 이월 카드를 만들지 않고 마감만 한다 (2026-11-30)
+           — 사진은 이미 넘긴 카드(carriedTo) 쪽에 한 번만 남는다. */
+        if(x.carried && x.carriedTo){ x.closed=true; return; }
         const g=goalN(x.text), done=Number(x.done)||0;
         if(g!=null && done>=g){ x.completed=true; x.completedAt=x.completedAt||nowStr(); x.closed=true; return; }
         const rem=g!=null?g-done:null;
         const originId=x.originId||x.id;
-        const cid='c_'+originId+'_'+today; if(all.some(function(r){return r&&r.id===cid;})||add.some(function(r){return r&&r.id===cid;})) { x.closed=true; x.carried=true; x.carriedTo=cid; x.carriedQty=rem; x.carriedDay=today; x.working=false; if(x.review==='pending') x.review='superseded'; return; }
+        const cid='c_'+originId+'_'+today; const dup=all.find(function(r){return r&&r.id===cid;})||add.find(function(r){return r&&r.id===cid;});
+        if(dup){
+          /* 이미 만든 이월 카드에 사진이 빠져 있으면 원본에서 찾아 지금 채운다 (2026-11-30) */
+          if(!dup.img){ const im=carryImgOf(x); if(im){ dup.img=im; changed=true; } }
+          x.closed=true; x.carried=true; x.carriedTo=cid; x.carriedQty=rem; x.carriedDay=today; x.working=false; if(x.review==='pending') x.review='superseded'; return;
+        }
         const rec={id:cid,originId:originId,target:x.target,kind:'instruction',text:rem!=null?withGoal(x.text,rem):x.text,at:atOf(today),day:today,
           carryFrom:x.id,carryCount:(x.carryCount||0)+1,origGoal:x.origGoal!=null?x.origGoal:g,origDay:x.origDay||d,prevDone:done,prevGoal:g,review:'ok'};
+        const inheritImg=carryImgOf(x); if(inheritImg) rec.img=inheritImg;   /* 이월 카드도 사진을 그대로 가진다 */
+        if(x.tonText) rec.tonText=x.tonText;
         if(x.by) rec.by=x.by; if(x.urgent) rec.urgent=true; if(x.from&&x.to){ rec.from=x.from; rec.to=x.to; }
         add.push(rec);
         x.closed=true; x.carried=true; x.carriedTo=rec.id; x.carriedQty=rem; x.carriedDay=today; x.working=false; if(x.review==='pending') x.review='superseded';
@@ -10557,12 +10630,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(type==='ok'){ x.review='ok'; note='계속 진행'; }
       else if(type==='qty'){ const n=window.jisuParseInputNum(val); if(n==null||!(n>0)) return '수량을 숫자로 적어주세요'; const old=goalN(x.text); x.text=withGoal(x.text,n); x.review='ok'; note='수량 '+(old!=null?fmt(old)+' → ':'')+fmt(n); }
       else if(type==='move'){ if(!val||val<=kstToday()) return '내일 이후 날짜를 골라주세요';
-        const sch=load(SKEY), s={id:Date.now().toString(36)+'m',date:val,target:x.target,kind:'instruction',text:x.text,created:at,carryFrom:x.id,carryCount:x.carryCount||1,origGoal:x.origGoal!=null?x.origGoal:goalN(x.text),origDay:x.origDay||dayOf(x)}; if(x.by) s.by=x.by; if(x.urgent) s.urgent=true; sch.push(s); save(SKEY,sch);
+        const sch=load(SKEY), s={id:Date.now().toString(36)+'m',date:val,target:x.target,kind:'instruction',text:x.text,created:at,carryFrom:x.id,carryCount:x.carryCount||1,origGoal:x.origGoal!=null?x.origGoal:goalN(x.text),origDay:x.origDay||dayOf(x)};
+        const movedImg=carryImgOf(x); if(movedImg) s.img=movedImg; if(x.tonText) s.tonText=x.tonText;   /* 옮긴 날짜에 사진도 따라간다 */
+        if(x.by) s.by=x.by; if(x.urgent) s.urgent=true; sch.push(s); save(SKEY,sch);
         x.closed=true; x.review='moved'; x.movedTo=val; x.working=false; note=mdOf(val)+'로 변경'; }
       else if(type==='end'){ const r=String(val||'').trim(); if(!r) return '종료 사유를 적어주세요'; x.closed=true; x.ended=true; x.endReason=r; x.working=false; x.review='ended'; note='종료: '+r; }
       else if(type==='carry'){ const g=goalN(x.text), done=Number(x.done)||0, rem=g!=null?g-done:null; if(!(rem>0)) return '남은 양이 없어요';
         const today=kstToday(), cid='c_'+x.id+'_'+today; if(all.some(function(r){return r&&r.id===cid;})) return '';   /* 여러 기기가 동시에 눌러도 한 번만 */
         const rec={id:cid,target:x.target,kind:'instruction',text:withGoal(x.text,rem),at:at,day:today,carryFrom:x.id,carryCount:(x.carryCount||0)+1,origGoal:x.origGoal!=null?x.origGoal:g,origDay:x.origDay||dayOf(x),prevDone:done,prevGoal:g,review:'ok',reviewBy:by,reviewAt:at,reviewNote:'잔량 이월로 등록'};
+        const carryImg=carryImgOf(x); if(carryImg) rec.img=carryImg; if(x.tonText) rec.tonText=x.tonText;   /* 잔량 이월 카드도 사진·톤수를 그대로 가진다 */
         if(x.by) rec.by=x.by; if(x.urgent) rec.urgent=true; all.push(rec); x.review='carried'; x.carried=true; x.carriedTo=rec.id; x.carriedQty=rem; x.carriedDay=today; note=fmt(rem)+' 잔량 이월'; }
       else if(type==='accept'){ x.review='accepted'; note='부족한 채로 종료'; }
       x.reviewBy=by; x.reviewAt=at; x.reviewNote=note; save(CKEY,all); return null;
