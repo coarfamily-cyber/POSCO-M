@@ -136,7 +136,8 @@ function layout412() {
 const MARGIN = narrow => (narrow ? 2.5 : 3);
 /* 코드와 같은 식 — 지도 폭(px) → 기둥 폭·최대 높이 */
 const clampNum = (v, a, b) => Math.max(a, Math.min(b, v));
-const geoW = sw => (sw < 700 ? clampNum(5.0, sw * 0.0140, 8.0) : clampNum(6.5, sw * 0.0078, 12));
+/* 11-30 3차 '조금 더 굵고 넓게' — 1920(지도 1493) 24px · 1366(지도 1062) 17px · 412(지도 400) 10px */
+const geoW = sw => (sw < 700 ? clampNum(8.5, sw * 0.0250, 11.0) : clampNum(13.0, sw * 0.0162, 26.0));
 const geoH = sw => (sw < 700 ? clampNum(12, sw * 0.042, 22) : clampNum(18, sw * 0.040, 62));
 const STAGE_TOP = 300 - 223 / 2;      /* fakeLayout 의 지도 중심 y=300, 높이 223 */
 function headroom(k, boxes, geo, stageTop) {
@@ -301,11 +302,11 @@ test('3동 라벨 = 2동과 같은 건물 위쪽 자리 · 포장(3동) 버튼�
     const c = w.document.querySelector('#mapStage .bldg-badge[data-bldg="C"]');
     assert.ok(d && c, '2동·3동 라벨이 없다');
     const dStyle = d.getAttribute('style') || '';
-    assert.match(dStyle, /left:\s*69\.9%/, '3동 라벨 가로 위치가 2동과 같은 자리(69.9%)가 아니다: ' + dStyle);
+    assert.match(dStyle, /left:\s*69\.4%/, '3동 라벨 가로 위치가 2동과 같은 자리(69.4%)가 아니다: ' + dStyle);
     assert.match(dStyle, /top:\s*66\.8%/, '3동 라벨이 건물 위쪽(66.8%)이 아니다: ' + dStyle);
     /* 2동 라벨은 그대로 (지붕 위쪽) */
     const cStyle = c.getAttribute('style') || '';
-    assert.match(cStyle, /left:\s*69\.9%/, '2동 라벨 위치가 바뀌었다: ' + cStyle);
+    assert.match(cStyle, /left:\s*69\.4%/, '2동 라벨 위치가 바뀌었다: ' + cStyle);
     /* 라벨 이동이 포장(3동) 버튼 위치를 끌고 가지 않도록 place3 가 라벨을 읽지 않는다 */
     const place3 = html.slice(html.indexOf('const place3='), html.indexOf('const place4='));
     assert.ok(place3.indexOf('dLbl') === -1 && place3.indexOf('style.top') === -1, 'place3 가 아직 3동 라벨로 세로 위치를 잡는다');
@@ -348,5 +349,51 @@ test('카드가 없으면 기둥도 숫자도 없다 (0건 = 기둥 없음)', as
     assert.equal(stage.querySelectorAll('.p3-tower').length, 0, '카드가 없는데 기둥이 생겼다');
     assert.equal(stage.querySelectorAll('button.hotspot-pill[data-toggle-zone] .cmd-count').length, 0, '카드가 없는데 숫자 칩이 생겼다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+test('기둥 폭 — 1920 24px · 1366 17px · 412 10px (11-30 3차 조금 더 굵고 넓게) · 건물·버튼 5열 정렬 좌표', async () => {
+  const p = await loadPage(cards(MIXED));
+  const w = p.w;
+  try {
+    const boxes = layout412();
+    fakeLayout(w, boxes);
+    w.jisuPillar.apply(true);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const geo = w.p3Geo;
+    /* 412 실측 지도 폭 400 → 10px, 1366·1920 은 지도 폭 1062·1493 기준 17.2·24.2px */
+    assert.ok(Math.abs(geo.W - 10.0) < 0.2, '412 기둥 폭이 10px 대가 아니다: ' + geo.W);
+    assert.ok(geoW(1062) >= 16 && geoW(1062) <= 18, '1366 기준 기둥 폭이 16~18px 대가 아니다: ' + geoW(1062));
+    assert.ok(geoW(1493) >= 22 && geoW(1493) <= 26, '1920 기준 기둥 폭이 22~26px 대가 아니다: ' + geoW(1493));
+    /* 첨부 '건물·버튼 정렬 미리보기' 좌표가 마크업에 그대로 들어왔다 */
+    const pos = {};
+    ['hotspot-outbound','hotspot-inbound','hotspot-packaging','hotspot-packaging-d','hotspot-pitch','hotspot-environment',
+     'hotspot-production-a','hotspot-production-b','hotspot-production-c','hotspot-production-d',
+     'hotspot-production-e','hotspot-production-f','hotspot-production-g','hotspot-production-h'].forEach(id => {
+      const el = w.document.getElementById(id);
+      assert.ok(el, id + ' 가 없다');
+      pos[id] = el.getAttribute('style') || '';
+    });
+    assert.match(pos['hotspot-outbound'], /left:\s*45\.5%/, '출고 45.5% 가 아니다: ' + pos['hotspot-outbound']);
+    assert.match(pos['hotspot-inbound'], /left:\s*45\.5%/, '입고 45.5% 가 아니다');
+    assert.match(pos['hotspot-inbound'], /top:\s*70\.8%/, '입고 70.8% 가 아니다');
+    assert.match(pos['hotspot-packaging'], /left:\s*64\.8%/, '포장(2동) 64.8% 가 아니다');
+    assert.match(pos['hotspot-pitch'], /left:\s*74(\.0)?%/, '피치 74.0% 가 아니다');
+    assert.match(pos['hotspot-packaging-d'], /left:\s*64\.8%/, '포장(3동) 64.8% 가 아니다');
+    assert.match(pos['hotspot-packaging-d'], /top:\s*71\.5%/, '포장(3동) 71.5% 가 아니다');
+    assert.match(pos['hotspot-environment'], /left:\s*22%/, '환경 22% 가 아니다');
+    /* 생산 A~D = 55.6 / 64.8 / 74.0 / 83.2 · 40%, 생산 E~H = 같은 열 · 82.5% */
+    [['a','55.6','40'],['b','64.8','40'],['c','74','40'],['d','83.2','40'],
+     ['e','55.6','82.5'],['f','64.8','82.5'],['g','74','82.5'],['h','83.2','82.5']].forEach(function (row) {
+      const st = pos['hotspot-production-' + row[0]];
+      assert.ok(new RegExp('left:\\s*' + row[1] + '\\.?0?%').test(st), '생산' + row[0].toUpperCase() + ' 가로 ' + row[1] + '% 가 아니다: ' + st);
+      assert.ok(new RegExp('top:\\s*' + row[2] + '\\.?0?%').test(st), '생산' + row[0].toUpperCase() + ' 세로 ' + row[2] + '% 가 아니다: ' + st);
+    });
+    /* 데스크탑 4칸 격자: 51.0% + 36.8%(9.2%×4) → 칸 중심 55.6 / 64.8 / 74.0 / 83.2 */
+    assert.match(html, /@media \(min-width: 901px\) \{[\s\S]{0,600}#mapStage \.prod-grid,[\s\S]{0,400}left: 51\.0% !important;/,
+      '데스크탑 생산 격자 51.0% 규칙이 없다');
+    assert.match(html, /width: 36\.8% !important;/, '데스크탑 생산 격자 폭 36.8% 가 없다');
+    /* 좁은 화면은 기존 격자(68.9%·max-content)를 그대로 쓴다 */
+    assert.match(html, /#mapStage \.prod-grid:not\(\.prod-grid-d\) \{ left: 68\.9% !important; \}/, '좁은 화면 생산 격자 규칙이 사라졌다');
   } finally { softClose(w); }
 });

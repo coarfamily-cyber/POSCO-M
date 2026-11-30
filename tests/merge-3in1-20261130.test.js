@@ -100,6 +100,8 @@ test('Smart Context — 질문별 선별 함수·전체 스냅샷·기존 규칙
 
 /* ── ③ 4K UHD 지도·스타일 ──────────────────────────────────────────────────── */
 test('4K UHD — 3840 지도 3장 + 전용 CSS + DPR 상한 3 + 캐시 버스팅', () => {
+  /* 2026-11-30 3차: 맑음 지도(plant-map.jpg)는 수뽕 님 첨부 '건물·버튼 정렬' AFTER 본(원본 1920×1072)을
+     4K 파이프라인에 맞춰 2배(3840×2144)로 올려 넣었다. 비·눈 지도 2장은 종전 3840 그대로. */
   ['plant-map.jpg', 'plant-map-rain.jpg', 'plant-map-snow.jpg'].forEach(f => {
     const p = path.join(ASSETS, f);
     assert.ok(fs.existsSync(p), f + ' 가 없다');
@@ -112,8 +114,8 @@ test('4K UHD — 3840 지도 3장 + 전용 CSS + DPR 상한 3 + 캐시 버스팅
   assert.match(html, /@media \(min-width: 3200px\)/, '3200px 이상 규칙이 없다');
   assert.match(html, /#mapStage > img\.map-bg \{/, '지도 배경 이미지 규칙이 없다');
   assert.match(html, /DPR=Math\.min\(3, window\.devicePixelRatio\|\|1\);/, 'DPR 상한이 3이 아니다');
-  assert.match(html, /src="\.\/assets\/plant-map\.jpg\?v=202611302005"/, '지도 캐시 버스팅(v=202611302005)이 없다');
-  assert.match(html, /var PHOTO=\{ clear:'\.\/assets\/plant-map\.jpg\?v=202611302005', rain:'\.\/assets\/plant-map-rain\.jpg\?v=202611302005', snow:'\.\/assets\/plant-map-snow\.jpg\?v=202611302005' \};/,
+  assert.match(html, /src="\.\/assets\/plant-map\.jpg\?v=202611302155"/, '지도 캐시 버스팅(v=202611302155)이 없다');
+  assert.match(html, /var PHOTO=\{ clear:'\.\/assets\/plant-map\.jpg\?v=202611302155', rain:'\.\/assets\/plant-map-rain\.jpg\?v=202611302155', snow:'\.\/assets\/plant-map-snow\.jpg\?v=202611302155' \};/,
     '날씨별 지도 3장의 캐시 버스팅이 없다');
 });
 
