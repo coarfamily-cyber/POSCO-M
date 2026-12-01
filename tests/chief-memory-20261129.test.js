@@ -82,7 +82,9 @@ async function loadPage(seed, opt) {
 }
 
 const reply = (text, actions) => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: text, actions: actions || [] }) }] } }] });
-const bodyAt = (p, i) => JSON.parse(p.gemini[i].body);
+/* 2026-12-01: 비서실장 음성(Gemini TTS)도 generativelanguage 로 나가므로 '대화 모델' 요청만 센다 */
+const chat = calls => calls.filter(x => !/"responseModalities"/.test(x.body));
+const bodyAt = (p, i) => JSON.parse(chat(p.gemini)[i].body);
 const texts = c => c.contents.map(x => x.parts[0].text);
 const rolesAlt = (c) => {
   for (let i = 1; i < c.contents.length; i++) {
@@ -108,7 +110,7 @@ test('연속 질문: 두 번째 요청의 contents 에 직전 질문·답변이 
     w.__geminiReply = reply('아까 말한 오전 HH 54 TON 건이군요. 3동으로 옮겨 등록할까요?');
     await w.jisuChief.ask('그거 3동으로 옮겨서 등록해줘');
     await sleep(80);
-    assert.equal(p.gemini.length, 2, '두 번 질문했는데 요청이 ' + p.gemini.length + '번');
+    assert.equal(chat(p.gemini).length, 2, '두 번 질문했는데 요청이 ' + chat(p.gemini).length + '번');
 
     /* 첫 질문은 대화가 없으니 예전과 같은 한 덩어리(user 1개) */
     const c1 = bodyAt(p, 0);
@@ -147,7 +149,7 @@ test('[적용 확인] 결과도 기억에 남아 다음 질문에서 이어 묻�
     w.__geminiReply = reply('네, 방금 1건 반영됐습니다.');
     await w.jisuChief.ask('그거 다 됐어?');
     await sleep(80);
-    const t = texts(bodyAt(p, p.gemini.length - 1));
+    const t = texts(bodyAt(p, chat(p.gemini).length - 1));
     assert.ok(t.some(x => /제안한 실행 — 사용자 확인 대기/.test(x)), '제안한 실행이 맥락에 없다');
     assert.ok(t.some(x => /\[적용 결과\]/.test(x)), '적용 결과가 맥락에 없다');
   } finally { softClose(p.w); }
@@ -203,7 +205,7 @@ test('10턴·16메시지 제한: 넘치면 오래된 질문부터 정리된다',
     assert.ok(h.some(m => /^질문 12$/.test(m.t)), '최신 질문이 사라졌다');
     assert.ok(h.filter(m => m.r === 'm').length <= 10, 'model 턴이 10개를 넘었다');
     /* 마지막 요청 본문에도 오래된 질문은 없다 */
-    const t = texts(bodyAt(p, p.gemini.length - 1));
+    const t = texts(bodyAt(p, chat(p.gemini).length - 1));
     assert.ok(!t.some(x => /^\[사용자\]\n질문 1$/m.test(x)), '오래된 질문이 요청에 남았다');
     assert.ok(/맥락 8턴/.test(w.document.getElementById('cbMem').textContent), '기억 표시: ' + w.document.getElementById('cbMem').textContent);
   } finally { softClose(p.w); }
@@ -256,7 +258,7 @@ test("'새 대화' 버튼: 저장된 맥락과 화면을 비우고, 다음 질�
     w.__geminiReply = reply('새 답입니다.');
     await w.jisuChief.ask('세 번째 질문');
     await sleep(80);
-    const t = texts(bodyAt(p, p.gemini.length - 1));
+    const t = texts(bodyAt(p, chat(p.gemini).length - 1));
     assert.equal(t.length, 1, '초기화 뒤에도 이전 대화가 요청에 들어갔다: ' + JSON.stringify(t).slice(0, 300));
     assert.ok(!/첫 번째 질문|첫 번째 답/.test(t[0]), '이전 대화 글자가 요청에 남았다');
   } finally { softClose(p.w); }

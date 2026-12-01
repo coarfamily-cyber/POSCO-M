@@ -62,20 +62,14 @@ const finish = async () => { opened.forEach(softClose); await sleep(150); opened
 if (typeof test.after === 'function') test.after(finish);
 
 /* ── ① Chirp 3 HD (정적) ───────────────────────────────────────────────────── */
-test('Chirp 3 HD — 음성 선택 UI·Google Cloud TTS 요청·브라우저 음성 폴백이 함께 들어왔다', () => {
-  /* 음성 설정 상자: 버튼을 눌렀을 때만 열리고, 7종 여성 음성 */
+test('Chirp 3 HD — 단일 목소리(Sulafat · 따뜻·감미톤) UI·Google Cloud TTS 요청·브라우저 음성 폴백이 함께 들어왔다', () => {
+  /* 2026-12-01 수뽕 님 지시: 목소리는 'Sulafat · 따뜻·감미톤' 하나로 고정 — 다른 목소리·톤 선택지는 없다 */
   assert.match(html, /id="cbVoiceToggle"[^>]*>음성 설정</, '"음성 설정" 버튼이 없다');
   assert.match(html, /<div class="cb-voicebox" id="cbVoiceBox">/, '음성 설정 상자(cbVoiceBox)가 없다');
   assert.match(html, /\.cb-voicebox\.is-on\{display:flex;\}|#chiefBubble \.cb-voicebox\.is-on\{display:flex;\}/, '음성 상자 열림 규칙이 없다');
-  const voices = ['Aoede', 'Kore', 'Leda', 'Zephyr', 'Achernar', 'Autonoe', 'Despina'];
-  voices.forEach(v => {
-    assert.ok(html.indexOf('ko-KR-Chirp3-HD-' + v) > -1, 'Chirp 3 HD 음성 ' + v + ' 옵션이 없다');
-    assert.ok(html.indexOf('<option value="ko-KR-Chirp3-HD-' + v + '">') > -1, v + ' option 마크업이 없다');
-  });
-  assert.match(html, /const DEFAULT_CHIRP_VOICE = 'ko-KR-Chirp3-HD-Aoede';/, '기본 음성이 Aoede 가 아니다');
-  assert.match(html, /id="cbVoiceSelect"[^>]*aria-label="Chirp 3 HD 여성 음성 선택"/, '음성 선택 select 의 접근성 이름이 없다');
+  assert.match(html, /id="cbVoiceFixed"[^>]*>Sulafat · 따뜻·감미톤</, '고정 목소리 라벨(Sulafat · 따뜻·감미톤)이 없다');
   assert.match(html, /id="cbVoiceTest">미리듣기</, '미리듣기 버튼이 없다');
-  assert.match(html, /id="cbTtsKeyInput"[^>]*placeholder="Google Cloud TTS 키/, 'Cloud TTS 키 입력칸이 없다');
+  assert.match(html, /id="cbTtsKeyInput"[^>]*placeholder="별도 TTS 키/, '별도 TTS 키 입력칸이 없다');
   /* 요청: Cloud TTS v1 text:synthesize · MP3 · SSML/speakingRate 없음 */
   assert.match(html, /https:\/\/texttospeech\.googleapis\.com\/v1\/text:synthesize\?key=/, 'Cloud TTS 엔드포인트가 없다');
   assert.match(html, /audioConfig: \{ audioEncoding: 'MP3' \}/, 'MP3 출력 설정이 없다');
@@ -85,13 +79,12 @@ test('Chirp 3 HD — 음성 선택 UI·Google Cloud TTS 요청·브라우저 음
   assert.ok(html.indexOf('<speak>') === -1, 'SSML 을 보낸다');
   /* 폴백: 키가 없거나 실패하면 브라우저 음성 */
   assert.match(html, /function startFallbackSpeech\(/, '브라우저 음성 폴백이 없다');
-  assert.match(html, /Chirp 3 HD API 키가 없어 브라우저 기본 음성으로 재생합니다\./, '키 없음 안내 문구가 없다');
+  assert.match(html, /API 키가 없어 브라우저 기본 음성으로 재생합니다\./, '키 없음 안내 문구가 없다');
   assert.match(html, /function splitChunks\(text, maxLen\)/, '문장 나누기(splitChunks)가 없다');
   assert.match(html, /function stopAllSpeech\(/, '재생 중지(stopAllSpeech)가 없다');
   /* 저장소 키 · 외부 노출 */
   assert.match(html, /const TTS_KEY_STORE = 'jisu-chief-tts-key-v1';/, 'TTS 키 저장소 이름이 없다');
-  assert.match(html, /const TTS_VOICE_STORE = 'jisu-chief-tts-voice-v1';/, '음성 저장소 이름이 없다');
-  assert.match(html, /engine: 'google-chirp3-hd'/, 'jisuChiefVoice.selected 가 Chirp3 를 알리지 않는다');
+  assert.match(html, /const TTS_VOICE_STORE = 'jisu-chief-tts-voice-v3';/, '음성 저장소 이름이 없다');
   assert.match(html, /setVoice: setChirpVoice,/, 'jisuChiefVoice.setVoice 가 없다');
 });
 
@@ -226,27 +219,31 @@ test('Smart Context — 실제 집계로 질문별 선별·압축되고 통계�
   } finally { softClose(w); }
 });
 
-test('Chirp 3 HD — 음성 설정 UI 가 열리고, 고른 음성이 저장되며, 키 없이도 앱이 죽지 않는다', async () => {
+test('Chirp 3 HD — 단일 목소리 설정 UI 가 열리고, 예전 저장값이 있어도 Sulafat·따뜻·감미톤만 쓴다', async () => {
   const p = await loadPage([]);
   const w = p.w;
   try {
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     const box = w.document.getElementById('cbVoiceBox');
     const toggle = w.document.getElementById('cbVoiceToggle');
-    const sel = w.document.getElementById('cbVoiceSelect');
-    assert.ok(box && toggle && sel, '음성 설정 UI 가 없다');
+    const fixed = w.document.getElementById('cbVoiceFixed');
+    assert.ok(box && toggle && fixed, '음성 설정 UI 가 없다');
+    assert.equal(w.document.getElementById('cbVoiceSelect'), null, '목소리 선택 select 가 남아 있다');
     assert.equal(box.classList.contains('is-on'), false, '음성 설정이 처음부터 열려 있다');
     toggle.dispatchEvent(new w.Event('click', { bubbles: true }));
     assert.equal(box.classList.contains('is-on'), true, '"음성 설정" 을 눌러도 열리지 않는다');
-    sel.value = 'ko-KR-Chirp3-HD-Kore';
-    sel.dispatchEvent(new w.Event('change', { bubbles: true }));
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v1'), 'ko-KR-Chirp3-HD-Kore', '고른 음성이 저장되지 않는다');
+    assert.equal(fixed.textContent, 'Sulafat · 따뜻·감미톤', '고정 목소리 라벨이 다르다: ' + fixed.textContent);
     const voice = w.jisuChiefVoice;
     assert.ok(voice && voice.selected, 'jisuChiefVoice 가 없다');
-    assert.equal(voice.selected().engine, 'google-chirp3-hd', '엔진 표기가 Chirp3 가 아니다');
-    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Kore', '선택 음성이 반영되지 않았다');
-    voice.setVoice('ko-KR-Chirp3-HD-Leda');
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v1'), 'ko-KR-Chirp3-HD-Leda', 'setVoice 가 저장하지 않는다');
+    assert.equal(voice.selected().engine, 'gemini-tts', '엔진 표기가 Gemini TTS 가 아니다');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', '목소리가 Sulafat 이 아니다');
+    assert.equal(voice.selected().tone, 'sweet', '톤이 sweet 가 아니다');
+    /* 예전 기기 값(Kore)이 남아 있어도 무시하고 고정값으로 덮어쓴다 */
+    w.localStorage.setItem('jisu-chief-tts-voice-v1', 'ko-KR-Chirp3-HD-Kore');
+    voice.setVoice('ko-KR-Chirp3-HD-Kore');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', '다른 목소리가 적용됐다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v3'), 'ko-KR-Chirp3-HD-Sulafat', '고정 음성이 저장되지 않는다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-tone-v2'), 'sweet', '고정 톤이 저장되지 않는다');
     /* 키가 없을 때: 재생을 시도해도 예외 없이 폴백 안내만 (jsdom 은 소리 없음) */
     assert.doesNotThrow(() => voice.setKey(''), 'setKey 가 예외를 던진다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

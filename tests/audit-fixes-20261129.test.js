@@ -284,6 +284,11 @@ test('감사⑤: 비서실장이 작업·공지를 등록해도 사이드바 입
 });
 
 /* ───────── 6. 400·401·403 은 재시도하지 않고 바로 실패 ───────── */
+/* 2026-12-01: 비서실장 음성이 Gemini TTS(generateContent · responseModalities AUDIO)를 쓰면서 같은 호스트로 나가므로,
+   '대화 모델 재요청' 규칙은 TTS 호출을 빼고 센다(TTS 도 키 오류면 1회만 부른다). */
+const chatCalls = calls => calls.filter(x => !/"responseModalities"/.test(x.body));
+const ttsCalls = calls => calls.filter(x => /"responseModalities"/.test(x.body));
+
 test('감사⑥: 403(키 오류)이면 다음 모델로 다시 부르지 않고 한 번에 끝낸다', async () => {
   const p = await loadPage({});
   try {
@@ -292,7 +297,8 @@ test('감사⑥: 403(키 오류)이면 다음 모델로 다시 부르지 않고 
     w.__geminiStatus = 403;
     await w.jisuChief.ask('오늘 남은 작업 요약');
     await sleep(200);
-    assert.equal(p.gemini.length, 1, '403 뒤에 다른 모델로 재요청했다: ' + p.gemini.map(x => x.url).join(' | '));
+    assert.equal(chatCalls(p.gemini).length, 1, '403 뒤에 다른 모델로 재요청했다: ' + p.gemini.map(x => x.url).join(' | '));
+    assert.ok(ttsCalls(p.gemini).length <= 1, '음성(Gemini TTS)도 키 오류에 여러 모델을 불렀다: ' + ttsCalls(p.gemini).length);
     const txt = w.document.getElementById('cbMsgs').textContent;
     assert.ok(/API 키/.test(txt), '키 오류 안내가 없다: ' + txt);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
@@ -312,7 +318,7 @@ test('감사⑥-2: 500(서버 오류)은 기존처럼 다음 모델로 넘어가
     w.fetch = (url, opts) => { const m = /generativelanguage/.test(String(url)); if (m && n++ === 0) return orig(url, opts); w.__geminiStatus = 0; return orig(url, opts); };
     await w.jisuChief.ask('오늘 남은 작업 요약');
     await sleep(200);
-    assert.equal(p.gemini.length, 2, '500 에서 폴백하지 않았다: ' + p.gemini.length);
+    assert.equal(chatCalls(p.gemini).length, 2, '500 에서 폴백하지 않았다: ' + chatCalls(p.gemini).length);
     assert.ok(/두 번째 모델이 답했습니다/.test(w.document.getElementById('cbMsgs').textContent), '두 번째 모델 답이 화면에 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
@@ -327,7 +333,7 @@ test('감사⑥-3: 이미지 읽기(jisuGeminiReadImage)도 401 이면 한 번�
     try { await w.jisuGeminiReadImage('AIzaBAD', 'data:image/png;base64,iVBORw0KGgo='); } catch (e) { err = e; }
     await sleep(80);
     assert.ok(err, '401 인데 실패하지 않았다');
-    assert.equal(p.gemini.length, 1, '401 뒤에 다른 모델로 재요청했다: ' + p.gemini.length);
+    assert.equal(chatCalls(p.gemini).length, 1, '401 뒤에 다른 모델로 재요청했다: ' + chatCalls(p.gemini).length);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
@@ -398,7 +404,7 @@ test('감사⑨(추가 지시): 화면 문구에 Flash-Lite 모델명·하루 50
   assert.ok(!/무료 Flash-Lite 키/.test(html), '"무료 Flash-Lite 키" 안내가 남아 있다');
   /* 모델 ID(실제 API 이름)는 동작에 필요해 남는다 — 화면에 보이는 문구에서만 지운다 */
   const idLines = html.split('\n').filter(l => /flash-lite/i.test(l));
-  assert.equal(idLines.length, 2, '모델 ID 줄이 2개(일괄등록·비서실장)가 아니다: ' + idLines.join(' | '));
-  idLines.forEach(l => assert.ok(/models\s*=\s*\[/i.test(l) && !/>/.test(l),
+  assert.equal(idLines.length, 3, '모델 ID 줄이 3개(일괄등록·비서실장·음성 TTS)가 아니다: ' + idLines.join(' | '));
+  idLines.forEach(l => assert.ok((/models\s*=\s*\[/i.test(l) && !/>/.test(l)) || /^\s*'gemini-[\w.-]*flash-lite[\w.-]*',?\s*$/.test(l),
     '모델 ID 외의 자리에 flash-lite 가 남아 있다: ' + l.trim().slice(0, 120)));
 });

@@ -755,8 +755,10 @@ test('키가 없으면 안내하고, 전용 키 → 기존 일괄등록 키 순�
     w.localStorage.setItem('jisu-chief-gemini-key', 'AIzaCHIEF');
     await w.jisuChief.ask('오늘 남은 작업 요약');
     await sleep(120);
-    assert.ok(p.gemini.length >= 1 && /AIzaCHIEF/.test(p.gemini[p.gemini.length - 1].url), '전용 키가 우선되지 않는다');
-    const sent = JSON.parse(p.gemini[p.gemini.length - 1].body);
+    /* 2026-12-01: 비서실장 음성이 Gemini TTS 로도 같은 호스트를 쓰므로 '대화 모델' 요청만 고른다 */
+    const chatReq = p.gemini.filter(x => !/"responseModalities"/.test(x.body));
+    assert.ok(chatReq.length >= 1 && /AIzaCHIEF/.test(chatReq[chatReq.length - 1].url), '전용 키가 우선되지 않는다');
+    const sent = JSON.parse(chatReq[chatReq.length - 1].body);
     assert.ok(/금일작업/.test(sent.contents[0].parts[0].text), '집계가 프롬프트에 들어가지 않았다');
   } finally { softClose(p.w); }
 });
