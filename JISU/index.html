@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612012240">
+  <meta name="jisu-build" content="202612012318">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -10665,7 +10665,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(!b){ b=document.createElement('section'); b.className='memo-box'; b.dataset.memoFor=keyOf(w); content.appendChild(b); } return b; }
     function render(){
       const all=load();
-      wraps.forEach(w=>{ const k=keyOf(w), items=all.filter(m=>m.target===k&&!m.ack&&!m.closed).reverse(); const b=box(w); /* 확인/마감 초기화한 특이사항은 카드에서 숨김 (기록·액셀에는 남음) */
+      /* 품목까지 적힌 메모(입고:HH 등)도 그 구역 카드에 보인다 — target.split(':')[0] 로 비교 (2026-12-01) */
+      wraps.forEach(w=>{ const k=keyOf(w), items=all.filter(m=>m&&!m.ack&&!m.closed&&(String(m.target||'')===k||String(m.target||'').split(':')[0]===k)).reverse(); const b=box(w); /* 확인/마감 초기화한 특이사항은 카드에서 숨김 (기록·액셀에는 남음) */
         let hdr=b.querySelector(':scope > .memo-h'), lst=b.querySelector(':scope > .memo-list-wrap'), row=b.querySelector(':scope > .memo-row');
         if(!row){
           b.innerHTML='<div class="memo-h">특이사항</div><div class="memo-list-wrap"></div><div class="memo-row enscape-prompt-box"><div class="memo-enscape-top"><input class="memo-input" type="text" maxlength="300" placeholder="Start writing... (특이사항 적기)"></div><div class="memo-enscape-bottom"><button type="button" class="memo-send">Generate</button></div></div>';
@@ -10677,7 +10678,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       });
     }
     function send(b){ const inp=b.querySelector('.memo-input'), v=inp.value.trim(); if(!v){ inp.focus(); return; } const k=b.dataset.memoFor;
-      const all=load(); const rec={id:Date.now().toString(36),target:k,tag:'issue',text:v,at:nowStr()}; const u=me(); if(u) rec.by=u; all.push(rec); save(all); inp.value=''; render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh();
+      const all=load(); const rec={id:Date.now().toString(36),target:k,tag:'issue',text:v,at:nowStr()}; const u=me(); if(u) rec.by=u; all.push(rec);
+      try{ save(all); }catch(err){ console.warn('특이사항 저장 실패', err); }
+      inp.value=''; render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh();
       const ni=document.querySelector('.memo-box[data-memo-for="'+k+'"] .memo-input'); if(ni) ni.focus(); }
     document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.memo-box'); if(!b) return; e.stopPropagation();
       if(e.target.closest('.memo-send')){ send(b); return; }
@@ -13024,6 +13027,10 @@ paint()})();</script>
           window.__jisuAllowEmptyInboundPush = true;
           clearTimeout(window.__jisuAllowEmptyInboundPushT);
           window.__jisuAllowEmptyInboundPushT = setTimeout(() => { window.__jisuAllowEmptyInboundPush = false; }, 1500);
+        } else if (rec.workState === "work") {
+          /* 빈 행인데 '입고중'이 남아 있으면 교대가 바뀔 때 같이 초기화한다 (2026-12-01) */
+          rec.workState = "idle";
+          delete rec.startedAt;
         }
         rec.shiftKey = sk;
         saveAllRecords(all);
@@ -13316,6 +13323,7 @@ paint()})();</script>
     try { ensureRowIds(all); } catch (_) {}
     if (goneRow && goneRow.rid) { rec.gone = rec.gone || {}; rec.gone[goneRow.rid] = Date.now(); }   // 지운 행은 다시 살아나지 않도록 표시
     rec.rows.splice(idx, 1);
+    if (!rec.rows.length && rec.workState === "work") { rec.workState = "idle"; delete rec.startedAt; }   /* 마지막 행을 지우면 '입고중'도 끝 (2026-12-01) */
     kgEditIdx = null; kgDraft = null;
     window.__jisuAllowEmptyInboundPush = true;
     setTimeout(() => { window.__jisuAllowEmptyInboundPush = false; }, 1200);
@@ -14731,6 +14739,7 @@ paint()})();</script>
 (function(){
   if(document.documentElement.classList.contains('worker-zone-only')) return;
   let qImg=null;
+  let qOpenSeq=0;   /* 비동기 Gemini 톤수 응답이 다음 지시서 창에 섞이지 않게 하는 열기 순번 (2026-12-01) */
   const ZONES=[
     ['outbound','출고'],['inbound','입고'],['pitch','피치'],
     ['packaging','포장 2동'],['packaging-d','포장 3동'],
@@ -14797,7 +14806,8 @@ paint()})();</script>
       }
       close();
     });
-    m.addEventListener('keydown',e=>{ if(e.key==='Enter'&&m.style.display==='flex'){ e.preventDefault(); m.querySelector('#qdSubmit').click(); } else if(e.key==='Escape'&&m.style.display==='flex'){ close(); } });
+    m.addEventListener('keydown',e=>{ if(e.isComposing||e.keyCode===229) return;   /* 한글 조합 중 Enter 는 등록이 아니다 */
+      if(e.key==='Enter'&&m.style.display==='flex'){ e.preventDefault(); m.querySelector('#qdSubmit').click(); } else if(e.key==='Escape'&&m.style.display==='flex'){ close(); } });
     return m;
   }
   function openWithFile(file){
@@ -14811,6 +14821,7 @@ paint()})();</script>
         const c=document.createElement('canvas'); c.width=w; c.height=h;
         c.getContext('2d').drawImage(im,0,0,w,h);
         qImg=c.toDataURL('image/jpeg',0.78);
+        const seq=++qOpenSeq;
         const m=ensureModal();
         m.querySelector('#qdPreview').src=qImg;
         m.querySelector('#qdDate').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -14819,11 +14830,13 @@ paint()})();</script>
         st.textContent='Enter 또는 바로 등록을 누르면 즉시 반영됩니다.';
         st.style.color='#94a3b8';
         m.style.display='flex';
+        setTimeout(()=>{ try{ m.querySelector('#qdTon').focus({preventScroll:true}); }catch(_){} },30);   /* 톤수 칸에 바로 입력 */
         let gk=''; try{gk=(localStorage.getItem('jisu-gemini-key')||'').trim();}catch(_){}
         if(gk && window.jisuGeminiReadImage){
           st.textContent='✨ Gemini로 2공장 총 톤수 계산 중...';
           st.style.color='#38bdf8';
           window.jisuGeminiReadImage(gk,qImg).then(txt=>{
+            if(seq!==qOpenSeq) return;   /* 그 사이 다른 지시서를 열었다 — 늦은 응답은 버린다 */
             const tt=window.jisuCalcFactory2Tons?window.jisuCalcFactory2Tons(txt):'';
             if(tt){
               m.querySelector('#qdTon').value=tt;
@@ -14834,6 +14847,7 @@ paint()})();</script>
               st.style.color='#cbd5e1';
             }
           }).catch(()=>{
+            if(seq!==qOpenSeq) return;
             st.textContent='자동 계산을 건너뛰었습니다. 바로 등록하거나 톤수를 직접 입력하세요.';
             st.style.color='#94a3b8';
           });
