@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612012035">
+  <meta name="jisu-build" content="202612012110">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -20321,23 +20321,31 @@ paint()})();</script>
       return chunks;
     }
 
-    /* 2026-12-01 수뽕 님 지시(#34297) — 첫 문장은 짧게 떼어 내 곧바로 TTS 를 건다.
-       재생하는 동안 다음 청크를 미리 받아 두므로(prefetch) 긴 답변도 첫소리가 빨리 난다. */
+    /* 2026-12-01 수뽕 님 지시(#34297 → #34346 "뜸 들이기" 수정) — 음성은 문장이 끊기지 않고 이어져야 한다.
+       · 220자 이하(일반 2~4문장 답변·미리듣기)는 쪼개지 않고 1개 청크로 통째 요청 → 처음부터 끝까지 한 번에 재생.
+         ("지수 비서실장입니다." 11자만 첫 청크로 보내 1초 읽고, 다음 청크 오디오를 기다리며 멈칫하던 원인 제거)
+       · 220자를 넘는 긴 글은 첫 청크를 100~180자로 묶어 시작 멘트 뒤에 첫 몇 문장을 함께 보낸다.
+         재생하는 동안 다음 청크를 미리 받아 두므로(prefetch) 길게 말할 때도 끊김이 없다. */
+    const SPEECH_SINGLE_MAX = 220;   /* 이 길이 이하 = 1청크(쪼개지 않는다) */
+    const SPEECH_FIRST_MIN = 100;    /* 긴 글에서 첫 청크는 최소 이만큼 묶는다 */
+    const SPEECH_FIRST_MAX = 180;    /* 긴 글에서 첫 청크는 이 길이를 넘지 않는다 */
     function splitSpeechChunks(text) {
       const source = String(text || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
       if (!source) return [];
-      const sentence = /^[^.!?。！？]{1,120}[.!?。！？]\s*/;
+      if (source.length <= SPEECH_SINGLE_MAX) return [source];
+      const sentence = /^[^.!?。！？]{1,180}[.!?。！？]\s*/;
       let head = '';
       let rest = source;
-      while (rest && head.length < 12) {          /* 너무 짧은 첫 청크("네.")는 다음 문장까지 붙인다 */
+      while (rest && head.length < SPEECH_FIRST_MIN) {
         const m = rest.match(sentence);
         if (!m) break;
-        if (head && (head.length + 1 + m[0].trim().length) > 120) break;
-        head = head ? (head + ' ' + m[0].trim()) : m[0].trim();
+        const joined = head ? (head + ' ' + m[0].trim()) : m[0].trim();
+        if (joined.length > SPEECH_FIRST_MAX) break;
+        head = joined;
         rest = rest.slice(m[0].length).trim();
       }
-      if (!head || !rest) return splitChunks(source, 200);
-      return [head].concat(splitChunks(rest, 200));
+      if (!head || !rest) return splitChunks(source, SPEECH_SINGLE_MAX);
+      return [head].concat(splitChunks(rest, SPEECH_SINGLE_MAX));
     }
 
     /* H-3: callGemini() 는 모델당 30초 타임아웃으로 폴백하므로, 12초에 대기를 끄면 늦게 온 답변이

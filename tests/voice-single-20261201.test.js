@@ -63,7 +63,7 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
   /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612012035">/, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, /<meta name="jisu-build" content="202612012110">/, '빌드 번호가 갱신되지 않았다');
 });
 
 /* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */
@@ -85,8 +85,13 @@ test('TTS 모델은 실제 동작하는 gemini-2.5-flash-preview-tts 가 1순위
   assert.ok(m, 'GEMINI_TTS_MODELS 가 없다');
   const ids = Array.from(m[1].matchAll(/'([^']+)'/g)).map(x => x[1]);
   assert.equal(ids[0], 'gemini-2.5-flash-preview-tts', '1순위가 2.5 preview-tts 가 아니다: ' + ids.join(', '));
-  /* 첫 문장을 짧게 떼어 내는 분할기 + 미리듣기/음성 시작 멘트 */
-  assert.match(html, /function splitSpeechChunks\(text\)/, '첫 문장을 짧게 떼어 내는 splitSpeechChunks 가 없다');
+  /* 문장을 끊지 않고 묶는 분할기 + 미리듣기/음성 시작 멘트 */
+  assert.match(html, /function splitSpeechChunks\(text\)/, '음성 분할기(splitSpeechChunks)가 없다');
+  assert.match(html, /const SPEECH_SINGLE_MAX = 220;/, '한 청크로 읽는 기준(SPEECH_SINGLE_MAX 220자)이 없다');
+  assert.match(html, /const SPEECH_FIRST_MIN = 100;/, '긴 글 첫 청크 최소 길이(SPEECH_FIRST_MIN 100자)가 없다');
+  assert.match(html, /const SPEECH_FIRST_MAX = 180;/, '긴 글 첫 청크 최대 길이(SPEECH_FIRST_MAX 180자)가 없다');
+  assert.equal(html.indexOf('head.length < 12'), -1, '첫 청크를 12자에서 끊던 옛 규칙이 남아 있다(뜸 들이기 원인)');
+  assert.match(html, /if \(source\.length <= SPEECH_SINGLE_MAX\) return \[source\];/, '220자 이하를 한 청크로 통째 보내지 않는다');
   assert.match(html, /const chunks = splitSpeechChunks\(text\);/, '음성 분할이 splitSpeechChunks 를 쓰지 않는다');
   assert.match(html, /function withChiefSpeechPrefix\(text\)/, '음성 시작 멘트 보정(withChiefSpeechPrefix)이 없다');
   assert.match(html, /speakChiefReply\('지수 비서실장입니다\. 안녕하세요, 대표님\./, '미리듣기 문구가 "지수 비서실장입니다."로 시작하지 않는다');
@@ -221,9 +226,10 @@ function ttsHooks(reqs, plays) {
   };
 }
 const ttsText = req => req.body.contents.map(c => (c.parts || []).map(p => p.text || '').join('\n')).join('\n');
+const PREVIEW_LINE = '지수 비서실장입니다. 안녕하세요, 대표님. 오늘 일정과 현장 상황, 차분히 브리핑해 드릴게요.';
 const INSTRUCTION = /따뜻하고|감미로우|지시문|비서실장 목소리로|나긋나긋|자연스럽게 말해|읽지 말고/;
 
-test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."부터 읽고, 1순위 모델(2.5 preview-tts)로 부른다', async () => {
+test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."부터 통째로 한 번에 읽고, 1순위 모델(2.5 preview-tts)로 부른다', async () => {
   const reqs = [], plays = [];
   const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, ttsHooks(reqs, plays));
   const w = p.w;
@@ -238,7 +244,9 @@ test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."�
     const first = ttsText(reqs[0]);
     assert.ok(!INSTRUCTION.test(first), '지시문이 TTS 요청에 섞였다: ' + first.slice(0, 90));
     assert.ok(first.startsWith('지수 비서실장입니다'), '첫 청크가 시작 멘트로 시작하지 않는다: ' + first);
-    assert.ok(first.length <= 120, '첫 청크가 너무 길다: ' + first.length);
+    /* #34346 — 미리듣기는 쪼개지 않고 한 청크로 통째 읽는다("지수 비서실장입니다." 뒤 뜸 들이기 제거) */
+    assert.equal(first, PREVIEW_LINE, '미리듣기가 한 청크로 통째 가지 않는다: ' + first);
+    assert.equal(reqs.length, 1, '미리듣기가 여러 청크로 쪼개졌다(뜸 들이기): ' + reqs.length);
     assert.equal(reqs[0].body.contents.length, 1, 'contents 턴이 하나가 아니다');
     assert.equal(reqs[0].body.contents[0].role, 'user', 'contents role 이 user 가 아니다');
     reqs.forEach(r => {
@@ -249,7 +257,33 @@ test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."�
   } finally { softClose(w); }
 });
 
-test('긴 답변은 첫 문장을 먼저 읽고, 재생하는 동안 다음 청크를 미리 받아 온다(prefetch)', async () => {
+test('일반 답변(220자 이하)은 쪼개지 않고 한 청크로 통째 읽는다 — "지수 비서실장입니다." 뒤 뜸 들이기 없음(#34346)', async () => {
+  const reqs = [], plays = [];
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, ttsHooks(reqs, plays));
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const voice = w.jisuChiefVoice;
+    /* 2~4문장 보통 답변(75자) — 1청크 */
+    const typical = '지수 비서실장입니다. 오늘 출고는 3건이고 입고는 20톤입니다. 남은 작업은 5건이며 이월은 없습니다. 환경 호기는 모두 완료됐습니다.';
+    const one = voice.speechChunks(typical);
+    assert.equal(one.length, 1, '보통 길이 답변이 여러 청크로 쪼개졌다: ' + one.length);
+    assert.equal(one[0], typical, '보통 길이 답변이 통째로 한 청크가 아니다');
+    /* 220자 경계 — 220자까지는 1청크, 221자부터 나뉜다 */
+    const base = '지수 비서실장입니다. ' + '가나다라마바사아자차카타파하 열두글자입니다. '.repeat(20);
+    assert.equal(voice.speechChunks(base.slice(0, 220)).length, 1, '220자 답변이 쪼개졌다');
+    assert.ok(voice.speechChunks(base.slice(0, 221)).length >= 2, '221자 답변이 한 청크로 남았다');
+    /* 실제 재생: 요청 1건에 시작 멘트 + 뒷문장이 함께 담긴다 */
+    voice.speak(typical);
+    await sleep(700);
+    assert.equal(reqs.length, 1, '보통 답변인데 TTS 요청이 여러 번 갔다(뜸 들이기): ' + reqs.length);
+    assert.equal(ttsText(reqs[0]), typical, '한 요청에 전체 대사가 담기지 않았다: ' + ttsText(reqs[0]));
+    assert.equal(plays.length, 1, '오디오가 여러 번 끊어져 재생됐다: ' + plays.length);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+test('긴 답변(220자 초과)은 시작 멘트 뒤 첫 몇 문장을 100~180자로 묶어 보내고, 재생하는 동안 다음 청크를 미리 받아 온다(prefetch)', async () => {
   const reqs = [], plays = [];
   const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, ttsHooks(reqs, plays));
   const w = p.w;
@@ -261,12 +295,27 @@ test('긴 답변은 첫 문장을 먼저 읽고, 재생하는 동안 다음 청�
     assert.equal(voice.speechText('출고 3건 남았습니다.'), '지수 비서실장입니다. 출고 3건 남았습니다.', '음성 시작 멘트를 붙이지 않는다');
     assert.equal(voice.speechText('지수 비서실장입니다. 출고 3건 남았습니다.'), '지수 비서실장입니다. 출고 3건 남았습니다.', '시작 멘트가 두 번 붙었다');
     assert.equal(voice.speechText('**지수 비서실장입니다.** 출고 3건'), '**지수 비서실장입니다.** 출고 3건', '굵은 시작 멘트를 알아보지 못한다');
-    /* 청크: 첫 문장은 짧게, 대사는 빠짐없이 */
-    const long = '지수 비서실장입니다. 오늘 출고는 3건이고 입고는 20톤입니다. 남은 작업은 5건이며 이월은 없습니다. 환경 호기는 모두 완료됐습니다.';
+    /* 청크: 첫 청크는 시작 멘트 + 첫 몇 문장을 100~180자로 묶고, 대사는 빠짐없이 */
+    const long = [
+      '지수 비서실장입니다.',
+      '오늘 출고는 3건이고 입고는 20톤입니다.',
+      '남은 작업은 5건이며 이월은 없습니다.',
+      '환경 호기는 모두 완료됐습니다.',
+      '2동 라인은 오후 3시에 마감했고 3동은 정상 가동 중입니다.',
+      '내일 오전 8시 마감 전까지 확인할 항목은 배차 2건과 환경 1건입니다.',
+      '미완료 구역은 2동 포장과 3동 피치 두 곳입니다.',
+      '배차는 오후 5시에 두 건 모두 마쳤습니다.',
+      '특이사항은 없습니다.',
+      '지게차 점검은 내일 오전에 예정돼 있습니다.'
+    ].join(' ');
+    assert.ok(long.length > 220, '테스트 문장이 220자를 넘지 않는다: ' + long.length);
     const parts = voice.speechChunks(long);
     assert.ok(parts.length >= 2, '긴 답변이 여러 청크로 나뉘지 않는다: ' + parts.length);
-    assert.ok(parts[0].length <= 120, '첫 청크가 너무 길다: ' + parts[0].length);
+    assert.ok(parts[0].length >= 100, '첫 청크가 100자 미만이라 다음 청크를 기다리며 뜸을 들인다: ' + parts[0].length);
+    assert.ok(parts[0].length <= 180, '첫 청크가 너무 길다: ' + parts[0].length);
     assert.ok(parts[0].startsWith('지수 비서실장입니다'), '첫 청크가 시작 멘트로 시작하지 않는다: ' + parts[0]);
+    assert.match(parts[0], /^지수 비서실장입니다\.\s+\S/, '첫 청크가 "지수 비서실장입니다."에서 끊겼다(시작 멘트 뒤 문장이 같은 청크에 없다): ' + parts[0]);
+    parts.forEach(c => assert.ok(c.length <= 220, '청크가 220자를 넘었다: ' + c.length));
     const norm = s => String(s).replace(/\s+/g, ' ').trim();
     assert.equal(norm(parts.join(' ')), norm(long), '청크를 합치면 원래 대사와 달라진다');
     /* 실제 재생: 두 번째 청크 요청이 첫 재생보다 먼저 시작됐는가 */
@@ -275,6 +324,7 @@ test('긴 답변은 첫 문장을 먼저 읽고, 재생하는 동안 다음 청�
     assert.ok(reqs.length >= 2, 'TTS 요청이 청크별로 가지 않았다: ' + reqs.length);
     assert.ok(ttsText(reqs[0]).startsWith('지수 비서실장입니다'), '첫 요청이 시작 멘트로 시작하지 않는다: ' + ttsText(reqs[0]));
     assert.ok(plays.length >= 1, '오디오 재생이 시작되지 않았다');
+    assert.equal(ttsText(reqs[0]), parts[0], '첫 요청이 첫 청크와 다르다');
     assert.ok(reqs[1].t <= plays[0], '다음 청크 요청이 첫 재생 뒤에야 시작됐다(프리페치 없음)');
     reqs.forEach(r => assert.ok(!INSTRUCTION.test(ttsText(r)), '지시문이 섞인 요청이 있다: ' + ttsText(r).slice(0, 90)));
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
