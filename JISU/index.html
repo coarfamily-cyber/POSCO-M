@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612012110">
+  <meta name="jisu-build" content="202612012135">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -18766,6 +18766,9 @@ paint()})();</script>
   var KEY_CHIEF = 'jisu-chief-gemini-key';
   var KEY_FALLBACK = 'jisu-gemini-key';
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  /* #34427 — 한 번 성공한 모델을 기억한다. 다음 질문부터는 그 모델을 1순위로 곧바로 부르고,
+     그 모델이 실패했을 때만 캐시를 비워 기본 순서로 돌아간다(될 때마다 없는 모델을 다시 기다리지 않는다). */
+  var preferredChatModel = null;
   function getKey(){
     var k = '';
     try{ k = (localStorage.getItem(KEY_CHIEF) || '').trim(); }catch(_){}
@@ -18938,13 +18941,18 @@ paint()})();</script>
   function callGemini(key, text, snap, hist){
     var body = {
       contents:buildChiefContents(text, snap, hist),
-      generationConfig:{ temperature:0.2, maxOutputTokens:900, responseMimeType:'application/json' }
+      /* #34427 — 비서실장 답변은 2~4문장 단문이다. 900 토큰은 첫 글자까지의 대기만 늘려 450 으로 줄인다. */
+      generationConfig:{ temperature:0.2, maxOutputTokens:450, responseMimeType:'application/json' }
     };
+    /* 지난번에 성공한 모델을 1순위로 — 실패 기록이 있으면 기본 순서 */
+    var order = preferredChatModel
+      ? [preferredChatModel].concat(MODELS.filter(function(m){ return m !== preferredChatModel; }))
+      : MODELS.slice();
     var lastErr = '';
     var i = 0;
     function next(){
-      if(i >= MODELS.length) return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
-      var model = MODELS[i++];
+      if(i >= order.length) return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
+      var model = order[i++];
       var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
       var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, 30000) : null;
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
@@ -18954,6 +18962,7 @@ paint()})();</script>
         return r.json().catch(function(){ return null; }).then(function(j){
           if(!r.ok){
             lastErr = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+            if(preferredChatModel === model) preferredChatModel = null;   /* 이 모델은 이제 안 된다 — 다음 질문은 기본 순서로 */
             /* 400·401·403(잘못된 키·권한·요청)은 다음 모델로 바꿔도 똑같이 실패한다 — 재요청하지 않고 바로 끝낸다 */
             if(r.status === 400 || r.status === 401 || r.status === 403){
               var fatalErr = new Error(lastErr); fatalErr.fatal = true; throw fatalErr;
@@ -18963,14 +18972,16 @@ paint()})();</script>
           var raw = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [])
             .map(function(p){ return p.text || ''; }).join('').trim();
           var parsed = parseJson(raw);
-          if(parsed) return parsed;
+          if(parsed){ preferredChatModel = model; return parsed; }   /* 성공한 모델을 기억해 둔다 */
           lastErr = '응답 형식을 읽지 못했습니다';
+          if(preferredChatModel === model) preferredChatModel = null;
           return next();
         });
       }).catch(function(e){
         if(e && e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 아래 재시도로 넘기지 않는다 */
         if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(30초)';
         else lastErr = (e && e.message) || '요청 실패';
+        if(preferredChatModel === model) preferredChatModel = null;   /* 실패한 모델은 캐시에서 비운다 */
         return next();
       }).then(function(v){ if(timer) clearTimeout(timer); return v; }, function(e){ if(timer) clearTimeout(timer); throw e; });
     }
@@ -20044,10 +20055,13 @@ paint()})();</script>
 
     const recognition = new SpeechRecognition();
     recognition.lang = 'ko-KR';
-    recognition.interimResults = false;
+    /* #34427 — 말하는 동안 중간 결과를 화면에 바로 보여주고, 확정되는 순간 그 자리에서 보낸다 */
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
     let isRecording = false;
+    /* 한 발화에서는 확정 결과를 한 번만 보낸다 — onresult 가 여러 번 와도 두 번 전송하지 않는다 */
+    let voiceSent = false;
 
     /* M-2: 비서실장이 말하는 도중 마이크를 누르면 자기 목소리를 그대로 인식한다 → 먼저 TTS 를 멈춘다 */
     function stopChiefSpeech() {
@@ -20078,21 +20092,50 @@ paint()})();</script>
 
     recognition.onstart = () => {
       isRecording = true;
+      voiceSent = false;   /* 새 발화 — 다시 한 번 보낼 수 있다 */
       micBtn.style.background = "#dc2626";
       micBtn.style.transform = "scale(1.1)";
       statusSpan.textContent = "듣고 있는 중입니다... 말씀하세요.";
     };
 
     recognition.onresult = (event) => {
-      const speechResult = event.results[0][0].transcript;
-      chatInput.value = speechResult;
-      chatInput.dispatchEvent(new Event('input', { bubbles: true }));
-      statusSpan.textContent = '인식된 명령 전송 중: "' + speechResult + '"';
-      const chatForm = document.getElementById('cbForm');
-      if (chatForm && speechResult.trim()) {
-        /* #34297 — 인식 직후 바로 보낸다(예전 100ms 대기 제거) */
-        if (typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
-        else chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      /* 음성 인식은 말하는 동안 결과를 조각내어 여러 번 준다 — 이번 이벤트에 새로 붙은 결과만 본다 */
+      const results = (event && event.results) || [];
+      const from = (event && typeof event.resultIndex === 'number') ? event.resultIndex : 0;
+      let live = '';
+      let finalText = '';
+      for (let i = from; i < results.length; i++) {
+        const alt = results[i] && results[i][0];
+        const piece = (alt && alt.transcript) ? String(alt.transcript) : '';
+        if (results[i].isFinal) finalText += piece;
+        else live += piece;
+      }
+      live = live.trim();
+      finalText = finalText.trim();
+
+      if (finalText) {
+        /* 확정 — 이미 보낸 발화면 같은 말을 다시 채우거나 또 보내지 않는다 */
+        if (voiceSent) return;
+        voiceSent = true;
+        chatInput.value = finalText;
+        chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+        statusSpan.textContent = '인식된 명령 전송 중: "' + finalText + '"';
+        const chatForm = document.getElementById('cbForm');
+        if (chatForm) {
+          /* #34297 — 인식 직후 바로 보낸다(예전 100ms 대기 제거) */
+          if (typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
+          else chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+        /* 말이 끝났으면 마이크를 바로 끈다(켜 둔 채로 다음 소리를 줍지 않는다) */
+        if (isRecording) { try { recognition.stop(); } catch (_) { } }
+        return;
+      }
+
+      if (live) {
+        /* 아직 확정 전 — 말하는 대로 입력칸과 상태줄에 보여 준다 */
+        chatInput.value = live;
+        chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+        statusSpan.textContent = '듣는 중: "' + live + '"';
       }
     };
 

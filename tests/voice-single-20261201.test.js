@@ -5,6 +5,8 @@
 //      톤 선택(섹시·도도·차분·발랄·커스텀)과 커스텀 톤 입력줄은 화면·코드 어디에도 없다.
 //   ② 기기에 예전 목소리·톤이 저장돼 있어도 무조건 Sulafat + sweet 로 덮어쓴다.
 //   ③ 답변은 '지수 비서실장입니다.' 로 시작한다(첫 인사·코드 집계 답변·AI 답변 모두).
+//   ④ (#34427, 빌드 202612012135) 음성인식은 중간 결과를 말하는 대로 보여 주고 확정되면 한 번만 자동 전송,
+//      AI 답변은 성공한 모델을 기억(preferredChatModel)하고 maxOutputTokens 450 으로 부른다.
 // 읽기 전용. 운영 Firebase·푸시로 나가지 않는다(가짜 Firebase + 모든 외부 요청 차단).
 const fs = require('fs');
 const path = require('path');
@@ -63,7 +65,7 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
   /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612012110">/, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, /<meta name="jisu-build" content="202612012135">/, '빌드 번호가 갱신되지 않았다');
 });
 
 /* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */
@@ -327,6 +329,166 @@ test('긴 답변(220자 초과)은 시작 멘트 뒤 첫 몇 문장을 100~180�
     assert.equal(ttsText(reqs[0]), parts[0], '첫 요청이 첫 청크와 다르다');
     assert.ok(reqs[1].t <= plays[0], '다음 청크 요청이 첫 재생 뒤에야 시작됐다(프리페치 없음)');
     reqs.forEach(r => assert.ok(!INSTRUCTION.test(ttsText(r)), '지시문이 섞인 요청이 있다: ' + ttsText(r).slice(0, 90)));
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+/* ══ ④ (#34427 · 빌드 202612012135) 음성인식 실시간 표시·즉시 전송 + AI 응답 속도 ══════ */
+test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주고 확정되면 한 번만 보내며, AI 호출은 성공 모델 캐시 + 450토큰', () => {
+  const block = html.slice(html.indexOf('const recognition = new SpeechRecognition();'), html.indexOf('recognition.onerror'));
+  assert.ok(block.length > 500, '음성인식 블록을 찾을 수 없다');
+  assert.match(block, /recognition\.interimResults = true;/, 'interimResults 가 true 가 아니다');
+  assert.equal(html.indexOf('recognition.interimResults = false'), -1, 'interimResults=false 가 남아 있다');
+  assert.match(block, /statusSpan\.textContent = '듣는 중: "' \+ live \+ '"';/, '중간 결과를 상태줄에 보여 주지 않는다');
+  assert.match(block, /let voiceSent = false;/, '한 발화 1회 전송 플래그(voiceSent)가 없다');
+  assert.match(block, /if \(voiceSent\) return;/, '이미 보낸 발화를 막지 않는다');
+  assert.match(block, /voiceSent = true;/, '전송 표시를 세우지 않는다');
+  assert.match(block, /voiceSent = false;   \/\* 새 발화/, '새 발화에서 전송 플래그를 되돌리지 않는다');
+  assert.match(block, /results\[i\]\.isFinal/, 'isFinal 로 확정을 구분하지 않는다');
+  assert.match(block, /chatForm\.requestSubmit\(\)/, '확정 결과를 requestSubmit 으로 바로 보내지 않는다');
+  assert.match(block, /if \(isRecording\) \{ try \{ recognition\.stop\(\); \} catch \(_\) \{ \} \}/, '말이 끝나도 마이크를 끄지 않는다');
+  /* AI 답변 생성 속도 */
+  assert.match(html, /var preferredChatModel = null;/, 'preferredChatModel 캐시 변수가 없다');
+  assert.match(html, /if\(parsed\)\{ preferredChatModel = model; return parsed; \}/, '성공한 모델을 기억하지 않는다');
+  assert.match(html, /if\(preferredChatModel === model\) preferredChatModel = null;/, '실패한 모델을 캐시에서 비우지 않는다');
+  const gm = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
+  assert.ok(gm.length > 500, 'callGemini 본문을 찾을 수 없다');
+  assert.match(gm, /generationConfig:\{ temperature:0\.2, maxOutputTokens:450, responseMimeType:'application\/json' \}/, 'maxOutputTokens 가 450 이 아니다');
+  assert.equal(gm.indexOf('maxOutputTokens:900'), -1, 'maxOutputTokens 900 이 남아 있다');
+  assert.match(gm, /var order = preferredChatModel\s*\? \[preferredChatModel\]\.concat\(MODELS\.filter/, '캐시된 모델을 1순위로 두지 않는다');
+});
+
+/* 가짜 음성인식 — 마이크 클릭·중간 결과·확정 결과를 그대로 흉내 낸다 */
+function speechHooks(ref) {
+  return {
+    setup(w) {
+      class FakeSpeechRecognition {
+        constructor() { this.lang = ''; this.interimResults = false; this.maxAlternatives = 1; this.started = false; this.startCount = 0; this.stopCount = 0; ref.instance = this; }
+        start() { this.started = true; this.startCount++; if (this.onstart) this.onstart(); }
+        stop() { this.stopCount++; this.started = false; if (this.onend) this.onend(); }
+        abort() { this.stop(); }
+      }
+      w.SpeechRecognition = FakeSpeechRecognition;
+      w.webkitSpeechRecognition = FakeSpeechRecognition;
+    }
+  };
+}
+function speechEvent(transcript, isFinal) {
+  const res = Object.assign([{ transcript: transcript }], { isFinal: !!isFinal });
+  return { resultIndex: 0, results: [res] };
+}
+
+test('음성인식 — 말하는 동안 중간 결과가 입력칸에 보이고, 확정되면 딱 한 번 자동 전송하고 마이크를 끈다', async () => {
+  const ref = {};
+  const p = await loadPage({}, speechHooks(ref));   /* 키 없음 = 코드 집계 답변(외부 요청 없음) */
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const rec = ref.instance;
+    assert.ok(rec, 'SpeechRecognition 객체가 만들어지지 않았다');
+    assert.equal(rec.interimResults, true, 'interimResults 가 true 가 아니다');
+    const form = w.document.getElementById('cbForm');
+    const input = w.document.getElementById('cbInput');
+    const status = w.document.getElementById('voiceStatus');
+    let submits = 0;
+    form.addEventListener('submit', () => { submits++; }, true);
+    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
+    assert.equal(rec.startCount, 1, '마이크가 켜지지 않았다');
+    assert.ok(status.textContent.indexOf('듣고 있는 중') > -1, '듣기 시작 안내가 없다');
+    /* 중간 결과 — 아직 보내지 않고 입력칸·상태줄에 보여 준다 */
+    rec.onresult(speechEvent('오늘 출고', false));
+    assert.equal(input.value, '오늘 출고', '중간 결과가 입력칸에 보이지 않는다');
+    assert.equal(status.textContent, '듣는 중: "오늘 출고"', '중간 결과가 상태줄에 보이지 않는다: ' + status.textContent);
+    assert.equal(submits, 0, '중간 결과로 먼저 보내 버렸다');
+    rec.onresult(speechEvent('오늘 출고 몇 건이야', false));
+    assert.equal(input.value, '오늘 출고 몇 건이야', '중간 결과가 갱신되지 않는다');
+    assert.equal(submits, 0, '확정 전에 보냈다');
+    /* 확정 — 바로 전송 + 마이크 종료 */
+    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
+    assert.equal(submits, 1, '확정 결과를 보내지 않았다(또는 두 번 보냈다)');
+    assert.equal(input.value, '', '보낸 뒤 입력칸이 비워지지 않았다');
+    assert.equal(status.textContent, '인식된 명령 전송 중: "오늘 출고 몇 건이야"', '전송 안내가 다르다: ' + status.textContent);
+    assert.equal(rec.stopCount, 1, '확정 뒤 마이크를 바로 끄지 않았다');
+    /* 같은 발화의 확정이 또 와도 다시 보내지 않는다 */
+    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
+    assert.equal(submits, 1, '같은 발화를 두 번 보냈다');
+    /* 새 발화는 다시 보낼 수 있다 */
+    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
+    assert.equal(rec.startCount, 2, '두 번째 발화에서 마이크가 켜지지 않았다');
+    rec.onresult(speechEvent('2동 포장 남았어', true));
+    assert.equal(submits, 2, '새 발화가 전송되지 않았다');
+    await sleep(120);
+    const mines = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.me .cb-bub')).map(el => (el.textContent || '').trim());
+    assert.equal(mines.filter(t => t.indexOf('오늘 출고 몇 건이야') > -1).length, 1, '질문이 두 번 등록됐다: ' + mines.join(' / '));
+    assert.equal(mines.filter(t => t.indexOf('2동 포장 남았어') > -1).length, 1, '두 번째 질문이 한 번이 아니다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+/* 가짜 Gemini — 채팅 호출만 세고, TTS 등 나머지는 조용히 실패시킨다(소리·네트워크 없음) */
+function chatHooks(seen, opts) {
+  const failList = (opts && opts.fail) || {};
+  return {
+    fetch(url, init) {
+      const u = String(url);
+      let body = {};
+      try { body = JSON.parse(String((init && init.body) || '{}')); } catch (_) { }
+      const gc = (body && body.generationConfig) || {};
+      if (u.indexOf('generativelanguage.googleapis.com') > -1 && u.indexOf(':generateContent') > -1) {
+        if (gc.responseModalities) return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({ error: { message: 'tts off in test' } }) });
+        if (gc.responseMimeType === 'application/json') {
+          const m = u.match(/\/models\/([^:]+):generateContent/);
+          const model = m ? m[1] : '';
+          seen.push({ model: model, maxOutputTokens: gc.maxOutputTokens });
+          const n = seen.length;
+          if ((failList[model] || []).indexOf(n) > -1) {
+            return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ error: { message: 'quota exceeded at ' + n } }) });
+          }
+          return Promise.resolve({
+            ok: true, status: 200,
+            json: () => Promise.resolve({ candidates: [{ content: { parts: [{ text: '{"reply":"지수 비서실장입니다. 테스트 답변입니다.","actions":[]}' }] } }] })
+          });
+        }
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+    }
+  };
+}
+
+test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델을 다음 질문 1순위로 바로 부른다(maxOutputTokens 450)', async () => {
+  const seen = [];
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const ask = (t) => w.jisuChief.ask(t);
+    /* 1번째 질문: 3.5 실패 → 3.1 성공 */
+    assert.equal(await ask('오늘 출고 몇 건이야'), true, '첫 질문에 답하지 못했다');
+    assert.equal(seen.length, 2, '첫 질문의 모델 시도 횟수가 다르다: ' + seen.map(x => x.model).join(' > '));
+    assert.equal(seen[0].model, 'gemini-3.5-flash-lite', '1순위 모델이 다르다');
+    assert.equal(seen[1].model, 'gemini-3.1-flash-lite', '실패 뒤 다음 모델로 넘어가지 않았다');
+    /* 2번째 질문: 성공했던 3.1 을 곧바로 1순위로 — 3.5 를 다시 기다리지 않는다 */
+    assert.equal(await ask('이번엔 입고는?'), true, '두 번째 질문에 답하지 못했다');
+    assert.equal(seen.length, 3, '성공 모델을 1순위로 부르지 않았다: ' + seen.map(x => x.model).join(' > '));
+    assert.equal(seen[2].model, 'gemini-3.1-flash-lite', '두 번째 질문이 캐시된 모델로 시작하지 않았다');
+    /* 3번째 질문: 캐시된 3.1 이 실패하면 캐시를 비우고 기본 순서(3.5)로 폴백 */
+    const seen2 = [];
+    const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen2, { fail: { 'gemini-3.5-flash-lite': [1], 'gemini-3.1-flash-lite': [4] } }));
+    const w2 = p2.w;
+    try {
+      assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
+      assert.equal(await w2.jisuChief.ask('첫 질문'), true);
+      assert.equal(await w2.jisuChief.ask('두 번째'), true);   /* 3.1 캐시 */
+      assert.equal(await w2.jisuChief.ask('세 번째'), true);   /* 3.1 실패 → 3.5 성공 */
+      const models = seen2.map(x => x.model);
+      assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
+      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']), '캐시 모델이 실패하면 캐시를 비우고 기본 순서로 폴백하지 않는다: ' + models.join(' > '));
+    } finally { softClose(w2); }
+    /* 모든 채팅 요청이 450 토큰 */
+    seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 450, 'maxOutputTokens 가 450 이 아니다: ' + x.model + ' ' + x.maxOutputTokens));
+    /* 답변 문구 */
+    const aiBubs = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.ai .cb-bub')).map(el => (el.textContent || '').trim());
+    assert.ok(aiBubs.some(t => t.indexOf('테스트 답변입니다') > -1), 'AI 답변이 화면에 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(w); }
 });
