@@ -63,11 +63,39 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
   /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612011940">/, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, /<meta name="jisu-build" content="202612012035">/, '빌드 번호가 갱신되지 않았다');
+});
+
+/* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */
+test('Gemini TTS 요청 본문에는 톤 지시문 없이 읽을 대사(textChunk)만 담는다', () => {
+  const body = html.slice(html.indexOf('async function fetchGeminiTtsAudio'), html.indexOf('async function fetchChirp3Audio'));
+  assert.ok(body.length > 200, 'fetchGeminiTtsAudio 본문을 찾을 수 없다');
+  assert.match(body, /parts: \[\{ text: spokenText \}\]/, 'contents 에 읽을 대사만 넣지 않는다');
+  assert.equal(body.indexOf('tonePrompt'), -1, '톤 지시문(tonePrompt)이 TTS 요청에 남아 있다');
+  assert.equal(body.indexOf('promptText'), -1, '지시문+대사 합친 promptText 가 남아 있다');
+  assert.equal(body.indexOf('systemInstruction'), -1, 'systemInstruction 을 넣으면 TTS 모델이 400 을 낸다');
+  /* 호출부도 톤 지시문을 넘기지 않는다 */
+  assert.equal(html.indexOf('fetchGeminiTtsAudio(chunk, geminiKey, shortName, tone.prompt'), -1, '호출부가 아직 톤 지시문을 넘긴다');
+  assert.match(html, /fetchGeminiTtsAudio\(chunk, geminiKey, shortName, ctrl \? ctrl\.signal : undefined\)/, '호출부 인자가 맞지 않는다');
+});
+
+/* ── ①-3 정적: TTS 모델 1순위 = 실제 동작하는 2.5 (#34297) ─────────────── */
+test('TTS 모델은 실제 동작하는 gemini-2.5-flash-preview-tts 가 1순위다', () => {
+  const m = html.match(/const GEMINI_TTS_MODELS = \[([\s\S]*?)\];/);
+  assert.ok(m, 'GEMINI_TTS_MODELS 가 없다');
+  const ids = Array.from(m[1].matchAll(/'([^']+)'/g)).map(x => x[1]);
+  assert.equal(ids[0], 'gemini-2.5-flash-preview-tts', '1순위가 2.5 preview-tts 가 아니다: ' + ids.join(', '));
+  /* 첫 문장을 짧게 떼어 내는 분할기 + 미리듣기/음성 시작 멘트 */
+  assert.match(html, /function splitSpeechChunks\(text\)/, '첫 문장을 짧게 떼어 내는 splitSpeechChunks 가 없다');
+  assert.match(html, /const chunks = splitSpeechChunks\(text\);/, '음성 분할이 splitSpeechChunks 를 쓰지 않는다');
+  assert.match(html, /function withChiefSpeechPrefix\(text\)/, '음성 시작 멘트 보정(withChiefSpeechPrefix)이 없다');
+  assert.match(html, /speakChiefReply\('지수 비서실장입니다\. 안녕하세요, 대표님\./, '미리듣기 문구가 "지수 비서실장입니다."로 시작하지 않는다');
+  /* 음성인식 결과는 100ms 대기 없이 바로 전송한다 */
+  assert.equal(html.indexOf('}, 100);'), -1, '음성인식 결과 전송에 100ms 지연이 남아 있다');
 });
 
 /* ── ② 실제 로드: 예전 기기 값 → 강제 고정, 첫 인사 시작 멘트 ───────────── */
-async function loadPage(seed) {
+async function loadPage(seed, hooks) {
   const errors = [];
   const vc = new VirtualConsole();
   const envOnly = m => /Not implemented: HTMLCanvasElement\.prototype\.getContext|Not implemented: HTMLMediaElement\.prototype|Could not parse CSS/.test(m);
@@ -91,7 +119,8 @@ async function loadPage(seed) {
       w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.scrollTo = () => { };
       /* 모든 외부 요청 차단 — 응답이 오지 않는 척(테스트는 네트워크 값에 기대지 않는다) */
-      w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      w.fetch = (hooks && hooks.fetch) ? hooks.fetch : (() => Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') }));
+      if (hooks && typeof hooks.setup === 'function') hooks.setup(w);
       w.__jisuClosed = false;
       w.__jisuTimers = new Set();
       const _st = w.setTimeout.bind(w), _si = w.setInterval.bind(w);
@@ -156,6 +185,98 @@ test('예전 목소리·톤 저장값이 있는 기기에서도 Sulafat + sweet 
     assert.equal(t.ensureChiefPrefix('지수 비서실장입니다. 출고 3건 남았습니다.'), '지수 비서실장입니다. 출고 3건 남았습니다.', '시작 멘트가 두 번 붙었다');
     assert.equal(t.ensureChiefPrefix('**지수 비서실장입니다.** 출고 3건'), '**지수 비서실장입니다.** 출고 3건', '굵은 시작 멘트를 알아보지 못한다');
     assert.equal(t.ensureChiefPrefix(''), '지수 비서실장입니다.', '빈 답변 처리 규칙이 다르다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+/* ── ③ 실제 로드: TTS 요청 본문(지시문 0 · 대사만) + 첫 문장 먼저·프리페치 ── */
+/* 가짜 TTS 응답 — 실제 Gemini 응답 모양(inlineData PCM) 그대로, 오디오 장치는 가짜로 바꾼다 */
+function ttsHooks(reqs, plays) {
+  return {
+    fetch(url, init) {
+      const u = String(url);
+      if (u.indexOf('generativelanguage.googleapis.com') > -1 && u.indexOf(':generateContent') > -1) {
+        let body = {};
+        try { body = JSON.parse(String((init && init.body) || '{}')); } catch (_) { }
+        reqs.push({ url: u, t: Date.now(), body: body });
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ candidates: [{ content: { parts: [{ inlineData: { data: 'AAAAAAAAAAA=', mimeType: 'audio/L16;rate=24000' } }] } }] })
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+    },
+    setup(w) {
+      w.URL.createObjectURL = () => 'blob:test-audio';
+      w.URL.revokeObjectURL = () => { };
+      w.Audio = class FakeAudio {
+        constructor(src) { this.src = src; this.onended = null; this.onerror = null; plays.push(Date.now()); }
+        play() {
+          const self = this;
+          return new Promise(res => w.setTimeout(() => { try { if (self.onended) self.onended(); } catch (_) { } res(); }, 6));
+        }
+        pause() { }
+      };
+    }
+  };
+}
+const ttsText = req => req.body.contents.map(c => (c.parts || []).map(p => p.text || '').join('\n')).join('\n');
+const INSTRUCTION = /따뜻하고|감미로우|지시문|비서실장 목소리로|나긋나긋|자연스럽게 말해|읽지 말고/;
+
+test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."부터 읽고, 1순위 모델(2.5 preview-tts)로 부른다', async () => {
+  const reqs = [], plays = [];
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, ttsHooks(reqs, plays));
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    w.document.getElementById('cbVoiceTest').dispatchEvent(new w.Event('click', { bubbles: true }));
+    await sleep(700);
+    assert.ok(reqs.length >= 1, 'Gemini TTS 요청이 한 번도 가지 않았다');
+    assert.ok(reqs[0].url.indexOf('gemini-2.5-flash-preview-tts') > -1, '1순위 모델로 부르지 않는다: ' + reqs[0].url);
+    assert.equal(JSON.stringify(Object.keys(reqs[0].body).sort()), JSON.stringify(['contents', 'generationConfig']),
+      'contents 밖의 필드(systemInstruction 등)가 섞였다: ' + Object.keys(reqs[0].body).join(', '));
+    const first = ttsText(reqs[0]);
+    assert.ok(!INSTRUCTION.test(first), '지시문이 TTS 요청에 섞였다: ' + first.slice(0, 90));
+    assert.ok(first.startsWith('지수 비서실장입니다'), '첫 청크가 시작 멘트로 시작하지 않는다: ' + first);
+    assert.ok(first.length <= 120, '첫 청크가 너무 길다: ' + first.length);
+    assert.equal(reqs[0].body.contents.length, 1, 'contents 턴이 하나가 아니다');
+    assert.equal(reqs[0].body.contents[0].role, 'user', 'contents role 이 user 가 아니다');
+    reqs.forEach(r => {
+      assert.ok(!INSTRUCTION.test(ttsText(r)), '지시문이 섞인 요청이 있다: ' + ttsText(r).slice(0, 90));
+      assert.equal(r.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Sulafat', '목소리가 Sulafat 이 아니다');
+    });
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+test('긴 답변은 첫 문장을 먼저 읽고, 재생하는 동안 다음 청크를 미리 받아 온다(prefetch)', async () => {
+  const reqs = [], plays = [];
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, ttsHooks(reqs, plays));
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const voice = w.jisuChiefVoice;
+    assert.ok(voice && typeof voice.speechText === 'function' && typeof voice.speechChunks === 'function', '음성 문구 규칙(speechText·speechChunks)이 없다');
+    /* 시작 멘트 규칙 */
+    assert.equal(voice.speechText('출고 3건 남았습니다.'), '지수 비서실장입니다. 출고 3건 남았습니다.', '음성 시작 멘트를 붙이지 않는다');
+    assert.equal(voice.speechText('지수 비서실장입니다. 출고 3건 남았습니다.'), '지수 비서실장입니다. 출고 3건 남았습니다.', '시작 멘트가 두 번 붙었다');
+    assert.equal(voice.speechText('**지수 비서실장입니다.** 출고 3건'), '**지수 비서실장입니다.** 출고 3건', '굵은 시작 멘트를 알아보지 못한다');
+    /* 청크: 첫 문장은 짧게, 대사는 빠짐없이 */
+    const long = '지수 비서실장입니다. 오늘 출고는 3건이고 입고는 20톤입니다. 남은 작업은 5건이며 이월은 없습니다. 환경 호기는 모두 완료됐습니다.';
+    const parts = voice.speechChunks(long);
+    assert.ok(parts.length >= 2, '긴 답변이 여러 청크로 나뉘지 않는다: ' + parts.length);
+    assert.ok(parts[0].length <= 120, '첫 청크가 너무 길다: ' + parts[0].length);
+    assert.ok(parts[0].startsWith('지수 비서실장입니다'), '첫 청크가 시작 멘트로 시작하지 않는다: ' + parts[0]);
+    const norm = s => String(s).replace(/\s+/g, ' ').trim();
+    assert.equal(norm(parts.join(' ')), norm(long), '청크를 합치면 원래 대사와 달라진다');
+    /* 실제 재생: 두 번째 청크 요청이 첫 재생보다 먼저 시작됐는가 */
+    voice.speak(long);
+    await sleep(900);
+    assert.ok(reqs.length >= 2, 'TTS 요청이 청크별로 가지 않았다: ' + reqs.length);
+    assert.ok(ttsText(reqs[0]).startsWith('지수 비서실장입니다'), '첫 요청이 시작 멘트로 시작하지 않는다: ' + ttsText(reqs[0]));
+    assert.ok(plays.length >= 1, '오디오 재생이 시작되지 않았다');
+    assert.ok(reqs[1].t <= plays[0], '다음 청크 요청이 첫 재생 뒤에야 시작됐다(프리페치 없음)');
+    reqs.forEach(r => assert.ok(!INSTRUCTION.test(ttsText(r)), '지시문이 섞인 요청이 있다: ' + ttsText(r).slice(0, 90)));
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(w); }
 });
