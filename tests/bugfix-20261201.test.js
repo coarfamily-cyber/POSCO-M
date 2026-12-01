@@ -235,7 +235,7 @@ test('2-1 PPT — 테마 rId 가 슬라이드 rId 와 겹치지 않는다', () =
 /* 2-2 보안·UI */
 test('2-2 ?zone= 은 실제 14개 구역일 때만 작업자 화면으로 잠근다', () => {
   const head = html.slice(0, html.indexOf('<body'));
-  assert.match(head, /var _z=new URLSearchParams\(location\.search\)\.get\('zone'\);\s*if\(_z&&\[.outbound.,.inbound.,.pitch.,.packaging.,.packaging-d.,.environment.,.production-a./, '구역 검증 목록이 없다');
+  assert.match(head, /var _z=String\(new URLSearchParams\(location\.search\)\.get\('zone'\)\|\|''\)\.split\(':'\)\[0\];\s*if\(_z&&\[.outbound.,.inbound.,.pitch.,.packaging.,.packaging-d.,.environment.,.production-a./, '구역 검증 목록이 없다');
   const list = head.slice(head.indexOf('var _z='), head.indexOf('worker-zone-only'));
   ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environment', 'production-h'].forEach(z => {
     assert.ok(list.indexOf("'" + z + "'") > -1, '검증 목록에 ' + z + ' 가 없다');
