@@ -84,10 +84,13 @@ def now_str(now: datetime | None = None) -> str:
 
 
 def at_of_midnight(day: str) -> str:
-    """'2026-11-16' -> '11. 16. 00:00'"""
+    """'2026-11-16' -> '11. 16. 00:00' (망가진 날짜는 빈 문자열 — 예외로 08시 작업 전체를 멈추지 않는다)"""
     p = str(day).split("-")
     if len(p) >= 3:
-        return f"{int(p[1]):02d}. {int(p[2]):02d}. 00:00"
+        try:
+            return f"{int(p[1]):02d}. {int(p[2]):02d}. 00:00"
+        except (TypeError, ValueError):
+            return ""
     return ""
 
 
@@ -99,7 +102,7 @@ _AUTH_CACHE: dict = {}
 
 def _auth_suffix() -> str:
     raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
-    if not raw:
+    if not raw or _AUTH_CACHE.get("failed"):
         return ""
     if _AUTH_CACHE.get("token") and _AUTH_CACHE.get("exp", 0) > time.time() + 60:
         return "?access_token=" + _AUTH_CACHE["token"]
@@ -116,6 +119,8 @@ def _auth_suffix() -> str:
         print("[jisu] 서비스 계정 인증 사용")
         return "?access_token=" + creds.token
     except Exception as e:  # 라이브러리 없음·키 오류 등 → 인증 없이 진행
+        # 한 번 실패하면 이 실행에서는 다시 시도하지 않는다(요청마다 같은 예외·로그를 반복하지 않도록)
+        _AUTH_CACHE["failed"] = True
         print(f"[warn] 서비스 계정 인증 실패, 인증 없이 진행: {type(e).__name__}")
         return ""
 
@@ -236,8 +241,11 @@ def _split_once(s: str):
     tail = re.sub(r"^[\s,·;:/|、\-]+", "", s[cut:]).strip()
     if not head or not tail:
         return None
-    am_i = head.find("오전")
-    if am_i < 0:
+    # 앞쪽 비라벨 '오전에' 같은 말에 속지 않게, 라벨 위치(am_pos[0])에서 앞 공백 제거분을 뺀다 (index.html 과 같은 규칙)
+    raw_head = s[:cut]
+    lead_trim = len(raw_head) - len(raw_head.lstrip())
+    am_i = am_pos[0] - lead_trim
+    if am_i < 0 or head[am_i:am_i + 2] != "오전":
         return None
     prefix = re.sub(r"[\s,·;:/|、\-]+$", "", head[:am_i]).strip()
     if prefix and (len(prefix) > 14 or re.search(r"\d", prefix)):
@@ -361,6 +369,8 @@ def apply_schedules(sch: list, cmds: list, today: str, now_s: str, memos: list |
                 }
                 if closed:
                     mem["closed"] = True
+                if s.get("urgent"):
+                    mem["urgent"] = True   # 예약 메모의 긴급 표시를 잃지 않는다 (2026-12-01)
                 if s.get("by"):
                     mem["by"] = s["by"]
                 if s.get("img"):
@@ -461,7 +471,7 @@ def close_completed_before_0800(cmds: list, today: str, now: datetime) -> int:
                     done_dt = datetime(int(d[:4]), int(d[5:7]), int(d[8:10]), tzinfo=KST)
                 except (ValueError, IndexError):
                     done_dt = None
-        if done_dt is not None and done_dt <= cutoff:
+        if done_dt is not None and done_dt < cutoff:   # 기준 시각 정각 완료 건은 아직 숨기지 않는다
             x["closed"] = True
             closed_cnt += 1
             print(f"  - 완료 초기화 {x.get('id')} [{x.get('target')}] {x.get('text')}")
@@ -481,29 +491,48 @@ def cleanup_completed_inputs_0800(dry: bool = False, v2: bool = False) -> None:
     """
     try:
         path = inbound_records_path(v2)
-        inb_node, inb_etag = db_get(path)
-        if isinstance(inb_node, dict) and isinstance(inb_node.get("v"), str):
-            ir = json.loads(inb_node["v"])
-            if isinstance(ir, dict):
-                changed = False
-                now_ms = int(time.time() * 1000)
-                for d, rec in ir.items():
-                    if isinstance(rec, dict) and rec.get("rows"):
-                        rec["archivedRows"] = (rec.get("archivedRows") or []) + rec["rows"]
-                        # 지운/옮긴 행은 gone[rid] 로 표시한다 — 대시보드가 3-way 병합 때
-                        # 서버에서 사라진 행을 다시 살리지 않도록(입고 행 부활 방지).
-                        gone = rec.get("gone") if isinstance(rec.get("gone"), dict) else {}
-                        for r in rec["rows"]:
-                            if isinstance(r, dict) and isinstance(r.get("rid"), str) and r["rid"]:
-                                gone[r["rid"]] = now_ms
-                        if gone:
-                            rec["gone"] = gone
-                        rec["rows"] = []
-                        rec["workState"] = "idle"
-                        rec["shiftKey"] = f"{kst_today()}-am"
-                        changed = True
-                if changed:
-                    db_put(path, {"by": BY, "t": int(time.time() * 1000), "v": dump_v(ir)}, inb_etag, dry)
+        # 412(ETag 불일치)면 다시 읽어 재계산한다 — 다른 기기·워크플로가 그 사이에 쓴 내용을 덮지 않는다
+        for attempt in range(1, MAX_TRIES + 1):
+            inb_node, inb_etag = db_get(path)
+            if not (isinstance(inb_node, dict) and isinstance(inb_node.get("v"), str)):
+                return
+            try:
+                ir = json.loads(inb_node["v"])
+            except json.JSONDecodeError:
+                return
+            if not isinstance(ir, dict):
+                return
+            changed = False
+            now_ms = int(time.time() * 1000)
+            for d, rec in ir.items():
+                if isinstance(rec, dict) and rec.get("rows"):
+                    old = rec.get("archivedRows") if isinstance(rec.get("archivedRows"), list) else []
+                    seen = {r.get("rid") for r in old if isinstance(r, dict) and r.get("rid")}
+                    # 같은 rid 가 이미 archivedRows 에 있으면 두 번 넣지 않는다(중복 방지)
+                    add = [r for r in rec["rows"]
+                           if not (isinstance(r, dict) and isinstance(r.get("rid"), str) and r["rid"] in seen)]
+                    rec["archivedRows"] = old + add
+                    # 지운/옮긴 행은 gone[rid] 로 표시한다 — 대시보드가 3-way 병합 때
+                    # 서버에서 사라진 행을 다시 살리지 않도록(입고 행 부활 방지).
+                    gone = rec.get("gone") if isinstance(rec.get("gone"), dict) else {}
+                    for r in rec["rows"]:
+                        if isinstance(r, dict) and isinstance(r.get("rid"), str) and r["rid"]:
+                            gone[r["rid"]] = now_ms
+                    if gone:
+                        rec["gone"] = gone
+                    rec["rows"] = []
+                    rec["workState"] = "idle"
+                    # 그 기록의 날짜가 있으면 그 날짜 교대(오전)로, 없으면 오늘로 표시한다
+                    day_key = str(d or "")
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+                        day_key = kst_today()
+                    rec["shiftKey"] = f"{day_key}-am"
+                    changed = True
+            if not changed:
+                return
+            if db_put(path, {"by": BY, "t": int(time.time() * 1000), "v": dump_v(ir)}, inb_etag, dry):
+                return
+            print(f"[retry] 입고 입력칸 초기화 다시 계산 ({attempt}/{MAX_TRIES})")
     except Exception as e:
         print(f"[warn] 입고 입력칸 초기화 실패(무시): {e}")
 
@@ -721,6 +750,7 @@ def run_v2(dry: bool = False) -> int:
     today, now_s = kst_today(now), now_str(now)
     morning = in_0800_window(now)
     print(f"[jisu] (v2) KST now = {now.isoformat(timespec='seconds')}  today={today}")
+    ever_added_ids: set = set()   # 412 재시도에서 이미 추가된 카드의 알림이 사라지지 않게 누적한다
     for attempt in range(1, 4):
         sch_path = f"{ROOT}/v2/_admin/{SKEY}"
         sch_node, sch_etag = db_get(sch_path)
@@ -748,13 +778,14 @@ def run_v2(dry: bool = False) -> int:
 
         added, marked, new_memos = apply_schedules(sch, cmds, today, now_s, memos)
         new_recs = cmds[before_len:]
-        added_items = [c for c in cmds if isinstance(c, dict) and c.get("id") not in before_ids]
+        added_items = [c for c in cmds if isinstance(c, dict) and c.get("id") not in before_ids and not c.get("closed")]
+        ever_added_ids.update(str(c.get("id")) for c in added_items)
         sch_changed = json.dumps(sch, ensure_ascii=False, sort_keys=True) != sch_before
         changed_parts = [pt for pt in V2_PARTS if dump_v(parts[pt][0]) != parts_before[pt]]
         changed_mem_parts = [pt for pt in V2_PARTS if dump_v(mem_parts[pt][0]) != mem_before[pt]]
         if not new_recs and not new_memos and not sch_changed and not changed_parts and not changed_mem_parts:
             print("[jisu] (v2) 반영·초기화할 항목이 없습니다 — DB에 쓰지 않음")
-            morning_tail([], cmds, dry, morning, v2=True)
+            morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning, v2=True)
             return 0
 
         t = int(time.time() * 1000)
@@ -789,7 +820,7 @@ def run_v2(dry: bool = False) -> int:
             if not dry and added > 0:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
                 notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
-            morning_tail(added_items, cmds, dry, morning, v2=True)
+            morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning, v2=True)
             return 0
         time.sleep(1)
     raise SystemExit("[error] 3회 재시도에도 다른 기기 저장과 겹쳐 반영하지 못했습니다.")
@@ -805,6 +836,7 @@ def run(dry: bool = False) -> int:
     print(f"[jisu] KST now = {now.isoformat(timespec='seconds')}  today={today}  nowStr='{now_s}'"
           f"  08시 초기화={'함' if morning else '건너뜀(시간대 밖)'}")
 
+    ever_added_ids: set = set()   # 412 재시도에서 이미 추가된 카드의 알림이 사라지지 않게 누적한다
     for attempt in range(1, 4):
         sch_node, sch_etag = db_get(f"{STATE}/{SKEY}")
         cmd_node, cmd_etag = db_get(f"{STATE}/{CKEY}")
@@ -820,7 +852,8 @@ def run(dry: bool = False) -> int:
         before_ids = {c.get("id") for c in cmds if isinstance(c, dict)}
         closed_cnt = close_completed_before_0800(cmds, today, now)   # 08:00 마감 → 예약 반영
         added, marked, new_memos = apply_schedules(sch, cmds, today, now_s, memos)
-        added_items = [c for c in cmds if isinstance(c, dict) and c.get("id") not in before_ids]
+        added_items = [c for c in cmds if isinstance(c, dict) and c.get("id") not in before_ids and not c.get("closed")]
+        ever_added_ids.update(str(c.get("id")) for c in added_items)
 
         sch_changed = json.dumps(sch, ensure_ascii=False, sort_keys=True) != sch_before
         cmds_changed = json.dumps(cmds, ensure_ascii=False, sort_keys=True) != cmds_before
@@ -828,7 +861,7 @@ def run(dry: bool = False) -> int:
 
         if not sch_changed and not cmds_changed and not memos_changed:
             print("[jisu] 반영·초기화할 항목이 없습니다 — DB에 쓰지 않음")
-            morning_tail(added_items, cmds, dry, morning)
+            morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning)
             return 0
 
         t = int(time.time() * 1000)
@@ -849,7 +882,7 @@ def run(dry: bool = False) -> int:
             if not dry and added > 0:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
                 notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
-            morning_tail(added_items, cmds, dry, morning)
+            morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning)
             return 0
         time.sleep(1)   # 다른 기기 저장과 겹침 → 다시 읽고 재계산
 

@@ -188,3 +188,130 @@ test('기존 화면 요소가 그대로다(로그인 모달·4K webp 3장·3D �
   assert.ok(html.includes('Chirp3-HD'), 'Chirp 3 HD 유지');
   assert.ok((html.match(/\.webp/g) || []).length >= 3, '4K webp 3장 유지');
 });
+
+/* ═════════════ 2026-12-01 버그리포트(2-1~2-6) 수정 회귀 ═════════════ */
+/* 2-1 일일 요약 시트: 제목(A1)·작성자(E1)가 한 행(r=1)에만 들어간다 */
+test('2-1 일일 요약 시트 — <row r="1"> 이 하나뿐이고 A1·E1 이 같은 행에 있다', () => {
+  const block = slice("var name = '일일 요약';", 'saveSheet(name, setSheetData(xml, rows, \'F\'));');
+  assert.match(block, /withCell\(withCell\(sumTitle, 'A1'/, '제목·작성자를 한 행에 체이닝하지 않는다');
+  assert.doesNotMatch(block, /rows\.push\(withCell\(R\.get\(1\), 'E1'/, 'E1 이 별도 행으로 또 들어간다');
+});
+
+test('2-1 구역 시트 하위 표 — 순번 수식이 표 시작 행 기준(ROW()-(startRow-1))', () => {
+  const block = slice('function section(title, headers, bodyRows, lastCol, opt) {', "saveSheet(z.sheet, out);");
+  assert.match(block, /cells\(dataStart \+ bi, dataStart\)/, 'section 이 표 시작 행(startRow)을 넘기지 않는다');
+  assert.match(block, /ROW\(\)-' \+ \(startRow - 1\) \+ '\)'/, '순번 수식이 startRow 기준이 아니다');
+  assert.equal(block.indexOf("(rr - 1)"), -1, '모든 행이 1로 고정되던 (rr-1) 수식이 남아 있다');
+});
+
+test('2-1 날짜 읽기 — isoOf·dayOf 가 4자리 연도(2026. 12. 1.)를 먼저 읽는다', () => {
+  const iso = slice('function isoOf(x, fallbackYear) {', 'function goalOf(text) {');
+  assert.match(iso, /\(\\d\{4\}\)\\\.\\s\*\(\\d\{1,2\}\)\\\.\\s\*\(\\d\{1,2\}\)\\\./, 'isoOf 에 4자리 연도 규칙이 없다');
+  assert.ok(iso.indexOf('m4') < iso.indexOf('var m = '), 'isoOf 가 4자리 연도를 먼저 보지 않는다');
+  const dayOfs = [...html.matchAll(/function dayOf\([^)]*\)\{[\s\S]{0,700}?\n/g)].length;
+  assert.ok(dayOfs >= 5, 'dayOf 함수가 5개 미만: ' + dayOfs);
+  const m4Count = (html.match(/m4[^\n]*match\(\/\(\\d\{4\}\)\\\./g) || []).length;
+  assert.ok(m4Count >= 6, 'dayOf·isoOf 에 4자리 연도 우선 규칙이 빠졌다: ' + m4Count);
+});
+
+test('2-1 사진 디코더 — toJpeg·imgSize 에 3000ms 타임아웃 폴백이 있다', () => {
+  const a = slice('function toJpeg(dataUrl) {', 'function imgSize(dataUrl) {');
+  const b = slice('function imgSize(dataUrl) {', 'async function collect(day) {');
+  [a, b].forEach(blk => {
+    assert.match(blk, /setTimeout\(function \(\) \{ finish\(/, '3초 타임아웃 폴백이 없다');
+    assert.match(blk, /}, 3000\);/, '타임아웃이 3000ms 가 아니다');
+    assert.match(blk, /if \(done\) return;/, '한 번만 완료(finish)하지 않는다');
+  });
+});
+
+test('2-1 PPT — 테마 rId 가 슬라이드 rId 와 겹치지 않는다', () => {
+  assert.match(html, /Relationship Id="rId'\+\(slides\.length\+2\)\+'"/, '테마 rId 가 slides.length+2 로 바뀌지 않았다');
+  assert.equal(html.indexOf('<Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme"'), -1, '슬라이드와 겹치는 rId10 테마가 남아 있다');
+  assert.match(html, /\(mode==='week'\?'4주 누적':'월간 누적'\)/, '슬라이드 5 누적 표기가 모드별이 아니다');
+  assert.match(html, /dn=Math\.min\(1,c\.n\?\(\(c\.carry\/c\.n\)\/0\.1\):0\)/, '슬라이드 9 -10% 막대 비율이 아니다');
+  assert.match(html, /s9\+=txt\(nid\(\),x0-800000,t\[2\]-140000,0,700000,280000/, '슬라이드 9 Y축 라벨 위치가 아니다');
+});
+
+/* 2-2 보안·UI */
+test('2-2 ?zone= 은 실제 14개 구역일 때만 작업자 화면으로 잠근다', () => {
+  const head = html.slice(0, html.indexOf('<body'));
+  assert.match(head, /var _z=new URLSearchParams\(location\.search\)\.get\('zone'\);\s*if\(_z&&\[.outbound.,.inbound.,.pitch.,.packaging.,.packaging-d.,.environment.,.production-a./, '구역 검증 목록이 없다');
+  const list = head.slice(head.indexOf('var _z='), head.indexOf('worker-zone-only'));
+  ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environment', 'production-h'].forEach(z => {
+    assert.ok(list.indexOf("'" + z + "'") > -1, '검증 목록에 ' + z + ' 가 없다');
+  });
+  assert.doesNotMatch(head, /if\(new URLSearchParams\(location\.search\)\.get\('zone'\)\)\{document\.documentElement\.classList\.add\('worker-zone-only'\);\}/, '아무 값이나 작업자 화면으로 잠그는 옛 코드가 남아 있다');
+});
+
+test('2-2 XSS — itemHtml·drawZoom 의 data 속성이 id 를 이스케이프한다', () => {
+  const item = slice('function itemHtml(x,withDel,withAdminEdit){', '/* HOME 상태 사이드바');
+  ['data-cmd-progress', 'data-cmd-complete', 'data-cmd-working', 'data-cmd-del', 'data-cmd-img-open'].forEach(k => {
+    const m = item.match(new RegExp(k + '="\'\\+([^+]+)\\+'));
+    assert.ok(m, k + ' 를 찾을 수 없다');
+    assert.ok(/esc\(x\.id\)/.test(m[1]), k + ' 가 esc(x.id) 를 쓰지 않는다: ' + m[1]);
+  });
+  assert.match(item, /<span class="tag '\+esc\(x\.kind\)\+'">'/, 'x.kind 를 이스케이프하지 않는다');
+  const zoom = slice('function drawZoom(){', 'function focusKeepScroll(el){');
+  ['data-cz-input', 'data-cz-ok', 'data-cz-cancel', 'data-cz-edit', 'data-cz-del'].forEach(k => {
+    const m = zoom.match(new RegExp(k + '="\'\\+([^+]+)\\+'));
+    assert.ok(m && /esc\(s\.id\)/.test(m[1]), k + ' 가 esc(s.id) 를 쓰지 않는다');
+  });
+});
+
+test('2-2 오전/오후 분리 — 라벨이 아닌 앞쪽 "오전에"에 오프셋이 흔들리지 않는다', () => {
+  const blk = slice('function splitOnce(s){', 'return function(text, kind){');
+  assert.match(blk, /var amIdx=-1;/, '라벨 위치(amIdx)를 찾지 않는다');
+  assert.match(blk, /var amI=amIdx<0\?-1:\(amIdx-leadTrim\)/, 'leadTrim 보정이 없다');
+  assert.doesNotMatch(blk, /var amI=head\.indexOf\('오전'\)/, 'head.indexOf 로 다시 찾는 옛 코드가 남아 있다');
+});
+
+test('2-2 이동동선·칩·소수 쉼표·미리보기·사진', () => {
+  assert.match(html, /포장\\s\*\\\(\\s\*3\\s\*동\\s\*\\\)\|3\\s\*동\\s\*포장/, '포장(3동)·3동 포장 이동동선 규칙이 없다');
+  assert.match(html, /window\.jisuParseNum\?window\.jisuParseNum\(tn\[1\]\)/, '소수 쉼표(12,5 TON)를 jisuParseNum 으로 읽지 않는다');
+  assert.match(html, /sel\.value=\(val==='\*'\)\?'':\(val\|\|''\)/, '전체(*) 칩이 선택값을 망가뜨린다');
+  assert.match(html, /<option value="\*"'\+\(it\.target==='\*'\?' selected':''\)\+'>전 구역\(\*\)<\/option>/, '미리보기에 전 구역(*) 옵션이 없다');
+  assert.match(html, /i===0\?pendingCzImg:null/, '단일/일괄 등록 사진이 첫 카드에만 들어가지 않는다');
+  assert.match(html, /\['top','bottom','left','right','height','max-height','transform','transition','margin-top','margin-bottom','width'\]/, 'fitCard reset 이 kebab-case 가 아니다');
+  assert.match(html, /img\.onerror=\(\)=>\{msg\('이미지를 읽지 못했습니다: '\+f\.name\);finish\(\);\}/, '#obFile onerror 가 Blob URL 을 해제하지 않는다');
+  assert.match(html, /if\(\$?\('obLbDel'\)\) \$?\('obLbDel'\)\.style\.display=lbOnDel\?'':'none'/, '삭제 콜백이 없을 때 삭제 버튼을 숨기지 않는다');
+  assert.match(html, /if\(!lbOnDel\) return;   \/\* 읽기 전용 갤러리에서는 삭제하지 않는다/, '라이트박스 삭제 가드가 없다');
+  assert.match(html, /function histOf\(day\)\{ return \{ cmds:load\(CKEY\)\.filter\(x=>x&&x\.id!=='demo_dispatch_1'&&dayOf\(x\)===day\)/, '달력 기록에서 예시 카드(demo_dispatch_1)를 빼지 않는다');
+  assert.match(html, /'i'\);   \/\* 'TO' 대소문자 무시/, '기간(~TO) 대소문자 무시가 없다');
+});
+
+/* 2-3 */
+test('2-3 정비 24시=1440분 · 환경 완료 불빛 · 피치 재다운로드 · 통합 검색', () => {
+  assert.match(html, /min:\(h===24\?24:\(h%24\)\)\*60\+mm/, "'24시'가 1440분으로 계산되지 않는다");
+  assert.match(html, /if\(typeof it\.doneAt==='number'&&isFinite\(it\.doneAt\)&&it\.doneAt>0\)/, 'itemDoneAtMs 가 doneAt>0 을 요구하지 않는다');
+  assert.match(html, /ASUB\.forEach\(k=>\{ const y=asb\[k\]\|\|\{\}; if\(y\.s==='done'&&itemDoneAtMs\(y\)>=cut\) recent=true; \}\);/, '메인통로(ASUB) 완료를 보지 않는다');
+  assert.match(html, /const rebuilt=await makeSnapshot\(row,row\.completionId\|\|/, '피치 재다운로드 폴백이 없다');
+  assert.match(html, /jisuDedupeInboundRows\(rec\.archivedRows, rec\.rows\)/, '통합 검색이 archivedRows 를 보지 않는다');
+  assert.match(html, /while \(\(m = re\.exec\(src\)\)\)/, '검색 하이라이트가 단일 패스가 아니다');
+  assert.doesNotMatch(html, /out = out\.replace\(re, '<mark>\$1<\/mark>'\)/, '순차 치환 하이라이트가 남아 있다');
+});
+
+/* 2-4 */
+test('2-4 3-way 병합 — env·envLog·pitch 도 기기 충돌 때 병합한다', () => {
+  const blk = slice('if(pushing[k]||dirtyKey[k]){', 'if(payloadOf(k)===remote){ lastSent[k]=remote; return; }');
+  ["kk==='jisu-env-v1'", "kk==='jisu-env-log-v1'", "kk==='jisu-pitch-records-v1'"].forEach(k => {
+    assert.ok(blk.indexOf(k) > -1, '병합 대상에 ' + k + ' 가 없다');
+  });
+  assert.match(html, /indexLocalZonePhotos\(\)\.then\(function\(\)\{ return seedLocalPhotos\(\); \}\)\.then\(function\(\)\{ return pullPhotos\(\); \}\)/, '사진 동기화 순서(색인→시드→풀)가 아니다');
+  const fn = slice('function indexLocalZonePhotos(){', 'var P=IDBObjectStore.prototype');
+  assert.match(fn, /return idbAll/, 'indexLocalZonePhotos 가 프라미스를 돌려주지 않는다');
+});
+
+/* 2-5 비서실장 */
+test('2-5 비서실장 — zoneOf 보완·pending/remaining·thought 필터·add_work * 차단·공지 포함·dock 경로·chatGen·사진 검증', () => {
+  const z = slice('function zoneOf(t){', 'var ZONE_ORDER =');
+  ["'other'", "/^[1-4]$/", "'W'", "indexOf('packaging')", "indexOf('pitch')"].forEach(k => assert.ok(z.indexOf(k) > -1, 'zoneOf 에 ' + k + ' 처리가 없다'));
+  assert.match(html, /zoneList\.forEach\(function\(z\)\{ z\.remaining = z\.total - z\.done; \}\)/, 'z.remaining 계산이 없다');
+  assert.match(html, /else \{ z\.pending\+\+; \}/, 'z.pending 계산이 없다');
+  assert.match(html, /\.filter\(function\(p\)\{ return p && !p\.thought; \}\)/, 'thought 조각을 걸러내지 않는다');
+  assert.match(html, /if\(type === 'add_work' && target === '\*'\) return;/, 'add_work 전체(*) 차단이 없다');
+  assert.match(html, /var nts = \(s\.notices \|\| \[\]\);/, 'localAnswer 가 공지를 보지 않는다');
+  assert.match(html, /if\(bubble\.classList\.contains\('is-open'\)\)\{ place\(\); buildPaths\(\); \}/, 'dock 이동 뒤 buildPaths 를 부르지 않는다');
+  assert.match(html, /var gen = \+\+chatGen;/, 'chatGen 세대 표시가 없다');
+  assert.match(html, /if\(gen !== chatGen\)\{ try\{ t\.remove\(\); \}catch\(_\)\{\} return false; \}/, '새 대화 뒤 늦은 응답을 버리지 않는다');
+  assert.match(html, /if\(\/\^data:image\\\/\/i\.test\(d\)\) img\.src = d;/, '브리핑 사진 data:image 검증이 없다');
+});

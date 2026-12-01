@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612012135">
+  <meta name="jisu-build" content="202612012240">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -148,7 +148,7 @@
       return { n: n, u: (last.length > 3 ? unitName(last[3]) : ''), index: off + last.index, length: last[0].length, raw: last[0], numRaw: numRaw };
     };
   })();</script>
-  <script>try{if(new URLSearchParams(location.search).get('zone')){document.documentElement.classList.add('worker-zone-only');}}catch(_){}</script>
+  <script>try{/* ?zone= 은 실제 지도 버튼(14개 구역)일 때면 작업자 화면으로 잠근다 (2026-12-01) */var _z=new URLSearchParams(location.search).get('zone');if(_z&&['outbound','inbound','pitch','packaging','packaging-d','environment','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h'].indexOf(_z)>=0){document.documentElement.classList.add('worker-zone-only');}}catch(_){}</script>
   <script>/* 출고·입고 하위 품목 이름표 (달력·실적·판단 창에서 내부 키가 그대로 보이지 않도록 공용으로 씀) */
   try{ window.JISU_SUB_LABELS=(function(){ var m={},ob={'RAS-2':'RAS-2','L1':'L1','CP3K':'CP3K','C3B':'C3B','연구요청':'연구요청','분진상차':'분진상차','내화물상차':'내화물상차','폐파레트':'폐파레트','2공장→1공장':'공장간이송(2공장→1공장)','1공장→2공장':'공장간이송(1공장→2공장)'},ib={'SH':'SH','HH':'HH','16kg 파렛트':'16kg 파렛트','알루미늄 파우치백':'알루미늄 파우치백','사각박스':'사각박스','분진상차':'분진상차','내화물상차':'내화물상차','폐파레트':'폐파레트','2공장→1공장':'공장간이송(2공장→1공장)','1공장→2공장':'공장간이송(1공장→2공장)'};
     Object.keys(ob).forEach(function(k){ m['outbound:'+k]='출고 · '+ob[k]; }); Object.keys(ib).forEach(function(k){ m['inbound:'+k]='입고 · '+ib[k]; }); return m; })(); }catch(_){}</script>
@@ -235,10 +235,15 @@
         else if(hasAm && !hasPm){ cut=mk[i].i; hasPm=true; }
       }
       if(!hasAm||!hasPm||cut<0) return null;
-      var head=s.slice(0,cut).replace(/[\s,·;:/|、\-]+$/,'').trim();
+      var rawHead=s.slice(0,cut);
+      var head=rawHead.replace(/[\s,·;:/|、\-]+$/,'').trim();
       var tail=s.slice(cut).replace(/^[\s,·;:/|、\-]+/,'').trim();
       if(!head||!tail) return null;
-      var amI=head.indexOf('오전'); if(amI<0) return null;
+      /* 라벨이 아닌 앞쪽 '오전에' 같은 말에 속아 오프셋이 어긋나지 않게, 라벨 위치(mk)를 기준으로 찾는다 (2026-12-01) */
+      var leadTrim=rawHead.length-rawHead.replace(/^\s+/,'').length;
+      var amIdx=-1;
+      for(var j=0;j<mk.length;j++){ if(mk[j].label==='오전'){ amIdx=mk[j].i; break; } }
+      var amI=amIdx<0?-1:(amIdx-leadTrim); if(amI<0) return null;
       var prefix=head.slice(0,amI).replace(/[\s,·;:/|、\-]+$/,'').trim();
       if(prefix){ if(prefix.length>14) return null; if(/\d/.test(prefix)) return null; }
       var headBody=head.slice(amI+2).trim();
@@ -7571,18 +7576,18 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         if(hasF2 && !/(?:세종\s*)?2\s*공장/.test(l) && !/^\d{4}-\d{2}-\d{2}\s*\|/.test(l)) continue;
         const kp=l.match(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*KG\s*\/\s*(\d+)\s*P/i);
         if(kp){
-          const kg=parseFloat(kp[1].replace(/,/g,''));
+          const kg=(window.jisuParseNum?window.jisuParseNum(kp[1]):parseFloat(kp[1].replace(/,/g,'')));
           const p=parseInt(kp[2],10);
           if(kg>0&&p>0){ tons+=(kg*p)/1000; cnt++; continue; }
         }
         const tn=l.match(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:TON|톤)(?!\s*윙)/i);
         if(tn){
-          const v=parseFloat(tn[1].replace(/,/g,''));
+          const v=(window.jisuParseNum?window.jisuParseNum(tn[1]):parseFloat(tn[1].replace(/,/g,'')));  /* 12,5 TON → 12.5 (2026-12-01) */
           if(v>0){ tons+=v; cnt++; continue; }
         }
         const kgOnly=l.match(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*KG/i);
         if(kgOnly){
-          const v=parseFloat(kgOnly[1].replace(/,/g,''));
+          const v=(window.jisuParseNum?window.jisuParseNum(kgOnly[1]):parseFloat(kgOnly[1].replace(/,/g,'')));
           if(v>0){ tons+=v/1000; cnt++; }
         }
       }
@@ -7599,7 +7604,11 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     function dayOf(rec){
       if(!rec) return '';
       if(rec.day) return rec.day;
-      const m=String(rec.at||'').match(/(\d{1,2})\.\s*(\d{1,2})\./);
+      const ats=String(rec.at||'');
+      /* '2026. 12. 1.' 처럼 4자리 연도가 붙으면 4자리 연도를 먼저 읽는다 ('26. 12.' 오인 방지, 2026-12-01) */
+      const m4=ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+      if(m4) return m4[1]+'-'+m4[2].padStart(2,'0')+'-'+m4[3].padStart(2,'0');
+      const m=ats.match(/(\d{1,2})\.\s*(\d{1,2})\./);
       if(!m) return rec.sched||'';
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
       const ty=+today.slice(0,4);
@@ -7732,9 +7741,9 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         const isGoalDone = !!(x.completed || (g && x.done != null && x.done !== '' && !isNaN(Number(x.done)) && Number(x.done) === Number(g.n)));
         /* 작업중 버튼은 이동작업 카드에만 둔다 — 일반 작업지시는 작업완료 하나만 */
         right='<div class="work-ctrl'+(isMove?'':' is-solo')+'">'
-          +(isMove ? '<div class="work-done-col">'+carrySub(x)+'<label class="work-done-num">완료 <input type="text" class="'+(isGoalDone?'is-goal-done':'is-in-progress')+'" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" enterkeyhint="done" data-cmd-progress="'+x.id+'" data-cmd-goal="'+(g?esc(g.n):'')+'" value="'+(x.done!=null?esc(x.done):'')+'" placeholder="0"'+progWAttr(x.done)+(x.completed?' disabled':'')+'>'+'<span class="work-unit">'+(g?'/ '+esc(g.n)+(g.u?' '+esc(g.u):''):'')+'</span>'+'</label></div>' : '')
-          +(isMove ? '<button type="button" class="work-complete work-progress'+(x.working&&!x.completed?' is-working':'')+'" data-cmd-working="'+x.id+'">작업중</button>' : '')
-          +'<button type="button" class="work-complete'+(x.completed?' is-done':'')+'" data-cmd-complete="'+x.id+'">'+(x.completed?(x.short?'부족 완료':'완료됨'):'작업완료')+'</button>'
+          +(isMove ? '<div class="work-done-col">'+carrySub(x)+'<label class="work-done-num">완료 <input type="text" class="'+(isGoalDone?'is-goal-done':'is-in-progress')+'" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" enterkeyhint="done" data-cmd-progress="'+esc(x.id)+'" data-cmd-goal="'+(g?esc(g.n):'')+'" value="'+(x.done!=null?esc(x.done):'')+'" placeholder="0"'+progWAttr(x.done)+(x.completed?' disabled':'')+'>'+'<span class="work-unit">'+(g?'/ '+esc(g.n)+(g.u?' '+esc(g.u):''):'')+'</span>'+'</label></div>' : '')
+          +(isMove ? '<button type="button" class="work-complete work-progress'+(x.working&&!x.completed?' is-working':'')+'" data-cmd-working="'+esc(x.id)+'">작업중</button>' : '')
+          +'<button type="button" class="work-complete'+(x.completed?' is-done':'')+'" data-cmd-complete="'+esc(x.id)+'">'+(x.completed?(x.short?'부족 완료':'완료됨'):'작업완료')+'</button>'
           +'</div>';
       }
       const obItem = getObItem(x);
@@ -7748,7 +7757,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
           const cls=isRes?'ob-tag-res':(isTrans?'ob-tag-trans':'ob-tag-prod');
           kindTag = '<span class="tag ob-item-tag '+cls+'">'+esc(obItem)+'</span>';
         } else {
-          kindTag = '<span class="tag '+x.kind+'">'+(x.kind==='notice'?'공지':'금일작업')+'</span>';
+          kindTag = '<span class="tag '+esc(x.kind)+'">'+(x.kind==='notice'?'공지':'금일작업')+'</span>';
         }
       }
       let rawText = String(x.text || '');
@@ -7773,7 +7782,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         : '<div class="cmd-text">'+dispText+(isMove?'':carrySub(x))+'</div>';
       const metaLeft='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">'+kindTag+moveTag+(x.target==='*'&&!hasImg?'<span class="all-tag">전체</span>':'')+carryTags(x)+'</div>';
       const whenHtml=(x.by?esc(x.by)+' · ':'')+esc(x.at)+(x.completed&&x.completedAt?' · 완료 '+esc(x.completedAt):(x.working&&x.startedAt?' · 작업중 '+esc(x.startedAt):''));
-      const actsHtml=adminEdit?'<span class="ci-acts"><button type="button" class="ci-b" data-cmd-edit="'+esc(x.id)+'">수정</button><button type="button" class="ci-b del" data-cmd-del="'+esc(x.id)+'">삭제</button></span>':(withDel?'<button type="button" data-cmd-del="'+x.id+'">삭제</button>':'');
+      const actsHtml=adminEdit?'<span class="ci-acts"><button type="button" class="ci-b" data-cmd-edit="'+esc(x.id)+'">수정</button><button type="button" class="ci-b del" data-cmd-del="'+esc(x.id)+'">삭제</button></span>':(withDel?'<button type="button" data-cmd-del="'+esc(x.id)+'">삭제</button>':'');
       return '<div class="cmd-item'+(!isWork?' is-notice':'')+(hasImg?' has-img':'')+(x.completed?' is-completed':'')+(x.review==='pending'?' is-pending':'')+(isCarryover(x)?' is-carry':'')+(x.urgent&&!x.completed?' is-urgent':'')+(cmdEditing?' is-editing':'')+'"><div class="meta">'+metaLeft+(actsHtml?'<span class="ci-right"><span class="ci-when">'+whenHtml+'</span>'+actsHtml+'</span>':'<span style="margin-left:auto;">'+whenHtml+'</span>')+'</div>'
         +'<div class="cmd-row">'+bodyHtml+right+'</div></div>';
     }
@@ -8068,7 +8077,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     const PLACE_LABEL={A:'1동',B:'B동',C:'2동',D:'3동','1':'1동','2':'2동','3':'3동','4':'4동',W:'창고',outbound:'출고',inbound:'입고',packaging:'포장','packaging-d':'포장(3동)',pitch:'피치',environment:'환경','production-a':'생산A','production-b':'생산B','production-c':'생산C','production-d':'생산D','production-e':'생산E','production-f':'생산F','production-g':'생산G','production-h':'생산H'};
     function detectMove(t){
       t=String(t||'').replace(/＞/g,'>'); if(!/이동|→|->|⇒|>|에서|운반|옮/.test(t)) return null;
-      const pats=[[/생산\s*([A-H])/gi,m=>'production-'+m[1].toLowerCase()],[/포장\s*\(?D동\)?|D동\s*포장/gi,()=>'packaging-d'],[/환경/g,()=>'environment'],[/출고/g,()=>'outbound'],[/입고/g,()=>'inbound'],[/포장/g,()=>'packaging'],[/피치/g,()=>'pitch'],[/창고/g,()=>'W'],[/1\s*동/g,()=>'A'],[/2\s*동/g,()=>'C'],[/3\s*동/g,()=>'D'],[/4\s*동/g,()=>'4'],
+      const pats=[[/생산\s*([A-H])/gi,m=>'production-'+m[1].toLowerCase()],[/포장\s*\(?D동\)?|D동\s*포장|포장\s*\(\s*3\s*동\s*\)|3\s*동\s*포장/gi,()=>'packaging-d'],[/환경/g,()=>'environment'],[/출고/g,()=>'outbound'],[/입고/g,()=>'inbound'],[/포장/g,()=>'packaging'],[/피치/g,()=>'pitch'],[/창고/g,()=>'W'],[/1\s*동/g,()=>'A'],[/2\s*동/g,()=>'C'],[/3\s*동/g,()=>'D'],[/4\s*동/g,()=>'4'],
         [/([ABCD])\s*동/gi,m=>m[1].toUpperCase()],[/(?<![A-Za-z가-힣])([ABCD])(?=\s*(?:에서|으로|로|까지|→|->|⇒|>|~))/gi,m=>m[1].toUpperCase()],[/(?:→|->|⇒|>|~)\s*([ABCD])(?![A-Za-z])/gi,m=>m[1].toUpperCase()],[/(?:^|\s)([ABCD])(?=\s*-)/gi,m=>m[1].toUpperCase()],[/-\s*([ABCD])(?![A-Za-z0-9])/gi,m=>m[1].toUpperCase()]];
       const hits=[]; pats.forEach(([re,f])=>{let m; re.lastIndex=0; while((m=re.exec(t))){hits.push({i:m.index,e:m.index+m[0].length,k:f(m)});}});
       hits.sort((a,b)=>a.i-b.i||b.e-a.e); const seq=[]; let end=-1; hits.forEach(x=>{if(x.i<end)return; end=x.e; if(!seq.length||seq[seq.length-1]!==x.k) seq.push(x.k);});
@@ -8166,7 +8175,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     const setTarget=(val)=>{
       if(val&&val.startsWith('outbound:')){ obSubTarget=val; sel.value='outbound'; }
       else if(val&&val.startsWith('inbound:')){ obSubTarget=val; sel.value='inbound'; }
-      else { obSubTarget=''; sel.value=val||''; }
+      else { obSubTarget=''; sel.value=(val==='*')?'':(val||''); }   /* 전체(*) 칩을 눌러도 빈 값(HOME)으로 돌아간다 (2026-12-01) */
       try{localStorage.setItem('jisu-cmd-target',getTarget());}catch(_){}
     };
     function render(){
@@ -8425,11 +8434,17 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         const rawVal=btn.getAttribute('data-ob-val')||btn.getAttribute('data-ob-item');
         const chipLabel=btn.getAttribute('data-ob-item');
         const curT=getTarget();
+        const off = !!rawVal && curT==='outbound:'+rawVal;
         if(!rawVal){ setTarget('outbound'); }
-        else if(curT==='outbound:'+rawVal){ setTarget('outbound'); }
+        else if(off){ setTarget('outbound'); }
         else { setTarget('outbound:'+rawVal); }
         render();
-        if(rawVal && text){
+        if(off && text && chipLabel){   /* 토글 해제 — 넣어 둔 [품목] 접두사를 같이 지운다 (2026-12-01) */
+          let cur=text.value.trim();
+          const pfx=new RegExp('^\\['+chipLabel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]\\s*','i');
+          if(pfx.test(cur)){ text.value=cur.replace(pfx,''); text.focus(); }
+        }
+        if(rawVal && text && !off){
           let cur=text.value.trim();
           const prefix='['+chipLabel+'] ';
           if(!cur.includes('['+chipLabel+']')){
@@ -8448,15 +8463,21 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         const rawVal=btn.getAttribute('data-ib-val')||btn.getAttribute('data-ib-item');
         const chipLabel=btn.getAttribute('data-ib-item');
         const curT=getTarget();
+        const off = !!rawVal && curT==='inbound:'+rawVal;
         if(!rawVal){ setTarget('inbound'); }
-        else if(curT==='inbound:'+rawVal){ setTarget('inbound'); }
+        else if(off){ setTarget('inbound'); }
         else { setTarget('inbound:'+rawVal); }
         render();
-        if(rawVal && text){
+        if(off && text && chipLabel){   /* 토글 해제 — 넣어 둔 [품목] 접두사를 같이 지운다 (2026-12-01) */
+          let cur=text.value.trim();
+          const pfx=new RegExp('^\\['+chipLabel.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\]\\s*','i');
+          if(pfx.test(cur)){ text.value=cur.replace(pfx,''); text.focus(); }
+        }
+        if(rawVal && text && !off){
           let cur=text.value.trim();
           const prefix='['+chipLabel+'] ';
           if(!cur.includes('['+chipLabel+']')){
-            cur=cur.replace(/^\[(SH|HH|16kg 파렛트|알루미늄 파우치백|사각박스|공장간 이송 \(2공장→1공장\)|공장간 이송 \(1공장→2공장\)|공장간 이송 2공장→1공장|공장간 이송 1공장→2공장|2공장→1공장|1공장→2공장)\]\s*/, '');
+            cur=cur.replace(/^\[(SH|HH|16kg 파렛트|알루미늄 파우치백|사각박스|분진상차|내화물상차|폐파레트|공장간 이송 \(2공장→1공장\)|공장간 이송 \(1공장→2공장\)|공장간 이송 2공장→1공장|공장간 이송 1공장→2공장|2공장→1공장|1공장→2공장)\]\s*/i, '');
             text.value=prefix+cur;
           }
           text.focus();
@@ -8621,6 +8642,8 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const dl=$('obLbDl'); dl.href=curSrc; dl.download=cur.name||'outbound.jpg';
       $('obLbPrev').style.display=items.length>1?'':'none';
       $('obLbNext').style.display=items.length>1?'':'none';
+      /* 삭제 콜백이 없으면(읽기 전용 갤러리) 삭제 버튼을 숨긴다 (2026-12-01) */
+      if($('obLbDel')) $('obLbDel').style.display=lbOnDel?'':'none';
       $('obLbStrip').innerHTML=items.map((p,i)=>{const s=safeUrl(p.data);return '<button type="button" class="ob-lb-thumb'+(i===lbIdx?' is-active':'')+'" data-lb-i="'+i+'">'+(s?'<img src="'+s+'" alt="">':'')+'</button>';}).join('');
     }
     function pushLbHistory(){
@@ -8666,6 +8689,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     if($('obLbNext')) $('obLbNext').addEventListener('click',e=>{ e.stopPropagation(); lbIdx++; renderLb(); });
     if($('obLbStrip')) $('obLbStrip').addEventListener('click',e=>{ const b=e.target.closest('[data-lb-i]'); if(!b) return; lbIdx=+b.dataset.lbI; renderLb(); });
     if($('obLbDel')) $('obLbDel').addEventListener('click',async ()=>{
+      if(!lbOnDel) return;   /* 읽기 전용 갤러리에서는 삭제하지 않는다 (2026-12-01) */
       const items=lbItems||(root._items||[]); const cur=items[lbIdx]; if(!cur) return;
       if(!confirm('이 사진을 삭제할까요?')) return;
       if(lbOnDel){
@@ -8763,7 +8787,10 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     });
     $('obCamClose').addEventListener('click',e=>{e.stopPropagation();stopCam(false);msg('');});
     // file / mobile camera
-    $('obFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';for(const f of files){await new Promise(res=>{const img=new Image();img.onload=async()=>{await savePhoto(toJpeg(img,img.naturalWidth,img.naturalHeight));URL.revokeObjectURL(img.src);res();};img.onerror=()=>{msg('이미지를 읽지 못했습니다: '+f.name);res();};img.src=URL.createObjectURL(f);});}});
+    $('obFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';for(const f of files){await new Promise(res=>{const img=new Image(),url=URL.createObjectURL(f);let done=false;const finish=()=>{if(done)return;done=true;try{URL.revokeObjectURL(url);}catch(_){}res();};
+      img.onload=async()=>{try{await savePhoto(toJpeg(img,img.naturalWidth,img.naturalHeight));}catch(err){msg('사진을 저장하지 못했습니다: '+(err&&err.message||f.name));}finally{finish();}};
+      img.onerror=()=>{msg('이미지를 읽지 못했습니다: '+f.name);finish();};
+      img.src=url;});}});
     // gallery
     $('obGrid').addEventListener('click',async e=>{e.stopPropagation();const d=e.target.getAttribute('data-ob-del');if(d){if(confirm('이 사진을 삭제할까요?')){await del(d);$('obPreview').hidden=true;await render();msg('삭제했습니다.');}return;}
       const it=e.target.closest('[data-ob-id]');if(!it)return;const p=(root._items||[]).find(x=>x.id===it.getAttribute('data-ob-id'));if(!p)return;$('obPreviewImg').src=p.data;$('obPreviewDl').href=p.data;$('obPreviewDl').download=p.name;$('obPreview').hidden=false;});
@@ -8838,15 +8865,16 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   (function(){
     const stage=document.getElementById('mapStage'); if(!stage) return;
     const M=10;
-    function reset(card){ ['top','bottom','left','right','height','maxHeight','transform','transition','marginTop','marginBottom','width'].forEach(p=>card.style.removeProperty(p)); card.classList.remove('opens-up'); }
+    /* 인라인 스타일은 kebab-case 로 지운다 (marginTop·maxHeight 로는 아무것도 지워지지 않았다, 2026-12-01) */
+    function reset(card){ ['top','bottom','left','right','height','max-height','transform','transition','margin-top','margin-bottom','width'].forEach(p=>card.style.removeProperty(p)); card.classList.remove('opens-up'); }
+    function workerMode(){ return document.body.classList.contains('worker-zone-only')||document.documentElement.classList.contains('worker-zone-only'); }
     function fitCard(wrap){
       const card=wrap.querySelector(':scope > .expand-card'); if(!card) return;
       if(!wrap.classList.contains('is-open')){ reset(card); return; } /* keep up/down + sideways position while it fades out (no flash) */
       /* 작업자 ?zone= 화면은 카드가 지도 위 팝업이 아니라 화면을 채우는 한 장이다(아래 CSS).
          데스크탑 폭에서도 팝업 자리계산(인라인 transform·width)을 하면 카드가 오른쪽으로 16px 밀려
          가로 스크롤이 생기고 오른쪽이 잘렸다(2026-11-30 실측: 1920 에서 문서 폭 1936). */
-      if(document.body.classList.contains('worker-zone-only') ||
-         document.documentElement.classList.contains('worker-zone-only')){ reset(card); return; }
+      if(workerMode()){ reset(card); return; }
       if(window.innerWidth<=900){
         /* 모바일·태블릿 관리자 모드: .hotspot-wrapper의 transform / #mapStage의 container-type 때문에 fixed 기준이 버튼에 갇히므로 뷰포트 기준 좌표로 역산해 화면 안에 고정한다 */
         card.style.setProperty('transition','opacity 0.16s ease','important');
@@ -9267,16 +9295,20 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const lineOf=s=>(s.urgent?'!':'')+(s.kind==='notice'?'공지 ':(s.kind==='memo'?'특이사항 ':''))+(s.kind==='memo'?(NAMES[s.target]&&NAMES[s.target]!=='전체'?(NAMES[s.target]+' '):''):(NAMES[s.target]||s.target))+' '+s.text;
     /* 지난 기록: 금일작업·공지(jisu-commands-v1)와 특이사항(jisu-memos-v1)을 등록한 날짜로 모아 보기 */
     const MKEY='jisu-memos-v1';
-    function dayOf(rec){ if(rec.day) return rec.day; const m=String(rec.at||'').match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return rec.sched||'';
+    function dayOf(rec){ if(rec.day) return rec.day; const ats=String(rec.at||'');
+      /* '2026. 12. 1.' 처럼 4자리 연도가 붙으면 4자리 연도를 먼저 읽는다 (2026-12-01) */
+      const m4=ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+      if(m4) return m4[1]+'-'+m4[2].padStart(2,'0')+'-'+m4[3].padStart(2,'0');
+      const m=ats.match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return rec.sched||'';
       const t=kstToday(), ty=+t.slice(0,4); let k=ty+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); if(k>t) k=(ty-1)+k.slice(4); return k; }
     const hm=s=>{ const m=String(s||'').match(/(\d{1,2}:\d{2})/); return m?m[1]:''; };
     const md=s=>{ const m=String(s||'').match(/(\d{1,2})\.\s*(\d{1,2})\./); return m?(+m[1])+'/'+(+m[2])+' ':''; };
     /* 교대(08시/18시)로 rows가 archivedRows로 넘어간 뒤에도 달력 "기록"에 그날 입고가 남도록 둘을 합쳐서 센다 */
     function inbOf(day){ try{ const r=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}')[day]; if(!r) return null; const rows=window.jisuDedupeInboundRows(r.archivedRows,r.rows); const arch=(r.archivedRows||[]).length; if(!rows.length&&(!r.workState||r.workState==='idle')) return null; const kg=rows.reduce((s,x)=>s+(window.jisuParseNum(x.kg)||0),0); const st=(r.workState&&r.workState!=='idle')?r.workState:(arch?'done':'idle'); return {day,bags:rows.length,kg,ton:Math.round(kg/10)/100,state:st}; }catch(_){return null;} }
     function pitchOf(day){ try{ const r=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}')[day]; if(!r) return null; const g=(parseFloat(r.grind1)||0)+(parseFloat(r.grind2)||0); const hasAdd=[...(r.add1s||[]),...(r.add2s||[]),...(r.moves||[])].some(v=>String(v||'').trim()); if(!g&&!hasAdd&&(!r.workState||r.workState==='idle')) return null; return {day,grind:g,state:r.workState||'idle'}; }catch(_){return null;} }
-    function histOf(day){ return { cmds:load(CKEY).filter(x=>dayOf(x)===day), memos:load(MKEY).filter(m=>dayOf(m)===day), inb:inbOf(day), pitch:pitchOf(day) }; } /* 특이사항은 달력에 표시하지 않음 (사이드바 HOME에서 보기) */
-    function carryCnt(){ const c={}; load(CKEY).forEach(x=>{ if(x.carryCount&&x.carryFrom&&x.kind!=='notice'){ const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; } }); return c; }
-    function histCount(){ const c={}; load(CKEY).forEach(x=>{ const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; }); try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(inbOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(pitchOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} return c; }
+    function histOf(day){ return { cmds:load(CKEY).filter(x=>x&&x.id!=='demo_dispatch_1'&&dayOf(x)===day), memos:load(MKEY).filter(m=>dayOf(m)===day), inb:inbOf(day), pitch:pitchOf(day) }; } /* 특이사항은 달력에 표시하지 않음 (사이드바 HOME에서 보기) */
+    function carryCnt(){ const c={}; load(CKEY).forEach(x=>{ if(x&&x.id!=='demo_dispatch_1'&&x.carryCount&&x.carryFrom&&x.kind!=='notice'){ const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; } }); return c; }
+    function histCount(){ const c={}; load(CKEY).forEach(x=>{ if(!x||x.id==='demo_dispatch_1') return; const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; }); try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(inbOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(pitchOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} return c; }
     /* 달력 기록에서도 이월 작업 판단: 계속 · 날짜 변경 · 수량 수정 · 종료 (부족 완료는 잔량 이월 · 이대로 종료) */
     let chForm=null, chMsg=null;
     function chActs(x){
@@ -9320,7 +9352,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const dCarry=isCarryover(x);
           const st=x.ended?'<span class="ch-st end">종료</span>':(x.review==='moved'&&x.movedTo?'<span class="ch-st carry">'+mdk(x.movedTo)+'로 변경</span>':((x.carried&&!x.short)?'<span class="ch-st carry">'+(x.origDay?mdk(x.origDay)+' 이월':'이월')+'</span>':(x.completed?'<span class="ch-st '+(x.short?'short':'ok')+'">'+(x.short?'부족 완료 ':'완료 ')+esc((dayOf({at:x.completedAt})!==day?md(x.completedAt):'')+hm(x.completedAt))+'</span>':(x.working?'<span class="ch-st run">작업중</span>':'<span class="ch-st no">'+(dCarry?'이월':'미완료')+'</span>'))));
           const cTag=dCarry?'<span class="carry-tag'+((x.carryCount||1)>=3?' hot':'')+'">이월'+((x.carryCount||1)>1?' '+(x.carryCount||1)+'회':'')+'</span>':(x.origDay&&x.origDay!==day?'<span class="date-tag">'+esc(mdk(x.origDay))+'</span>':'');
-          return '<div class="ch-item'+(x.completed&&!x.short?' done':'')+(dCarry?' carry':'')+(x.ended?' ended':'')+'"><div class="ch-top"><span class="z-badge '+zoneClass(x)+'">'+esc(NAMES[x.target]||x.target)+'</span>'+(x.urgent?'<span class="urg-tag">긴급</span>':'')+cTag+st+'</div><div class="ch-txt">'+esc(x.text)+'</div><div class="ch-meta">'+(m?'완료 '+esc(x.done||0)+' / '+m[1]+' TON · ':'')+'등록 '+esc(hm(x.at))+(x.startedAt?' · 시작 '+esc(hm(x.startedAt)):'')+(x.by?' · '+esc(x.by):'')+(x.reviewNote?' · 판단: '+esc(x.reviewNote)+(x.reviewBy?' ('+esc(x.reviewBy)+')':''):(x.review==='pending'?' · 확인 대기':''))+'</div>'+chActs(x)+'</div>'; }).join(''); }
+          return '<div class="ch-item'+(x.completed&&!x.short?' done':'')+(dCarry?' carry':'')+(x.ended?' ended':'')+'"><div class="ch-top"><span class="z-badge '+zoneClass(x)+'">'+esc(NAMES[x.target]||x.target)+'</span>'+(x.urgent?'<span class="urg-tag">긴급</span>':'')+cTag+st+'</div><div class="ch-txt">'+esc(x.text)+'</div><div class="ch-meta">'+(x.completed&&m?'완료 '+esc(x.done||0)+' / '+m[1]+' TON · ':'')+'등록 '+esc(hm(x.at))+(x.startedAt?' · 시작 '+esc(hm(x.startedAt)):'')+(x.by?' · '+esc(x.by):'')+(x.reviewNote?' · 판단: '+esc(x.reviewNote)+(x.reviewBy?' ('+esc(x.reviewBy)+')':''):(x.review==='pending'?' · 확인 대기':''))+'</div>'+chActs(x)+'</div>'; }).join(''); }
       if(notes.length){ html+='<div class="ch-sec">공지</div>'+notes.map(x=>'<div class="ch-item n"><div class="ch-top"><span class="z-badge '+zoneClass(x)+'">'+esc(NAMES[x.target]||x.target)+'</span><span class="ch-time">'+esc(hm(x.at))+'</span></div><div class="ch-txt">'+esc(x.text)+'</div></div>').join(''); }
       if(memos.length){ html+='<div class="ch-sec m">특이사항</div>'+memos.map(x=>'<div class="ch-item m"><div class="ch-top"><span class="z-badge c-memo">'+esc(NAMES[x.target]||x.target)+'</span><span class="ch-time">'+esc(hm(x.at))+(x.by?' · '+esc(x.by):'')+'</span></div><div class="ch-txt">'+esc(x.text)+'</div></div>').join(''); }
       box.innerHTML=bar+'<div class="ch-body" id="chBody">'+html+'</div>';
@@ -9487,9 +9519,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       $('czText').disabled=past; $('czSave').disabled=past; $('czSave').textContent=past?'지난 날짜는 예약할 수 없어요':(picked===today?'저장 (오늘 바로 등록)':'저장'); $('czText').placeholder=past?'지난 날짜는 새로 예약할 수 없어요':'출고 33 TON 출하\n입고 20 TON\n공지 출고 바닥 공사';
       const items=load(SKEY).filter(s=>s.date===picked);
       $('czList').innerHTML=items.length?items.map(s=>{
-        if(editing===s.id) return '<div class="cz-item editing"><input class="cz-edit" data-cz-input="'+s.id+'" value="'+esc(lineOf(s))+'"><div class="cz-btns"><button type="button" class="cz-b ok" data-cz-ok="'+s.id+'">저장</button><button type="button" class="cz-b" data-cz-cancel="'+s.id+'">취소</button></div></div>';
+        if(editing===s.id) return '<div class="cz-item editing"><input class="cz-edit" data-cz-input="'+esc(s.id)+'" value="'+esc(lineOf(s))+'"><div class="cz-btns"><button type="button" class="cz-b ok" data-cz-ok="'+esc(s.id)+'">저장</button><button type="button" class="cz-b" data-cz-cancel="'+esc(s.id)+'">취소</button></div></div>';
         return '<div class="cz-item'+(s.applied?' done':'')+'"><span class="z-badge '+zoneClass(s)+'">'+esc(NAMES[s.target]||s.target)+'</span>'+(s.kind==='memo'?'<span class="cal-tag m">특이사항</span>':'')+(s.urgent?'<span class="urg-tag">긴급</span>':'')+'<span class="cz-t">'+esc(s.text)+'</span>'
-          +(s.applied?'<span class="cz-state">등록됨</span>':'<div class="cz-btns"><button type="button" class="cz-b" data-cz-edit="'+s.id+'">수정</button><button type="button" class="cz-b del" data-cz-del="'+s.id+'">삭제</button></div>')+'</div>'; }).join(''):'<div class="cz-empty">아직 스케줄이 없어요.</div>';
+          +(s.applied?'<span class="cz-state">등록됨</span>':'<div class="cz-btns"><button type="button" class="cz-b" data-cz-edit="'+esc(s.id)+'">수정</button><button type="button" class="cz-b del" data-cz-del="'+esc(s.id)+'">삭제</button></div>')+'</div>'; }).join(''):'<div class="cz-empty">아직 스케줄이 없어요.</div>';
       const addBox=$('czText').closest('.cz-add'); if(addBox) addBox.hidden=past; const note=modal.querySelector('.cal-note'); if(note) note.hidden=past;
       if(past && !items.length) $('czList').innerHTML='';
       drawHist(picked,today);
@@ -9684,7 +9716,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const valid=disp.items.filter(x=>x.date>=today);
         if(!valid.length){ msg.textContent='지난 날짜('+(disp.items[0].date)+')는 예약할 수 없습니다.'; msg.className='cz-msg err'; return; }
         const sch=load(SKEY);
-        valid.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:x.date,target:x.target,kind:x.kind,text:x.text,created:nowStr(),tonText:x.tonText,by:u},pendingCzImg); });
+        valid.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:x.date,target:x.target,kind:x.kind,text:x.text,created:nowStr(),tonText:x.tonText,by:u},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
         if(!save(SKEY,sch)){ msg.textContent='저장 공간이 부족해요. 오래된 사진/기록을 정리한 뒤 다시 시도해 주세요.'; msg.className='cz-msg err'; return; }
         $('czText').value=''; pendingCzImg=null; if($('czImgWrap'))$('czImgWrap').style.display='none'; if($('czImgThumb'))$('czImgThumb').src='';
         msg.textContent='2공장 출고 '+valid.length+'건 저장 완료!'+(disp.skipped1?' (1공장 '+disp.skipped1+'건 제외)':''); msg.className='cz-msg ok';
@@ -9694,7 +9726,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const rawText=v.trim()||'출고 첨부 이미지';
       const lines=rawText.split(/\n/).map(parseLine).filter(Boolean), bad=lines.filter(x=>x.err);
       if(bad.length){ msg.textContent=bad.map(b=>b.err).join(' / '); msg.className='cz-msg err'; return; }
-      const sch=load(SKEY); lines.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:picked,target:x.target,kind:x.kind,text:x.text,created:nowStr(),urgent:x.urgent,by:u},pendingCzImg); });
+      const sch=load(SKEY); lines.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:picked,target:x.target,kind:x.kind,text:x.text,created:nowStr(),urgent:x.urgent,by:u},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
       if(!save(SKEY,sch)){ msg.textContent='저장 공간이 부족해요. 사진 크기를 줄이거나 오래된 기록을 정리해 주세요.'; msg.className='cz-msg err'; return; }
       $('czText').value=''; pendingCzImg=null; if($('czImgWrap'))$('czImgWrap').style.display='none'; if($('czImgThumb'))$('czImgThumb').src='';
       msg.textContent=lines.length+'건 저장 · '+lines.map(x=>(NAMES[x.target]||x.target)+(x.kind==='notice'?' 공지':'')).join(', '); msg.className='cz-msg ok'; apply(null,{immediateToday:true}); drawZoom(); draw(); }
@@ -10138,7 +10170,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const s=stripBatchLead(line,true);
       if(!s) return null;
       const D='(\\d{1,2})\\s*[월.\\-/]\\s*(\\d{1,2})\\s*일?';
-      const re=new RegExp('^((?:\\d{4})\\s*[년.\\-/]\\s*)?'+D+'\\s*(?:\\([월화수목금토일](?:요일)?\\))?\\s*'+RANGE_SEP+'\\s*((?:\\d{4})\\s*[년.\\-/]\\s*)?(?:'+D+'|(\\d{1,2}))\\s*일?');
+      const re=new RegExp('^((?:\\d{4})\\s*[년.\\-/]\\s*)?'+D+'\\s*(?:\\([월화수목금토일](?:요일)?\\))?\\s*'+RANGE_SEP+'\\s*((?:\\d{4})\\s*[년.\\-/]\\s*)?(?:'+D+'|(\\d{1,2}))\\s*일?','i');   /* 'TO' 대소문자 무시 (2026-12-01) */
       const m=s.match(re);
       if(!m) return null;
       const mo0=parseInt(m[2],10), da0=parseInt(m[3],10);
@@ -10445,7 +10477,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           +'</div>'
           +g.items.map(it=>{
             const tgtName=NAMES[it.target]||it.target;
-            const opts=Object.keys(NAMES).map(k=>'<option value="'+esc(k)+'"'+(k===it.target?' selected':'')+'>'+esc(NAMES[k])+'</option>').join('');
+            /* 공지 대상은 '전 구역(*)' 으로 바꿀 수 있다 (2026-12-01) */
+            const opts='<option value="*"'+(it.target==='*'?' selected':'')+'>전 구역(*)</option>'+Object.keys(NAMES).map(k=>'<option value="'+esc(k)+'"'+(k===it.target?' selected':'')+'>'+esc(NAMES[k])+'</option>').join('');
             return '<div class="cz-batch-item'+(it._off?' is-off':'')+'">'
               +'<input type="checkbox" class="cz-batch-ck" data-bk="'+esc(it._k)+'"'+(it._off?'':' checked')+' title="이 항목 빼고 저장" aria-label="이 항목 포함">'
               +'<span class="cz-batch-zone-wrap"><span class="cz-batch-target-tag '+zoneClass(it)+'">'+esc(tgtName)+'<i class="cz-batch-caret">▾</i></span>'
@@ -10551,7 +10584,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               created:nowStr()
             };
             const imgCard=incImg && !imgPlaced;
-            if(imgCard){ rec.img=batchImgData; imgPlaced=true; }
+            if(imgCard){ rec.img=batchImgData; }
             const itemTon=it.tonText||(window.jisuCalcFactory2Tons?window.jisuCalcFactory2Tons(it.text):'');
             /* 2026-11-25: 날짜 묶음 전체 톤수를 모든 카드에 붙이면 사각박스·공지 카드까지 '13.2 TON' 이 됐다.
                표 사진이 붙는 카드(합계 배지)에만 묶음 합계를 붙이고, 나머지는 그 카드 자신의 물량만 쓴다. */
@@ -10560,6 +10593,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(it.urgent) rec.urgent=true;
             if(u) rec.by=u;
             if(isDup(rec)){ dupCount++; return; }
+            if(imgCard) imgPlaced=true;   /* 중복으로 빠진 카드에 사진을 쓰지 않는다 (2026-12-01) */
             sch.push(rec);
             addedCount++;
           });
@@ -10693,7 +10727,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const me=()=>{try{return localStorage.getItem('jisu-user')||''}catch(e){return ''}};
     const NAMES={}; [...document.querySelectorAll('#cmdTarget option')].forEach(o=>{ if(o.value) NAMES[o.value]=o.textContent; }); Object.defineProperty(NAMES,'*',{value:'전체',enumerable:false,configurable:true});
     try{ Object.assign(NAMES, window.JISU_SUB_LABELS||{}); }catch(_){}
-    function dayOf(rec){ if(rec.day) return rec.day; const m=String(rec.at||'').match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return rec.sched||'';
+    function dayOf(rec){ if(rec.day) return rec.day; const ats=String(rec.at||'');
+      /* '2026. 12. 1.' 처럼 4자리 연도가 붙으면 4자리 연도를 먼저 읽는다 (2026-12-01) */
+      const m4=ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+      if(m4) return m4[1]+'-'+m4[2].padStart(2,'0')+'-'+m4[3].padStart(2,'0');
+      const m=ats.match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return rec.sched||'';
       const t=kstToday(), ty=+t.slice(0,4); let k=ty+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); if(k>t) k=(ty-1)+k.slice(4); return k; }
     /* 목표 수량·단위·교체는 공용 리더(window.jisuGoalQty) 하나로 읽는다 (2026-11-23 A-6).
        · '1동→2동 30 TON 오전' → 30 TON (1동·2동을 목표로 읽지 않음)
@@ -11001,7 +11039,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const pm=mer?/오후|pm/.test(mer):prevPm;   /* "오후 2시~4시"처럼 뒤쪽에 오전/오후가 없으면 앞 표기를 따른다 */
         if(pm!=null){ if(pm){ if(h<12) h+=12; } else if(h===12) h=0; }
         if(mer) prevPm=/오후|pm/.test(mer);
-        out.push({start:m.index,end:m.index+m[0].length,min:(h%24)*60+mm});
+        out.push({start:m.index,end:m.index+m[0].length,min:(h===24?24:(h%24))*60+mm});   /* '24시'·'24:00' = 1440분 (하루 끝), 0시로 되돌리지 않는다 (2026-12-01) */
       }
       return out;
     }
@@ -11594,7 +11632,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const r1=v=>String(Math.round((+v||0)*10)/10);
     const num=v=>{ const n=Math.round((+v||0)*10)/10; return Math.abs(n)>=1000?n.toLocaleString('en-US',{maximumFractionDigits:1}):String(n); };
     const pctOf=(a,b)=>b>0?Math.round(a/b*1000)/10:0;
-    function dayOf(r){ if(!r) return ''; if(r.day) return r.day; const m=String(r.at||'').match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return r.sched||''; const t=today(), y=+t.slice(0,4); let k=y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); if(k>t) k=(y-1)+k.slice(4); return k; }
+    function dayOf(r){ if(!r) return ''; if(r.day) return r.day; const ats=String(r.at||'');
+      /* '2026. 12. 1.' 4자리 연도 우선 (2026-12-01) */
+      const m4=ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+      if(m4) return m4[1]+'-'+m4[2].padStart(2,'0')+'-'+m4[3].padStart(2,'0');
+      const m=ats.match(/(\d{1,2})\.\s*(\d{1,2})\./); if(!m) return r.sched||''; const t=today(), y=+t.slice(0,4); let k=y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'); if(k>t) k=(y-1)+k.slice(4); return k; }
     function goal(t){ const s=(window.jisuNormUnit?window.jisuNormUnit(t):String(t||'')).replace(/^\[[^\]]+\]\s*/,''), m=s.match(/(\d+(?:[.,]\d+)?)\s*([A-Za-z]+|톤|개|대|박스|파레트|팔레트)?\s*$/)||s.match(/(\d+(?:[.,]\d+)?)\s*([A-Za-z]+|톤|개|대|박스|파레트|팔레트)?/); if(!m) return null; let u=(m[2]||'').toUpperCase(); if(u==='톤') u='TON'; if(u==='개') u='EA'; return {n:(window.jisuParseNum?window.jisuParseNum(m[1]):Number(String(m[1]).replace(',','.'))),u:u||'건'}; }
     const doneAmt=(x,g)=>{ const d=(x.completed&&!x.short&&(x.done==null||x.done===''))?g.n:(Number(x.done)||0); return Math.max(0,Math.min(d,g.n)); };
     const CLOSE_KEY='jisu-perf-daily-close-v1';
@@ -11666,11 +11708,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const units={}; const dayDetail={};
       const addDayZone=(d,z,u,amt)=>{ if(!dayDetail[d]) dayDetail[d]={}; if(!dayDetail[d][z]) dayDetail[d][z]={}; dayDetail[d][z][u]=(dayDetail[d][z][u]||0)+amt; };
       work.forEach(x=>{ const g=goal(x.text); if(!g) return; const u=units[g.u]||(units[g.u]={goal:0,done:0,byDay:{}}); if(!(x.carried&&!x.short)) u.goal+=g.n; const a=doneAmt(x,g); u.done+=a; const d=dayOf(x); u.byDay[d]=(u.byDay[d]||0)+a; if(a>0) addDayZone(d,x.target,g.u,a); });
-      const zones={}; const Z=t=>zones[t]||(zones[t]={n:0,done:0,carry:0,memo:0}); work.forEach(x=>{ const z=Z(x.target); z.n++; if(x.completed) z.done++; if(x.carryCount&&x.carryFrom) z.carry++; }); memos.forEach(m=>{ Z(m.target).memo++; });
+      const zones={}; const Z=t=>zones[t]||(zones[t]={n:0,done:0,carry:0,memo:0}); work.forEach(x=>{ const z=Z(x.target); z.n++; if(x.completed) z.done++; if(x.carryCount&&x.carryFrom&&!x.completed) z.carry++; }); memos.forEach(m=>{ Z(m.target).memo++; });
       try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(d<s||d>e) return; const r=ir[d]; if(!r) return; const rows=window.jisuDedupeInboundRows(r.archivedRows,r.workState==='done'?r.rows:[]); if(!rows.length) return; const ton=rows.reduce((sum,x)=>sum+(window.jisuParseNum(x.kg)||0),0)/1000; if(ton>0){ const u=units['TON']||(units['TON']={goal:0,done:0,byDay:{}}); u.done+=ton; u.byDay[d]=(u.byDay[d]||0)+ton; addDayZone(d,'inbound','TON',ton); } if(rows.length){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=rows.length; u.byDay[d]=(u.byDay[d]||0)+rows.length; addDayZone(d,'inbound','BAG',rows.length); } const z=Z('inbound'); z.n++; z.done++; }); }catch(_){}
       try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(d<s||d>e) return; const r=pr[d]; if(!r) return; const g=(parseFloat(r.grind1)||0)+(parseFloat(r.grind2)||0); if(!g&&(!r.workState||r.workState==='idle')) return; if(g>0){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=g; u.byDay[d]=(u.byDay[d]||0)+g; addDayZone(d,'pitch','BAG',g); } const z=Z('pitch'); z.n++; if(r.workState==='done') z.done++; }); }catch(_){}
       let envDone=0; try{ envDone=JSON.parse(localStorage.getItem('jisu-env-log-v1')||'[]').filter(x=>x.day>=s&&x.day<=e).length; }catch(_){}
-      return {s,e,days,work,memos,units,zones,dayDetail,envDone,done:work.filter(x=>x.completed).length,carry:work.filter(x=>x.carryCount&&x.carryFrom).length};
+      return {s,e,days,work,memos,units,zones,dayDetail,envDone,done:work.filter(x=>x.completed).length,carry:work.filter(x=>x.carryCount&&x.carryFrom&&!x.completed).length};
     }
 
     /* ── 물량(출고·입고·기타) 집계: 기간 안에서 18시 마감·지난 날짜로 확정된 기록만 ── */
@@ -12380,7 +12422,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           s5+=box(nid(),xx,lgY+60000,170000,170000,hx(l[1].c),'<a:p/>',l[1].edge?hx(l[1].edge):null,0);
           s5+=txt(nid(),xx+260000,lgY,0,1380000,300000,para(l[0],10,'3F3B36',false,'l'),'ctr');
         });
-        s5+=txt(nid(),x1-2300000,lgY,0,2300000,300000,para('4주 누적 '+num(sumWeeks)+'t',10,'6E675F',true,'r'),'ctr');
+        s5+=txt(nid(),x1-2300000,lgY,0,2300000,300000,para((mode==='week'?'4주 누적':'월간 누적')+' '+num(sumWeeks)+'t',10,'6E675F',true,'r'),'ctr');
       })();
       s5+=footNote('주차 = 1일~7일, 8일~14일 …  ·  아직 오지 않은 주차는 -');
 
@@ -12479,10 +12521,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const n=Math.max(1,crews.length), slot=(x1-x0)/n, bw=Math.min(650000,slot*0.42);
         [[100,'100%',zero-upH],[50,'50%',zero-upH/2],[0,'0%',zero],[-10,'-10%',zero+dnH]].forEach(t=>{
           s9+=vline(nid(),t[2],x0,x1,'D8CEBE',9525,t[0]!==0?'dash':null);
-          s9+=txt(nid(),x0-160000,t[2]-140000,0,1400000,280000,para(t[1],9,'8B8378',false,'r'),'ctr');
+          s9+=txt(nid(),x0-800000,t[2]-140000,0,700000,280000,para(t[1],9,'8B8378',false,'r'),'ctr');
         });
         crews.forEach((c,i)=>{
-          const cx=x0+slot*(i+0.5), up=Math.min(1,pctOf(c.done,c.n)/100), dn=Math.min(1,c.n?(c.carry/c.n):0);
+          const cx=x0+slot*(i+0.5), up=Math.min(1,pctOf(c.done,c.n)/100), dn=Math.min(1,c.n?((c.carry/c.n)/0.1):0);
           const uh=Math.max(40000,up*upH), dh=Math.max(30000,dn*dnH);
           s9+=bar(nid(),cx-bw/2,zero-uh,bw,uh,pctOf(c.done,c.n)>=97?'3A6648':'D96B43');
           s9+=bar(nid(),cx-bw/2,zero,bw,dh,'B5AFA8');
@@ -12535,7 +12577,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+slides.map((_,i)=>'<Override PartName="/ppt/slides/slide'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>').join('')+'</Types>'],
         ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'],
         ['ppt/presentation.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join('')+'</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'],
-        ['ppt/_rels/presentation.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'+slides.map((_,i)=>'<Relationship Id="rId'+(i+2)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide'+(i+1)+'.xml"/>').join('')+'</Relationships>'],
+        ['ppt/_rels/presentation.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId'+(slides.length+2)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'+slides.map((_,i)=>'<Relationship Id="rId'+(i+2)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide'+(i+1)+'.xml"/>').join('')+'</Relationships>'],
         ['ppt/slideMasters/slideMaster1.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>'],
         ['ppt/slideMasters/_rels/slideMaster1.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'],
         ['ppt/slideLayouts/slideLayout1.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld></p:sldLayout>'],
@@ -12648,12 +12690,17 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       let extra=0; if(h>=24){ extra=24*3600000; h=0; } h=Math.max(0,Math.min(23,h));
       return Date.UTC(+m[1],+m[2]-1,+m[3],h,Math.max(0,Math.min(59,mi)),0,0)-9*3600*1000+extra; }
     function itemDoneAtMs(it){ if(!it||typeof it!=='object') return 0;
-      if(typeof it.doneAt==='number'&&isFinite(it.doneAt)) return it.doneAt;
+      /* doneAt 은 0(미기록)보다 커야 유효 — 0 을 그대로 쓰면 완료 불빛이 꺼진다 (2026-12-01) */
+      if(typeof it.doneAt==='number'&&isFinite(it.doneAt)&&it.doneAt>0) return it.doneAt;
       if(it.s!=='done') return 0;
       return parseDayMs(it.day,it.td); }
     function recentDoneSince(d,cut){ let recent=false;
       Object.keys((d&&d.u)||{}).forEach(k=>{ const sb=subsOf(d.u[k]); EQ.forEach(e=>{ const y=sb[e]||{}; if(y.s==='done'&&itemDoneAtMs(y)>=cut) recent=true; }); });
-      const a=(d&&d.a)||{}; if(a.s==='done'&&itemDoneAtMs(a)>=cut) recent=true; return recent; }
+      /* 메인통로(2호기·3호기) 완료도 함께 본다 — 예전에는 d.a 만 봐서 env-all 불빛이 안 켜졌다 (2026-12-01) */
+      const a=(d&&d.a)||{}, asb=a.subs||{};
+      if(a.s==='done'&&itemDoneAtMs(a)>=cut) recent=true;
+      ASUB.forEach(k=>{ const y=asb[k]||{}; if(y.s==='done'&&itemDoneAtMs(y)>=cut) recent=true; });
+      return recent; }
     /* 환경 호기는 시간(08시·18시)으로 초기화하지 않고, 7칸이 모두 작업완료(파랑)됐을 때만 바로 초기화 */
     function legacySub(x){ const y={s:x.s,ts:x.ts||'',td:x.td||'',day:x.day||''}; if(typeof x.doneAt==='number'&&isFinite(x.doneAt)) y.doneAt=x.doneAt; return y; }
     function subsOf(x){ x=(x&&typeof x==='object')?x:{}; if(!x.subs||typeof x.subs!=='object'){ const o={}; EQ.forEach(e=>{ o[e]= x.s? legacySub(x) : {s:''}; }); x.subs=o; }
@@ -12802,7 +12849,11 @@ async function downloadCompleted(snapshot){
 }
 async function action(kind){if(busy)return;try{save();const all=records(),row=all[active]||{},ts=workStamp();if(kind==='complete'){if(row.workState==='done'){row.workState='idle';delete row.completedAt;delete row.completionId;delete row.startedAt;delete row.beforeStart;row.savedAt=ts;all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));return;}busy=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),done={...row,workState:'done',completedAt:ts};delete done.beforeStart;Object.assign(row,done);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));updateWork();let snapshot=null;try{snapshot=await makeSnapshot(done,id,active);await window.jisuPitchArchive.put(snapshot);const fresh=records(),cur=fresh[active]||{};cur.completionId=id;fresh[active]=cur;localStorage.setItem(KEY,JSON.stringify(fresh));}catch(e){console.error('피치 완료 기록 보관 실패',e);}if(snapshot){try{await downloadCompleted(snapshot);}catch(e){console.error('피치 완료 엑셀 실패',e);}}return;}row.savedAt=ts;all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));}catch(e){console.error(e)}finally{busy=false;updateWork()}}
 document.getElementById('pitchSaveBtn').addEventListener('click',()=>action('save'));document.getElementById('pitchCompleteBtn').addEventListener('click',()=>action('complete'));
-document.getElementById('pitchDownloadAgain').addEventListener('click',async()=>{const row=records()[active]||{};const entries=await window.jisuPitchArchive.all(),snap=entries.find(p=>p.id===row.completionId);if(snap)await downloadCompleted(snap);});
+document.getElementById('pitchDownloadAgain').addEventListener('click',async()=>{try{const row=records()[active]||{};const entries=await window.jisuPitchArchive.all(),snap=entries.find(p=>p.id===row.completionId);
+  if(snap){await downloadCompleted(snap);return;}
+  /* 보관함에 완료 기록(completionId)이 없어도 지금 화면 값으로 다시 만들어 내려받는다 (2026-12-01) */
+  if(row&&row.workState==='done'){const rebuilt=await makeSnapshot(row,row.completionId||('re-'+Date.now().toString(36)),active);await downloadCompleted(rebuilt);}
+}catch(e){console.error('피치 완료 엑셀 다시 받기 실패',e);}});
 root.addEventListener('input',e=>{if(e.target.matches('[data-pitch-list-field],[data-pitch-field]')){if(e.target.matches('.pitch-num'))e.target.value=e.target.value.replace(/\D/g,'');save();updateWork();}});root.addEventListener('click',e=>{const b=e.target.closest('[data-pitch-add]');if(!b)return;const k=b.dataset.pitchAdd;save();const row=records()[active]||{},vals=listValues(row,k);vals.push('');drawList(k,vals);save();updateWork();[...root.querySelectorAll('[data-pitch-list="'+k+'"] input')].at(-1)?.focus()});setInterval(()=>{const d=kstDate();if(d!==active&&!busy){save();active=d;paint()}},15000);
 async function migrateLegacy(){const all=records();for(const day of Object.keys(all)){const row=all[day];if(row&&row.workState==='done'&&!row.completionId){const snap=await makeSnapshot(row,'legacy-'+day+'-'+String(row.completedAt||'done').replace(/[^0-9]/g,''),day);await window.jisuPitchArchive.put(snap);const fresh=records(),current=fresh[day];if(current&&current.workState==='done'&&!current.completionId&&current.completedAt===row.completedAt){current.completionId=snap.id;localStorage.setItem(KEY,JSON.stringify(fresh));}}}}
 window.jisuPitchMigration=migrateLegacy().then(()=>{updateWork();}).catch(e=>console.error('피치 이전 완료기록 보관 실패',e));
@@ -13940,8 +13991,10 @@ paint()})();</script>
     const inb = loadJson('jisu-inbound-records-v1', {});
     if(inb && typeof inb === 'object'){
       Object.keys(inb).sort().reverse().forEach(day => {
-        const rec = inb[day]; if(!rec || !Array.isArray(rec.rows)) return;
-        rec.rows.forEach((r, idx) => {
+        const rec = inb[day]; if(!rec) return;
+        /* 교대로 archivedRows 로 넘어간 줄까지 함께 찾는다 (2026-12-01) */
+        const rowsAll = (window.jisuDedupeInboundRows ? window.jisuDedupeInboundRows(rec.archivedRows, rec.rows) : [].concat(rec.archivedRows||[], rec.rows||[])) || [];
+        rowsAll.forEach((r, idx) => {
           if(!r) return;
           const lot = r.lot || '';
           const loc = r.loc || '';
@@ -14048,13 +14101,22 @@ paint()})();</script>
   }
 
   function highlightText(txt, terms){
-    let out = esc(txt);
-    terms.forEach(t => {
-      if(!t) return;
-      const re = new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-      out = out.replace(re, '<mark>$1</mark>');
-    });
-    return out;
+    /* 원문에서 한 번에 찾아 <mark> 를 씌운다 — 차례로 치환하면 앞서 넣은 <mark> 의 글자까지 다시 감싸
+       '<m<mark>ark>' 처럼 태그가 깨졌다 (2026-12-01). 이스케이프는 조각마다 따로 한다. */
+    const src = String(txt == null ? '' : txt);
+    const list = (terms || []).filter(Boolean).map(String).filter(Boolean);
+    if (!list.length) return esc(src);
+    const pat = list.slice().sort((a, b) => b.length - a.length)
+      .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    let re;
+    try { re = new RegExp('(' + pat + ')', 'gi'); } catch (_) { return esc(src); }
+    let out = '', last = 0, m;
+    while ((m = re.exec(src))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      out += esc(src.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(src.slice(last));
   }
 
   function openSearch(){
@@ -14460,6 +14522,8 @@ paint()})();</script>
     box.addEventListener('click',()=>{
       box.remove();
       const base=(target||'').split(':')[0];
+      /* 작업자(?zone=) 화면은 팝업 카드를 열지 않는다 (2026-12-01) */
+      if(document.body.classList.contains('worker-zone-only')||document.documentElement.classList.contains('worker-zone-only')) return;
       const w=document.getElementById('hotspot-'+base);
       if(w && !w.classList.contains('is-open')) w.classList.add('is-open');
     });
@@ -15628,11 +15692,17 @@ paint()})();</script>
           var localNow=payloadOf(k);
           if(localNow==null){ lastSent[k]=remote; return; }
           var kk=keyOf(k), isArrKey=(kk==='jisu-commands-v1'||kk==='jisu-memos-v1'||kk==='jisu-schedule-v1'||kk==='jisu-schedules-v1'||kk==='jisu-maint-log-v1');
-          if(localNow!==remote && (kk==='jisu-inbound-records-v1'||isArrKey)){
+          if(localNow!==remote){
             /* 내 변경(아직 못 올림)과 방금 온 서버 값을 '이 기기가 마지막으로 반영한 서버 값(base)' 기준으로 합친 뒤 다시 올린다.
                합치지 않고 내 값을 그대로 올리면 다른 기기가 방금 저장한 항목이 지워진다. */
             var mergedNow=remote;
-            try{ mergedNow=(kk==='jisu-inbound-records-v1')?mergeInboundJson(base, localNow, remote):mergeArrJson(base==='{}'?'[]':base, localNow, remote); }catch(_){ mergedNow=remote; }
+            try{
+              if(kk==='jisu-inbound-records-v1') mergedNow=mergeInboundJson(base, localNow, remote);
+              else if(kk==='jisu-env-v1') mergedNow=mergeEnvJson(base, localNow, remote);
+              else if(kk==='jisu-env-log-v1') mergedNow=mergeEnvLogJson(base, localNow, remote);
+              else if(kk==='jisu-pitch-records-v1') mergedNow=mergePitchJson(base, localNow, remote);
+              else if(isArrKey) mergedNow=mergeArrJson(base==='{}'?'[]':base, localNow, remote);
+            }catch(_){ mergedNow=remote; }
             if(mergedNow!==localNow) applyRemote(k,mergedNow,true);
             lastSent[k]=remote; lastRemote[k]=remote;
             again[k]=true;
@@ -15823,7 +15893,7 @@ paint()})();</script>
   var photoZoneOf={};
   function indexPhotoZone(rec){ try{ if(rec&&rec.id!=null&&rec.zone) photoZoneOf[String(rec.id)]=String(rec.zone); }catch(_){} }
   function indexLocalZonePhotos(){
-    idbAll(ZONE_STORE.db,ZONE_STORE.store).then(function(list){ (list||[]).forEach(indexPhotoZone); }).catch(function(){});
+    return idbAll(ZONE_STORE.db,ZONE_STORE.store).then(function(list){ (list||[]).forEach(indexPhotoZone); }).catch(function(){});
   }
   try{
     var P=IDBObjectStore.prototype, oPut=P.put, oDel=P.delete;
@@ -15973,7 +16043,8 @@ paint()})();</script>
         zr.on('child_removed',function(ps){ removePhotoLocal(zone,ps.key); });
       });
     }catch(e){ console.warn('[jisu-db] 사진 구독 실패:',e); }
-    pullPhotos().then(function(){ return seedLocalPhotos(); }).then(indexLocalZonePhotos).catch(function(e){ console.warn('[jisu-db] 사진 동기화 실패:',e&&e.message); });
+    /* 순서: 로컬 사진을 먼저 색인·시드한 뒤 원격을 당긴다 — 당기기가 먼저면 오프라인 로컬 사진이 지워진다 (2026-12-01) */
+    indexLocalZonePhotos().then(function(){ return seedLocalPhotos(); }).then(function(){ return pullPhotos(); }).catch(function(e){ console.warn('[jisu-db] 사진 동기화 실패:',e&&e.message); });
     purgeExpired();
     setInterval(purgeExpired,10*60*1000);
   },1500); }
@@ -17458,8 +17529,8 @@ paint()})();</script>
       var name = '일일 요약';
       var xml = loadSheet(name), R = rowMap(xml);
       var rows = [];
-      rows.push(withCell(R.get(1), 'A1', dayTxt + ' 일일 실적 보고서'));
-      rows.push(withCell(R.get(1), 'E1', '작성자 : ' + (author || '김지수')));
+      var sumTitle = R.get(1);
+      if (sumTitle) rows.push(withCell(withCell(sumTitle, 'A1', dayTxt + ' 일일 실적 보고서'), 'E1', '작성자 : ' + (author || '김지수')));
       rows.push(withCell(R.get(2), 'A2', '각 구역 버튼 시트(작업 내역·특이사항·현장 사진)의 완료·달성률·이월·합계를 수식으로 자동 집계합니다.'));
       if (R.get(3)) rows.push(mvRow(R.get(3), 3, 3));
       rows.push(R.get(4));
@@ -17529,7 +17600,7 @@ paint()})();</script>
         }
         var dataStart = tRow + (headers ? 2 : 1);
         bodyRows.forEach(function (cells, bi) {
-          rowsOut.push(makeRow(dataStart + bi, cells(dataStart + bi), (opt && opt.rowH) || null));
+          rowsOut.push(makeRow(dataStart + bi, cells(dataStart + bi, dataStart), (opt && opt.rowH) || null));
         });
         r0 = dataStart + Math.max(1, bodyRows.length) + 1;
         if (lastCol && !mergedOne) {               /* 양식의 A17:H17 병합을 첫 하위 표 제목으로 옮긴다 */
@@ -17544,9 +17615,9 @@ paint()})();</script>
       if (z.key === 'inbound') {
         var ibl = (model.inbound && model.inbound.rows) || [];
         var body = ibl.length ? ibl.map(function (rec) {
-          return function (rr) {
+          return function (rr, startRow) {
             return [
-              cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (rr - 1) + ')'),
+              cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (startRow - 1) + ')'),
               cellText('B' + rr, subBody.B, rec.day || day),
               cellText('C' + rr, subBody.C, rec.lot || ''),
               cellText('D' + rr, subBody.D, rec.bag == null ? '' : rec.bag),
@@ -17627,9 +17698,9 @@ paint()})();</script>
       /* 하단 1: 구역 특이사항 */
       var memos = d.memos || [];
       var memoBody = memos.length ? memos.map(function (m) {
-        return function (rr) {
+        return function (rr, startRow) {
           return [
-            cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (rr - 1) + ')'),
+            cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (startRow - 1) + ')'),
             cellText('B' + rr, subBody.B, m.at || ''),
             cellText('C' + rr, subBody.C, m.text || ''),
             cellText('D' + rr, subBody.D, m.by || ''),
@@ -17647,10 +17718,10 @@ paint()})();</script>
       var photos = d.photos || [];
       var photoRows = [];
       var photoBody = photos.length ? photos.map(function (p) {
-        return function (rr) {
+        return function (rr, startRow) {
           photoRows.push({ row: rr, dataUrl: p.dataUrl, w: p.w, h: p.h });
           return [
-            cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (rr - 1) + ')'),
+            cellFormula('A' + rr, subBody.A, 'IF(C' + rr + '="","",ROW()-' + (startRow - 1) + ')'),
             cellText('B' + rr, subBody.B, p.at || ''),
             cellText('C' + rr, subBody.C, p.name || ''),
             cellBlank('D' + rr, subBody.D)
@@ -17772,7 +17843,11 @@ paint()})();</script>
   }
   function isoOf(x, fallbackYear) {
     if (x && x.day && /^\d{4}-\d{2}-\d{2}$/.test(x.day)) return x.day;
-    var m = String((x && x.at) || '').match(/(\d{1,2})\.\s*(\d{1,2})\./);
+    var s = String((x && x.at) || '');
+    /* '2026. 12. 1.' — 4자리 연도 우선 (앞의 '26'을 연도로 읽어 과거 날짜로 오인하던 문제 방지, 2026-12-01) */
+    var m4 = s.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+    if (m4) return m4[1] + '-' + pad2(+m4[2]) + '-' + pad2(+m4[3]);
+    var m = s.match(/(\d{1,2})\.\s*(\d{1,2})\./);
     if (!m) return '';
     return (fallbackYear || String(kstDay()).slice(0, 4)) + '-' + pad2(+m[1]) + '-' + pad2(+m[2]);
   }
@@ -17831,6 +17906,7 @@ paint()})();</script>
     };
     var isImg = function (d) { return /^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(String(d || '')); };
     var list = [];
+    var onlyZone = '';   /* 작업자(?zone=) 로그인은 자기 구역 사진·첨부만 모은다 */
     var ob = await readStore('jisu-photos', 'outbound');
     var ib = await readStore('jisu-inbound-photos', 'inbound');
     var pt = await readStore('jisu-pitch-photos', 'pitch');
@@ -17851,7 +17927,7 @@ paint()})();</script>
         var dbRoot = String(window.JISU_DB_ROOT || 'jisu').replace(/^\/+|\/+$/g, '');
         var ai = (typeof window.jisuAuthInfo === 'function') ? await window.jisuAuthInfo() : null;
         var authQ = (ai && ai.token) ? ('?auth=' + encodeURIComponent(ai.token)) : '';
-        var onlyZone = (ai && ai.claims && ai.claims.role !== 'admin' && ai.claims.zone) ? String(ai.claims.zone) : '';
+        onlyZone = (ai && ai.claims && ai.claims.role !== 'admin' && ai.claims.zone) ? String(ai.claims.zone) : '';
         var photoUrl = onlyZone
           ? (dbBase + '/' + dbRoot + '/photos/' + encodeURIComponent(onlyZone) + '.json' + authQ)
           : (dbBase + '/' + dbRoot + '/photos.json' + authQ);
@@ -17895,6 +17971,7 @@ paint()})();</script>
         if (!(iso === day || iso === '')) return;
         var z = zoneOfTarget(x.target);
         if (!z) return;
+        if (onlyZone && z !== onlyZone) return;   /* 작업자 구역 밖 첨부는 제외 (2026-12-01) */
         var label = String(x.text || '').replace(/\s+/g, ' ').trim().slice(0, 32) || '작업지시 첨부';
         var cid = 'cmdimg_' + String(x.id || (z + '_' + (x.at || '')));
         byId.set(cid, {
@@ -17925,6 +18002,10 @@ paint()})();</script>
   function toJpeg(dataUrl) {
     return new Promise(function (res) {
       if (/^data:image\/jpe?g;base64,/i.test(dataUrl)) return res(dataUrl);
+      /* 손상된 이미지로 엑셀 생성이 멈추지 않게 3초 타임아웃 폴백 (2026-12-01) */
+      var done = false, timer = null;
+      var finish = function (v) { if (done) return; done = true; if (timer) { clearTimeout(timer); timer = null; } res(v); };
+      timer = setTimeout(function () { finish(''); }, 3000);
       try {
         var im = new Image();
         im.onload = function () {
@@ -17932,22 +18013,25 @@ paint()})();</script>
             var c = document.createElement('canvas');
             c.width = im.naturalWidth || 800; c.height = im.naturalHeight || 600;
             c.getContext('2d').drawImage(im, 0, 0);
-            res(c.toDataURL('image/jpeg', 0.9));
-          } catch (e) { res(''); }
+            finish(c.toDataURL('image/jpeg', 0.9));
+          } catch (e) { finish(''); }
         };
-        im.onerror = function () { res(''); };
+        im.onerror = function () { finish(''); };
         im.src = dataUrl;
-      } catch (e) { res(''); }
+      } catch (e) { finish(''); }
     });
   }
   function imgSize(dataUrl) {
     return new Promise(function (res) {
+      var done = false, timer = null;
+      var finish = function (v) { if (done) return; done = true; if (timer) { clearTimeout(timer); timer = null; } res(v); };
+      timer = setTimeout(function () { finish([300, 210]); }, 3000);
       try {
         var im = new Image();
-        im.onload = function () { res([im.naturalWidth || 300, im.naturalHeight || 210]); };
-        im.onerror = function () { res([4, 3]); };
+        im.onload = function () { finish([im.naturalWidth || 300, im.naturalHeight || 210]); };
+        im.onerror = function () { finish([4, 3]); };
         im.src = dataUrl;
-      } catch (e) { res([300, 210]); }
+      } catch (e) { finish([300, 210]); }
     });
   }
 
@@ -18323,7 +18407,11 @@ paint()})();</script>
   function dayOf(x){
     if(!x) return '';
     if(x.day && /^\d{4}-\d{2}-\d{2}$/.test(x.day)) return x.day;
-    var m = String(x.at || '').match(/(\d{1,2})\.\s*(\d{1,2})\./);
+    var ats = String(x.at || '');
+    /* '2026. 12. 1.' 4자리 연도 우선 (2026-12-01) */
+    var m4 = ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+    if (m4) return m4[1] + '-' + (m4[2].length < 2 ? '0' : '') + m4[2] + '-' + (m4[3].length < 2 ? '0' : '') + m4[3];
+    var m = ats.match(/(\d{1,2})\.\s*(\d{1,2})\./);
     if(!m) return '';
     var p = function(n){ return (n < 10 ? '0' : '') + n; };
     var t = kstDay(), y = +t.slice(0, 4);
@@ -18332,13 +18420,16 @@ paint()})();</script>
     return k;
   }
   function zoneOf(t){
-    t = String(t || '');
+    t = String(t || '').trim();
+    if(!t) return '';
+    if(t === 'other') return 'other';                 /* 지도 밖 기타 구역 */
+    if(/^[1-4]$/.test(t)) return t;                   /* 1~4동 별칭 (2026-12-01) */
+    if(t === 'W') return 'W';                         /* 창고 */
     if(t.indexOf('outbound') === 0) return 'outbound';
     if(t.indexOf('inbound') === 0) return 'inbound';
-    if(t === 'packaging-d') return 'packaging-d';
-    if(t === 'packaging') return 'packaging';
-    if(t === 'pitch') return 'pitch';
-    if(t === 'environment') return 'environment';
+    if(t.indexOf('packaging') === 0) return t === 'packaging-d' ? 'packaging-d' : 'packaging';
+    if(t.indexOf('pitch') === 0) return 'pitch';
+    if(t.indexOf('environment') === 0) return 'environment';
     if(/^production-[a-h]$/.test(t)) return t;
     return '';
   }
@@ -18358,7 +18449,8 @@ paint()})();</script>
     if(names[key]) return names[key];
     var single = {};
     ZONE_ORDER.forEach(function(z){ single[z] = z; });
-    var lb = { outbound:'출고', inbound:'입고', packaging:'포장', 'packaging-d':'포장(3동)', pitch:'피치', environment:'환경' };
+    var lb = { outbound:'출고', inbound:'입고', packaging:'포장', 'packaging-d':'포장(3동)', pitch:'피치', environment:'환경',
+      'other':'기타', 'W':'창고', '1':'1동', '2':'2동', '3':'3동', '4':'4동' };
     if(lb[key]) return lb[key];
     if(/^production-[a-h]$/.test(key)) return '생산' + key.slice(-1).toUpperCase();
     return key;
@@ -18417,7 +18509,7 @@ paint()})();</script>
       z.total++; z.items.push(it);
       tot.total++;
       if(x.completed){ z.done++; tot.done++; }
-      else { tot.pending++; if(x.working || x.workState === 'work'){ z.working++; tot.working++; tot.pending--; } }
+      else { tot.pending++; if(x.working || x.workState === 'work'){ z.working++; tot.working++; tot.pending--; } else { z.pending++; } }
       if(carry){ z.carried++; tot.carried++; }
     });
     tot.remaining = tot.total - tot.done;
@@ -18428,6 +18520,8 @@ paint()})();</script>
       var ia = ZONE_ORDER.indexOf(a.zone), ib = ZONE_ORDER.indexOf(b.zone);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
+    /* 구역별 남은 건수(미완료) — 비서실장이 "2동 몇 건 남았어"에 바로 답하도록 (2026-12-01) */
+    zoneList.forEach(function(z){ z.remaining = z.total - z.done; });
 
     /* 입고 중량일지 */
     var inRec = obj('jisu-inbound-records-v1')[day] || null;
@@ -18768,7 +18862,13 @@ paint()})();</script>
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
   /* #34427 — 한 번 성공한 모델을 기억한다. 다음 질문부터는 그 모델을 1순위로 곧바로 부르고,
      그 모델이 실패했을 때만 캐시를 비워 기본 순서로 돌아간다(될 때마다 없는 모델을 다시 기다리지 않는다). */
-  var preferredChatModel = null;
+  var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';
+  /* 성공한 채팅 모델을 localStorage 에 남긴다 — 새로고침 뒤 첫 질문에서 느린/없는 모델 재시도를 건너뛴다 (2026-12-01) */
+  var preferredChatModel = (function(){ try{ var v=localStorage.getItem(CHAT_MODEL_STORE); return v && MODELS.indexOf(v)>=0 ? v : null; }catch(_){ return null; } })();
+  function rememberChatModel(m){
+    preferredChatModel = m || null;
+    try{ if(m) localStorage.setItem(CHAT_MODEL_STORE, String(m)); else localStorage.removeItem(CHAT_MODEL_STORE); }catch(_){}
+  }
   function getKey(){
     var k = '';
     try{ k = (localStorage.getItem(KEY_CHIEF) || '').trim(); }catch(_){}
@@ -18909,7 +19009,7 @@ paint()})();</script>
       '당신은 POSCO-M 지수 통합 관제 대시보드의 사내 비서실장입니다.',
       '아래 [집계] 는 대시보드 코드가 방금 계산한 실제 값입니다. 숫자는 반드시 이 값만 쓰고, 없는 값은 추측하지 말고 "기록에 없습니다"라고 답하세요.',
       '공장 규칙: 구역은 출고·입고·포장·피치·환경·생산A~H, 하루 두 교대(08시·18시), 파렛트는 288 EA = 1대, HH·SH 는 입고 품목 코드입니다.',
-      '말투: 모든 답변(reply)은 반드시 "지수 비서실장입니다."로 시작하고, 현장에서 바로 알아듣는 짧은 한국어(2~4문장)로 이어 가세요. 핵심 숫자는 **굵게** 표시.',
+      '말투: 모든 답변(reply)은 반드시 "지수 비서실장입니다."로 시작하고, 현장에서 바로 알아듣는 짧은 한국어 **1~2문장(핵심만 짧게, 최대 80자 내외)** 으로 이어 가세요. 핵심 숫자는 **굵게** 표시.',
       '- 날씨를 언급할 때 동파·배관 어는 얘기 등 설비 동결 관련 안내는 하지 말 것.',
       '앞에 이전 대화(질문·답변)와 자동 브리핑이 함께 오면 그 맥락을 이어서 답하세요. "그거", "아까 말한", "방금 브리핑" 은 그 대화에서 가리키는 대상을 찾아 답하고, 숫자는 항상 아래 [집계]를 우선하세요.',
       '',
@@ -18939,12 +19039,16 @@ paint()})();</script>
   }
 
   function callGemini(key, text, snap, hist){
-    var body = {
-      contents:buildChiefContents(text, snap, hist),
-      /* #34427 — 비서실장 답변은 2~4문장 단문이다. 900 토큰은 첫 글자까지의 대기만 늘려 450 으로 줄인다. */
-      generationConfig:{ temperature:0.2, maxOutputTokens:450, responseMimeType:'application/json' }
-    };
-    /* 지난번에 성공한 모델을 1순위로 — 실패 기록이 있으면 기본 순서 */
+    /* thinkingConfig(thinkingBudget:0) — 짧은 답에 불필요한 추론 지연을 없앤다.
+       API가 400으로 거부하면 그 요청만 thinkingConfig 를 빼고 곧바로 다시 보낸다(안전 폴백). */
+    var contents = buildChiefContents(text, snap, hist);
+    function mkBody(withThinking){
+      var g = { temperature:0.2, maxOutputTokens:450, responseMimeType:'application/json' };
+      if(withThinking) g.thinkingConfig = { thinkingBudget:0 };
+      return { contents:contents, generationConfig:g };
+    }
+    var withThinking = true;
+    /* 지난번에 성공한 모델(기기에 저장됨)을 1순위로 — 실패 기록이 있으면 기본 순서 */
     var order = preferredChatModel
       ? [preferredChatModel].concat(MODELS.filter(function(m){ return m !== preferredChatModel; }))
       : MODELS.slice();
@@ -18957,12 +19061,16 @@ paint()})();</script>
       var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, 30000) : null;
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
         method:'POST', headers:{ 'Content-Type':'application/json' },
-        signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify(body)
+        signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify(mkBody(withThinking))
       }).then(function(r){
         return r.json().catch(function(){ return null; }).then(function(j){
           if(!r.ok){
             lastErr = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            if(preferredChatModel === model) preferredChatModel = null;   /* 이 모델은 이제 안 된다 — 다음 질문은 기본 순서로 */
+            /* thinkingConfig 를 모르는 API면 같은 모델을 thinkingConfig 없이 한 번 더 */
+            if(r.status === 400 && withThinking && /thinking/i.test(String(lastErr))){
+              withThinking = false; i = Math.max(0, i - 1); return next();
+            }
+            if(preferredChatModel === model) rememberChatModel(null);   /* 이 모델은 이제 안 된다 — 다음 질문은 기본 순서로 */
             /* 400·401·403(잘못된 키·권한·요청)은 다음 모델로 바꿔도 똑같이 실패한다 — 재요청하지 않고 바로 끝낸다 */
             if(r.status === 400 || r.status === 401 || r.status === 403){
               var fatalErr = new Error(lastErr); fatalErr.fatal = true; throw fatalErr;
@@ -18970,18 +19078,19 @@ paint()})();</script>
             return next();
           }
           var raw = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [])
+            .filter(function(p){ return p && !p.thought; })   /* 추론(thought) 조각은 본문이 아니다 (2026-12-01) */
             .map(function(p){ return p.text || ''; }).join('').trim();
           var parsed = parseJson(raw);
-          if(parsed){ preferredChatModel = model; return parsed; }   /* 성공한 모델을 기억해 둔다 */
+          if(parsed){ rememberChatModel(model); return parsed; }   /* 성공한 모델을 기기에 저장 */
           lastErr = '응답 형식을 읽지 못했습니다';
-          if(preferredChatModel === model) preferredChatModel = null;
+          if(preferredChatModel === model) rememberChatModel(null);
           return next();
         });
       }).catch(function(e){
         if(e && e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 아래 재시도로 넘기지 않는다 */
         if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(30초)';
         else lastErr = (e && e.message) || '요청 실패';
-        if(preferredChatModel === model) preferredChatModel = null;   /* 실패한 모델은 캐시에서 비운다 */
+        if(preferredChatModel === model) rememberChatModel(null);   /* 실패한 모델은 캐시에서 비운다 */
         return next();
       }).then(function(v){ if(timer) clearTimeout(timer); return v; }, function(e){ if(timer) clearTimeout(timer); throw e; });
     }
@@ -19027,6 +19136,7 @@ paint()})();</script>
         var target = baseTarget(String(a.target == null ? '' : a.target).trim());
         if(!target) target = (type === 'add_notice' || type === 'add_memo') ? '*' : '';
         if(!target) return;
+        if(type === 'add_work' && target === '*') return;   /* 금일작업은 구역이 있어야 등록된다 — 전체(*) 차단 (2026-12-01) */
         var sig = type + '|' + target + '|' + text;
         if(seen[sig]) return; seen[sig] = 1;
         out.push({ type:type, target:target, label:itemLabel(target), text:text, urgent:!!a.urgent });
@@ -19183,7 +19293,7 @@ paint()})();</script>
         if(btnHomeWrap && btn.parentElement !== btnHomeWrap) btnHomeWrap.insertBefore(btn, btnHomeWrap.firstChild);
       }
       /* 자리가 바뀌면 열려 있는 말풍선도 그 자리 기준으로 다시 놓는다(꼬리가 캐릭터와 어긋나지 않게) */
-      if(bubble.classList.contains('is-open')) place();
+      if(bubble.classList.contains('is-open')){ place(); buildPaths(); }   /* 도크가 움직이면 동선 SVG 도 다시 (2026-12-01) */
     }catch(_){}
   }
   syncChiefDock();
@@ -19195,6 +19305,8 @@ paint()})();</script>
   var svg = bubble.querySelector('.cb-svg'), glass = bubble.querySelector('.cb-glass'), sheen = bubble.querySelector('.cb-glass-sheen');
   var RAD = 26, GLASS_DX = 40, GLASS_DY = 30;
   var state = { busy:false, pending:null, greeted:false, briefing:null };
+  /* 대화 세대 — '새 대화'로 지운 뒤 늦게 도착한 예전 답변이 새 대화에 붙지 않게 한다 (2026-12-01) */
+  var chatGen = 0;
 
   /* 실행 계획은 '마지막 한 벌(state.pending)'이 아니라 카드마다 따로 묶는다.
      · 계획 카드가 여러 장 쌓여도 [적용 확인]·나중에는 자기 카드의 계획만 실행한다.
@@ -19513,9 +19625,13 @@ paint()})();</script>
         return '<li>' + esc(it.label) + ' · ' + esc(it.text) + '</li>'; }).join('') + '</ul>';
     }
     if(/특이사항|공지/.test(q)){
-      if(!s.memos.total) return '오늘 등록된 <b>특이사항이 없습니다</b>.';
-      return '특이사항 <b>' + s.memos.total + '건</b>(미확인 <b>' + s.memos.unacked + '</b>)입니다.<ul class="cb-plan">' + s.memos.list.slice(0, 8).map(function(m){
-        return '<li>[' + esc(m.target) + '] ' + esc(m.text) + (m.ack ? '' : ' · 미확인') + '</li>'; }).join('') + '</ul>';
+      var nts = (s.notices || []);
+      var head3 = '특이사항 <b>' + s.memos.total + '건</b>(미확인 <b>' + s.memos.unacked + '</b>) · 공지 <b>' + nts.length + '건</b>입니다.';
+      var rows3 = s.memos.list.slice(0, 6).map(function(m){
+        return '<li>[' + esc(m.target) + '] ' + esc(m.text) + (m.ack ? '' : ' · 미확인') + '</li>'; })
+        .concat(nts.slice(0, 4).map(function(n){ return '<li>📢 [' + esc(n.target) + '] ' + esc(n.text) + (n.urgent ? ' · 긴급' : '') + '</li>'; }));
+      if(!s.memos.total && !nts.length) return '오늘 등록된 <b>특이사항·공지가 없습니다</b>.';
+      return head3 + (rows3.length ? '<ul class="cb-plan">' + rows3.join('') + '</ul>' : '');
     }
     var s2 = '금일작업 <b>' + s.work.total + '건</b> 중 완료 <b>' + s.work.done + '</b> · 잔여 <b>' + s.work.remaining + '</b>' +
       (s.work.working ? ' (작업중 ' + s.work.working + ')' : '') + (s.work.carried ? ' · 이월 ' + s.work.carried : '') + '입니다.';
@@ -19557,6 +19673,7 @@ paint()})();</script>
   function ask(text){
     text = String(text || '').trim();
     if(!text || state.busy) return Promise.resolve(false);
+    var gen = ++chatGen;   /* 이 질문의 세대 — 새 대화/다음 질문이 오면 늦은 응답은 버린다 */
     addMsg('me', esc(text));
     if(state.briefing) markBriefingSeen(state.briefing);   /* 브리핑을 읽고 말을 걸었으면 확인한 것 */
     var snap = buildChiefContextSnapshot();
@@ -19578,6 +19695,7 @@ paint()})();</script>
       try { if (window.jisuVoiceRequest && window.jisuVoiceRequest.settle) window.jisuVoiceRequest.settle(); } catch (_) { }
     }
     return callGemini(key, text, snap, hist).then(function(res){
+      if(gen !== chatGen){ try{ t.remove(); }catch(_){} return false; }   /* 새 대화 뒤 도착한 응답 — 화면에 붙이지 않는다 */
       t.remove();
       var reply = res && res.reply ? String(res.reply) : '';
       if(!reply) reply = '답변을 만들지 못했습니다. 다시 한 번 말씀해 주세요.';
@@ -19594,7 +19712,9 @@ paint()})();</script>
       state.busy = false;
       return true;
     }).catch(function(e){
-      t.remove(); state.busy = false;
+      try{ t.remove(); }catch(_){}
+      if(gen !== chatGen) return false;
+      state.busy = false;
       var msg = String((e && e.message) || e || '');
       if(/quota|RESOURCE_EXHAUSTED|429/i.test(msg)) msg = '무료 사용량 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.';
       else if(/API key|API_KEY|403/i.test(msg)) msg = 'API 키가 올바르지 않습니다. 아래 [키 설정]에서 Gemini API 키를 다시 넣어 주세요.';
@@ -19642,6 +19762,8 @@ paint()})();</script>
     return true;
   }
   function clearChat(){
+    chatGen++;   /* 진행 중인 질문의 늦은 응답은 버린다 */
+    state.busy = false;
     if(state.briefing) markBriefingSeen(state.briefing);
     state.briefing = null;
     state.pending = null;
@@ -19876,12 +19998,17 @@ paint()})();</script>
       img.loading = 'lazy';
       btn.appendChild(img);
       strip.appendChild(btn);
+      /* data:image 주소만 싣는다 — 아니면(빈 값·깨진 주소) 띠에서 뺀다 (2026-12-01) */
+      img.onerror = function(){ if(btn.parentNode) btn.parentNode.removeChild(btn); syncStrip(); };
       loadBriefPhoto(p).then(function(rec){
-        if(rec && rec.data) img.src = rec.data;
+        var d = rec && rec.data ? String(rec.data) : '';
+        if(/^data:image\//i.test(d)) img.src = d;
         else if(btn.parentNode) btn.parentNode.removeChild(btn);   /* 사진이 만료·삭제됐으면 빈 칸을 남기지 않는다 */
-      });
+        syncStrip();
+      }).catch(function(){ if(btn.parentNode) btn.parentNode.removeChild(btn); syncStrip(); });
     });
     bub.appendChild(strip);
+    function syncStrip(){ if(strip && !strip.querySelector('.cb-photo') && strip.parentNode) strip.parentNode.removeChild(strip); }
     return list.length;
   }
   /* 말풍선에 브리핑 한 건 표시(중복 방지) — 제목 굵게 + 본문(빈 줄은 문단으로) */
@@ -20062,6 +20189,37 @@ paint()})();</script>
     let isRecording = false;
     /* 한 발화에서는 확정 결과를 한 번만 보낸다 — onresult 가 여러 번 와도 두 번 전송하지 않는다 */
     let voiceSent = false;
+    /* #34493 — 모바일 크롬은 말이 끝난 뒤 isFinal 을 1~1.5초 더 기다린다.
+       700ms 동안 새 음절이 안 들어오면 그 자리에서 보낸다(침묵 자동 확정). */
+    const SILENCE_MS = 700;
+    let silenceTimer = null;
+    function clearSilenceTimer() { if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; } }
+    function submitVoice(text) {
+      const t = String(text == null ? '' : text).trim();
+      if (!t || voiceSent) return false;
+      voiceSent = true;
+      clearSilenceTimer();
+      chatInput.value = t;
+      chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+      statusSpan.textContent = '인식된 명령 전송 중: "' + t + '"';
+      const chatForm = document.getElementById('cbForm');
+      if (chatForm) {
+        /* #34297 — 인식 직후 바로 보낸다(예전 100ms 대기 제거) */
+        if (typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
+        else chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+      /* 말이 끝났으면 마이크를 바로 끈다(켜 둔 채로 다음 소리를 줍지 않는다) */
+      if (isRecording) { try { recognition.stop(); } catch (_) { } }
+      return true;
+    }
+    function armSilenceTimer() {
+      clearSilenceTimer();
+      silenceTimer = setTimeout(function () {
+        silenceTimer = null;
+        if (voiceSent) return;
+        submitVoice(chatInput.value);
+      }, SILENCE_MS);
+    }
 
     /* M-2: 비서실장이 말하는 도중 마이크를 누르면 자기 목소리를 그대로 인식한다 → 먼저 TTS 를 멈춘다 */
     function stopChiefSpeech() {
@@ -20114,20 +20272,9 @@ paint()})();</script>
       finalText = finalText.trim();
 
       if (finalText) {
-        /* 확정 — 이미 보낸 발화면 같은 말을 다시 채우거나 또 보내지 않는다 */
-        if (voiceSent) return;
-        voiceSent = true;
-        chatInput.value = finalText;
-        chatInput.dispatchEvent(new Event('input', { bubbles: true }));
-        statusSpan.textContent = '인식된 명령 전송 중: "' + finalText + '"';
-        const chatForm = document.getElementById('cbForm');
-        if (chatForm) {
-          /* #34297 — 인식 직후 바로 보낸다(예전 100ms 대기 제거) */
-          if (typeof chatForm.requestSubmit === 'function') chatForm.requestSubmit();
-          else chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-        }
-        /* 말이 끝났으면 마이크를 바로 끈다(켜 둔 채로 다음 소리를 줍지 않는다) */
-        if (isRecording) { try { recognition.stop(); } catch (_) { } }
+        /* 확정이 먼저 왔으면 침묵 타이머를 취소하고 곧바로 보낸다 (중복 전송은 voiceSent 로 막는다) */
+        clearSilenceTimer();
+        submitVoice(finalText || chatInput.value);
         return;
       }
 
@@ -20136,10 +20283,12 @@ paint()})();</script>
         chatInput.value = live;
         chatInput.dispatchEvent(new Event('input', { bubbles: true }));
         statusSpan.textContent = '듣는 중: "' + live + '"';
+        armSilenceTimer();   /* 700ms 동안 새 음절이 없으면 이 문장으로 보낸다 */
       }
     };
 
     recognition.onerror = (event) => {
+      clearSilenceTimer();
       console.error('음성 인식 오류:', event.error);
       statusSpan.textContent = "음성 인식 중 오류가 발생했습니다. 다시 시도해 주세요.";
       resetMicState();
@@ -20151,6 +20300,7 @@ paint()})();</script>
 
     function resetMicState() {
       isRecording = false;
+      clearSilenceTimer();
       micBtn.style.background = "#2563eb";
       micBtn.style.transform = "scale(1.0)";
     }
@@ -20186,7 +20336,13 @@ paint()})();</script>
       'gemini-3.8-flash-tts',
       'gemini-3.8-flash-lite-tts'
     ];
-    let preferredGeminiTtsModel = null;
+    /* 성공한 TTS 모델을 localStorage 에 남긴다 — 새로고침 후 첫 문장부터 실패 모델(404) 재시도를 건너뛴다 (2026-12-01) */
+    const TTS_MODEL_STORE = 'jisu-chief-tts-model-v1';
+    let preferredGeminiTtsModel = (function(){ try{ var v=localStorage.getItem(TTS_MODEL_STORE); return v && GEMINI_TTS_MODELS.indexOf(v)>=0 ? v : null; }catch(_){ return null; } })();
+    function rememberTtsModel(m){
+      preferredGeminiTtsModel = m || null;
+      try{ if(m) localStorage.setItem(TTS_MODEL_STORE,String(m)); else localStorage.removeItem(TTS_MODEL_STORE); }catch(_){}
+    }
 
     const voiceStatus = document.getElementById('voiceStatus');
     const voiceBox = document.getElementById('cbVoiceBox');
@@ -20553,7 +20709,7 @@ paint()})();</script>
           const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
           const audioPart = parts.find(p => p && p.inlineData && p.inlineData.data);
           if (!audioPart) throw new Error(model + ': 오디오 데이터 없음');
-          preferredGeminiTtsModel = model;
+          rememberTtsModel(model);
           const b64 = audioPart.inlineData.data;
           const mime = String(audioPart.inlineData.mimeType || 'audio/L16;rate=24000');
           if (/^audio\/(wav|x-wav|mpeg|mp3|ogg|webm)/i.test(mime)) {
@@ -20567,7 +20723,7 @@ paint()})();</script>
         } catch (err) {
           if (err && err.name === 'AbortError') throw err;
           lastErr = err;
-          if (preferredGeminiTtsModel === model) preferredGeminiTtsModel = null;
+          if (preferredGeminiTtsModel === model) rememberTtsModel(null);
           /* 키 오류(400·401·403)는 다른 모델로 다시 부르지 않고 바로 멈춘다 — callGemini() 와 같은 규칙 */
           if (err && (err.status === 400 || err.status === 401 || err.status === 403)) break;
         }

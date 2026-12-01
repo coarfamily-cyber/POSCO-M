@@ -610,5 +610,120 @@ process.stdout.write(JSON.stringify(fn(()=>null,()=>{},[],'jisu',null,()=>{})));
 """, os.path.join(ROOTDIR, "JISU", "index.html")], capture_output=True, text=True, check=True).stdout))
 
 
+class Regressions20261201(unittest.TestCase):
+    """2026-12-01 버그리포트 2-6(예약·08시 초기화 스크립트) 수정 회귀."""
+
+    def setUp(self):
+        os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        sched._AUTH_CACHE.clear()
+
+    def tearDown(self):
+        os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        sched._AUTH_CACHE.clear()
+
+    def test_at_of_midnight_guards_bad_date(self):
+        self.assertEqual(sched.at_of_midnight("2026-12-01"), "12. 01. 00:00")
+        for bad in ["", "2026", "2026-xx-01", "abc-def-ghi", None]:
+            self.assertEqual(sched.at_of_midnight(bad), "")
+
+    def test_split_once_ignores_non_label_am(self):
+        # 앞쪽 '오전에'는 라벨이 아니다 — 두 번째 '오전' 을 기준으로 나눠야 한다
+        out = sched._split_once("오전에 확인 오전 10 TON, 오후 20 TON")
+        self.assertIsNotNone(out)
+        self.assertEqual(len(out), 2, "라벨이 아닌 '오전에'를 기준으로 잘랐다: " + str(out))
+        self.assertTrue(out[0].endswith("10 TON"), out)
+        self.assertIn("20 TON", out[1])
+
+    def test_done_exactly_at_cutoff_is_not_closed(self):
+        from datetime import datetime
+        now = datetime(2026, 12, 1, 8, 30, tzinfo=sched.KST)
+        today = "2026-12-01"
+        cmds = [
+            {"id": "a_at", "completed": True, "day": today, "completedAt": "12. 01. 08:00"},
+            {"id": "b_before", "completed": True, "day": today, "completedAt": "12. 01. 07:59"},
+        ]
+        sched.close_completed_before_0800(cmds, today, now)
+        self.assertFalse(cmds[0].get("closed"), "정각 완료는 아직 숨기지 않는다")
+        self.assertTrue(cmds[1].get("closed"), "기준 이전 완료는 마감한다")
+
+    def test_cleanup_0800_dedupes_rid_and_keeps_day_shift(self):
+        today = sched.kst_today()
+        other = "2026-11-30"
+        inb = {
+            today: {"day": today, "rows": [{"rid": "r1", "qty": 1}, {"rid": "r0", "qty": 9}],
+                    "archivedRows": [{"rid": "r0", "qty": 1}], "workState": "work", "shiftKey": "D"},
+            other: {"day": other, "rows": [{"rid": "r5", "qty": 5}], "archivedRows": [], "workState": "work"},
+        }
+        db = make_full_db(inbound=inb)
+        orig, orig_open = sched._request, sched.urllib.request.urlopen
+        sched._request = db.request
+        sched.urllib.request.urlopen = _no_network
+        try:
+            sched.cleanup_completed_inputs_0800(dry=False)
+        finally:
+            sched._request, sched.urllib.request.urlopen = orig, orig_open
+        after = state_inbound(db)
+        rids = [r["rid"] for r in after[today]["archivedRows"]]
+        self.assertEqual(rids.count("r0"), 1, "이미 보관된 rid 를 또 넣었다: " + str(rids))
+        self.assertIn("r1", rids)
+        self.assertEqual(after[today]["rows"], [])
+        self.assertEqual(after[today]["shiftKey"], today + "-am")
+        self.assertEqual(after[other]["shiftKey"], other + "-am", "기록마다 자기 날짜의 교대로 표시해야 한다")
+        self.assertIn("r5", [r["rid"] for r in after[other]["archivedRows"]])
+
+    def test_cleanup_0800_retries_on_412(self):
+        today = sched.kst_today()
+        inb = {today: {"day": today, "rows": [{"rid": "r1", "qty": 1}], "archivedRows": [], "workState": "work"}}
+        def interfere(db):
+            # 다른 기기가 먼저 다른 칸을 바꾼 상황
+            db.set("jisu/state/other", {"v": "1"})
+        db = make_full_db(inbound=inb, interfere=("jisu/state/jisu-inbound-records-v1", interfere))
+        orig, orig_open = sched._request, sched.urllib.request.urlopen
+        sched._request = db.request
+        sched.urllib.request.urlopen = _no_network
+        try:
+            sched.cleanup_completed_inputs_0800(dry=False)
+        finally:
+            sched._request, sched.urllib.request.urlopen = orig, orig_open
+        after = state_inbound(db)
+        self.assertEqual(after[today]["rows"], [], "412 뒤 다시 읽어 초기화하지 않았다")
+        self.assertIn("r1", [r["rid"] for r in after[today]["archivedRows"]])
+
+    def test_auth_suffix_failure_is_cached(self):
+        os.environ["FIREBASE_SERVICE_ACCOUNT_JSON"] = "not-a-json"
+        self.assertEqual(sched._auth_suffix(), "")
+        self.assertTrue(sched._AUTH_CACHE.get("failed"), "실패를 기억하지 않는다(요청마다 같은 예외 반복)")
+        # 두 번째 호출은 실패 기록을 보고 곧바로 빈 문자열(재시도 없음)
+        self.assertEqual(sched._auth_suffix(), "")
+
+    def test_urgent_schedule_memo_keeps_urgent(self):
+        today = sched.kst_today()
+        sch = [{"id": "300", "date": today, "target": "pitch", "kind": "memo", "text": "분진 심함", "urgent": True}]
+        db = make_full_db(sch=sch, inbound={})
+        orig, orig_open = sched._request, sched.urllib.request.urlopen
+        sched._request = db.request
+        sched.urllib.request.urlopen = _no_network
+        orig_win = sched.in_0800_window
+        sched.in_0800_window = lambda now: True
+        try:
+            self.assertEqual(sched.run(dry=False), 0)
+        finally:
+            sched._request, sched.urllib.request.urlopen = orig, orig_open
+            sched.in_0800_window = orig_win
+        memos = json.loads(db.tree["jisu"]["state"]["jisu-memos-v1"]["v"])
+        rec = [m for m in memos if m.get("id") in ("m300", "s300")]
+        self.assertEqual(len(rec), 1, "예약 메모가 추가되지 않았다: " + json.dumps(memos, ensure_ascii=False))
+        self.assertTrue(rec[0].get("urgent"), "긴급 표시가 사라졌다")
+
+    def test_script_copies_are_identical(self):
+        a = os.path.join(ROOTDIR, ".github", "scripts", "jisu_apply_schedule.py")
+        b = os.path.join(os.path.dirname(os.path.dirname(ROOTDIR)), "scheduled-actions", "jisu-0800-schedule-apply", "jisu_apply_schedule.py")
+        if not os.path.exists(b):
+            self.skipTest("예약 실행본이 이 작업공간에 없다")
+        with open(a, "rb") as f1, open(b, "rb") as f2:
+            self.assertEqual(hashlib.sha256(f1.read()).hexdigest(), hashlib.sha256(f2.read()).hexdigest(),
+                             "예약 실행본(.github/scripts ↔ scheduled-actions)이 다르다")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

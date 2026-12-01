@@ -65,7 +65,7 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
   /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612012135">/, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, /<meta name="jisu-build" content="202612012240">/, '빌드 번호가 갱신되지 않았다');
 });
 
 /* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */
@@ -347,13 +347,14 @@ test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주�
   assert.match(block, /results\[i\]\.isFinal/, 'isFinal 로 확정을 구분하지 않는다');
   assert.match(block, /chatForm\.requestSubmit\(\)/, '확정 결과를 requestSubmit 으로 바로 보내지 않는다');
   assert.match(block, /if \(isRecording\) \{ try \{ recognition\.stop\(\); \} catch \(_\) \{ \} \}/, '말이 끝나도 마이크를 끄지 않는다');
-  /* AI 답변 생성 속도 */
-  assert.match(html, /var preferredChatModel = null;/, 'preferredChatModel 캐시 변수가 없다');
-  assert.match(html, /if\(parsed\)\{ preferredChatModel = model; return parsed; \}/, '성공한 모델을 기억하지 않는다');
-  assert.match(html, /if\(preferredChatModel === model\) preferredChatModel = null;/, '실패한 모델을 캐시에서 비우지 않는다');
+  /* AI 답변 생성 속도 (#34493 — localStorage 영구 캐시) */
+  assert.match(html, /var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';/, '채팅 모델 저장 키가 없다');
+  assert.match(html, /function rememberChatModel\(m\)\{/, '모델 기억 함수(rememberChatModel)가 없다');
+  assert.match(html, /if\(parsed\)\{ rememberChatModel\(model\); return parsed; \}/, '성공한 모델을 기억하지 않는다');
+  assert.match(html, /if\(preferredChatModel === model\) rememberChatModel\(null\);/, '실패한 모델을 캐시에서 비우지 않는다');
   const gm = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
   assert.ok(gm.length > 500, 'callGemini 본문을 찾을 수 없다');
-  assert.match(gm, /generationConfig:\{ temperature:0\.2, maxOutputTokens:450, responseMimeType:'application\/json' \}/, 'maxOutputTokens 가 450 이 아니다');
+  assert.match(gm, /var g = \{ temperature:0\.2, maxOutputTokens:450, responseMimeType:'application\/json' \};/, 'maxOutputTokens 가 450 이 아니다');
   assert.equal(gm.indexOf('maxOutputTokens:900'), -1, 'maxOutputTokens 900 이 남아 있다');
   assert.match(gm, /var order = preferredChatModel\s*\? \[preferredChatModel\]\.concat\(MODELS\.filter/, '캐시된 모델을 1순위로 두지 않는다');
 });
@@ -489,6 +490,90 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
     /* 답변 문구 */
     const aiBubs = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.ai .cb-bub')).map(el => (el.textContent || '').trim());
     assert.ok(aiBubs.some(t => t.indexOf('테스트 답변입니다') > -1), 'AI 답변이 화면에 없다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+/* ══ ⑤ (#34493 · 빌드 202612012240) 침묵 자동 확정 · 모델 영구 캐시 · thinkingConfig ══ */
+test('음성인식 — 700ms 동안 새 음절이 없으면 isFinal 없이도 그 문장으로 보내고 마이크를 끈다', async () => {
+  const ref = {};
+  const p = await loadPage({}, speechHooks(ref));
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    const rec = ref.instance;
+    const form = w.document.getElementById('cbForm');
+    const input = w.document.getElementById('cbInput');
+    const status = w.document.getElementById('voiceStatus');
+    let submits = 0;
+    form.addEventListener('submit', () => { submits++; }, true);
+    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
+    rec.onresult(speechEvent('오늘 출고 몇 건이야', false));
+    assert.equal(submits, 0, '중간 결과만으로 먼저 보냈다');
+    await sleep(400);
+    assert.equal(submits, 0, '700ms 가 지나기 전에 보냈다');
+    await sleep(600);
+    assert.equal(submits, 1, '700ms 침묵 뒤에도 보내지 않았다(자동 확정 없음)');
+    assert.equal(status.textContent, '인식된 명령 전송 중: "오늘 출고 몇 건이야"', '자동 확정 안내가 다르다: ' + status.textContent);
+    assert.equal(rec.stopCount, 1, '자동 확정 뒤 마이크를 끄지 않았다');
+    /* 늦게 도착한 isFinal 이 같은 발화를 두 번 보내지 않는다 */
+    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
+    await sleep(800);
+    assert.equal(submits, 1, '자동 확정 뒤 isFinal 이 또 보냈다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { softClose(w); }
+});
+
+test('AI 답변 — 성공한 모델을 localStorage 에 남겨 새로고침 뒤 첫 질문도 그 모델로 바로 부른다', async () => {
+  const seen = [];
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
+  const w = p.w;
+  let saved = '';
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    assert.equal(await w.jisuChief.ask('오늘 출고 몇 건이야'), true);
+    saved = String(w.localStorage.getItem('jisu-chief-chat-model-v1') || '');
+    assert.equal(saved, 'gemini-3.1-flash-lite', '성공한 모델을 localStorage 에 저장하지 않았다: ' + saved);
+  } finally { softClose(w); }
+  /* 새로고침 뒤(같은 저장값) — 첫 질문부터 저장된 모델을 1순위로 부른다 */
+  const seen2 = [];
+  const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY', 'jisu-chief-chat-model-v1': saved }, chatHooks(seen2));
+  const w2 = p2.w;
+  try {
+    assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
+    assert.equal(await w2.jisuChief.ask('첫 질문'), true);
+    assert.equal(seen2.length, 1, '첫 질문에서 모델을 여러 번 시도했다: ' + seen2.map(x => x.model).join(' > '));
+    assert.equal(seen2[0].model, 'gemini-3.1-flash-lite', '저장된 모델을 1순위로 부르지 않았다');
+  } finally { softClose(w2); }
+});
+
+test('AI 답변 — thinkingConfig(thinkingBudget 0)를 싣고, 400 으로 거부되면 그것만 빼고 같은 모델로 다시 부른다', async () => {
+  const seen = [];
+  const hooks = {
+    fetch(url, init) {
+      const u = String(url);
+      let body = {};
+      try { body = JSON.parse(String((init && init.body) || '{}')); } catch (_) { }
+      const gc = (body && body.generationConfig) || {};
+      if (u.indexOf(':generateContent') > -1 && gc.responseMimeType === 'application/json') {
+        seen.push({ thinking: gc.thinkingConfig || null, model: (u.match(/\/models\/([^:]+):/) || [])[1] || '' });
+        if (gc.thinkingConfig) {
+          return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: { message: 'Unknown name "thinkingConfig": cannot find field.' } }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ candidates: [{ content: { parts: [{ text: '{"reply":"지수 비서실장입니다. 테스트 답변입니다.","actions":[]}' }] } }] }) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+    }
+  };
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, hooks);
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    assert.equal(await w.jisuChief.ask('오늘 출고 몇 건이야'), true, 'thinkingConfig 거부 뒤 재시도가 실패했다');
+    assert.equal(seen.length, 2, 'thinkingConfig 거부 뒤 한 번만 다시 부르지 않았다: ' + JSON.stringify(seen));
+    assert.deepEqual(seen[0].thinking, { thinkingBudget: 0 }, '첫 요청에 thinkingBudget 0 이 없다');
+    assert.equal(seen[1].thinking, null, '재시도에 thinkingConfig 가 남아 있다');
+    assert.equal(seen[0].model, seen[1].model, '재시도가 같은 모델이 아니다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(w); }
 });
