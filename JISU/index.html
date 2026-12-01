@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202611302305">
+  <meta name="jisu-build" content="202612011000">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -5673,6 +5673,10 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     -webkit-tap-highlight-color:transparent;
   }
   #chiefBubble.is-open{display:block;}
+  /* 2026-12-01 수뽕 님 지시: 달력·실적·로그인(관리자/작업자)·구역 상세 창이 열려 있는 동안에는
+     말풍선(z 9997)을 창(z 100~9995) 아래로 내린다 — 창을 덮지 않는다(스크립트가 창을 닫아 주지만,
+     창이 뜨는 순간의 한 프레임까지도 가리지 않도록 계층을 함께 정리한다). */
+  body.cb-overlay-open #chiefBubble{ z-index:90 !important; }
   #chiefBubble .cb-in{position:absolute; inset:0;}
   #chiefBubble.is-anim .cb-in{animation:cbIn .26s cubic-bezier(.2,.9,.25,1) both;}
   @keyframes cbIn{from{opacity:0; transform:translate(-10px,6px) scale(.972);} to{opacity:1; transform:none;}}
@@ -9156,6 +9160,24 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const ALIAS=[]; Object.keys(NAMES).forEach(k=>{ const n=NAMES[k]; ALIAS.push([n,k]); ALIAS.push([n.replace(/[()\s]/g,''),k]); });
     ALIAS.push(['3동포장','packaging-d'],['3동 포장','packaging-d'],['D동포장','packaging-d'],['포장D','packaging-d'],['D포장','packaging-d']); ALIAS.sort((a,b)=>b[0].length-a[0].length);
     const SINGLE_WORD_ZONES=new Set(['출고','입고','포장','피치','환경','창고','생산']);
+    /* 앞쪽 '비작업' 안내 구문 (2026-12-01 수뽕 님 지시) — "출고 없이 입고 20 TON" 의 앞 '출고'는 작업 구역이 아니다.
+       구역 접두사 매칭(ALIAS)보다 먼저 걷어내야 뒤의 실제 구역(입고)으로 등록된다 — 구역 반전·글자 손실 방지.
+       예) 출고 없이 입고 20 TON → 입고 20 TON / 입고 예정 없음, 출고 20 TON 상차 → 출고 20 TON 상차 */
+    const NEG_LEAD=/^(?:입고|출고|반입|반출)(?:은|는|이|가)?\s*(?:예정\s*)?(?:없음|없이|없을\s*예정|없습니다|없다|안\s*함|안함|미진행|제외)\s*[,.:;\s·\-–—]*/u;
+    /* 안내 문구를 걷어낸 뒤 꼬리말(…예정입니다. / …입니다)만 남으면 내용 없는 안내 줄로 본다 */
+    const NEG_TAIL=/^(?:예정|예정입니다|예정임|입니다|습니다|임)?\s*[.!~]?$/u;
+    function stripNonWorkLead(s){
+      let t=String(s||'');
+      for(let k=0;k<3;k++){
+        const m=t.match(NEG_LEAD);
+        if(!m) break;
+        t=t.slice(m[0].length);
+        if(!t) return '';
+      }
+      t=t.trim();
+      if(NEG_TAIL.test(t)) return '';
+      return t;
+    }
     function parseLine(line){
       let s=String(line||'').trim(); if(!s) return null; let kind='instruction', urgent=false;
       /* 선행 긴급·공지·대괄호 태그 반복 정리 ([긴급], (긴급), !, [공지], [출고] 등) */
@@ -9176,6 +9198,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
       }
       if(!s) return {err:'"'+String(line||'').trim()+'" - 내용이 없어요'};
+      /* 앞쪽 비작업 안내 구문을 걷어낸 뒤의 글자로 구역을 고른다 (2026-12-01) — 공지로 명시한 줄은 그대로 둔다 */
+      if(kind!=='notice'){
+        s=stripNonWorkLead(s);
+        if(!s) return {err:'"'+String(line||'').trim()+'" - 내용이 없어요'};
+      }
       /* 특이사항 줄 (2026-11-22): "특이사항 도색 냄새" · "[특이사항] 도색 냄새" · "(특이사항) …"
          → 일반 작업지시가 아니라 특이사항(jisu-memos-v1)으로 저장한다. 바로 뒤에 구역 이름을 쓰면 그 구역 특이사항이 된다. */
       const msm=s.match(/^(?:\[\s*특이\s*사항\s*\]|\(\s*특이\s*사항\s*\)|【\s*특이\s*사항\s*】|특이\s*사항)(?=[\s:：/\-]|$)\s*[:：/\-]?\s*(.*)$/);
@@ -10212,6 +10239,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         let clean=stripBatchLead(String(raw||'')).replace(/[\s\-–—*•·|▶◀▷◁►◄●○■□◆◇★☆※#~～]+$/u,'').trim();
         /* 배차 줄에 붙은 차종·구간·하차지 꼬리표 제거 (2026-11-25 #29184) — 차량번호 없는 줄은 그대로 */
         clean=stripDispatchTail(clean).replace(/[\s\-–—*•·|▶◀▷◁►◄●○■□◆◇★☆※#~～]+$/u,'').trim();
+        /* 앞쪽 비작업 안내 구문("출고 없이 입고 20 TON")을 먼저 걷어낸다 — 구역 반전·글자 손실 방지 (2026-12-01) */
+        clean=stripNonWorkLead(clean);
         if(!clean) return;
         /* "12월9일 비입고" 같이 비입고·비출고만 적은 줄은 안내 문구다 — 날짜 뒤에 붙어도 작업으로 등록하지 않는다 */
         if(/^비\s*(?:입고|출고)(?:\s*(?:예정|없음|예정\s*없음))?$/.test(clean)) return;
@@ -19682,12 +19711,92 @@ paint()})();</script>
     try{ localStorage.setItem(BRIEF_SEEN, String(id)); }catch(_){}
   }
   function briefSel(id){ return '[data-cb-briefing="' + String(id).replace(/["\\]/g, '') + '"]'; }
-  /* 다른 확인창(보고서 다운로드 확인 등)이 떠 있으면 그 창을 덮지 않는다 */
+  /* ── 달력·실적·로그인·구역 상세 창 (2026-12-01 수뽕 님 지시) ───────────────────
+     말풍선(#chiefBubble, z 9997)이 이 창들(달력·실적 120 · 작업자 로그인 100 · 관리자 로그인 9995 ·
+     구역 상세 z-50) 위로 떠서 창을 가리던 충돌. 창이 열려 있으면 자동 브리핑을 미루고,
+     이미 열려 있던 말풍선은 창이 닫힐 때까지 내려 둔다(창이 닫히면 다시 띄운다).
+     목록은 페이지의 다른 곳(새로고침·확대창 하나만 열기·사진 열기)에서 쓰는 것과 같게 맞춘다. */
+  var BLOCKING_OVERLAYS = ['#calModal','.rv-modal','#jisuNote','#loginModal','#jisuAdmLogin','#detailModal','#perfModal'];
+  function overlayShown(el){
+    if(!el) return false;
+    try{ if(el.hidden) return false; }catch(_){}
+    try{ if(el.classList && el.classList.contains('hidden')) return false; }catch(_){}
+    try{ var cs = window.getComputedStyle ? window.getComputedStyle(el) : null; if(cs && cs.display === 'none') return false; }catch(_){}
+    return true;
+  }
+  /* 열려 있는 창(없으면 null) — 달력·실적·로그인·구역 상세·쪽지 */
+  function blockingOverlay(){
+    for(var i=0;i<BLOCKING_OVERLAYS.length;i++){
+      var els;
+      try{ els = document.querySelectorAll(BLOCKING_OVERLAYS[i]); }catch(_){ els = null; }
+      for(var j=0; els && j<els.length; j++){ if(overlayShown(els[j])) return els[j]; }
+    }
+    return null;
+  }
+  function overlayIsOpen(){ return !!blockingOverlay(); }
+  /* 다른 확인창(보고서 다운로드 확인 등)·확대창이 떠 있으면 그 창을 덮지 않는다 */
   function briefBlocked(){
     try{ if(window.jisuIsDlConfirmOpen && window.jisuIsDlConfirmOpen()) return true; }catch(_){}
     try{ var ov = document.getElementById('dlConfirmModal'); if(ov && ov.classList.contains('is-open')) return true; }catch(_){}
+    if(overlayIsOpen()) return true;      /* 달력·실적·로그인·구역 상세 창이 닫힌 뒤에 연다 */
     return false;
   }
+  /* 창 때문에 내려 둔 브리핑 — 창이 닫히면 다시 띄운다(✕ 로 닫은 것과 구분: 확인(seen)으로 기록하지 않는다) */
+  var briefDeferred = null;
+  function closeForOverlay(){
+    if(!bubble.classList.contains('is-open')) return;
+    var b = currentBriefing();
+    if(b && !briefingSeen(b.id) && msgs && msgs.querySelector(briefSel(b.id))) briefDeferred = String(b.id);
+    /* close() 를 쓰지 않는다 — ✕ 로 닫은 것이 아니므로 '확인함'을 남기지 않아야 창이 닫힌 뒤 다시 뜬다 */
+    bubble.classList.remove('is-open', 'is-anim');
+    bubble.setAttribute('aria-hidden', 'true');
+    btn.classList.remove('is-open');
+    btn.setAttribute('aria-expanded', 'false');
+    state.pending = null;
+  }
+  /* 창이 열리면 말풍선을 내리고, 모두 닫히면 미뤄 둔 브리핑을 다시 띄운다 */
+  function syncOverlayGuard(){
+    var ovOpen = overlayIsOpen();
+    if(ovOpen) closeForOverlay();
+    else {
+      var due = briefDeferred; briefDeferred = null;
+      if(!briefBlocked()){
+        if(due && !briefingSeen(due)) open();   /* 내려 뒀던 브리핑을 그 자리에서 다시 띄운다 */
+        else {
+          /* 창이 열려 있는 사이 도착해 못 띄운 브리핑만 곧 다시 확인한다 (없으면 아무것도 안 한다) */
+          var b = currentBriefing();
+          if(b && !briefingSeen(b.id) && !(msgs && msgs.querySelector(briefSel(b.id)))) scheduleBriefCheck(120);
+        }
+      }
+    }
+    try{ document.body.classList.toggle('cb-overlay-open', ovOpen); }catch(_){}
+    return ovOpen;
+  }
+  var guardTimer = null;
+  function scheduleOverlayGuard(){
+    if(guardTimer) return;
+    guardTimer = setTimeout(function(){ guardTimer = null; try{ syncOverlayGuard(); }catch(_){} }, 0);
+  }
+  /* 창은 hidden 속성·class 로 열고 닫히므로 그 변화만 지켜본다(지도 버튼 깜빡임 같은 class 변화는 거른다) */
+  function watchOverlays(){
+    try{
+      if(!window.MutationObserver || !document.body) return;
+      var obs = new window.MutationObserver(function(recs){
+        for(var i=0;i<recs.length;i++){
+          var t = recs[i] && recs[i].target;
+          if(!t || t.nodeType !== 1) continue;
+          var id = t.id || '';
+          if(id === 'calModal' || id === 'perfModal' || id === 'loginModal' || id === 'jisuAdmLogin' ||
+             id === 'detailModal' || id === 'jisuNote'){ scheduleOverlayGuard(); return; }
+          try{ if(t.classList && t.classList.contains('rv-modal')){ scheduleOverlayGuard(); return; } }catch(_){}
+        }
+      });
+      obs.observe(document.body, { subtree:true, attributes:true, attributeFilter:['hidden','class'] });
+      window.jisuChiefOverlayObserver = obs;
+    }catch(_){}
+  }
+  watchOverlays();
+  setInterval(function(){ try{ syncOverlayGuard(); }catch(_){} }, 2000);   /* 놓친 변화를 위한 조용한 확인 */
   var briefTimer = null, briefTry = 0;
   function scheduleBriefCheck(ms){
     if(briefTimer) clearTimeout(briefTimer);
@@ -19877,13 +19986,18 @@ paint()})();</script>
     /* 자동 브리핑(07:40·17:40) — 테스트·진단용 */
     checkBriefing:checkBriefing, showBriefing:showBriefingMessage,
     currentBriefing:currentBriefing, isAdminScreen:isAdminScreen,
+    /* 달력·실적·로그인·구역 상세 창 ↔ 말풍선 겹침 (2026-12-01) — 테스트·진단용 */
+    overlayOpen:overlayIsOpen, blockingOverlay:function(){ var el=blockingOverlay(); return el?String(el.id||el.className||''):''; },
+    syncOverlay:syncOverlayGuard, closesForOverlay:closeForOverlay,
+    deferredBriefing:function(){ return briefDeferred; }, close:close, open:open,
     isBriefingSeen:briefingSeen, markBriefingSeen:markBriefingSeen,
     briefingKey:BRIEF_KEY, briefingSeenKey:BRIEF_SEEN,
     briefDebug:function(){
       var b=currentBriefing();
       return { admin:isAdminScreen(), id:b?String(b.id):'', seen:b?briefingSeen(b.id):false,
         shown:!!(b && msgs && msgs.querySelector(briefSel(b.id))),
-        blocked:briefBlocked(), tries:briefTry, pending:!!briefTimer, open:bubble.classList.contains('is-open') };
+        blocked:briefBlocked(), tries:briefTry, pending:!!briefTimer, open:bubble.classList.contains('is-open'),
+        overlay:overlayIsOpen(), deferred:briefDeferred }; 
     }
   };
   window.jisuChiefTest = {

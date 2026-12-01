@@ -139,7 +139,8 @@ function clickConfirm(w, yes) { const el = w.document.getElementById('dlConfirmM
       const poly = chart.querySelector('polyline');
       if (points.size >= 2) {
         assert.ok(poly, '점이 2개 이상인데 추세선이 없다');
-        assert.ok(/stroke-dasharray/.test(poly.getAttribute('stroke-dasharray') || ''), '추세선이 점선이 아니다');
+        /* 속성 '값'이 아니라 점선(dasharray) 속성이 실제로 있는지 본다 — 예전엔 값에서 /stroke-dasharray/ 를 찾는 오타였다 */
+        assert.ok((poly.getAttribute('stroke-dasharray') || '').trim().length > 0, '추세선이 점선이 아니다');
       } else {
         assert.equal(poly, null, '점이 1개뿐인데 추세선이 그려졌다');
       }
