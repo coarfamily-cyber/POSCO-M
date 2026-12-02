@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612012335">
+  <meta name="jisu-build" content="202612021152">
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -5673,7 +5673,10 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     --cb-l1:#DEFF3B; --cb-l2:#A4FF00;
     --cb-cy:#5FE3FF; --cb-vi:#B79BFF;
     position:fixed; z-index:9997; display:none; box-sizing:border-box;
-    width:436px; height:404px;
+    /* 높이는 스크립트(place)가 --cb-h 로 넣는다 — 데스크탑은 지도 '1동·환경' 버튼 바로 위까지
+       늘리고(2026-12-02 수뽕 님 "분홍색 선 그은데까지 내려줘"), 좁은 화면은 겹치지 않게 줄인다.
+       값이 없으면 예전 고정 높이 404px. (모바일 규칙 height:430px 이 뒤에서 그대로 이긴다) */
+    width:436px; height:var(--cb-h, 404px);
     font-family:'Noto Sans KR',-apple-system,sans-serif; color:#E9F0F8;
     -webkit-tap-highlight-color:transparent;
   }
@@ -19419,6 +19422,39 @@ paint()})();</script>
     if(sheen){ sheen.style.clipPath = clip; if('webkitClipPath' in sheen.style) sheen.style.webkitClipPath = clip; }
   }
 
+  /* ── 말풍선 하단이 절대 덮으면 안 되는 지도 버튼 — 아래쪽 1동·환경의 가장 위 y(화면 좌표) ── */
+  var CB_PILL_GAP = 22;   /* 말풍선 하단과 그 버튼 사이에 남기는 여백 */
+  function bottomAnchorTop(){
+    var best = 0;
+    ['#mapStage .bldg-badge[data-bldg="A"]', '#mapStage .hotspot-pill[data-toggle-zone="environment"]'].forEach(function(q){
+      try{
+        var el = document.querySelector(q);
+        if(!el) return;
+        var rr = el.getBoundingClientRect();
+        if(!(rr.width > 0 && rr.height > 0) || rr.top <= 0) return;   /* 숨겨진 화면(작업자·키오스크) 제외 */
+        if(!best || rr.top < best) best = rr.top;
+      }catch(_){}
+    });
+    return best;
+  }
+
+  /* 데스크탑 말풍선 높이 — 순수 함수(테스트에서 그대로 부를 수 있게)
+     o = { top: 말풍선 위 y, anchor: 지도 1동·환경 버튼 위 y, vh: 화면 높이, gap: 버튼과의 여백 }
+     · 하단 = anchor − gap  → 버튼을 덮지 않는다(겹침 0px).
+     · 남는 세로가 적으면(1366×768) 그만큼 줄이고, 화면 높이의 78% 를 상한으로 둔다.
+     · 1동·환경을 못 찾는 화면(작업자·키오스크)은 예전 고정 높이 404px. */
+  function chiefBubbleHeight(o){
+    o = o || {};
+    var top = o.top > 0 ? o.top : 0;
+    var anchor = o.anchor > 0 ? o.anchor : 0;
+    var gap = (o.gap == null || o.gap !== o.gap) ? (CB_PILL_GAP || 22) : o.gap;
+    var want = (anchor > 0 && top > 0) ? Math.round(anchor - gap - top) : 0;
+    if(!(anchor > 0 && top > 0)) return { h:404, want:want, anchor:anchor, gap:gap };
+    var cap = o.vh > 0 ? Math.round(o.vh * 0.78) : want;
+    /* 아주 낮은 창에서도 대화칸이 남도록 최소 120px */
+    return { h:Math.max(120, Math.min(want, cap)), want:want, anchor:anchor, gap:gap };
+  }
+
   /* 배치 계산 — 테스트에서 그대로 부를 수 있게 순수 함수로 둔다 */
   function geometry(o){
     var W = o.bubbleW, H = o.bubbleH, left, top, mode, maxHeight = H;
@@ -19469,6 +19505,20 @@ paint()})();</script>
     var boxBottom = 0, headerBottom = 0;
     try{ if(boxEl){ var br = boxEl.getBoundingClientRect(); boxBottom = br.height > 0 ? br.bottom : 0; } }catch(_){}
     try{ if(hdrEl){ var hr = hdrEl.getBoundingClientRect(); headerBottom = hr.height > 0 ? hr.bottom : 0; } }catch(_){}
+    /* ── 데스크탑 높이: 지도 '1동·환경' 버튼 바로 위까지 (2026-12-02 수뽕 님 지시) ───────
+       "분홍색 선 그은데까지 내려줘 위에 글씨가 바로안보이네 스크롤 내려야되네"
+       · 말풍선 하단 = 지도 아래쪽 1동·환경 버튼 윗변 − 22px → 버튼을 덮지 않는다(겹침 0px).
+       · 좁은 데스크탑(1366×768)은 남는 세로가 적다 → 그만큼 높이를 줄여서라도 겹침을 막는다.
+       · 모바일은 기존 높이(430px)·maxHeight 규칙을 그대로 둔다. */
+    if(!mobile){
+      var top0 = Math.max(12, Math.round(r.top - 4),
+        Math.round(Math.max(boxBottom > 0 ? boxBottom + 10 : 0, headerBottom > 0 ? headerBottom + 6 : 0)));
+      var anchorTop = bottomAnchorTop();
+      var bh = chiefBubbleHeight({ top:top0, anchor:anchorTop, vh:window.innerHeight, gap:CB_PILL_GAP });
+      bubble.style.setProperty('--cb-h', bh.h + 'px');
+    }else{
+      bubble.style.removeProperty('--cb-h');
+    }
     var g = geometry({ vw:window.innerWidth, vh:window.innerHeight, sideRight:s.right, btnTop:r.top, btnBottom:r.bottom,
       btnRight:r.right || null, btnCenterX:r.width ? (r.left + r.right) / 2 : null,
       boxBottom:boxBottom, headerBottom:headerBottom,
@@ -19478,8 +19528,8 @@ paint()})();</script>
       /* 화면 아래로 넘치면 자리(top)를 올리지 않고 높이만 줄인다 — 올리면 캐릭터를 덮는다 */
       bubble.style.maxHeight = Math.min(bubble.offsetHeight || g.maxHeight, g.maxHeight) + 'px';
     }
-    /* 데스크탑은 높이가 고정(404px)이라 검색창 밑으로 내려도(≈ top 71 + 404 = 475) 화면 안에 들어온다 —
-       높이를 줄이지 않는다(기존 규칙 그대로). */
+    /* 데스크탑은 높이를 --cb-h 로 정했으니(지도 1동·환경 버튼 위까지) 검색창 아래에서 시작해도
+       화면 안에 들어온다 — 여기서 maxHeight 로 줄이지 않는다. */
     bubble.style.left = g.left + 'px';
     bubble.style.top = g.top + 'px';
     return g;
@@ -19599,6 +19649,20 @@ paint()})();</script>
   }
 
   function scrollEnd(){ if(msgs) msgs.scrollTop = msgs.scrollHeight; }
+  /* 브리핑 메시지의 첫 줄('비서실장 · 07:40' 이름표 + 🌅 제목)이 메시지 영역 맨 위에 오도록 맞춘다.
+     · 맨 아래(scrollEnd)로 두면 제목·날씨가 위로 밀려 스크롤해야 보인다(2026-12-02 수뽕 님 지적).
+     · 글꼴·사진이 늦게 붙으면 높이가 달라져 다시 밀리므로 부르는 쪽에서 몇 번 더 부른다.
+     · 같은 회차 브리핑일 때만 — 사용자가 그 사이 스크롤을 옮겼으면 건드리지 않는다. */
+  function alignBriefTop(el, id){
+    if(!el || !msgs || el.isConnected === false) return;
+    if(id != null && state.briefing != null && String(state.briefing) !== String(id)) return;
+    try{
+      var r = el.getBoundingClientRect(), mr = msgs.getBoundingClientRect();
+      var d = r.top - mr.top - 2;   /* 2px 여유 — 이름표 첫 줄이 선에 닿지 않게 */
+      if(Math.abs(d) < 0.8) return;
+      msgs.scrollTop = Math.max(0, Math.round(msgs.scrollTop + d));
+    }catch(_){}
+  }
   function addMsg(role, html){
     var wrap = document.createElement('div');
     wrap.className = 'cb-msg ' + role;
@@ -19800,7 +19864,12 @@ paint()})();</script>
       place();          /* 높이가 먼저 정해지고 (모바일은 줄어들 수 있다) */
       buildPaths();     /* 그 높이에 맞춰 꼬리까지 한 장의 유리 외곽선을 그린다 */
       if(!state.greeted && msgs && !msgs.children.length){ state.greeted = true; if(!restoreHistory()) greeting(); }
-      else if(msgs) scrollEnd();
+      else if(msgs){
+        /* 브리핑이 마지막 메시지면 다시 열 때도 제목부터 보이게 — 대화 답장 뒤라면 예전처럼 맨 아래 */
+        var bel = state.briefing ? msgs.querySelector(briefSel(state.briefing)) : null;
+        if(bel && bel === msgs.lastElementChild) alignBriefTop(bel, state.briefing);
+        else scrollEnd();
+      }
       var inp = $('cbInput'); if(inp && window.innerWidth > 900){ try{ inp.focus({ preventScroll:true }); }catch(_){} }
     }
   }
@@ -20039,10 +20108,15 @@ paint()})();</script>
     try{ histPush('m', '[자동 브리핑 · ' + title + ']\n' + body.slice(0, 1200), { k:'brief', id:id }); }catch(_){}
     try{ renderBriefPhotos(el, b); }catch(_){}
     scrollEnd();
-    /* 브리핑은 길다 — 맥 끝(인사 뒤)이 아니라 첫 줄(제목)부터 읽을 수 있게 그 자리로 올린다 */
+    /* 브리핑은 길다 — 첫 줄(제목)부터 바로 읽을 수 있게 메시지 영역 맨 위로 올린다.
+       글꼴·사진 썸네일이 늦게 붙으면 높이가 달라져 제목이 다시 위로 밀리므로 몇 번 더 맞춘다. */
+    alignBriefTop(el, id);
     try{
-      var r = el.getBoundingClientRect(), mr = msgs.getBoundingClientRect();
-      msgs.scrollTop = Math.max(0, msgs.scrollTop + (r.top - mr.top) - 2);
+      var re = function(){ alignBriefTop(el, id); };
+      requestAnimationFrame(re);
+      setTimeout(re, 220);
+      setTimeout(re, 700);
+      if(document.fonts && document.fonts.ready) document.fonts.ready.then(re);
     }catch(_){}
     return true;
   }
@@ -20163,6 +20237,8 @@ paint()})();</script>
     geometry:geometry, normalizeActions:normalizeActions, baseTarget:baseTarget, describeAction:describeAction,
     localAnswer:localAnswer, kstDay:kstDay, isWorkItem:isWorkItem, isCarry:isCarry, zoneOf:zoneOf,
     outerLeftTop:outerLeftTop, outerTop:outerTop, leftTail:LEFT_TAIL, buildPaths:buildPaths,
+    chiefBubbleHeight:chiefBubbleHeight, bottomAnchorTop:bottomAnchorTop, pillGap:function(){ return CB_PILL_GAP; },
+    alignBriefTop:alignBriefTop,
     tailMx:tailMx, anchorX:anchorX, lastPlace:function(){ return lastG; }, place:place,
     syncSearchWidth:syncSearchWidth, searchWidthFor:searchWidthFor,
     chiefDockPos:chiefDockPos,
