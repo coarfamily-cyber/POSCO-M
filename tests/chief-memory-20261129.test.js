@@ -74,6 +74,11 @@ async function loadPage(seed, opt) {
       w.setTimeout = (fn, ms, ...a) => { const id = _st(() => { w.__jisuTimers.delete(id); if (!w.__jisuClosed) fn(...a); }, ms); w.__jisuTimers.add(id); return id; };
       w.setInterval = (fn, ms, ...a) => { const id = _si(() => { if (!w.__jisuClosed) fn(...a); }, ms); w.__jisuTimers.add(id); return id; };
       Object.entries(seed || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
+      /* 2026-12-01 로그인 게이트 이후: 관리자로 들어오지 않으면 게이트·관리자 창이 떠 있어
+         자동 브리핑을 미룬다(BLOCKING_OVERLAYS). 이 파일은 비서실장 기억만 보므로 개발자 세션을 깔아 둔다. */
+      if (!(seed || {})['jisu-admin-session-v1']) {
+        w.localStorage.setItem('jisu-admin-session-v1', JSON.stringify({ role: 'dev', id: '7777', sid: 'test-dev', device: 'desktop', at: Date.now() }));
+      }
     }
   });
   opened.push(dom.window);

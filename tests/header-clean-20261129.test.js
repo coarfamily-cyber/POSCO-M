@@ -13,6 +13,8 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');
+const quietWindow = require('./integration/quiet-window');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 
 const ROOT = path.join(__dirname, '..');
@@ -23,12 +25,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const opened = [];
 function softClose(w) {
   try { w.__jisuClosed = true; } catch (_) { }
+  try { quietWindow.stop(w); } catch (_) { }
   try { (w.__jisuTimers || new Set()).forEach(id => { try { w.clearTimeout(id); w.clearInterval(id); } catch (_) { } }); } catch (_) { }
   try { (w.__jisuTimers || new Set()).clear(); } catch (_) { }
 }
 if (typeof test.after === 'function') test.after(async () => {
   opened.forEach(softClose); await sleep(200);
-  opened.forEach(w => { try { w.close(); } catch (_) { } }); await sleep(300);
+  opened.forEach(w => quietWindow.stop(w)); await sleep(200); quietWindow.closeAll(); await sleep(200);
 });
 
 async function loadPage(opt) {
@@ -44,6 +47,7 @@ async function loadPage(opt) {
     url: opt.url || 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });

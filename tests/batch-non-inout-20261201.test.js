@@ -19,6 +19,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const TODAY = kstToday();
 const Y = Number(TODAY.slice(0, 4));
+/* 예전에는 11/30·12/1·12/2·12/3·12/9 로 날짜를 박아 두어 2026-12-02 이후 '지난 날짜' 건수가 달라졌다.
+   오늘을 기준으로 하루 전·오늘·내일·모레·8일 뒤를 써서 언제 돌려도 같은 뜻이 되게 한다. */
+function dayShift(n) {
+  const t = new Date(TODAY + 'T00:00:00+09:00');
+  t.setDate(t.getDate() + n);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+}
+const D = { prev: dayShift(-1), today: dayShift(0), next: dayShift(1), next2: dayShift(2), next8: dayShift(8) };
+const mdOf = iso => Number(iso.slice(5, 7)) + '월' + Number(iso.slice(8, 10)) + '일';
+const HAS_PAST = D.prev.slice(0, 4) === String(Y);   /* 1월 1~2일에는 올해 지난 날짜가 없다 */
 
 async function load(opts = {}) {
   const errors = [];
@@ -66,20 +76,20 @@ const lines = p => p.rows.map(r => [r.date, r.target, r.kind, r.text].join(' | '
 
 /* 수뽕 님이 주신 실제 예시 (2026-12-01 붙여넣은 그대로) */
 const SAMPLE = `주임님 금주 소모품 입고 내역 공유드립니다.
-11월30일
+${mdOf(D.prev)}
 골판지 1800ea(확인 완료)
 
-12월1일
+${mdOf(D.today)}
 사각박스 640set
 
-12월2일
+${mdOf(D.next)}
 알루미늄 파우치백 900ea
 16kg 파렛트 576ea
 
-12월3일
+${mdOf(D.next2)}
 PP밴드 120ea
 
-알루미늄 파우치백은 12월9일은 입고 없을 예정입니다.
+알루미늄 파우치백은 ${mdOf(D.next8)}은 입고 없을 예정입니다.
 
 감사합니다.`;
 
@@ -90,13 +100,13 @@ test('A. 비입고 안내 줄은 바로 위 날짜 작업으로 잡히지 않는
     const r = preview(w, SAMPLE);
     /* 11/30 골판지 1건 · 12/1 사각박스 1건 · 12/2 파우치백+16kg 파렛트 2건 · 12/3 PP밴드 1건 = 5건 */
     assert.deepEqual(lines(r), [
-      `${Y}-11-30 | inbound | instruction | 골판지 1800 EA(확인 완료)`,
-      `${Y}-12-01 | inbound | instruction | 사각박스 640 SET`,
-      `${Y}-12-02 | inbound | instruction | 알루미늄 파우치백 900 EA`,
-      `${Y}-12-02 | inbound | instruction | 16 KG 파렛트 2대`,
-      `${Y}-12-03 | inbound | instruction | PP밴드 120 EA`
+      `${D.prev} | inbound | instruction | 골판지 1800 EA(확인 완료)`,
+      `${D.today} | inbound | instruction | 사각박스 640 SET`,
+      `${D.next} | inbound | instruction | 알루미늄 파우치백 900 EA`,
+      `${D.next} | inbound | instruction | 16 KG 파렛트 2대`,
+      `${D.next2} | inbound | instruction | PP밴드 120 EA`
     ], '12월9일 안내 문구가 12월 3일에 붙지 않는다');
-    assert.equal(r.rows.filter(x => x.date === `${Y}-12-09`).length, 0, '12월9일 항목이 생기지 않는다');
+    assert.equal(r.rows.filter(x => x.date === D.next8).length, 0, '안내한 날짜 항목이 생기지 않는다');
     assert.equal(r.rows.filter(x => /입고\s*없/.test(x.text)).length, 0, '안내 문구가 작업 글자로 남지 않는다');
     assert.match(r.badge, /^5건/);
     assert.deepEqual(JSON.parse(JSON.stringify(w.jisuBatchWarnings())), []);
@@ -110,38 +120,38 @@ test('B. 숫자·단위가 섞인 안내 문구도 제외 · 특이사항/공지
   try {
     const only = t => lines(preview(w, t));
     /* 숫자·단위(16kg)가 있는 안내 문구 — 단위 가드에 걸려 살아나면 안 된다 */
-    assert.deepEqual(only('12월3일\nPP밴드 120ea\n16kg 파우치백은 12월9일은 입고 없을 예정입니다.'),
-      [`${Y}-12-03 | inbound | instruction | PP밴드 120 EA`]);
-    assert.deepEqual(only('12월3일\nPP밴드 120ea\n입고 없음'),
-      [`${Y}-12-03 | inbound | instruction | PP밴드 120 EA`]);
-    assert.deepEqual(only('12월3일\nPP밴드 120ea\n입고 예정 없음'),
-      [`${Y}-12-03 | inbound | instruction | PP밴드 120 EA`]);
-    assert.deepEqual(only('12월3일\nPP밴드 120ea\n출고 없을 예정'),
-      [`${Y}-12-03 | inbound | instruction | PP밴드 120 EA`]);
-    assert.deepEqual(only('12월3일\nPP밴드 120ea\n출고 예정이 없습니다. 900ea'),
-      [`${Y}-12-03 | inbound | instruction | PP밴드 120 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\nPP밴드 120ea\n16kg 파우치백은 ' + mdOf(D.next8) + '은 입고 없을 예정입니다.'),
+      [`${D.next2} | inbound | instruction | PP밴드 120 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\nPP밴드 120ea\n입고 없음'),
+      [`${D.next2} | inbound | instruction | PP밴드 120 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\nPP밴드 120ea\n입고 예정 없음'),
+      [`${D.next2} | inbound | instruction | PP밴드 120 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\nPP밴드 120ea\n출고 없을 예정'),
+      [`${D.next2} | inbound | instruction | PP밴드 120 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\nPP밴드 120ea\n출고 예정이 없습니다. 900ea'),
+      [`${D.next2} | inbound | instruction | PP밴드 120 EA`]);
     /* '특이사항'·'공지'로 명시한 줄은 남는다 */
-    let r = preview(w, '12월3일\n[특이사항] 12/9 알루미늄 파우치백 입고 없음');
+    let r = preview(w, mdOf(D.next2) + '\n[특이사항] ' + mdOf(D.next8) + ' 알루미늄 파우치백 입고 없음');
     assert.deepEqual(r.rows.map(x => [x.target, x.kind]), [['inbound', 'memo']]);
     assert.match(r.rows[0].text, /입고 없음/);
-    r = preview(w, '12월3일\n공지 12월9일 입고 예정 없음');
+    r = preview(w, mdOf(D.next2) + '\n공지 ' + mdOf(D.next8) + ' 입고 예정 없음');
     assert.deepEqual(r.rows.map(x => [x.target, x.kind]), [['*', 'notice']]);
     assert.match(r.rows[0].text, /입고 예정 없음/);
     /* 실제 입고·출고 작업 줄은 그대로 */
-    assert.deepEqual(only('12월3일\n입고 사각박스 640EA'), [`${Y}-12-03 | inbound | instruction | 사각박스 640 EA`]);
-    assert.deepEqual(only('12월3일\n출고 12가3456 20 TON'), [`${Y}-12-03 | outbound | instruction | 12가3456 20 TON`]);
-    assert.deepEqual(only('12월3일\n입고 후 잔량 없음 확인'), [`${Y}-12-03 | inbound | instruction | 후 잔량 없음 확인`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\n입고 사각박스 640EA'), [`${D.next2} | inbound | instruction | 사각박스 640 EA`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\n출고 12가3456 20 TON'), [`${D.next2} | outbound | instruction | 12가3456 20 TON`]);
+    assert.deepEqual(only(mdOf(D.next2) + '\n입고 후 잔량 없음 확인'), [`${D.next2} | inbound | instruction | 후 잔량 없음 확인`]);
     /* 안내 문구 뒤에 실제 수량·단위가 붙은 줄은 작업이다 — 오탐으로 버리지 않는다 */
-    let keep = preview(w, '12월3일\n출고 없이 입고 20 TON');
+    let keep = preview(w, mdOf(D.next2) + '\n출고 없이 입고 20 TON');
     assert.equal(keep.rows.length, 1, '안내 문구 + 실제 물량 줄은 살아 남는다');
     assert.match(keep.rows[0].text, /20 TON/);
     /* "12월9일 비입고" — 날짜만 남고 안내 글자가 작업이 되지 않는다 */
-    assert.deepEqual(only('12월9일 비입고'), []);
+    assert.deepEqual(only(mdOf(D.next8) + ' 비입고'), []);
     assert.deepEqual(p.errors, []);
   } finally { p.dom.window.close(); }
 });
 
-test('C. 지난 날짜 항목을 모두 체크 해제하면 지난 날짜 확인창 없이 저장', async () => {
+test('C. 지난 날짜 항목을 모두 체크 해제하면 지난 날짜 확인창 없이 저장', { skip: HAS_PAST ? false : '1월 1~2일에는 올해 지난 날짜를 만들 수 없다' }, async () => {
   const p = await load({ confirm: false });   /* 확인창이 뜨면 저장이 취소된다 — 뜨지 않아야 통과 */
   const w = p.w, doc = w.document;
   try {
@@ -154,13 +164,13 @@ test('C. 지난 날짜 항목을 모두 체크 해제하면 지난 날짜 확인
     doc.getElementById('czBatchSaveBtn').click();
     assert.deepEqual(w.__confirms, [], '지난 날짜(0건) 확인창이 뜨지 않는다');
     const sch = JSON.parse(w.localStorage.getItem('jisu-schedule-v1') || '[]');
-    assert.deepEqual(sch.map(x => x.date).sort(), [`${Y}-12-01`, `${Y}-12-02`, `${Y}-12-02`, `${Y}-12-03`]);
-    assert.equal(sch.filter(x => x.date === `${Y}-11-30`).length, 0, '체크 해제한 지난 날짜 항목은 저장되지 않는다');
+    assert.deepEqual(sch.map(x => x.date).sort(), [D.today, D.next, D.next, D.next2].sort());
+    assert.equal(sch.filter(x => x.date === D.prev).length, 0, '체크 해제한 지난 날짜 항목은 저장되지 않는다');
     assert.deepEqual(p.errors, []);
   } finally { p.dom.window.close(); }
 });
 
-test('C-2. 지난 날짜 항목이 남아 있으면 예전처럼 확인창이 뜬다', async () => {
+test('C-2. 지난 날짜 항목이 남아 있으면 예전처럼 확인창이 뜬다', { skip: HAS_PAST ? false : '1월 1~2일에는 올해 지난 날짜를 만들 수 없다' }, async () => {
   const p = await load({ confirm: false });
   const w = p.w;
   try {
@@ -177,7 +187,7 @@ test('D. 글자 클릭 토글 · 체크박스·구역 select 이중 토글 없�
   const p = await load();
   const w = p.w, doc = w.document;
   try {
-    const text = `12월3일\n입고 사각박스 640EA\n출고 12가3456 20 TON\n포장 12EA`;
+    const text = mdOf(D.next2) + '\n입고 사각박스 640EA\n출고 12가3456 20 TON\n포장 12EA';
     preview(w, text);
     const rows = () => [...doc.querySelectorAll('#czBatchPreview .cz-batch-item')];
     const txtOf = i => rows()[i].querySelector('.cz-batch-txt');

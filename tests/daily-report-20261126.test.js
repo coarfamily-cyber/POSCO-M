@@ -99,6 +99,14 @@ const seedWork = {
   'jisu-user': '김지수'
 };
 
+/* 08:00~23:59 에는 화면을 열면 08/18시 자동 확인 요청이 먼저 뜬다(정상 동작).
+   '액셀 버튼' 경로를 보는 블록은 그 자동 요청을 미리 '물어봤음'으로 표시해 끄고 시작한다.
+   (예전에는 오전에만 돌려서 이 충돌이 없었다 — 시간대와 무관하게 같은 결과가 나오게 고정) */
+function shiftTagNow() {
+  const hh = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).format(new Date())) % 24;
+  return hh >= 18 ? todayKst + '-pm' : (hh >= 8 ? todayKst + '-am' : '');
+}
+const noAutoAsk = w => { const tag = shiftTagNow(); if (tag) { try { w.sessionStorage.setItem('jisu-auto-excel-asked', tag); } catch (_) { } } };
 function countDownloads(w) { return (w.__downloads || []).length; }
 function confirmOpen(w) {
   const el = w.document.getElementById('dlConfirmModal');
@@ -116,7 +124,7 @@ function clickConfirm(w, yes) {
 (async () => {
   /* ─────────────── 1) 일일보고서 엑셀: 버튼 → 확인 → 취소 시 0건 ─────────────── */
   {
-    const { w, errors } = await loadPage({ seed: seedWork, wait: 1200 });
+    const { w, errors } = await loadPage({ seed: seedWork, wait: 1200, before: noAutoAsk });
     ok('일일보고서 모듈이 로드된다', () => assert.ok(w.jisuDailyReport && typeof w.jisuDailyReport.build === 'function'));
     ok('확인 요청 창은 처음엔 닫혀 있다', () => assert.equal(confirmOpen(w), false));
 
@@ -219,7 +227,7 @@ function clickConfirm(w, yes) {
   }
 
   /* ─────────────── 2) 자동 다운로드 금지 (08·18시) ─────────────── */
-  {
+  if (shiftTagNow()) {
     const { w, errors } = await loadPage({ seed: seedWork, wait: 4600 });
     ok('08·18시 자동 저장 대신 확인 요청만 뜬다', () => {
       assert.equal(countDownloads(w), 0, JSON.stringify(w.__downloads));
@@ -242,7 +250,7 @@ function clickConfirm(w, yes) {
 
   /* ─────────────── 3) 주간·월간 보고서(PPT) 확인 요청 ─────────────── */
   {
-    const { w, errors } = await loadPage({ seed: seedWork, wait: 1200 });
+    const { w, errors } = await loadPage({ seed: seedWork, wait: 1200, before: noAutoAsk });
     w.document.getElementById('perfBtn').click();
     await sleep(500);
     const pptBtn = w.document.getElementById('pfPptBtn');
@@ -276,6 +284,7 @@ function clickConfirm(w, yes) {
     const { w, errors } = await loadPage({
       seed: seedWork, wait: 1500,
       before(x) {
+        noAutoAsk(x);
         x.XLSX = {
           utils: { book_new: () => ({}), aoa_to_sheet: () => ({}), book_append_sheet: () => {} },
           writeFile: (wb, name) => { x.__xlsxWriteFile.push(name); }
@@ -303,7 +312,7 @@ function clickConfirm(w, yes) {
 
   /* ─────────────── 5) 피치 작업완료 확인 요청 + 일반 작업완료는 조용함 ─────────────── */
   {
-    const { w, errors } = await loadPage({ seed: seedWork, wait: 1500 });
+    const { w, errors } = await loadPage({ seed: seedWork, wait: 1500, before: noAutoAsk });
     /* 일반 구역 작업완료 카드 버튼: 보고서 다운로드가 없어야 한다 */
     const before = countDownloads(w);
     const workBtn = w.document.querySelector('[data-cmd-complete], .ch-act-done, [data-ch-done]');
@@ -320,7 +329,7 @@ function clickConfirm(w, yes) {
 
   /* ─────────────── 6) 사진 시트: 그림 삽입 경로 ─────────────── */
   {
-    const { w } = await loadPage({ seed: seedWork, wait: 1000 });
+    const { w } = await loadPage({ seed: seedWork, wait: 1000, before: noAutoAsk });
     await okAsync('구역 사진은 그 구역 시트 안에 그림으로 들어간다', async () => {
       const I = w.jisuDailyReport._internals;
       const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';

@@ -64,8 +64,12 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /var local = ensureChiefPrefix\(localAnswer\(snap, text\)\);/, '코드 집계 답변에 시작 멘트가 없다');
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
-  /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612021220">/, '빌드 번호가 갱신되지 않았다');
+  /* 빌드 번호 — 12자리 KST 이고, 캐시 버스팅(?v=)이 같은 빌드를 가리켜야 한다.
+     (예전에는 202612021220 을 그대로 박아 두어 빌드를 올릴 때마다 이 파일을 고쳐야 했다) */
+  const mBuild = html.match(/<meta name="jisu-build" content="(\d{12})">/);
+  assert.ok(mBuild, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, new RegExp('login-gate\\.js\\?v=' + mBuild[1]), 'login-gate.js 캐시 버스팅이 빌드 번호와 다르다');
+  assert.match(html, new RegExp('qr-gen\\.js\\?v=' + mBuild[1]), 'qr-gen.js 캐시 버스팅이 빌드 번호와 다르다');
 });
 
 /* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */

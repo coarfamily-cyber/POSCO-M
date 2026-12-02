@@ -8,6 +8,8 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');
+const quietWindow = require('./integration/quiet-window');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 const fidb = require('fake-indexeddb');
 
@@ -37,6 +39,7 @@ async function load() {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -97,7 +100,7 @@ test('A. AI 응답 꼬리표 제거 — 차량번호·수량·시간·톤수만'
     const cleaned = w.__jisuCleanGeminiText('```\n' + `${D1} | 경기80바5120 · 660 KG / 16 P · 오전 9시 · 11 TON · ${TAIL}\n${TAIL}\n` + '```');
     assert.equal(cleaned, `${D1} | 경기80바5120 · 660 KG / 16 P · 오전 9시 · 11 TON`);
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.dom.window); }
 });
 
 /* B. 지시서 표를 그대로 붙여넣은 경우 — 탭 열(차종·출발·도착·하차지)이 있어도 값만 */
@@ -117,7 +120,7 @@ test('B. 붙여넣은 배차표 — 탭 열의 차종·구간·하차지 제외,
     assert.ok(got.every(x => x.target === 'outbound'));
     assert.ok(!got.some(x => /윙바디|카고|창원|동방물류센터/.test(x.text)));
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.dom.window); }
 });
 
 /* C. 일반 이동작업·공지는 절대 훼손되지 않는다 (차량번호 없는 줄) */
@@ -142,7 +145,7 @@ test('C. 일반 이동작업·공지 보존', async () => {
     /* 공지는 공지로 남는다 */
     assert.ok(got.filter(x => /동방물류센터|윙바디/.test(x.text)).every(x => x.kind === 'notice'));
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.dom.window); }
 });
 
 /* D. 저장까지 — 예약(스케줄)에 들어간 글자도 한 줄로 깔끔하다 */
@@ -160,5 +163,8 @@ test('D. 저장된 예약 글자도 차량번호·수량·시간·톤수만', as
     ]);
     assert.equal(sch.filter(x => /윙바디|동방물류센터/.test(x.text)).length, 0);
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.dom.window); }
 });
+
+/* 파일 끝에서 한 번에 창을 닫는다 (닫힌 창에서 남은 콜백이 도는 것을 막은 뒤) (2026-12-02) */
+test.after(async () => { await sleep(250); quietWindow.closeAll(); });

@@ -9,6 +9,8 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');
+const quietWindow = require('./integration/quiet-window');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
@@ -48,6 +50,7 @@ async function loadPage(seedEnv) {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -102,7 +105,7 @@ test('컷오프 계산 — 가장 최근 08:00/18:00(KST) 마감', async () => {
     }
     assert.ok(seen.size >= 3, '시간대별로 컷오프가 실제로 움직인다');
     assert.equal(errors.filter(e => !/^error: /.test(e)).length, 0, errors.join(' | '));
-  } finally { dom.window.close(); }
+  } finally { quietWindow.stop(dom.window); }
 });
 
 test('어젯밤 20:43(7,8호기 분체)은 08:00 마감 뒤 꺼지고, 00~07:59 에는 켜진다', async () => {
@@ -122,7 +125,7 @@ test('어젯밤 20:43(7,8호기 분체)은 08:00 마감 뒤 꺼지고, 00~07:59 
       assert.equal(st.blue, false, c.name + ' — 08시 마감 이후 어젯밤 완료 건은 꺼짐');
       assert.equal(st.domAll, false, c.name + ' — env-all 클래스 없음');
     }
-  } finally { dom.window.close(); }
+  } finally { quietWindow.stop(dom.window); }
 });
 
 test('오늘 08:00 이후 완료 건은 켜지고, 18:00 마감에 다시 꺼진다', async () => {
@@ -140,7 +143,7 @@ test('오늘 08:00 이후 완료 건은 켜지고, 18:00 마감에 다시 꺼진
       const st = at(w, c.now, env);
       assert.equal(st.blue, false, name + ' — 18시 마감 뒤 오전 완료 건은 꺼짐');
     }
-  } finally { dom.window.close(); }
+  } finally { quietWindow.stop(dom.window); }
 });
 
 test('경계값 — 08:00 정각·18:00 정각 완료 건은 그 마감 회차에 포함', async () => {
@@ -149,14 +152,14 @@ test('경계값 — 08:00 정각·18:00 정각 완료 건은 그 마감 회차�
   try {
     assert.equal(at(a.w, kst(2026, 11, 26, 8, 0), env08).blue, true, '08:00 정각 완료 = 08시 회차');
     assert.equal(at(a.w, kst(2026, 11, 26, 18, 0), env08).blue, false, '18시가 되면 08시 회차 종료');
-  } finally { a.dom.window.close(); }
+  } finally { quietWindow.stop(a.dom.window); }
 
   const env18 = envState([{ day: '2026-11-26', td: '오후 6:00', doneAt: kst(2026, 11, 26, 18, 0) }]);
   const b = await loadPage(env18);
   try {
     assert.equal(at(b.w, kst(2026, 11, 26, 18, 0), env18).blue, true, '18:00 정각 완료 = 18시 회차');
     assert.equal(at(b.w, kst(2026, 11, 26, 18, 0) - 1, env18).cutoffMs, kst(2026, 11, 26, 8, 0), '18:00 직전(17:59:59)엔 아직 08시 회차 컷오프');
-  } finally { b.dom.window.close(); }
+  } finally { quietWindow.stop(b.dom.window); }
 });
 
 test('doneAt 없는 예전 기록은 day+td 로 마감 판정', async () => {
@@ -165,7 +168,7 @@ test('doneAt 없는 예전 기록은 day+td 로 마감 판정', async () => {
   try {
     assert.equal(at(w, kst(2026, 11, 26, 7, 59), legacy).blue, true, '07:59 — 어제 18시 이후');
     assert.equal(at(w, kst(2026, 11, 26, 12, 20), legacy).blue, false, '12:20 — 오늘 08시 이전');
-  } finally { dom.window.close(); }
+  } finally { quietWindow.stop(dom.window); }
 });
 
 test('작업중(초록)이 하나라도 있으면 기존처럼 env-run 우선', async () => {
@@ -177,7 +180,7 @@ test('작업중(초록)이 하나라도 있으면 기존처럼 env-run 우선', 
     assert.equal(st.domRun, true, 'env-run 클래스');
     assert.equal(st.blue, false, '초록이 우선이라 파란불 없음');
     assert.equal(st.domAll, false, 'env-all 클래스 없음');
-  } finally { dom.window.close(); }
+  } finally { quietWindow.stop(dom.window); }
 });
 
 test('소스에 옛 18시 전용 컷오프가 남아 있지 않다', () => {
@@ -185,3 +188,6 @@ test('소스에 옛 18시 전용 컷오프가 남아 있지 않다', () => {
   assert.equal(/lastShiftCutoffMs/.test(html), true, 'lastShiftCutoffMs 정의');
   assert.ok(!lateErrors.length, '지연 오류: ' + lateErrors.join(' | '));
 });
+
+/* 파일 끝에서 한 번에 창을 닫는다 (닫힌 창에서 남은 콜백이 도는 것을 막은 뒤) (2026-12-02) */
+test.after(async () => { await sleep(250); quietWindow.closeAll(); });

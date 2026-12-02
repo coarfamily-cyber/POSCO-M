@@ -14,6 +14,8 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');
+const quietWindow = require('./integration/quiet-window');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
@@ -47,6 +49,7 @@ async function loadPage(seed) {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -195,6 +198,6 @@ test('이동동선 3D 쉐브론 화살표 파도 — 점선·펄스 대체, 방�
     assert.ok(/^\d{12}$/.test(build), 'jisu-build 메타가 없다: ' + build);
   assert.deepEqual(lateErrors, [], lateErrors.join(' | '));
   } finally {
-    try { w.close(); } catch (_) {}     /* 페이지 타이머를 정리해 테스트 프로세스가 끝나게 한다 */
+    quietWindow.stop(w);                /* 페이지 타이머만 끈다 — 창은 파일 끝에서 닫는다 */
   }
 });

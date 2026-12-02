@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');
+const quietWindow = require('./integration/quiet-window');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 
 const FILE = process.argv[2] || path.join(__dirname, '..', 'JISU', 'index.html');
@@ -38,6 +40,7 @@ async function loadPage({ weather, wttr, wait = 1600, url = 'https://jisu.test/P
     url,
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -91,7 +94,7 @@ function ok(name, fn) {
       assert.ok(p.calls.some(u => WTTR_URL.test(u)), 'wttr.in 요청 있음');
     });
     ok('1 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 2) met.no 맑음 + wttr.in Patchy heavy snow(335, 0.3mm) → 맑음 (오탐 차단 유지, 1mm 미만 필터)
@@ -104,7 +107,7 @@ function ok(name, fn) {
       assert.equal(w.document.getElementById('mapStage').classList.contains('weather-snow'), false);
     });
     ok('2 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 3) met.no lightsnow(0.5mm) → 눈 (wttr.in 을 부르지 않는다)
@@ -114,7 +117,7 @@ function ok(name, fn) {
     ok('3 met.no lightsnow(0.5mm) → snow', () => assert.equal(fx.state(), 'snow'));
     ok('3 met.no 가 눈이면 wttr.in 은 조회하지 않는다', () => assert.equal(p.calls.filter(u => WTTR_URL.test(u)).length, 0));
     ok('3 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 4) met.no 실패 + wttr.in Light rain(296, 0.5mm) → 비
@@ -124,7 +127,7 @@ function ok(name, fn) {
     ok('4 met.no 실패 + wttr Light rain(296, 0.5mm) → rain', () => assert.equal(fx.state(), 'rain'));
     ok('4 비면 조감도 rain 사진', () => assert.ok(/plant-map-rain\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('4 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 5) 둘 다 맑음 → 맑음
@@ -133,7 +136,7 @@ function ok(name, fn) {
     const fx = p.w.jisuWeatherFx;
     ok('5 met.no clear + wttr Clear → clear', () => assert.equal(fx.state(), 'clear'));
     ok('5 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 6) met.no 맑음 + wttr.in 전부 실패 → 맑음 (재시도 2회 뒤)
@@ -146,7 +149,7 @@ function ok(name, fn) {
       assert.ok(n === 3, 'wttr 요청 ' + n + '회');
     });
     ok('6 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   // 7) ?weather= 강제값은 그대로 (API 를 부르지 않는다)
@@ -156,7 +159,7 @@ function ok(name, fn) {
     ok('7 ?weather=rain 강제값 유지', () => assert.equal(fx.state(), 'rain'));
     ok('7 강제값일 때는 날씨 API 를 부르지 않는다', () => assert.equal(p.calls.filter(u => MET_URL.test(u) || WTTR_URL.test(u)).length, 0));
     ok('7 JS 오류 0', () => assert.deepEqual(p.errors, []));
-    p.dom.window.close();
+    quietWindow.stop(p.dom.window);
   }
 
   console.log(results.join('\n'));

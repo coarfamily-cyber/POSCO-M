@@ -8,6 +8,8 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');   /* 닫힌 jsdom 창의 잔여 비동기 오류만 걸러 낸다 (2026-12-02) */
+const quietWindow = require('./integration/quiet-window');
 const { makeFakeFirebase } = require('./integration/fakefb');
 const fidb = require('fake-indexeddb');
 
@@ -39,6 +41,7 @@ async function load(opts = {}) {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -190,7 +193,7 @@ test('A. 날짜 헤더·기간·해 넘김·전각/없는 날짜', async () => {
     expectRows(w, r, [{ date: D1, zone: 'inbound', text: '사각박스 640 EA' }]);
 
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
 
 /* ─────────────────────────── B. 구역 표기 · 다중 구역 · 이동 ─────────────────────────── */
@@ -259,7 +262,7 @@ test('B. 구역 표기·다중 구역·이동 작업·머리 기호', async () =
     expectRows(w, r, [{ date: D1, zone: 'inbound', text: '사각박스 640 EA' }]);
 
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
 
 /* ─────────────────────────── C. 수량 · 톤수 · 오전/오후 ─────────────────────────── */
@@ -298,7 +301,7 @@ test('C. 수량·톤수·배차·오전/오후', async () => {
     assert.equal(base.find(x => x.kind === 'notice').tonText, undefined);
     assert.equal(base.find(x => x.target === 'outbound').tonText, '1대 · 13.2 TON');
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
 
 /* ─────────────────────────── D. 분류 · 중복 · 안전한 글자 ─────────────────────────── */
@@ -337,7 +340,7 @@ test('D. 공지/특이사항/긴급 분류·중복·XSS 글자', async () => {
     const pv = w.document.getElementById('czBatchPreview');
     assert.equal(pv.querySelector('img'), null);
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
 
 /* ─────────────────────────── E. 저장 · 08시 반영 · 사진 · 상태 초기화 ─────────────────────────── */
@@ -395,9 +398,9 @@ test('E. 저장·즉시 반영·중복 방지·사진 1장·모달 초기화', a
     try {
       const s2 = saveBatch(p2.w, `${md(shift(TODAY, -3))}\n입고 사각박스 640EA`);
       assert.equal(s2.sch.length, 0);
-    } finally { p2.dom.window.close(); }
+    } finally { quietWindow.stop(p2.w); }
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
 
 /* ─────────────────────────── F. 미리보기에서 체크 해제 · 구역 변경 ─────────────────────────── */
@@ -430,5 +433,8 @@ test('F. 미리보기 체크 해제·구역 변경 후 저장', async () => {
     assert.equal(r.rows.length, 3);
     assert.ok([...doc.querySelectorAll('#czBatchPreview .cz-batch-ck')].every(b => b.checked));
     assert.deepEqual(p.errors, []);
-  } finally { p.dom.window.close(); }
+  } finally { quietWindow.stop(p.w); }
 });
+
+/* 닫힌 창에서 남은 콜백이 도는 것을 막은 뒤, 파일 끝에서 한 번에 창을 닫는다 */
+test.after(async () => { await sleep(300); quietWindow.closeAll(); });

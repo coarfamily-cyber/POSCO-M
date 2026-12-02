@@ -2,9 +2,13 @@
 
 모든 테스트는 네트워크(운영 Firebase·푸시 서버)에 쓰지도, 알림을 보내지도 않습니다. 필요한 도구는 저장소 밖(또는 `--no-save`)에 설치합니다.
 
+- jsdom 테스트는 파일마다 index.html 전체를 띄우므로 **한 파일씩 순서대로** 돌리는 편이 안전합니다(2 CPU 환경에서 동시 실행하면 시간 초과가 납니다).
+- 테스트가 끝난 뒤 닫힌 창에서 남은 타이머가 도는 것을 막으려고 `tests/integration/quiet-window.js`(타이머 정리)와 `tests/integration/late-noise.js`(닫힌 창의 잔여 오류만 무시)를 씁니다.
+
 | 무엇 | 명령 |
 | --- | --- |
 | 서버·블록 단위 테스트 | `node --test tests/*.test.js` |
+| **2026-12-02 전체 코드 점검 — 상단 검색 복구** — 11-29 상단 정리에서 `#hdrSearchKbd` 마크업을 지웠지만 `syncClear()` 의 `kbdHint` 참조가 남아 검색창 입력·포커스마다 `ReferenceError` 가 났고(그 줄이 먼저 터져 `openSearch()` 가 실행되지 않아 추천 목록이 열리지 않았다) → 참조 삭제 · 빌드 `202612022026` | `node --test tests/search-panel-20261202.test.js` |
 | 예약 스크립트 | `python3 tests/schedule_mirror_test.py` |
 | 화면 통합(지금 방식) | `node tests/integration/run.js JISU/index.html` |
 | 화면 통합(v2 여러 기기) | `node tests/integration/v2.js JISU/index.html` |
