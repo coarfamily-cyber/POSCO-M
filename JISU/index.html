@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612022026">
+  <meta name="jisu-build" content="202612022115">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -8114,7 +8114,11 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       let svg=document.getElementById('moveLayer');
       if(!svg){ svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.id='moveLayer'; svg.setAttribute('class','move-layer'); stage.appendChild(svg); }
       let labels=document.getElementById('moveLabels'); if(!labels){ labels=document.createElement('div'); labels.id='moveLabels'; labels.className='move-labels'; stage.appendChild(labels); }
-      const sr=stage.getBoundingClientRect(); svg.setAttribute('viewBox','0 0 '+sr.width+' '+sr.height); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
+      const sr=stage.getBoundingClientRect();
+      /* 지도가 숨은 화면(작업자 ?zone= 등)에서는 크기가 0 — 경로 탐색·SVG 생성을 건너뛴다 (2026-12-02).
+         다시 보이면 ResizeObserver·resize 가 drawMoves 를 불러 그린다. */
+      if(sr.width<10||sr.height<10) return;
+      svg.setAttribute('viewBox','0 0 '+sr.width+' '+sr.height); svg.setAttribute('width',sr.width); svg.setAttribute('height',sr.height);
       const moves=load().filter(x=>!x.closed).map(x=>({x,m:moveOf(x)})).filter(o=>o.m&&!o.x.completed);
       let paths=''; let lab='';
       const MVC=['#ff9900','#4ade80','#00f0ff','#a78bfa']; /* 1번 앰버 오렌지, 2번 라임 그린, 3번 시안, 4번 바이올렛 */ /* 이동작업 색: 1번 노랑, 2번 주황, 3번 보라, 4번 하늘 */
@@ -8251,7 +8255,6 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
       const up=el.value.replace(/[a-z]/g,c=>c.toUpperCase());
       if(up!==el.value){const s=el.selectionStart,en=el.selectionEnd;el.value=up;try{el.setSelectionRange(s,en);}catch(_){}}
     });
-    text.addEventListener('input',e=>{if(e.isComposing)return;const up=text.value.replace(/[a-z]/g,c=>c.toUpperCase());if(up!==text.value){const s=text.selectionStart,en=text.selectionEnd;text.value=up;try{text.setSelectionRange(s,en);}catch(_){}}});
     let pendingCmdImg=null;
     window.jisuResizeImageFile=function(file,maxPx,q){
       return new Promise((res,rej)=>{
@@ -8329,7 +8332,8 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
         });
       } else { all.push(rec); }
       save(all);
-      if(window.jisuSendNtfy) window.jisuSendNtfy(rec);
+      /* 오전/오후로 두 장이 되면 알림 본문에 원문(오전·오후 모두)을 담는다 — 오전만 가던 문제 (2026-12-02) */
+      if(window.jisuSendNtfy) window.jisuSendNtfy(_amPm.length > 1 ? Object.assign({}, rec, { text:norm }) : rec);
       if(img && !rec.tonText && window.jisuGeminiReadImage){
         let gk = ''; try{ gk = (localStorage.getItem('jisu-gemini-key') || '').trim(); }catch(_){}
         if(gk){
@@ -8985,6 +8989,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function loadLib(){ if(window.XLSX) return Promise.resolve(window.XLSX); return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=()=>res(window.XLSX);s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s);}); }
     function goal(t){const q=(window.jisuGoalQty?window.jisuGoalQty(t):null);return q?{n:q.n,u:q.u}:{n:'',u:''};}
     async function exportWork(options={}){
+      /* 중복 실행 방지 — 두 번째 호출이 버튼 문구를 '만드는 중…' 으로 기억해 끝나고 나서 되돌리던 문제 (2026-12-02) */
+      if(btn.disabled){ try{ if(window.jisuDailyReport) window.jisuDailyReport.notify('지금 보고서를 만드는 중입니다. 끝난 뒤 다시 눌러 주세요.'); }catch(_){} return {format:'busy'}; }
       const {y,m,d}=kstParts(); const todayIso=y+'-'+m+'-'+d;
       const day=options.day||todayIso;
       const btnLabel=btn.innerHTML;
@@ -9056,8 +9062,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             meta:shiftName+' · 자동 저장 안 함'
           });
           if(!okDl) return;              /* 취소 = 저장 안 함. 이 교대 표식은 남기지 않아 새로 열면 다시 물어볼 수 있다 */
+          const made=await exportWork({auto:true, skipPrompt:true, day:dayIso});
+          if(made&&made.format==='busy') return;   /* 다른 엑셀 작업이 끝날 때 다시 시도할 수 있게 표식을 남기지 않는다 */
+          /* 교대 표식은 실제로 만든 뒤에 기록한다 — 실패했는데 기록하면 그 교대는 다시 묻지 않는다 (2026-12-02) */
           try{ localStorage.setItem(AUTO_KEY, shiftTag); }catch(e){}
-          await exportWork({auto:true, skipPrompt:true, day:dayIso});
         }catch(e){ console.warn('[autoExcel]', e); }
       }
       setTimeout(checkAutoExcel, 4000);
@@ -10775,8 +10783,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
 
     /* 자정 이월 + 매일 08시/18시 완료 작업 자동 숨김 정리(달력 기록·통계에는 유지) */
     function rollover(){
-      const today=kstToday(), all=load(CKEY), add=[]; let changed=false;
-      const nowKst=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Seoul'}));
+      /* 기기 시계 대신 서버 시각(.info/serverTimeOffset 보정)을 쓴다 — 시계가 하루 이상 틀어진 기기 한 대가
+         전 기기의 금일 작업을 조기 마감하던 문제 방지 (2026-12-02). 서버 시각을 못 받으면 예전처럼 기기 시계. */
+      const nowMs=(typeof window.jisuServerNow==='function')?window.jisuServerNow():Date.now();
+      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(nowMs));
+      const all=load(CKEY), add=[]; let changed=false;
+      const nowKst=new Date(new Date(nowMs).toLocaleString('en-US',{timeZone:'Asia/Seoul'}));
       const hKst=nowKst.getHours();
       const cutoff=new Date(nowKst.getTime());
       if(hKst>=18){ cutoff.setHours(18,0,0,0); }
@@ -11716,7 +11728,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     window.jisuDailyClose18=()=>{ const ok=syncDailyClose18(); if(!modal.hidden) draw(); return ok; };
     syncDailyClose18();
-    setInterval(()=>{ const had=!!(JSON.parse(localStorage.getItem(CLOSE_KEY)||'{}')[today()]); const nowClosed=syncDailyClose18(); if(nowClosed&&!had&&!modal.hidden) draw(); },30000);
+    /* 저장값이 손상돼도 30초마다 미처리 예외가 반복되지 않게 감싼다 (2026-12-02) */
+    setInterval(()=>{ let had=false; try{ const jv=JSON.parse(localStorage.getItem(CLOSE_KEY)||'{}'); had=!!(jv&&jv[today()]); }catch(_){ had=false; } const nowClosed=syncDailyClose18(); if(nowClosed&&!had&&!modal.hidden) draw(); },30000);
     let mode='week', shift=0;
 
     function rangeFor(sh){ const t=today(); if(mode==='week'){ const dw=(D(t).getUTCDay()+6)%7; const s=add(add(t,-dw),sh*7); return [s,add(s,6)]; }
@@ -13822,10 +13835,17 @@ paint()})();</script>
     if (okDl) {
       completeBtn.disabled = true;
       completeBtn.textContent = "엑셀 생성중…";
-      await exportInboundExcel();
-      completeBtn.textContent = "입고완료";
-      updateWorkflowUI();
-      if (saveStatusEl) saveStatusEl.textContent = `입고완료 및 엑셀 일지 다운로드 완료! (${rec.completedAt}) · 다시 누르면 취소`;
+      try {
+        await exportInboundExcel();
+        if (saveStatusEl) saveStatusEl.textContent = `입고완료 및 엑셀 일지 다운로드 완료! (${rec.completedAt}) · 다시 누르면 취소`;
+      } catch (e) {
+        /* 엑셀 생성이 실패해도 버튼이 '생성중…'으로 잠긴 채 남지 않는다 (2026-12-02) */
+        console.error("입고 엑셀 생성 실패", e);
+        if (saveStatusEl) saveStatusEl.textContent = `입고완료 저장됨! (${rec.completedAt}) · 엑셀 생성 실패 — [완료 파일 다시 받기]로 다시 시도`;
+      } finally {
+        completeBtn.textContent = "입고완료";
+        updateWorkflowUI();
+      }
     } else {
       updateWorkflowUI();
       if (saveStatusEl) saveStatusEl.textContent = `입고완료 저장됨! (${rec.completedAt}) · 엑셀은 [완료 파일 다시 받기]로 받을 수 있어요`;
@@ -14901,8 +14921,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612022026"></script>
-<script src="./login-gate.js?v=202612022026"></script>
+<script src="./qr-gen.js?v=202612022115"></script>
+<script src="./login-gate.js?v=202612022115"></script>
 <script>
 (function(){
   'use strict';
@@ -15080,6 +15100,8 @@ paint()})();</script>
     db.ref('.info/serverTimeOffset').on('value',function(s){ var o=s.val(); if(typeof o==='number'&&isFinite(o)) clockOffset=o; },function(){});
   }catch(_){}
   function nowStamp(){ return Date.now()+clockOffset; }
+  /* 다른 화면(자정 이월 등)도 기기 시계 대신 서버 시각을 쓸 수 있게 노출한다 (2026-12-02) */
+  window.jisuServerNow=nowStamp;
   function revOf(d){ return (d&&typeof d.t==='number'&&isFinite(d.t))?d.t:0; }
   function parseObj(s){ try{ var v=JSON.parse(s); return (v&&typeof v==='object'&&!Array.isArray(v))?v:null; }catch(_){ return null; } }
 
@@ -16447,7 +16469,9 @@ paint()})();</script>
     var onDel=async function(cur){
       var b=bridge();
       if(b&&b.remove) return await b.remove(zone,cur.id);
-      try{ await new Promise(function(res){ var s=storeOf(zone); var r=indexedDB.open(s[0],1); r.onsuccess=function(){ var d=r.result; var t=d.transaction(s[1],'readwrite'); t.objectStore(s[1]).delete(String(cur.id)); t.oncomplete=function(){ d.close(); res(true); }; t.onerror=function(){ d.close(); res(false); }; }; r.onerror=function(){ res(false); }; }); }catch(_){}
+      /* 스토어가 아직 없는 DB 를 빈 v1 으로 먼저 만들면 이후 onupgradeneeded 가 영영 안 불려 사진 저장이 막힌다 —
+         반드시 스토어를 만드는 openStore(zone) 로 연다 (2026-12-02) */
+      try{ await openStore(zone).then(function(d){ return new Promise(function(res){ var s=storeOf(zone); var t=d.transaction(s[1],'readwrite'); t.objectStore(s[1]).delete(String(cur.id)); t.oncomplete=function(){ d.close(); res(true); }; t.onerror=function(){ d.close(); res(false); }; }); }); }catch(_){}
       return await listFor(zone,null);
     };
     return window.jisuOpenGallery(items,idx,onDel)===true;
