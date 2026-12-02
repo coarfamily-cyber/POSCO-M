@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612022115">
+  <meta name="jisu-build" content="202612022125">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -9455,38 +9455,46 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       });
       if(changed){ save(CKEY,cmds); save(SKEY,sch); if(window.jisuCmdRender) window.jisuCmdRender();
         try{ if(window.jisuMemoRender) window.jisuMemoRender(); }catch(_){}
-        /* 오늘 날짜로 새로 등록된 작업만 알림(Web Push·ntfy) — 다건 일괄등록 시 구역별 1건 요약으로 폭주·레이트리밋 방지 */
-        try{
-          const todayNew=cmds.slice(before).filter(function(r){ return r&&r.day===today; });
-          if(window.jisuSendNtfy && todayNew.length){
-            if(todayNew.length<=2){
-              todayNew.forEach(function(r){ window.jisuSendNtfy(r); });
-            } else {
-              const byBase=new Map();
-              todayNew.forEach(function(r){
-                const b=String(r.target||'*').split(':')[0]||'*';
-                if(!byBase.has(b)) byBase.set(b,[]);
-                byBase.get(b).push(r);
-              });
-              byBase.forEach(function(list){
-                if(list.length===1){ window.jisuSendNtfy(list[0]); }
-                else {
-                  const first=list[0];
-                  const anyUrg=list.some(function(x){ return !!x.urgent; });
-                  window.jisuSendNtfy({
-                    id:first.id, target:first.target, kind:first.kind, urgent:anyUrg,
-                    text:String(first.text||'')+' 외 '+(list.length-1)+'건'
-                  });
-                }
-              });
+        /* 오늘 날짜로 새로 등록된 작업만 알림(Web Push·ntfy) — 다건 일괄등록 시 구역별 1건 요약으로 폭주·레이트리밋 방지
+           · 알림은 **사용자가 직접 등록한 경로(opts.notify===true, window.jisuApplySchedules)** 에서만 보낸다.
+             브라우저 탭의 자동 반영(첫 로드·30초 주기·화면 복귀)은 데이터 반영·화면 갱신만 한다.
+             08시 예약 반영 알림은 서버(08:00 예약 반영 스크립트·GitHub Actions)가 요약 1건으로 보내므로,
+             탭 수·열려 있는 기기 수만큼 같은 알림이 겹쳐 울리지 않는다 (2026-12-02 수뽕 님 #34940). */
+        if(opts.notify===true){
+          try{
+            const todayNew=cmds.slice(before).filter(function(r){ return r&&r.day===today; });
+            if(window.jisuSendNtfy && todayNew.length){
+              if(todayNew.length<=2){
+                todayNew.forEach(function(r){ window.jisuSendNtfy(r); });
+              } else {
+                const byBase=new Map();
+                todayNew.forEach(function(r){
+                  const b=String(r.target||'*').split(':')[0]||'*';
+                  if(!byBase.has(b)) byBase.set(b,[]);
+                  byBase.get(b).push(r);
+                });
+                byBase.forEach(function(list){
+                  if(list.length===1){ window.jisuSendNtfy(list[0]); }
+                  else {
+                    const first=list[0];
+                    const anyUrg=list.some(function(x){ return !!x.urgent; });
+                    window.jisuSendNtfy({
+                      id:first.id, target:first.target, kind:first.kind, urgent:anyUrg,
+                      text:String(first.text||'')+' 외 '+(list.length-1)+'건'
+                    });
+                  }
+                });
+              }
             }
-          }
-        }catch(_){}
+          }catch(_){}
+        }
       }
       if(window.jisuInboundRefresh) window.jisuInboundRefresh();
       return changed;
     }
-    window.jisuApplySchedules=apply; apply(); setInterval(()=>apply(),30000); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') apply(); });
+    /* 직접 등록 경로(빠른 등록 등)만 알림까지 담당한다 — 나머지 자동 반영은 조용히(푸시·ntfy 발송 없음) */
+    window.jisuApplySchedules=function(today,opts){ return apply(today,Object.assign({},opts||{},{notify:true})); };
+    apply(undefined,{notify:false}); setInterval(()=>apply(undefined,{notify:false}),30000); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') apply(undefined,{notify:false}); });
     let view=null, picked=null, editing=null;
     const ymd=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     /* 구역·유형 색 클래스 — 달력 칩·배지·기록이 같은 10색 팔레트를 쓴다 (긴급이 최우선) */
@@ -14921,8 +14929,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612022115"></script>
-<script src="./login-gate.js?v=202612022115"></script>
+<script src="./qr-gen.js?v=202612022125"></script>
+<script src="./login-gate.js?v=202612022125"></script>
 <script>
 (function(){
   'use strict';
