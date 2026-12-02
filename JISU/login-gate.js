@@ -1,0 +1,1561 @@
+/* ============================================================================
+   지수 통합 관제 상황실 — 로그인 · 구역 QR 가입 승인 · 관리자 창  (2026-12-01)
+   ----------------------------------------------------------------------------
+   · 계정
+       관리자  JISU / 4321   (사진 등록 없음)
+       개발자  7777 / 7777   (사진 등록 없음 · 기기 승인 없이 언제든)
+       작업자  이름만 (비밀번호 없음) — 관리자 화면의 구역 QR로 가입 → 관리자 승인 → 삭제 전까지 유지
+   · 전체 대시보드(?zone= 없음)는 관리자·개발자로 로그인한 기기에서만 열린다(PC·모바일 공통).
+     승인된 작업자는 전체 대시보드 주소로 들어와도 본인 구역(?zone=...) 화면으로 보낸다.
+   · 관리자(JISU) 기기 제한
+       모바일 : 최초로 로그인한 폰 1대만 허용(그 폰의 deviceId를 DB에 등록) · 다른 폰은 차단
+       데스크탑: 바로 열리지 않고 '등록된 관리자 모바일에서 승인'을 받아야 열린다.
+                 승인되면 그 PC만 active 세션이 되고, 먼저 쓰던 PC는 즉시 로그아웃된다.
+   · 저장: Firebase RTDB( jisu/auth_users · jisu/auth_admin · jisu/auth_desktop )
+           SDK를 못 쓰면 localStorage 로만 동작한다(같은 기기 안에서 시험 가능).
+   · 기존 운영 데이터(jisu-commands-v1 · jisu-memos-v1 · jisu-env-v1 …)는 읽지도 쓰지도 않는다.
+   ============================================================================ */
+(function () {
+  'use strict';
+
+  /* ── 계정 ─────────────────────────────────────────────────────────────── */
+  var ADMIN_ID = 'JISU', ADMIN_PW = '4321';
+  var DEV_ID = '7777', DEV_PW = '7777';
+
+  /* ── 저장 키 ───────────────────────────────────────────────────────────── */
+  var K_ADMIN = 'jisu-admin-session-v1';
+  var K_WORKER = 'jisu-worker-session-v1';
+  var K_PENDING = 'jisu-worker-pending-v1';
+  var K_USERS = 'jisu-auth-users-v1';
+  var K_DEVICE = 'jisu-device-id';
+  var K_ADMINDEV = 'jisu-auth-admin-v1';
+  var K_DESK = 'jisu-auth-desktop-v1';
+  var K_TOAST = 'jisu-auth-toast-v1';
+
+  var ROOT = String((window.JISU_DB_ROOT || 'jisu')).replace(/^\/+|\/+$/g, '');
+  var SITE = (function () {
+    try { return location.origin + location.pathname.replace(/index\.html$/, ''); } catch (_) { return './'; }
+  })();
+
+  var ZONES = [
+    { k: 'outbound', label: '출고', en: 'OUTBOUND' },
+    { k: 'inbound', label: '입고', en: 'INBOUND' },
+    { k: 'pitch', label: '피칭', en: 'PITCH' },
+    { k: 'packaging', label: '포장', en: 'PACKAGING' },
+    { k: 'packaging-d', label: '포장D', en: 'PACKAGING-D' },
+    { k: 'environment', label: '환경', en: 'ENVIRONMENT' },
+    { k: 'production-a', label: '생산 A', en: 'PRODUCTION A' },
+    { k: 'production-b', label: '생산 B', en: 'PRODUCTION B' },
+    { k: 'production-c', label: '생산 C', en: 'PRODUCTION C' },
+    { k: 'production-d', label: '생산 D', en: 'PRODUCTION D' },
+    { k: 'production-e', label: '생산 E', en: 'PRODUCTION E' },
+    { k: 'production-f', label: '생산 F', en: 'PRODUCTION F' },
+    { k: 'production-g', label: '생산 G', en: 'PRODUCTION G' },
+    { k: 'production-h', label: '생산 H', en: 'PRODUCTION H' }
+  ];
+
+  /* ── 작은 도구들 ───────────────────────────────────────────────────────── */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function readJson(k, def) {
+    try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? def : v; } catch (_) { return def; }
+  }
+  function writeJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { } }
+  function dropKey(k) { try { localStorage.removeItem(k); } catch (_) { } }
+  function zoneOf(k) { for (var i = 0; i < ZONES.length; i++) if (ZONES[i].k === k) return ZONES[i]; return null; }
+  function zoneLabel(k) { var z = zoneOf(k); return z ? z.label : String(k || ''); }
+  function zoneEn(k) { var z = zoneOf(k); return z ? z.en : String(k || '').toUpperCase(); }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function kst(ts) {
+    try {
+      var d = new Date(Number(ts) || Date.now());
+      var f = new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(d);
+      var o = {}; f.forEach(function (p) { o[p.type] = p.value; });
+      return o.year + '-' + o.month + '-' + o.day + ' ' + o.hour + ':' + o.minute;
+    } catch (_) {
+      var x = new Date(Number(ts) || Date.now());
+      return x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate()) + ' ' + pad2(x.getHours()) + ':' + pad2(x.getMinutes());
+    }
+  }
+  function nowMs() { return Date.now(); }
+  function randId(p) {
+    var s = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+    return (p || 's') + '_' + s;
+  }
+  function deviceId() {
+    var d = '';
+    try { d = localStorage.getItem(K_DEVICE) || ''; } catch (_) { }
+    if (!d) { d = randId('dv'); try { localStorage.setItem(K_DEVICE, d); } catch (_) { } }
+    return d;
+  }
+  function isMobile() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)) return true;
+      /* PC 브라우저 창을 좁힌 경우까지 '폰'으로 보면 관리자 폰 1대 자리를 PC가 먹는다.
+         터치가 있는 기기에서만 좁은 화면을 모바일로 본다(태블릿 포함). */
+      var touch = (navigator.maxTouchPoints || 0) > 0;
+      return touch && (window.innerWidth || 0) <= 900;
+    } catch (_) { return false; }
+  }
+  function b64key(name) {
+    try {
+      var s = String(name || '').trim().toLowerCase();
+      return 'u_' + btoa(unescape(encodeURIComponent(s))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    } catch (_) {
+      var t = String(name || '').trim().toLowerCase(), h = 0;
+      for (var i = 0; i < t.length; i++) h = ((h << 5) - h + t.charCodeAt(i)) | 0;
+      return 'u_' + Math.abs(h).toString(36);
+    }
+  }
+
+  /* ── 상태 ─────────────────────────────────────────────────────────────── */
+  var S = {
+    users: readJson(K_USERS, {}) || {},
+    adminDev: readJson(K_ADMINDEV, null),
+    desk: readJson(K_DESK, null) || null,        /* { req:{...}, active:{...} } */
+    pending: readJson(K_PENDING, null),
+    gateMode: '',                                 /* admin | worker | enroll | pending | askdesk | rejected */
+    gateMsg: '',
+    adminTab: 'users',                            /* users | qr */
+    qrZone: 'outbound',
+    enrollPhoto: '',
+    lastFocus: null,
+    remote: { users: false, admin: false, desk: false },
+    deskWait: null,                               /* 데스크탑 승인 대기 중인 요청 id */
+    booted: false
+  };
+
+  /* ── Firebase / REST ──────────────────────────────────────────────────── */
+  var DB = null;
+  function dbUrl() {
+    try { return String((window.JISU_FIREBASE_CONFIG && window.JISU_FIREBASE_CONFIG.databaseURL) || '').replace(/\/+$/, ''); } catch (_) { return ''; }
+  }
+  function initDb() {
+    try {
+      if (typeof window.firebase === 'undefined' || !window.firebase.database) return null;
+      if (!firebase.apps || !firebase.apps.length) {
+        if (!window.JISU_FIREBASE_CONFIG) return null;
+        firebase.initializeApp(window.JISU_FIREBASE_CONFIG);
+      }
+      return firebase.database();
+    } catch (_) { return null; }
+  }
+  function restUrl(path) { return dbUrl() + '/' + ROOT + '/' + path + '.json'; }
+  function restGet(path) {
+    if (!dbUrl()) return Promise.resolve(null);
+    return fetch(restUrl(path), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function restPut(path, v) {
+    if (!dbUrl()) return Promise.resolve(null);
+    return fetch(restUrl(path), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v == null ? null : v) })
+      .then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  var dbFailWarned = false;
+  function dbFail() {
+    /* 저장이 막히면(권한·오프라인) 기기끼리 안 맞을 수 있으니 한 번만 알린다 */
+    if (dbFailWarned) return;
+    dbFailWarned = true;
+    try { toast('DB 저장에 실패했습니다. 이 기기에는 저장됐지만 다른 기기로는 전달되지 않을 수 있습니다.'); } catch (_) { }
+  }
+  function dbSet(path, v) {
+    if (DB) { try { DB.ref(ROOT + '/' + path).set(v).catch(dbFail); } catch (_) { dbFail(); } }
+    else restPut(path, v).then(function (ok) { if (ok === false) dbFail(); });
+  }
+  function dbRemove(path) {
+    if (DB) { try { DB.ref(ROOT + '/' + path).remove().catch(dbFail); } catch (_) { dbFail(); } }
+    else restPut(path, null).then(function (ok) { if (ok === false) dbFail(); });
+  }
+
+  /* ── 사용자(작업자) ───────────────────────────────────────────────────── */
+  function saveUsersLocal() { writeJson(K_USERS, S.users); }
+  function saveUser(key, u) {
+    S.users[key] = u; saveUsersLocal();
+    dbSet('auth_users/' + key, u);
+  }
+  function dropUser(key) {
+    delete S.users[key]; saveUsersLocal();
+    dbRemove('auth_users/' + key);
+  }
+  function pendingList() {
+    return Object.keys(S.users).map(function (k) { return { key: k, u: S.users[k] }; })
+      .filter(function (x) { return x.u && x.u.status === 'pending'; })
+      .sort(function (a, b) { return (a.u.at || 0) - (b.u.at || 0); });
+  }
+  function approvedList() {
+    return Object.keys(S.users).map(function (k) { return { key: k, u: S.users[k] }; })
+      .filter(function (x) { return x.u && x.u.status === 'approved'; })
+      .sort(function (a, b) { return (b.u.approvedAt || b.u.at || 0) - (a.u.approvedAt || a.u.at || 0); });
+  }
+
+  /* ── 세션 ─────────────────────────────────────────────────────────────── */
+  function adminSession() {
+    var s = readJson(K_ADMIN, null);
+    if (!s || (s.role !== 'admin' && s.role !== 'dev')) return null;
+    return s;
+  }
+  function workerSession() {
+    var s = readJson(K_WORKER, null);
+    if (!s || !s.key) return null;
+    return s;
+  }
+  function setAdminSession(s) { writeJson(K_ADMIN, s); }
+  function clearAdminSession() { dropKey(K_ADMIN); }
+  function setWorkerSession(s) { writeJson(K_WORKER, s); }
+  function clearWorkerSession() { dropKey(K_WORKER); }
+  function hasAdminAccess() { return !!adminSession(); }
+
+  /* ── 토스트 ───────────────────────────────────────────────────────────── */
+  var toastTimer = null;
+  function toast(msg) {
+    ensureDom();
+    var el = $('jgToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 3600);
+  }
+
+  /* ── DOM ──────────────────────────────────────────────────────────────── */
+  function injectStyle() {
+    if ($('jgStyle')) return;
+    var st = document.createElement('style');
+    st.id = 'jgStyle';
+    st.textContent = [
+      /* 게이트 */
+      '#jgGate{position:fixed;inset:0;z-index:2147483300;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased;}',
+      '#jgGate.on{display:flex;}',
+      '#jgGate *{box-sizing:border-box;}',
+      '#jgGate .jg-bgwrap{position:absolute;inset:0;overflow:hidden;background:#050b16;}',
+      '#jgGate .jg-bg{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:blur(16px) saturate(.86) brightness(.52) contrast(1.02);}',
+      '#jgGate .jg-tint{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,16,32,.72) 0%,rgba(9,22,42,.42) 38%,rgba(6,16,32,.56) 68%,rgba(2,7,14,.88) 100%),radial-gradient(64% 58% at 50% 44%,rgba(86,146,214,.20),rgba(4,10,20,0) 74%);}',
+      '#jgGate .jg-vig{position:absolute;inset:0;background:radial-gradient(130% 105% at 50% 45%,rgba(0,0,0,0) 46%,rgba(0,0,0,.58) 100%);}',
+      '#jgGate .jg-scrim{position:absolute;inset:0;background:radial-gradient(120% 92% at 50% 46%,rgba(3,9,18,.30) 0%,rgba(3,9,18,.52) 62%,rgba(2,6,12,.72) 100%);}',
+      '#jgGate .jg-wrap{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;width:100%;}',
+      '#jgGate .jg-card{position:relative;width:min(524px,100%);border-radius:28px;padding:30px 32px 26px;background:radial-gradient(120% 92% at 6% -8%,#fff 0%,rgba(255,255,255,0) 60%),linear-gradient(158deg,#fff 0%,#fdfeff 40%,#eef5ff 100%);-webkit-backdrop-filter:blur(38px) saturate(180%);backdrop-filter:blur(38px) saturate(180%);border:1px solid rgba(255,255,255,.98);box-shadow:0 0 80px rgba(146,196,255,.18),0 48px 96px -30px rgba(2,8,20,.92),0 14px 34px rgba(2,8,20,.38),inset 0 1px 0 #fff;animation:jgIn .2s cubic-bezier(.22,.9,.3,1);}',
+      '@keyframes jgIn{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:none;}}',
+      '#jgGate .jg-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.60) 0%,rgba(255,255,255,.14) 26%,rgba(255,255,255,0) 52%);opacity:.5;}',
+      '#jgGate .jg-card > *{position:relative;}',
+      '.jg-brand{display:flex;align-items:center;gap:11px;}',
+      '.jg-brand img{width:42px;height:42px;border-radius:13px;display:block;box-shadow:0 6px 14px rgba(2,14,26,.28),0 0 0 1px rgba(255,255,255,.55);}',
+      '.jg-bt{font-size:17px;font-weight:700;letter-spacing:-.35px;line-height:1.2;color:#0b1526;}',
+      '.jg-bs{margin-top:3px;font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(30,48,72,.52);}',
+      '.jg-field{margin-top:24px;}',
+      '.jg-field + .jg-field{margin-top:15px;}',
+      '.jg-lb{display:block;font-size:13px;font-weight:700;letter-spacing:-.2px;color:#2b3a4f;margin:0 0 7px 6px;}',
+      '.jg-inp{width:100%;height:54px;border-radius:999px;border:1px solid rgba(30,50,80,.13);background:linear-gradient(180deg,#fbfdff,#f4f8ff);box-shadow:inset 0 1px 2px rgba(15,23,42,.06),0 1px 0 #fff;padding:0 22px;font-size:15px;font-weight:500;letter-spacing:-.2px;color:#0f172a;outline:none;font-family:inherit;}',
+      '.jg-inp::placeholder{color:#93a3b8;font-weight:500;}',
+      '.jg-inp:focus{border-color:rgba(30,80,140,.42);box-shadow:0 0 0 4px rgba(96,156,224,.16),inset 0 1px 2px rgba(15,23,42,.06);}',
+      '.jg-pw{position:relative;}',
+      '.jg-pw .jg-inp{padding-right:58px;}',
+      '.jg-eye{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:999px;background:transparent;display:flex;align-items:center;justify-content:center;color:#78899f;padding:0;cursor:pointer;}',
+      '.jg-eye:hover{background:rgba(30,50,80,.055);color:#4a5f77;}',
+      '.jg-eye svg{width:20px;height:20px;}',
+      '.jg-hint{margin:10px 2px 0 6px;font-size:11.5px;font-weight:500;letter-spacing:-.15px;color:rgba(35,52,74,.55);line-height:1.5;}',
+      '.jg-err{min-height:16px;margin:10px 6px 0;font-size:12px;font-weight:700;color:#b4232f;letter-spacing:-.2px;}',
+      '.jg-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;margin-top:14px;border:0;border-radius:999px;background:#0f172a;color:#f8fafc;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.2px;cursor:pointer;box-shadow:0 14px 26px -10px rgba(15,23,42,.75),inset 0 1px 0 rgba(255,255,255,.16);}',
+      '.jg-btn:disabled{opacity:.6;cursor:default;}',
+      '.jg-ghost{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:46px;border-radius:999px;background:#f5f9ff;border:1px solid rgba(30,50,80,.13);color:#334155;font-size:13.5px;font-weight:700;letter-spacing:-.2px;box-shadow:inset 0 1px 0 #fff;cursor:pointer;font-family:inherit;}',
+      '.jg-link{background:none;border:0;padding:0;font-family:inherit;font-size:inherit;font-weight:800;color:#0b1526;text-decoration:underline;text-underline-offset:3px;cursor:pointer;}',
+      '.jg-foot{margin-top:20px;padding-top:15px;border-top:1px solid rgba(30,50,80,.10);display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;font-weight:500;letter-spacing:-.2px;color:rgba(35,52,74,.62);text-align:center;}',
+      '.jg-foot b{color:#0f172a;font-weight:700;}',
+      '.jg-foot svg{width:16px;height:16px;opacity:.62;flex:0 0 auto;}',
+      /* 가입 카드 */
+      '.jg-head{text-align:center;margin-top:18px;}',
+      '.jg-zbadge{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:linear-gradient(160deg,rgba(16,185,129,.22),rgba(5,150,105,.14));border:1px solid rgba(16,185,129,.38);color:#046a4f;font-size:11.5px;font-weight:800;letter-spacing:-.2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6);}',
+      '.jg-zbadge .dot{width:6px;height:6px;border-radius:999px;background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18);}',
+      '.jg-title{font-size:19px;font-weight:800;letter-spacing:-.6px;color:#0b1526;margin-top:10px;}',
+      '.jg-sub{margin-top:5px;font-size:11.5px;line-height:1.55;font-weight:500;letter-spacing:-.15px;color:rgba(32,48,70,.6);}',
+      '.jg-up{display:flex;align-items:center;gap:13px;padding:13px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(246,250,255,.5));border:1px dashed rgba(70,100,140,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);}',
+      '.jg-up-thumb{position:relative;width:66px;height:66px;border-radius:16px;flex:0 0 auto;overflow:hidden;background:#e7eef8;box-shadow:0 6px 14px rgba(6,20,40,.22),0 0 0 2px rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;color:#93a3b8;}',
+      '.jg-up-thumb img{width:100%;height:100%;object-fit:cover;display:block;}',
+      '.jg-up-thumb .tick{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:999px;background:#0f9d6b;border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(4,60,44,.35);}',
+      '.jg-up-txt{flex:1;min-width:0;}',
+      '.jg-up-txt .t1{font-size:12.5px;font-weight:800;letter-spacing:-.25px;color:#12233a;}',
+      '.jg-up-txt .t2{margin-top:3px;font-size:10.5px;font-weight:500;color:rgba(35,52,74,.55);letter-spacing:-.1px;}',
+      '.jg-up-txt .re{margin-top:6px;display:inline-block;font-size:11px;font-weight:800;color:#0b1526;text-decoration:underline;text-underline-offset:2px;background:none;border:0;padding:0;font-family:inherit;cursor:pointer;}',
+      '.jg-up-btns{display:flex;gap:8px;margin-top:9px;}',
+      '.jg-chip{flex:1;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;background:#f5f9ff;border:1px solid rgba(30,50,80,.12);color:#26374d;font-size:12px;font-weight:700;letter-spacing:-.2px;box-shadow:inset 0 1px 0 #fff;cursor:pointer;font-family:inherit;}',
+      '.jg-chip svg{opacity:.72;}',
+      '.jg-note{margin:12px 4px 0;font-size:10.5px;line-height:1.55;font-weight:500;letter-spacing:-.1px;color:rgba(35,52,74,.55);text-align:center;}',
+      /* 대기 */
+      '.jg-waitico{width:66px;height:66px;border-radius:999px;margin:0 auto;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(232,242,255,.7));border:1px solid rgba(255,255,255,.95);box-shadow:0 12px 26px -12px rgba(6,20,40,.5),inset 0 1px 0 #fff;}',
+      '.jg-waith{text-align:center;margin-top:14px;font-size:17.5px;font-weight:800;letter-spacing:-.55px;color:#0b1526;}',
+      '.jg-waitp{text-align:center;margin:7px 2px 0;font-size:11.5px;line-height:1.6;font-weight:500;letter-spacing:-.15px;color:rgba(32,48,70,.6);}',
+      '.jg-req{display:flex;align-items:center;gap:11px;margin-top:16px;padding:11px;border-radius:18px;background:#fbfdff;border:1px solid rgba(30,50,80,.09);box-shadow:inset 0 1px 0 #fff;}',
+      '.jg-req img{width:46px;height:46px;border-radius:13px;object-fit:cover;box-shadow:0 4px 10px rgba(6,20,40,.2);}',
+      '.jg-req .id{font-size:13.5px;font-weight:800;letter-spacing:-.2px;color:#12233a;}',
+      '.jg-req .meta{margin-top:3px;font-size:10.5px;font-weight:600;color:rgba(35,52,74,.55);}',
+      '.jg-steps{display:flex;align-items:center;gap:5px;margin-top:16px;}',
+      '.jg-step{flex:1;height:30px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;letter-spacing:-.2px;color:#4a5f77;background:#f2f6fc;border:1px solid rgba(30,50,80,.08);}',
+      '.jg-step.done{background:rgba(15,23,42,.09);color:#1e3a5f;}',
+      '.jg-step.now{background:#0f172a;color:#f8fafc;border-color:#0f172a;box-shadow:0 8px 16px -8px rgba(15,23,42,.8);}',
+      '.jg-zone{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(59,130,246,.14);color:#1d4ed8;border:1px solid rgba(59,130,246,.28);}',
+      /* 관리자 창 */
+      '#jgAdmin{position:fixed;inset:0;z-index:2147483200;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#0f172a;background:radial-gradient(120% 92% at 50% 46%,rgba(3,9,18,.46) 0%,rgba(3,9,18,.66) 62%,rgba(2,6,12,.82) 100%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}',
+      '#jgAdmin.on{display:flex;}',
+      '#jgAdmin *{box-sizing:border-box;}',
+      '#jgAdmin .jg-adm{position:relative;width:min(980px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:28px;padding:24px 28px 20px;background:radial-gradient(120% 92% at 6% -8%,#fff 0%,rgba(255,255,255,0) 60%),linear-gradient(158deg,#fff 0%,#fdfeff 40%,#eef5ff 100%);border:1px solid rgba(255,255,255,.98);box-shadow:0 0 80px rgba(146,196,255,.18),0 48px 96px -30px rgba(2,8,20,.92),0 14px 34px rgba(2,8,20,.38),inset 0 1px 0 #fff;}',
+      '.jg-atop{display:flex;align-items:center;justify-content:space-between;gap:16px;}',
+      '.jg-abrand{display:flex;align-items:center;gap:10px;min-width:0;}',
+      '.jg-abrand img{width:36px;height:36px;border-radius:11px;flex:0 0 auto;box-shadow:0 6px 14px rgba(2,14,26,.24);}',
+      '.jg-abrand .bt{font-size:15px;font-weight:800;letter-spacing:-.35px;color:#0b1526;}',
+      '.jg-abrand .bs{margin-top:2px;font-size:10.5px;font-weight:600;color:rgba(30,48,72,.52);}',
+      '.jg-aright{display:flex;align-items:center;gap:8px;flex:0 0 auto;}',
+      '.jg-out{height:32px;padding:0 13px;border-radius:999px;background:#f5f9ff;border:1px solid rgba(30,50,80,.12);color:#5a6c82;font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit;}',
+      '.jg-x{width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#f5f9ff;border:1px solid rgba(30,50,80,.12);color:#5a6c82;font-size:13px;font-weight:700;cursor:pointer;box-shadow:inset 0 1px 0 #fff;}',
+      '.jg-tabs{display:inline-flex;align-items:center;gap:4px;margin-top:18px;padding:5px;border-radius:999px;background:#eef4fb;border:1px solid rgba(30,50,80,.07);box-shadow:inset 0 1px 0 #fff,0 6px 16px -14px rgba(4,14,32,.6);}',
+      '.jg-tab{display:flex;align-items:center;gap:8px;height:40px;padding:0 20px;border-radius:999px;font-size:13.5px;font-weight:800;letter-spacing:-.25px;color:#46586e;background:none;border:0;cursor:pointer;font-family:inherit;}',
+      '.jg-tab .tc{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:rgba(15,23,42,.10);color:#1e3a5f;font-size:11px;font-weight:900;}',
+      '.jg-tab.on{background:#0f172a;color:#f8fafc;box-shadow:0 12px 22px -12px rgba(15,23,42,.95),inset 0 1px 0 rgba(255,255,255,.16);}',
+      '.jg-tab.on .tc{background:rgba(244,63,94,.92);color:#fff;}',
+      '.jg-tab.on svg{stroke:#DEFF3B;}',
+      '.jg-panel{margin-top:18px;}',
+      '.jg-psub{margin:0 0 12px 2px;font-size:12px;font-weight:600;letter-spacing:-.15px;color:rgba(32,48,70,.58);}',
+      '.jg-list{display:flex;flex-direction:column;gap:10px;}',
+      '.jg-row{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:22px;background:linear-gradient(180deg,#fdfeff,#f6faff);border:1px solid rgba(30,50,80,.09);box-shadow:inset 0 1px 0 #fff;}',
+      '.jg-row .ph{width:56px;height:56px;border-radius:16px;object-fit:cover;flex:0 0 auto;box-shadow:0 6px 14px rgba(6,20,40,.22),0 0 0 2px rgba(255,255,255,.9);background:#e7eef8;display:flex;align-items:center;justify-content:center;font-weight:900;color:#93a3b8;font-size:18px;}',
+      '.jg-info{flex:1;min-width:0;}',
+      '.jg-id{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:-.3px;color:#0b1526;flex-wrap:wrap;}',
+      '.jg-meta{margin-top:5px;font-size:11.5px;font-weight:600;letter-spacing:-.1px;color:rgba(35,52,74,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.jg-btns{display:flex;gap:8px;flex:0 0 auto;}',
+      '.jg-ok{min-width:78px;height:44px;border-radius:999px;border:0;background:linear-gradient(160deg,#10a878,#0b7f5b);color:#fff;font-family:inherit;font-size:13.5px;font-weight:800;letter-spacing:-.2px;box-shadow:0 12px 22px -12px rgba(11,127,91,.95),inset 0 1px 0 rgba(255,255,255,.25);cursor:pointer;}',
+      '.jg-del{min-width:64px;height:44px;border-radius:999px;background:#fff8f8;border:1px solid rgba(190,60,70,.38);color:#b4232f;font-family:inherit;font-size:13px;font-weight:800;letter-spacing:-.2px;box-shadow:inset 0 1px 0 #fff;cursor:pointer;}',
+      '.jg-empty{padding:22px 14px;border-radius:20px;background:#f8fbff;border:1px dashed rgba(30,50,80,.16);text-align:center;font-size:12.5px;font-weight:600;color:rgba(35,52,74,.55);}',
+      '.jg-gtitle{margin:16px 0 8px 2px;font-size:11px;font-weight:800;letter-spacing:.06em;color:rgba(32,48,70,.5);}',
+      '.jg-afoot{margin-top:16px;padding-top:14px;border-top:1px solid rgba(30,50,80,.10);display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;letter-spacing:-.15px;color:rgba(35,52,74,.6);flex-wrap:wrap;}',
+      '.jg-afoot b{color:#0f172a;font-weight:800;}',
+      /* 데스크탑 로그인 요청 카드 */
+      '.jg-dreq{margin-top:16px;padding:14px 16px;border-radius:22px;background:linear-gradient(160deg,rgba(222,255,59,.26),rgba(163,197,0,.10));border:1px solid rgba(163,197,0,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);}',
+      '.jg-dreq .t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:900;letter-spacing:-.3px;color:#243005;}',
+      '.jg-dreq .d{margin-top:5px;font-size:11.5px;font-weight:600;line-height:1.55;color:#3d4a10;}',
+      '.jg-dreq .row{display:flex;gap:8px;margin-top:11px;}',
+      '.jg-dreq .ok{background:linear-gradient(160deg,#0f172a,#1e293b);box-shadow:0 12px 22px -12px rgba(15,23,42,.95),inset 0 1px 0 rgba(255,255,255,.16);}',
+      '.jg-dreq .no{background:#fff;border:1px solid rgba(30,50,80,.16);color:#334155;box-shadow:none;}',
+      /* 구역 QR */
+      '.jg-zlabel{display:flex;align-items:center;gap:8px;margin:0 0 9px 2px;font-size:11px;font-weight:800;letter-spacing:.06em;color:rgba(32,48,70,.5);}',
+      '.jg-zones{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;}',
+      '.jg-zchip{height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;background:#f5f9fe;border:1px solid rgba(30,50,80,.12);color:#2b3a4f;font-size:12.5px;font-weight:800;letter-spacing:-.25px;box-shadow:inset 0 1px 0 #fff;cursor:pointer;font-family:inherit;}',
+      '.jg-zchip .zd{width:5px;height:5px;border-radius:999px;background:rgba(45,64,88,.35);}',
+      '.jg-zchip.on{background:#0f172a;border-color:#0f172a;color:#fff;box-shadow:0 12px 22px -14px rgba(15,23,42,.95),inset 0 1px 0 rgba(255,255,255,.18);}',
+      '.jg-zchip.on .zd{background:#DEFF3B;box-shadow:0 0 0 3px rgba(222,255,59,.22);}',
+      '.jg-qrbody{display:flex;gap:20px;margin-top:18px;align-items:stretch;}',
+      '.jg-qrcard{width:396px;flex:0 0 auto;border-radius:26px;padding:16px 16px 15px;background:#fff;border:1px solid #fff;box-shadow:0 22px 46px -26px rgba(4,14,32,.55),0 0 0 1px rgba(15,23,42,.05),inset 0 1px 0 #fff;}',
+      '.jg-qb{display:flex;align-items:center;justify-content:space-between;gap:8px;}',
+      '.jg-qzone{display:inline-flex;align-items:center;gap:7px;height:27px;padding:0 11px;border-radius:999px;background:#0f172a;color:#fff;font-size:11px;font-weight:900;}',
+      '.jg-qzone i{width:6px;height:6px;border-radius:999px;background:#DEFF3B;display:block;}',
+      '.jg-qen{font-size:9.5px;font-weight:900;letter-spacing:.14em;color:rgba(35,52,74,.42);}',
+      '.jg-qimg{display:block;width:100%;max-width:348px;aspect-ratio:1/1;height:auto;margin:11px auto 0;border-radius:12px;background:#fff;}',
+      '.jg-qt1{margin-top:12px;text-align:center;font-size:15px;font-weight:900;letter-spacing:-.45px;color:#0b1526;}',
+      '.jg-qt2{margin-top:5px;text-align:center;font-size:11.5px;font-weight:600;color:rgba(35,52,74,.58);}',
+      '.jg-qbtns{display:flex;gap:8px;margin-top:13px;}',
+      '.jg-qbtns .b1{flex:1;height:44px;border-radius:999px;border:0;background:#0f172a;color:#f8fafc;font-family:inherit;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 12px 22px -12px rgba(15,23,42,.9),inset 0 1px 0 rgba(255,255,255,.16);cursor:pointer;}',
+      '.jg-qbtns .b2{flex:1;height:44px;border-radius:999px;background:#f5f9fe;border:1px solid rgba(30,50,80,.14);color:#26374d;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-family:inherit;}',
+      '.jg-guide{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;}',
+      '.jg-gd{display:flex;gap:11px;padding:12px 13px;border-radius:18px;flex:1;align-items:center;background:linear-gradient(180deg,#fdfeff,#f6faff);border:1px solid rgba(30,50,80,.09);box-shadow:inset 0 1px 0 #fff;}',
+      '.jg-gd .n{width:24px;height:24px;flex:0 0 auto;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-size:11.5px;font-weight:900;}',
+      '.jg-gd .t{font-size:12.5px;font-weight:800;letter-spacing:-.25px;color:#12233a;}',
+      '.jg-gd .d{margin-top:3px;font-size:11px;line-height:1.5;font-weight:500;color:rgba(35,52,74,.6);}',
+      '.jg-gnote{display:flex;gap:8px;padding:11px 13px;border-radius:16px;background:rgba(222,255,59,.16);border:1px solid rgba(163,197,0,.28);font-size:11px;line-height:1.5;font-weight:700;letter-spacing:-.1px;color:#3d4a10;}',
+      /* 작업자 표시 — 상단 흰색 바 대신 구역 카드 안 (2026-12-02 수뽕 님 지시) */
+      '.expand-card .enscape-logo-badge.jg-wbadge{padding:0 !important;overflow:hidden !important;background:#dbe6f3 !important;border:1px solid rgba(255,255,255,.90) !important;box-shadow:0 4px 12px rgba(2,10,24,.35),0 0 0 1px rgba(255,255,255,.55) !important;cursor:pointer;}',
+      '.expand-card .enscape-logo-badge.jg-wbadge .jg-wph{display:block;width:100% !important;height:100% !important;object-fit:cover;border-radius:inherit !important;}',
+      '.expand-card .enscape-logo-badge.jg-wbadge:active{transform:scale(.97);}',
+      '.expand-card .enscape-title-group .jg-wname{margin-top:3px;font-size:12.5px !important;font-weight:800 !important;letter-spacing:-.2px;line-height:1.2 !important;color:rgba(255,255,255,.95) !important;text-shadow:0 1px 3px rgba(0,0,0,.55) !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw;}',
+      '@media (max-width:900px){.expand-card .enscape-title-group .jg-wname{font-size:12px !important;max-width:46vw;}}',
+      /* 사진 보기 */
+      '#jgPhoto{position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(4,10,20,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;}',
+      '#jgPhoto.on{display:flex;}',
+      '#jgPhoto img{width:min(70vw,320px);height:min(70vw,320px);object-fit:cover;border-radius:26px;box-shadow:0 30px 70px -20px rgba(0,0,0,.8),0 0 0 3px rgba(255,255,255,.2);}',
+      '#jgPhoto .cap{color:#e8eef8;font-size:14px;font-weight:800;}',
+      '#jgPhoto .lo{padding:9px 18px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#e8eef8;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}',
+      /* QR 크게 보기 */
+      '#jgQrBig{position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(4,10,20,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;}',
+      '#jgQrBig.on{display:flex;}',
+      '#jgQrBig .box{background:#fff;border-radius:24px;padding:20px;box-shadow:0 30px 80px -20px rgba(0,0,0,.9);}',
+      '#jgQrBig canvas{display:block;width:min(74vw,74vh);height:min(74vw,74vh);}',
+      '#jgQrBig .t{color:#fff;font-size:16px;font-weight:900;letter-spacing:-.4px;}',
+      '#jgQrBig .x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:16px;cursor:pointer;font-family:inherit;}',
+      /* 토스트 */
+      '#jgToast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:2147483600;max-width:calc(100vw - 32px);padding:11px 18px;border-radius:999px;background:rgba(15,23,42,.94);border:1px solid rgba(255,255,255,.18);color:#f8fafc;font-size:12.5px;font-weight:800;letter-spacing:-.2px;box-shadow:0 18px 40px -18px rgba(0,0,0,.9);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;text-align:center;}',
+      '#jgToast.on{opacity:1;transform:translate(-50%,0);}',
+      /* 헤더 로그인 버튼: 글자 + 배지 */
+      'html:not(.kiosk) body:not(.worker-zone-only) > header #loginBtn.login-btn{width:auto !important;height:auto !important;min-width:0 !important;padding:7px 14px 7px 11px !important;border-radius:9999px !important;display:inline-flex !important;align-items:center !important;gap:6px !important;background:transparent !important;border:1px solid rgba(255,255,255,.34) !important;color:#fff !important;box-shadow:none !important;}',
+      'html:not(.kiosk) body:not(.worker-zone-only) > header #loginBtn.login-btn #loginLabel{display:inline !important;font-size:12.5px !important;font-weight:800 !important;letter-spacing:-.2px !important;}',
+      'html:not(.kiosk) body:not(.worker-zone-only) > header #loginBtn.login-btn svg{width:15px !important;height:15px !important;}',
+      '#loginBtn .jg-badge{display:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;line-height:18px;text-align:center;box-shadow:0 0 0 2px rgba(15,23,42,.35);}',
+      '#loginBtn .jg-badge.on{display:inline-block;}',
+      '#jgDeskPill{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:2147483000;display:none;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:#0f172a;color:#f8fafc;font-size:12px;font-weight:800;border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 34px -16px rgba(0,0,0,.9);cursor:pointer;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;}',
+      '#jgDeskPill.on{display:inline-flex;}',
+      '#jgDeskPill .d{width:7px;height:7px;border-radius:999px;background:#DEFF3B;box-shadow:0 0 0 3px rgba(222,255,59,.22);}',
+      /* 좁은 화면 */
+      '@media (max-width:900px){',
+      '  #jgGate{padding:16px;align-items:flex-start;}',
+      '  #jgGate .jg-wrap{align-items:flex-start;padding-top:14px;}',
+      '  #jgGate .jg-card{width:100%;border-radius:26px;padding:20px 20px 18px;}',
+      '  #jgGate .jg-brand img{width:32px;height:32px;border-radius:10px;}',
+      '  #jgGate .jg-bt{font-size:13px;}',
+      '  #jgGate .jg-bs{font-size:9.5px;}',
+      '  .jg-field{margin-top:18px;}',
+      '  .jg-inp{height:50px;font-size:14.5px;}',
+      '  .jg-btn{height:52px;font-size:15px;}',
+      '  .jg-foot{font-size:11px;gap:6px;}',
+      '  #jgAdmin{padding:10px;}',
+      '  #jgAdmin .jg-adm{width:100%;border-radius:24px;padding:16px 14px 14px;max-height:calc(100vh - 20px);}',
+      '  .jg-tabs{margin-top:14px;}',
+      '  .jg-tab{height:36px;padding:0 13px;font-size:12px;gap:6px;}',
+      '  .jg-row{gap:10px;padding:10px 11px;border-radius:18px;}',
+      '  .jg-row .ph{width:44px;height:44px;border-radius:13px;}',
+      '  .jg-id{font-size:13.5px;}',
+      '  .jg-meta{font-size:10.5px;}',
+      '  .jg-ok{min-width:56px;height:38px;font-size:12px;}',
+      '  .jg-del{min-width:52px;height:38px;font-size:11.5px;}',
+      '  .jg-zones{grid-template-columns:repeat(4,1fr);gap:6px;}',
+      '  .jg-zchip{height:33px;font-size:11.5px;}',
+      '  .jg-qrbody{flex-direction:column;gap:14px;}',
+      '  .jg-qrcard{width:100%;border-radius:22px;}',
+      '  .jg-qimg{max-width:min(72vw,300px);}',
+      '  .jg-guide{gap:8px;}',
+      '  .jg-gd{padding:10px 12px;border-radius:16px;}',
+      '}',
+      /* 잠금 중 배경 깜빡임 방지 */
+      'html.jg-pending-lock body{opacity:0;}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function ensureDom() {
+    injectStyle();
+    if (!$('jgGate')) {
+      var g = document.createElement('div');
+      g.id = 'jgGate';
+      g.setAttribute('role', 'dialog');
+      g.setAttribute('aria-modal', 'true');
+      g.setAttribute('aria-label', '지수 통합 관제 상황실 로그인');
+      g.innerHTML =
+        '<div class="jg-bgwrap"><img class="jg-bg" src="./assets/plant-map-rain.webp?v=20261201" alt=""><div class="jg-tint"></div><div class="jg-vig"></div></div>' +
+        '<div class="jg-scrim"></div>' +
+        '<div class="jg-wrap"><div class="jg-card" id="jgCard"></div></div>';
+      document.body.appendChild(g);
+    }
+    if (!$('jgAdmin')) {
+      var a = document.createElement('div');
+      a.id = 'jgAdmin';
+      a.setAttribute('role', 'dialog');
+      a.setAttribute('aria-modal', 'true');
+      a.setAttribute('aria-label', '관리자 창');
+      a.innerHTML = '<div class="jg-adm" id="jgAdminCard"></div>';
+      document.body.appendChild(a);
+    }
+    if (!$('jgPhoto')) {
+      var p = document.createElement('div');
+      p.id = 'jgPhoto';
+      p.innerHTML = '<img id="jgPhotoImg" alt=""><div class="cap" id="jgPhotoCap"></div><button type="button" class="lo" id="jgPhotoLogout">로그아웃</button>';
+      document.body.appendChild(p);
+      p.addEventListener('click', function (e) { if (e.target === p) p.classList.remove('on'); });
+      var lo = $('jgPhotoLogout');
+      if (lo) lo.addEventListener('click', function () { p.classList.remove('on'); logoutWorker(); });
+    }
+    if (!$('jgQrBig')) {
+      var q = document.createElement('div');
+      q.id = 'jgQrBig';
+      q.innerHTML = '<button type="button" class="x" id="jgQrBigClose" aria-label="닫기">✕</button><div class="t" id="jgQrBigTitle"></div><div class="box"><canvas id="jgQrBigCanvas"></canvas></div>';
+      document.body.appendChild(q);
+      q.addEventListener('click', function (e) { if (e.target === q) q.classList.remove('on'); });
+      var qc = $('jgQrBigClose');
+      if (qc) qc.addEventListener('click', function () { q.classList.remove('on'); });
+    }
+    if (!$('jgToast')) {
+      var t = document.createElement('div');
+      t.id = 'jgToast';
+      t.setAttribute('role', 'status');
+      document.body.appendChild(t);
+    }
+    if (!$('jgDeskPill')) {
+      var dp = document.createElement('button');
+      dp.type = 'button';
+      dp.id = 'jgDeskPill';
+      dp.innerHTML = '<span class="d"></span>PC 로그인 요청 · 승인하기';
+      dp.addEventListener('click', function () { openPanel(); });
+      document.body.appendChild(dp);
+    }
+    paintBadge();
+  }
+
+  function brandHtml(sub) {
+    return '<div class="jg-brand"><img src="./hs-logo.png?v=202611151125" alt="HS">' +
+      '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
+  }
+
+  var EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 12S6.2 5.9 12 5.9 21.4 12 21.4 12 17.8 18.1 12 18.1 2.6 12 2.6 12Z" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.85"/></svg>';
+  var QRICO = '<svg viewBox="0 0 24 24" fill="none" stroke="#23344a" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>';
+  var CLOCKICO = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1c2f49" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5.4l3.4 2"/><circle cx="12" cy="12" r="8.2"/></svg>';
+
+  function badgeSvg(txt) { return '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:11px;height:11px" fill="none" stroke="#059669" stroke-width="2.4"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>'; }
+
+  /* ── 게이트 렌더 ──────────────────────────────────────────────────────── */
+  function renderGate() {
+    if (!S.gateMode) { hideGate(); return; }
+    ensureDom();
+    var card = $('jgCard');
+    if (!card) return;
+    var zone = currentZone();
+    var html = '';
+
+    if (S.gateMode === 'admin') {
+      html =
+        brandHtml('관리자 로그인') +
+        '<div class="jg-field"><label class="jg-lb" for="jgAdminId">아이디</label>' +
+        '<input class="jg-inp" id="jgAdminId" type="text" placeholder="관리자 아이디를 입력하세요" autocomplete="username" spellcheck="false"></div>' +
+        '<div class="jg-field"><label class="jg-lb" for="jgAdminPw">비밀번호</label>' +
+        '<div class="jg-pw"><input class="jg-inp" id="jgAdminPw" type="password" placeholder="비밀번호를 입력하세요" autocomplete="current-password">' +
+        '<button type="button" class="jg-eye" id="jgAdminEye" aria-label="비밀번호 보기" aria-pressed="false">' + EYE + '</button></div>' +
+        '<div class="jg-hint">관리자·개발자 계정으로 로그인합니다. 지수 관리자는 등록된 폰 1대에서만, PC는 그 폰의 승인을 받아 로그인됩니다.</div></div>' +
+        '<div class="jg-err" id="jgErr">' + esc(S.gateMsg || '') + '</div>' +
+        '<button type="button" class="jg-btn" id="jgAdminGo">로그인</button>' +
+        '<div class="jg-foot">' + QRICO + '<span>가입이 필요하신가요? <b>관리자 화면의 구역 QR로 가입</b></span></div>';
+      card.innerHTML = html;
+      bindAdminLogin();
+    } else if (S.gateMode === 'worker') {
+      html =
+        brandHtml('작업자 로그인') +
+        '<div class="jg-field"><label class="jg-lb" for="jgWorkerName">이름 (아이디)</label>' +
+        '<input class="jg-inp" id="jgWorkerName" type="text" placeholder="이름을 입력하세요 (예: 홍길동)" autocomplete="off" maxlength="20">' +
+        '<div class="jg-hint">가입할 때 등록한 이름으로 로그인됩니다.</div></div>' +
+        '<div class="jg-err" id="jgErr">' + esc(S.gateMsg || '') + '</div>' +
+        '<button type="button" class="jg-btn" id="jgWorkerGo">로그인</button>' +
+        '<div class="jg-foot">' + QRICO + '<span>가입이 필요하신가요? <button type="button" class="jg-link" id="jgGoEnroll">QR로 가입하기</button></span></div>';
+      card.innerHTML = html;
+      bindWorkerLogin();
+    } else if (S.gateMode === 'enroll') {
+      var zp = zone || zoneOf(S.enrollZone || '') || null;
+      var zk = (zp && zp.k) || S.enrollZone || '';
+      html =
+        brandHtml('작업자 가입') +
+        '<div class="jg-head"><span class="jg-zbadge">' + badgeSvg() + esc(zoneLabel(zk)) + ' 구역 가입</span>' +
+        '<div class="jg-title">가입 요청</div>' +
+        '<div class="jg-sub">구역 QR로 접속했습니다.<br>이름과 본인 사진을 등록해 주세요.</div></div>' +
+        '<div class="jg-field"><label class="jg-lb" for="jgEnrollName">이름 (아이디)</label>' +
+        '<input class="jg-inp" id="jgEnrollName" type="text" placeholder="이름을 입력하세요 (예: 홍길동)" autocomplete="off" maxlength="20"></div>' +
+        '<div class="jg-field"><label class="jg-lb">사진 등록</label>' +
+        '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (S.enrollPhoto ? '<img src="' + S.enrollPhoto + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
+        '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (S.enrollPhoto ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
+        '<div class="t2">얼굴이 잘 보이는 사진으로 등록해 주세요</div>' +
+        (S.enrollPhoto ? '<button type="button" class="re" id="jgUpRe">다시 선택</button>' : '') + '</div></div>' +
+        '<div class="jg-up-btns">' +
+        '<button type="button" class="jg-chip" id="jgCam"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.2"/></svg>카메라</button>' +
+        '<button type="button" class="jg-chip" id="jgAlb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M6 16l4-4.6 3.2 3.4L16 12l3 4" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.4"/></svg>앨범</button></div>' +
+        '<input type="file" id="jgCamInput" accept="image/*" capture="user" style="display:none">' +
+        '<input type="file" id="jgAlbInput" accept="image/*" style="display:none"></div>' +
+        '<div class="jg-err" id="jgErr">' + esc(S.gateMsg || '') + '</div>' +
+        '<button type="button" class="jg-btn" id="jgEnrollGo">가입 승인 요청</button>' +
+        '<div class="jg-note">관리자가 사진과 이름을 확인한 뒤 승인합니다.<br>승인되면 삭제 전까지 계속 로그인됩니다.</div>';
+      card.innerHTML = html;
+      bindEnroll();
+    } else if (S.gateMode === 'pending') {
+      var p = S.pending || {};
+      html =
+        brandHtml('가입 승인 대기') +
+        '<div class="jg-waitico">' + CLOCKICO + '</div>' +
+        '<div class="jg-waith">관리자 승인 대기 중입니다</div>' +
+        '<div class="jg-waitp">가입 요청이 접수되었습니다.<br>관리자가 확인하면 바로 로그인됩니다.</div>' +
+        '<div class="jg-req">' + (p.photo ? '<img src="' + p.photo + '" alt="">' : '<div class="ph" style="width:46px;height:46px;border-radius:13px;background:#e7eef8;display:flex;align-items:center;justify-content:center;font-weight:900;color:#93a3b8">' + esc((p.name || '?').slice(0, 1)) + '</div>') +
+        '<div style="flex:1;min-width:0"><div class="id">' + esc(p.name || '') + '</div>' +
+        '<div class="meta">' + esc(zoneLabel(p.zone)) + ' 구역 · ' + esc(kst(p.at)) + ' 신청</div></div>' +
+        '<span class="jg-zone">' + esc(zoneLabel(p.zone)) + '</span></div>' +
+        '<div class="jg-steps"><div class="jg-step done">요청 접수</div><div class="jg-step now">관리자 확인</div><div class="jg-step">승인 완료</div></div>' +
+        '<div class="jg-err" id="jgErr"></div>' +
+        '<button type="button" class="jg-ghost" id="jgPendingRe" style="margin-top:16px">사진·이름 다시 등록</button>' +
+        '<button type="button" class="jg-ghost" id="jgPendingBack" style="margin-top:9px">로그인 화면으로</button>' +
+        '<div class="jg-note">승인 전에는 대시보드에 들어갈 수 없습니다.</div>';
+      card.innerHTML = html;
+      var b1 = $('jgPendingBack'); if (b1) b1.addEventListener('click', function () { S.pending = null; dropKey(K_PENDING); showLoginForContext(); });
+      var b2 = $('jgPendingRe'); if (b2) b2.addEventListener('click', function () { S.pending = null; dropKey(K_PENDING); S.enrollPhoto = ''; openEnroll(zone && zone.k); });
+    } else if (S.gateMode === 'askdesk') {
+      var req = (S.desk && S.desk.req) || {};
+      html =
+        brandHtml('관리자 PC 승인') +
+        '<div class="jg-waitico">' + CLOCKICO + '</div>' +
+        '<div class="jg-waith">등록된 관리자 모바일에서 승인해 주세요</div>' +
+        '<div class="jg-waitp">지수 관리자 폰의 관리자 창에 <b>PC 로그인 요청</b>이 떠 있습니다.<br>폰에서 [승인]을 누르면 이 PC가 바로 열립니다.</div>' +
+        '<div class="jg-req"><div class="ph" style="width:46px;height:46px;border-radius:13px;background:#0f172a;color:#DEFF3B;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px">PC</div>' +
+        '<div style="flex:1;min-width:0"><div class="id">지수 관리자 · 데스크탑</div>' +
+        '<div class="meta">' + esc(kst(req.at)) + ' 요청 · 승인 대기</div></div></div>' +
+        '<div class="jg-steps"><div class="jg-step done">요청 접수</div><div class="jg-step now">모바일 승인</div><div class="jg-step">로그인 완료</div></div>' +
+        '<div class="jg-err" id="jgErr">' + esc(S.gateMsg || '') + '</div>' +
+        '<button type="button" class="jg-ghost" id="jgDeskCancel" style="margin-top:16px">요청 취소</button>' +
+        '<div class="jg-note">데스크탑은 1대만 로그인됩니다. 승인되면 먼저 쓰던 PC는 자동 로그아웃됩니다.</div>';
+      card.innerHTML = html;
+      var dc = $('jgDeskCancel');
+      if (dc) dc.addEventListener('click', function () {
+        if (S.desk && S.desk.req && S.desk.req.dev === deviceId()) {
+          S.desk.req = null; dbRemove('auth_desktop/req'); writeJson(K_DESK, S.desk);
+        }
+        S.deskWait = null; S.gateMode = 'admin'; S.gateMsg = ''; renderGate();
+      });
+    } else if (S.gateMode === 'rejected') {
+      html = brandHtml('관리자 로그인') +
+        '<div class="jg-waith" style="margin-top:26px">로그인 요청이 거부되었습니다</div>' +
+        '<div class="jg-waitp">등록된 관리자 모바일에서 이 PC의 로그인을 거부했습니다.<br>다시 시도하려면 로그인해 주세요.</div>' +
+        '<button type="button" class="jg-ghost" id="jgRejBack" style="margin-top:18px">로그인 화면으로</button>';
+      card.innerHTML = html;
+      var rb = $('jgRejBack');
+      if (rb) rb.addEventListener('click', function () { S.gateMode = 'admin'; S.gateMsg = ''; renderGate(); });
+    }
+
+    var gate = $('jgGate');
+    if (gate) gate.classList.add('on');
+    document.documentElement.classList.add('jg-locked');
+    document.documentElement.classList.remove('jg-pending-lock');
+    setTimeout(function () {
+      var f = card.querySelector('input:not([type=file])');
+      if (f && S.gateMode !== 'askdesk') { try { f.focus({ preventScroll: true }); } catch (_) { } }
+    }, 40);
+  }
+
+  function hideGate() {
+    var g = $('jgGate');
+    if (g) g.classList.remove('on');
+    S.gateMode = '';
+    document.documentElement.classList.remove('jg-locked');
+    document.documentElement.classList.remove('jg-pending-lock');
+  }
+  function openGateway(mode, msg) {
+    S.gateMode = mode;
+    S.gateMsg = msg || '';
+    renderGate();
+  }
+
+  function bindAdminLogin() {
+    var id = $('jgAdminId'), pw = $('jgAdminPw'), go = $('jgAdminGo'), err = $('jgErr'), eye = $('jgAdminEye');
+    if (!id || !pw || !go) return;
+    if (eye) eye.addEventListener('click', function () {
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? '비밀번호 가리기' : '비밀번호 보기');
+    });
+    function submit() {
+      var r = doAdminLogin(id.value, pw.value);
+      if (r && r.error) { if (err) err.textContent = r.error; pw.value = ''; pw.focus(); }
+    }
+    go.addEventListener('click', submit);
+    [id, pw].forEach(function (el) {
+      el.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      });
+    });
+  }
+
+  function bindWorkerLogin() {
+    var inp = $('jgWorkerName'), go = $('jgWorkerGo'), err = $('jgErr'), en = $('jgGoEnroll');
+    if (!inp || !go) return;
+    function submit() {
+      var r = doWorkerLogin(inp.value);
+      if (r && r.error) { if (err) err.textContent = r.error; inp.focus(); }
+    }
+    go.addEventListener('click', submit);
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    if (en) en.addEventListener('click', function () { openEnroll(currentZone() && currentZone().k); });
+  }
+
+  function bindEnroll() {
+    var name = $('jgEnrollName'), go = $('jgEnrollGo'), err = $('jgErr');
+    var camBtn = $('jgCam'), albBtn = $('jgAlb'), camIn = $('jgCamInput'), albIn = $('jgAlbInput');
+    if (name) name.value = S.enrollName || '';
+    if (name) name.addEventListener('input', function () { S.enrollName = name.value; });
+    if (camBtn && camIn) camBtn.addEventListener('click', function () { camIn.click(); });
+    if (albBtn && albIn) albBtn.addEventListener('click', function () { albIn.click(); });
+    [camIn, albIn].forEach(function (inp) {
+      if (!inp) return;
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        readPhoto(f, function (dataUrl, e) {
+          if (!dataUrl) { if (err) err.textContent = '사진을 읽지 못했습니다. 다른 사진을 선택해 주세요.'; return; }
+          S.enrollPhoto = dataUrl;
+          renderGate();
+        });
+      });
+    });
+    var re = $('jgUpRe');
+    if (re) re.addEventListener('click', function () { S.enrollPhoto = ''; renderGate(); });
+    if (go) go.addEventListener('click', function () {
+      var r = submitEnroll((name && name.value) || '', S.enrollPhoto);
+      if (r && r.error && err) err.textContent = r.error;
+    });
+    if (name) name.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); if (go) go.click(); } });
+  }
+
+  /* ── 사진 읽기 (160×160 JPEG) ─────────────────────────────────────────── */
+  function readPhoto(file, cb) {
+    try {
+      if (!file || !/^image\//.test(file.type || '')) return cb(null);
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var n = 160, cv = document.createElement('canvas');
+            cv.width = n; cv.height = n;
+            var cx = cv.getContext('2d');
+            if (!cx) throw new Error('no canvas');
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            var s = Math.min(w, h) || 1;
+            cx.drawImage(img, (w - s) / 2, (h - s) / 2, s, s, 0, 0, n, n);
+            cb(cv.toDataURL('image/jpeg', 0.72));
+          } catch (e) { cb(null, e); }
+        };
+        img.onerror = function () { cb(null); };
+        img.src = reader.result;
+      };
+      reader.onerror = function () { cb(null); };
+      reader.readAsDataURL(file);
+    } catch (e) { cb(null, e); }
+  }
+
+  /* ── 로그인/가입 처리 ─────────────────────────────────────────────────── */
+  function checkAdmin(id, pw) {
+    var i = String(id || '').trim();
+    var p = String(pw || '');
+    if (i.toUpperCase() === ADMIN_ID && p === ADMIN_PW) return 'admin';
+    if (i === DEV_ID && p === DEV_PW) return 'dev';
+    return '';
+  }
+
+  function doAdminLogin(id, pw) {
+    var role = checkAdmin(id, pw);
+    if (!role) return { error: '아이디 또는 비밀번호가 맞지 않습니다.' };
+    var device = isMobile() ? 'mobile' : 'desktop';
+    var now = nowMs();
+
+    if (role === 'dev') {
+      setAdminSession({ role: 'dev', id: DEV_ID, sid: randId('dv'), device: device, at: now });
+      hideGate(); S.gateMode = '';
+      refreshAuthSurface();
+      openPanel();
+      toast('개발자(7777)로 로그인했습니다.');
+      return { ok: true };
+    }
+
+    /* 관리자 JISU */
+    if (device === 'mobile') {
+      var reg = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
+      if (reg && reg.deviceId !== deviceId()) {
+        return { error: '등록된 관리자 폰이 아닙니다.' };
+      }
+      if (!reg) {
+        saveAdminDev({ deviceId: deviceId(), at: now, ua: (navigator.userAgent || '').slice(0, 90) });
+      }
+      setAdminSession({ role: 'admin', id: ADMIN_ID, sid: randId('am'), device: 'mobile', at: now });
+      hideGate(); S.gateMode = '';
+      refreshAuthSurface();
+      openPanel();
+      return { ok: true };
+    }
+
+    /* 데스크탑: 등록된 관리자 폰의 승인 필요 */
+    var phone = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
+    if (!phone) {
+      return { error: '등록된 관리자 모바일이 없습니다. 지수 관리자 폰에서 먼저 JISU 로그인을 해 주세요.' };
+    }
+    var req = { id: randId('ds'), dev: deviceId(), at: now, status: 'pending', ua: (navigator.userAgent || '').slice(0, 90) };
+    S.desk = S.desk || {};
+    S.desk.req = req;
+    writeJson(K_DESK, S.desk);
+    dbSet('auth_desktop/req', req);
+    S.deskWait = req.id;
+    openGateway('askdesk');
+    watchDeskRequest(req.id);
+    return { ok: true, waiting: true };
+  }
+
+  function finishDeskLogin(rid) {
+    clearInterval(S._deskTimer);
+    setAdminSession({ role: 'admin', id: ADMIN_ID, sid: rid, device: 'desktop', at: nowMs() });
+    hideGate(); S.gateMode = ''; S.deskWait = null;
+    refreshAuthSurface();
+    openPanel();
+  }
+  function finishDeskReject() {
+    clearInterval(S._deskTimer);
+    S.deskWait = null; S.gateMode = 'rejected'; renderGate();
+  }
+
+  function watchDeskRequest(rid) {
+    /* DB 이벤트가 오면 바로 반영되고, 없으면 2초마다 한 번 확인한다 */
+    clearInterval(S._deskTimer);
+    var tries = 0;
+    S._deskTimer = setInterval(function () {
+      tries++;
+      if (!alive()) { clearInterval(S._deskTimer); return; }
+      var r = S.desk && S.desk.req;
+      if (!r || r.id !== rid) { clearInterval(S._deskTimer); return; }
+      if (r.status === 'approved') { finishDeskLogin(rid); return; }
+      if (r.status === 'rejected') { finishDeskReject(); return; }
+      if (!DB && dbUrl()) {
+        restGet('auth_desktop').then(function (v) {
+          if (v && v.req && v.req.id === rid) { S.desk = S.desk || {}; S.desk.req = v.req; writeJson(K_DESK, S.desk); }
+        });
+      }
+      if (tries > 900) clearInterval(S._deskTimer);
+    }, 2000);
+  }
+
+  function doWorkerLogin(name) {
+    var nm = String(name || '').trim();
+    if (!nm) return { error: '이름을 입력하세요.' };
+    var key = b64key(nm);
+    var u = S.users[key];
+    if (!u) {
+      /* 이름 표기만 다른 경우(공백·대소문자)까지 살핀다 */
+      var found = null;
+      Object.keys(S.users).forEach(function (k) {
+        if (!found && S.users[k] && String(S.users[k].name || '').trim().toLowerCase() === nm.toLowerCase()) found = { k: k, u: S.users[k] };
+      });
+      if (found) { key = found.k; u = found.u; }
+    }
+    if (!u) return { error: '등록된 이름이 없습니다. 구역 QR로 가입해 주세요.' };
+    if (u.status === 'pending') {
+      S.pending = { key: key, name: u.name, zone: u.zone, photo: u.photo || '', at: u.at || nowMs() };
+      writeJson(K_PENDING, S.pending);
+      S.gateMode = 'pending'; S.gateMsg = ''; renderGate();
+      return { ok: true, pending: true };
+    }
+    if (u.status !== 'approved') return { error: '관리자 승인 후 사용할 수 있습니다.' };
+    setWorkerSession({ key: key, name: u.name, zone: u.zone, at: u.at || nowMs(), loggedAt: nowMs() });
+    try { localStorage.setItem('jisu-user', u.name); } catch (_) { }
+    hideGate(); S.gateMode = '';
+    refreshAuthSurface();
+    toast(u.name + ' 님, 로그인되었습니다.');
+    return { ok: true };
+  }
+
+  function submitEnroll(name, photo) {
+    var nm = String(name || '').trim();
+    if (!nm) return draggingError('이름을 입력하세요.');
+    if (nm.length < 2 || nm.length > 20) return draggingError('이름은 2~20자로 입력하세요.');
+    if (!photo) return draggingError('본인 사진을 등록해 주세요.');
+    var zone = (currentZone() && currentZone().k) || S.enrollZone || '';
+    if (!zone) return draggingError('구역 QR로 접속해야 가입할 수 있습니다.');
+    var key = b64key(nm);
+    var old = S.users[key];
+    if (old && old.status === 'approved') return draggingError('이미 승인된 이름입니다. 로그인해 주세요.');
+    if (old && old.status === 'pending') return draggingError('이미 승인 요청 중입니다. 관리자 승인을 기다려 주세요.');
+    var u = { name: nm, zone: zone, photo: photo, status: 'pending', at: nowMs(), device: deviceId() };
+    saveUser(key, u);
+    S.pending = { key: key, name: nm, zone: zone, photo: photo, at: u.at };
+    writeJson(K_PENDING, S.pending);
+    S.enrollPhoto = '';
+    openGateway('pending');
+    return { ok: true };
+  }
+  function draggingError(m) { return { error: m }; }
+
+  function approveUser(key) {
+    var u = S.users[key];
+    if (!u) return;
+    u.status = 'approved';
+    u.approvedAt = nowMs();
+    saveUser(key, u);
+    enforceSessions();
+    renderPanel();
+    toast((u.name || '') + ' 님을 승인했습니다.');
+  }
+  function removeUserExec(key) {
+    var u = S.users[key];
+    if (!u) return;
+    dropUser(key);
+    if (S.pending && S.pending.key === key) { S.pending = null; dropKey(K_PENDING); }
+    enforceSessions();
+    renderPanel();
+    toast((u.name || '') + ' 님의 사진·계정을 삭제했습니다.');
+  }
+
+  function logoutAdmin() {
+    var s = adminSession();
+    if (s && s.role === 'admin' && s.device === 'desktop' && S.desk && S.desk.active && S.desk.active.id === s.sid) {
+      S.desk.active = null; writeJson(K_DESK, S.desk); dbRemove('auth_desktop/active');
+    }
+    clearAdminSession();
+    closePanel();
+    openGateway('admin');
+  }
+  function logoutWorker() {
+    var w = workerSession();
+    clearWorkerSession();
+    try { localStorage.removeItem('jisu-user'); } catch (_) { }
+    paintWorkerCard();
+    if (currentZone()) openGateway('worker');
+    else openGateway('admin');
+  }
+
+  /* ── 현재 위치(구역) ──────────────────────────────────────────────────── */
+  function currentZone() {
+    var z = '';
+    try { z = String(new URLSearchParams(location.search).get('zone') || '').split(':')[0]; } catch (_) { }
+    return z ? zoneOf(z) : null;
+  }
+  function isEnrollUrl() {
+    try { return new URLSearchParams(location.search).get('enroll') === '1'; } catch (_) { return false; }
+  }
+  function goEnrollUrl() {
+    var z = currentZone();
+    if (!z) return;
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('zone', z.k);
+      u.searchParams.set('enroll', '1');
+      location.href = u.toString();
+    } catch (_) { location.href = '?zone=' + z.k + '&enroll=1'; }
+  }
+  function openEnroll(zoneKey) {
+    S.enrollZone = zoneKey || (currentZone() && currentZone().k) || '';
+    S.enrollPhoto = S.enrollPhoto || '';
+    S.gateMode = 'enroll';
+    S.gateMsg = '';
+    renderGate();
+  }
+
+  function showLoginForContext() {
+    if (currentZone()) openGateway('worker');
+    else openGateway('admin');
+  }
+
+  /* ── 화면 표면(헤더 배지·작업자 상단·잠금) ─────────────────────────────── */
+  function refreshAuthSurface() {
+    paintBadge();
+    applyLock();
+    paintWorkerCard();
+    paintDeskPill();
+  }
+
+  function applyLock() {
+    var admin = adminSession();
+    var a = admin && (admin.role === 'admin' || admin.role === 'dev');
+    var w = workerSession();
+    var me = w && S.users[w.key];
+    var okWorker = !!(w && currentZone() && me && me.status === 'approved');
+    if (a || okWorker) {
+      hideGate();
+      document.documentElement.classList.remove('jg-pending-lock');
+    } else if (!S.gateMode) {
+      showLoginForContext();
+    }
+  }
+
+  /* ── 작업자 표시: 구역 카드 안 (2026-12-02 수뽕 님 지시) ─────────────────────
+     "상단에 흰색쪽에 이름 인바운드 적혀있는데 거기가 아니고 밑에 작은박스 이모티콘있는데
+      사진이 들어가고 인바운드 밑에 이름 나오게"
+       · 맨 위 흰색 띠(#jgWorkerTop, INBOUND/김민서 + PHOTO)를 없앤다.
+       · 카드 본문 왼쪽 작은 아이콘 박스(.enscape-logo-badge, 44×44·둥근 사각) 자리에
+         로그인한 작업자의 사진을 같은 크기·비율로 채운다(사진 없으면 기존 구역 아이콘 그대로).
+       · 구역명(.enscape-title, INBOUND) 바로 밑 줄에 작업자 이름을 쓴다.
+       · 사진을 누르면 크게 보기 창이 열리고, 거기 [로그아웃]으로 나간다(기존 경로). */
+  function workerCard() {
+    return document.querySelector('body.worker-zone-only .hotspot-wrapper.is-worker-zone .expand-card');
+  }
+  function paintWorkerCard() {
+    var cardEl = workerCard();
+    if (!cardEl) return;
+    var badge = cardEl.querySelector('.enscape-logo-badge');
+    var group = cardEl.querySelector('.enscape-title-group');
+    var title = group && group.querySelector('.enscape-title');
+    /* 원래 모습(구역 아이콘·제목)을 한 번만 기억해 두고, 로그아웃하면 그대로 되돌린다 */
+    if (badge && badge.getAttribute('data-jg-base') === null) badge.setAttribute('data-jg-base', badge.innerHTML);
+    if (group && group.getAttribute('data-jg-base') === null) group.setAttribute('data-jg-base', group.innerHTML);
+
+    var w = workerSession();
+    var zone = currentZone();
+    var admin = adminSession();
+    var u = (w && S.users[w.key]) || null;
+    /* 자기 구역 카드에만 표시한다(승인된 작업자가 다른 구역 주소를 열어도 그 카드에는 사진·이름을 넣지 않는다) */
+    var show = !!(w && zone && u && u.status === 'approved' && String(u.zone || w.zone) === zone.k && !(admin && (admin.role === 'admin' || admin.role === 'dev')));
+
+    if (!show) {
+      if (badge && badge.getAttribute('data-jg-base') !== null) {
+        badge.classList.remove('jg-wbadge');
+        badge.innerHTML = badge.getAttribute('data-jg-base');
+        badge.removeAttribute('title'); badge.removeAttribute('role'); badge.removeAttribute('tabindex');
+        ['background', 'box-shadow', 'border', 'overflow'].forEach(function (p) { badge.style.removeProperty(p); });
+      }
+      if (group && group.getAttribute('data-jg-base') !== null) {
+        group.innerHTML = group.getAttribute('data-jg-base');
+      }
+      return;
+    }
+
+    var photo = u.photo || '';
+    var name = u.name || w.name || '';
+
+    /* 1) 아이콘 박스 자리에 작업자 사진 (같은 44×44 · 둥근 사각, object-fit:cover) */
+    if (badge && photo && !badge.classList.contains('jg-wbadge')) {
+      badge.classList.add('jg-wbadge');
+      /* 구역 아이콘 박스의 주황/초록 그라데이션·발광은 페이지 규칙이 !important 로 세게 잡고 있어,
+         사진 상자에서는 인라인 !important 로 덮어 조용한 사진 모서리만 남긴다. */
+      badge.style.setProperty('background', '#dbe6f3', 'important');
+      badge.style.setProperty('box-shadow', '0 4px 12px rgba(2,10,24,.35), 0 0 0 1px rgba(255,255,255,.55)', 'important');
+      badge.style.setProperty('border', '1px solid rgba(255,255,255,.90)', 'important');
+      badge.style.setProperty('overflow', 'hidden', 'important');
+      badge.innerHTML = '<img class="jg-wph" src="' + photo + '" alt="">';
+      badge.title = name + ' 님 사진 · 누르면 크게 보기';
+      badge.setAttribute('role', 'button');
+      badge.setAttribute('tabindex', '0');
+      badge.addEventListener('click', function () { openPhotoView((S.users[w.key] || {}).photo || photo, name); });
+      badge.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPhotoView(photo, name); }
+      });
+    }
+
+    /* 2) 구역명(INBOUND) 바로 밑에 작업자 이름 */
+    if (group && title) {
+      var nl = group.querySelector('.jg-wname');
+      if (!nl) {
+        nl = document.createElement('div');
+        nl.className = 'jg-wname';
+        title.parentNode.insertBefore(nl, title.nextSibling);
+      }
+      if (nl.textContent !== name) nl.textContent = name;
+      if (nl.getAttribute('title') !== name) nl.setAttribute('title', name);
+    }
+  }
+
+  function openPhotoView(src, name) {
+    ensureDom();
+    var p = $('jgPhoto');
+    if (!p) return;
+    var img = $('jgPhotoImg');
+    if (img) img.src = src || '';
+    var cap = $('jgPhotoCap');
+    if (cap) cap.textContent = (name || '') + (name ? ' 님' : '');
+    p.classList.add('on');
+  }
+
+  function paintBadge() {
+    var btn = $('loginBtn');
+    if (!btn) return;
+    var n = pendingList().length;
+    var s = adminSession();
+    if (S.desk && S.desk.req && S.desk.req.status === 'pending' && s && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile'))) n += 1;
+    var b = btn.querySelector('.jg-badge');
+    if (!b) { b = document.createElement('span'); b.className = 'jg-badge'; btn.appendChild(b); }
+    b.textContent = n > 99 ? '99+' : String(n);
+    b.classList.toggle('on', n > 0);
+  }
+
+  function paintDeskPill() {
+    var el = $('jgDeskPill');
+    if (!el) return;
+    var s = adminSession();
+    var show = !!(S.desk && S.desk.req && S.desk.req.status === 'pending' && s && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
+    el.classList.toggle('on', show);
+  }
+
+  /* ── 관리자 창 ────────────────────────────────────────────────────────── */
+  function openPanel() {
+    ensureDom();
+    var s = adminSession();
+    if (!s) { openGateway('admin'); return; }
+    if (s.role === 'admin' && s.device === 'desktop' && S.desk && S.desk.active && S.desk.active.id !== s.sid) {
+      logoutByOtherDesktop();
+      return;
+    }
+    hideGate();
+    S.adminTab = S.adminTab || 'users';
+    renderPanel();
+    var el = $('jgAdmin'); if (el) el.classList.add('on');
+    document.documentElement.classList.add('jg-locked');
+  }
+  function closePanel() {
+    var el = $('jgAdmin'); if (el) el.classList.remove('on');
+    document.documentElement.classList.remove('jg-locked');
+    if (!adminSession() && !S.gateMode) showLoginForContext();
+  }
+
+  function renderPanel() {
+    var card = $('jgAdminCard');
+    if (!card) return;
+    var s = adminSession() || {};
+    var pend = pendingList();
+    var appr = approvedList();
+    var req = S.desk && S.desk.req;
+    var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
+    var roleLabel = s.role === 'dev' ? '개발자 · POSCO-M 관리' : 'POSCO-M · 가입 관리';
+
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo.png?v=202611151125" alt="HS"><div>' +
+      '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
+      '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
+      '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';
+
+    h += '<div class="jg-tabs">' +
+      '<button type="button" class="jg-tab' + (S.adminTab === 'users' ? ' on' : '') + '" data-jg-tab="users">가입 승인 요청 <span class="tc">' + pend.length + '</span></button>' +
+      '<button type="button" class="jg-tab' + (S.adminTab === 'qr' ? ' on' : '') + '" data-jg-tab="qr"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + (S.adminTab === 'qr' ? '#DEFF3B' : '#46586e') + '" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>구역 QR 발급</button></div>';
+
+    if (S.adminTab === 'users') {
+      h += '<div class="jg-panel">';
+      if (showReq) {
+        h += '<div class="jg-dreq"><div class="t">🖥️ 데스크탑 로그인 요청</div>' +
+          '<div class="d">' + esc(kst(req.at)) + ' · ' + esc(shortUa(req.ua)) + '<br>승인하면 이 PC만 로그인되고, 먼저 쓰던 PC는 자동 로그아웃됩니다.</div>' +
+          '<div class="row"><button type="button" class="jg-ok no" data-jg-act="desk-no" style="flex:1">거부</button>' +
+          '<button type="button" class="jg-ok ok" data-jg-act="desk-ok" style="flex:1">승인</button></div></div>';
+      }
+      h += '<div class="jg-psub">신청자의 사진과 이름·구역을 확인한 뒤 승인하거나 삭제하세요.</div>';
+      h += '<div class="jg-list">';
+      if (!pend.length) {
+        h += '<div class="jg-empty">아직 승인 대기 중인 가입 요청이 없습니다.</div>';
+      } else {
+        pend.forEach(function (x) {
+          h += rowHtml(x.key, x.u, true);
+        });
+      }
+      h += '</div>';
+      if (appr.length) {
+        h += '<div class="jg-gtitle">승인된 작업자 · ' + appr.length + '명</div><div class="jg-list">';
+        appr.forEach(function (x) { h += rowHtml(x.key, x.u, false); });
+        h += '</div>';
+      }
+      h += '<div class="jg-afoot"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#23344a" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6z"/><path d="M9 12.2l2.2 2.2L15.5 10" stroke-linecap="round"/></svg>' +
+        '<span>승인하면 <b>삭제 전까지 영구 로그인</b>이 유지됩니다 · 삭제하면 즉시 로그인이 차단됩니다.</span></div>';
+      if (s.role === 'dev') {
+        h += '<div class="jg-afoot" style="border-top:0;padding-top:6px"><button type="button" class="jg-out" data-jg-act="reset-phone">관리자 폰 등록 초기화</button>' +
+          '<span style="font-size:11px">' + (S.adminDev && S.adminDev.deviceId ? '등록된 관리자 폰: ' + esc(String(S.adminDev.deviceId).slice(0, 10)) + '…' : '등록된 관리자 폰 없음') + '</span></div>';
+      }
+      h += '</div>';
+    } else {
+      var z = zoneOf(S.qrZone) || ZONES[0];
+      h += '<div class="jg-panel"><div class="jg-zlabel">구역 선택 <span style="font-weight:700;color:rgba(32,48,70,.38)">· 14개 구역</span></div><div class="jg-zones">';
+      ZONES.forEach(function (zz) {
+        h += '<button type="button" class="jg-zchip' + (zz.k === z.k ? ' on' : '') + '" data-jg-zone="' + zz.k + '"><span class="zd"></span>' + esc(zz.label) + '</button>';
+      });
+      h += '</div>';
+      h += '<div class="jg-qrbody"><div class="jg-qrcard">' +
+        '<div class="jg-qb"><span class="jg-qzone"><i></i>' + esc(z.label) + ' 구역</span><span class="jg-qen">' + esc(z.en) + '</span></div>' +
+        '<canvas class="jg-qimg" id="jgQrCanvas"></canvas>' +
+        '<div class="jg-qt1">' + esc(z.label) + ' 구역 전용 가입 QR</div>' +
+        '<div class="jg-qt2">작업자 폰 카메라로 스캔하세요</div>' +
+        '<div class="jg-qbtns"><button type="button" class="b1" data-jg-act="qr-png"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f8fafc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>PNG 저장</button>' +
+        '<button type="button" class="b2" data-jg-act="qr-big"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>크게 보기</button></div></div>';
+      h += '<div class="jg-guide">' +
+        gd(1, '관리자 화면을 작업자에게 보여주기', '이 창을 그대로 띄워 두면 됩니다. 모니터·노트북·태블릿 모두 가능합니다.') +
+        gd(2, '작업자 폰 카메라로 QR 스캔', '스캔하면 그 구역으로 가입 화면이 열리고, 이름·사진만 등록하면 됩니다.') +
+        gd(3, '가입 승인 요청 → 관리자가 승인', '승인 전까지는 대시보드에 들어올 수 없습니다.') +
+        gd(4, '승인 후에는 삭제 전까지 계속 로그인', '작업자가 이름만 입력해 들어오고, 관리자가 삭제하면 바로 차단됩니다.', true) +
+        '<div class="jg-gnote"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4a5a12" stroke-width="2" stroke-linejoin="round" style="flex:0 0 auto;margin-top:1px"><circle cx="12" cy="12" r="8.6"/><path d="M12 8.2v.2M12 11.4v4.2" stroke-linecap="round"/></svg>' +
+        '<span>구역마다 QR이 달라서, 스캔한 구역으로 자동 가입됩니다. 인원이 바뀌어도 QR은 그대로 두면 됩니다.</span></div>' +
+        '</div></div>';
+      h += '<div class="jg-afoot"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#23344a" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3" stroke-linejoin="round"/></svg>' +
+        '<span>PNG로 저장하면 <b>출력해서 구역 입구에 붙여 둘 수도</b> 있습니다 · QR은 관리자만 볼 수 있습니다.</span></div>';
+      h += '</div>';
+    }
+
+    card.innerHTML = h;
+    wirePanel();
+    if (S.adminTab === 'qr') drawPanelQr();
+  }
+
+  function rowHtml(key, u, isPending) {
+    var initial = esc(String(u.name || '?').slice(0, 1));
+    var ph = u.photo ? '<img class="ph" src="' + u.photo + '" alt="">' : '<div class="ph">' + initial + '</div>';
+    var meta = isPending
+      ? 'QR 접속 · ' + esc(kst(u.at)) + ' · 사진 1장'
+      : '승인 ' + esc(kst(u.approvedAt || u.at)) + ' · ' + esc(kst(u.at)) + ' 신청';
+    return '<div class="jg-row">' + ph +
+      '<div class="jg-info"><div class="jg-id">' + esc(u.name || '') + ' <span class="jg-zone">' + esc(zoneLabel(u.zone)) + '</span></div>' +
+      '<div class="jg-meta">' + meta + '</div></div>' +
+      '<div class="jg-btns"><button type="button" class="jg-del" data-jg-act="del" data-jg-key="' + esc(key) + '">삭제</button>' +
+      (isPending ? '<button type="button" class="jg-ok" data-jg-act="ok" data-jg-key="' + esc(key) + '">승인</button>' : '') +
+      '</div></div>';
+  }
+  function gd(n, t, d, green) {
+    return '<div class="jg-gd"><div class="n"' + (green ? ' style="background:#0b7f5b"' : '') + '>' + n + '</div><div><div class="t">' + esc(t) + '</div><div class="d">' + esc(d) + '</div></div></div>';
+  }
+  function shortUa(ua) {
+    var s = String(ua || '');
+    if (/iPhone|iPad|iPod/i.test(s)) return 'iPhone';
+    if (/Android/i.test(s)) return 'Android';
+    if (/Windows/i.test(s)) return 'Windows PC';
+    if (/Mac OS X|Macintosh/i.test(s)) return 'Mac';
+    return 'PC';
+  }
+
+  function wirePanel() {
+    var card = $('jgAdminCard');
+    if (!card) return;
+    var cl = $('jgClose'); if (cl) cl.addEventListener('click', closePanel);
+    var lo = $('jgLogout'); if (lo) lo.addEventListener('click', function () { logoutAdmin(); });
+    card.querySelectorAll('[data-jg-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { S.adminTab = b.getAttribute('data-jg-tab'); renderPanel(); });
+    });
+    card.querySelectorAll('[data-jg-zone]').forEach(function (b) {
+      b.addEventListener('click', function () { S.qrZone = b.getAttribute('data-jg-zone'); renderPanel(); });
+    });
+    card.querySelectorAll('[data-jg-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-jg-act');
+        var key = b.getAttribute('data-jg-key');
+        if (act === 'ok') approveUser(key);
+        else if (act === 'del') {
+          var u = S.users[key] || {};
+          if (window.confirm((u.name || '') + ' 님의 사진·계정을 삭제할까요?\n삭제하면 그 사람은 바로 로그아웃됩니다.')) removeUserExec(key);
+        } else if (act === 'desk-ok') approveDesk();
+        else if (act === 'desk-no') rejectDesk();
+        else if (act === 'qr-png') saveQrPng();
+        else if (act === 'qr-big') showQrBig();
+        else if (act === 'reset-phone') {
+          if (window.confirm('등록된 관리자 폰을 초기화할까요?\n초기화하면 다음에 JISU로 로그인하는 폰이 새 관리자 폰이 됩니다.')) {
+            S.adminDev = null; dropKey(K_ADMINDEV); dbRemove('auth_admin/phone'); renderPanel();
+            toast('관리자 폰 등록을 초기화했습니다.');
+          }
+        }
+      });
+    });
+  }
+
+  function approveDesk() {
+    if (!S.desk || !S.desk.req) return;
+    var r = S.desk.req;
+    r.status = 'approved';
+    S.desk.req = r;
+    S.desk.active = { id: r.id, at: nowMs() };
+    writeJson(K_DESK, S.desk);
+    dbSet('auth_desktop/req', r);
+    dbSet('auth_desktop/active', S.desk.active);
+    renderPanel(); paintBadge(); paintDeskPill();
+    toast('PC 로그인을 승인했습니다.');
+  }
+  function rejectDesk() {
+    if (!S.desk || !S.desk.req) return;
+    var r = S.desk.req;
+    r.status = 'rejected';
+    S.desk.req = r;
+    writeJson(K_DESK, S.desk);
+    dbSet('auth_desktop/req', r);
+    renderPanel(); paintBadge(); paintDeskPill();
+    toast('PC 로그인 요청을 거부했습니다.');
+  }
+
+  /* ── QR ───────────────────────────────────────────────────────────────── */
+  function enrollUrl(zoneKey) {
+    var base = SITE;
+    if (!/\/$/.test(base)) base += '/';
+    return base + '?zone=' + encodeURIComponent(zoneKey) + '&enroll=1';
+  }
+  function qrMatrix(text) {
+    if (typeof window.qrcode !== 'function') return null;
+    try {
+      var q = window.qrcode(0, 'M');
+      q.addData(text, 'Byte');
+      q.make();
+      return q;
+    } catch (e) { return null; }
+  }
+  function drawQr(canvas, text, px) {
+    if (!canvas) return null;
+    var q = qrMatrix(text);
+    if (!q) return null;
+    try {
+      var n = q.getModuleCount(), quiet = 4, total = n + quiet * 2;
+      var scale = Math.max(1, Math.floor(px / total));
+      var size = total * scale;
+      canvas.width = size; canvas.height = size;
+      var cx = canvas.getContext('2d');
+      if (!cx) return null;
+      cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, size, size);
+      cx.fillStyle = '#0b1526';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) cx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+      return { q: q, size: size, count: n };
+    } catch (e) { return null; }
+  }
+  function drawPanelQr() {
+    var cv = $('jgQrCanvas');
+    if (!cv) return;
+    drawQr(cv, enrollUrl(S.qrZone), 696);
+  }
+  function showQrBig() {
+    ensureDom();
+    var z = zoneOf(S.qrZone) || ZONES[0];
+    var t = $('jgQrBigTitle');
+    if (t) t.textContent = z.label + ' 구역 가입 QR · 작업자 폰으로 스캔하세요';
+    drawQr($('jgQrBigCanvas'), enrollUrl(z.k), 900);
+    var el = $('jgQrBig'); if (el) el.classList.add('on');
+  }
+  function saveQrPng() {
+    var z = zoneOf(S.qrZone) || ZONES[0];
+    var cv = document.createElement('canvas');
+    var q = drawQr(cv, enrollUrl(z.k), 1024);
+    if (!q) { toast('QR을 만들지 못했습니다. 새로고침 후 다시 시도해 주세요.'); return; }
+    try {
+      var pad = 64, capH = 150, W = q.size + pad * 2, H = q.size + pad + capH;
+      var out = document.createElement('canvas');
+      out.width = W; out.height = H;
+      var cx = out.getContext('2d');
+      cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, H);
+      cx.drawImage(cv, pad, pad);
+      cx.fillStyle = '#0b1526';
+      cx.font = '900 64px "Noto Sans KR","Malgun Gothic",sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText(z.label + ' 구역 가입 QR', W / 2, q.size + pad + 66);
+      cx.fillStyle = '#5a6c82';
+      cx.font = '600 34px "Noto Sans KR","Malgun Gothic",sans-serif';
+      cx.fillText('지수 통합 관제 상황실 · POSCO-M', W / 2, q.size + pad + 116);
+      var a = document.createElement('a');
+      a.href = out.toDataURL('image/png');
+      a.download = 'jisu-qr-' + z.k + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast(z.label + ' 구역 QR을 PNG로 저장했습니다.');
+    } catch (e) { toast('이 브라우저에서는 PNG 저장을 지원하지 않습니다.'); }
+  }
+
+  /* ── 원격 동기화 ──────────────────────────────────────────────────────── */
+  function applyUsers(v) {
+    var next = {};
+    if (v && typeof v === 'object') {
+      Object.keys(v).forEach(function (k) { if (v[k] && v[k].name) next[k] = v[k]; });
+    }
+    S.users = next;
+    saveUsersLocal();
+    S.remote.users = true;
+    enforceSessions();
+    if (S.gateMode === 'worker' || S.gateMode === 'admin') renderGate();
+    if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();
+    paintBadge();
+  }
+
+  /* 사용자 목록이 바뀔 때마다 세션을 맞춘다(승인된 대기 → 로그인 · 삭제된 작업자 → 로그아웃) */
+  function enforceSessions() {
+    /* 대기 중이던 내 요청이 승인되면 바로 들어간다 */
+    if (S.pending && S.pending.key) {
+      var mine = S.users[S.pending.key];
+      if (mine && mine.status === 'approved') {
+        S.pending = null; dropKey(K_PENDING);
+        var ok = doWorkerLogin(mine.name);
+        if (ok && ok.ok && !ok.pending) { /* entered */ }
+        toast('관리자가 승인했습니다. 바로 로그인됩니다.');
+      } else if (!mine) {
+        S.pending = null; dropKey(K_PENDING);
+        if (S.gateMode === 'pending') { S.gateMode = 'worker'; S.gateMsg = '가입 요청이 취소되었습니다. 다시 신청해 주세요.'; renderGate(); }
+      }
+    }
+
+    /* 로그인한 작업자가 삭제·차단되면 즉시 로그아웃 */
+    var w = workerSession();
+    if (w) {
+      var me = S.users[w.key];
+      if (!me || me.status !== 'approved') {
+        clearWorkerSession();
+        try { localStorage.removeItem('jisu-user'); } catch (_) { }
+        paintWorkerCard();
+        openGateway('worker', '관리자에 의해 삭제되었습니다. 다시 가입하거나 관리자에게 문의하세요.');
+        toast('관리자에 의해 로그아웃되었습니다.');
+      }
+    }
+  }
+
+  function saveAdminDev(v) {
+    S.adminDev = v;
+    writeJson(K_ADMINDEV, v);
+    dbSet('auth_admin/phone', v);
+  }
+
+  function applyAdminDev(v) {
+    var incoming = (v && v.deviceId) ? v : null;
+    /* 방금 이 폰이 등록했는데 DB 의 옛(빈) 값이 늦게 도착하면 등록을 지우지 않는다 */
+    if (!incoming && S.adminDev && S.adminDev.deviceId === deviceId() && (nowMs() - (S.adminDev.at || 0) < 120000)) {
+      /* 한 번만 되돌려 쓴다(값이 같으면 DB 가 다시 알리지 않지만, 무한 반복을 막아 둔다) */
+      if (!S.adminRePushAt || nowMs() - S.adminRePushAt > 30000) {
+        S.adminRePushAt = nowMs();
+        dbSet('auth_admin/phone', S.adminDev);
+      }
+      S.remote.admin = true;
+      return;
+    }
+    S.adminDev = incoming;
+    writeJson(K_ADMINDEV, S.adminDev);
+    S.remote.admin = true;
+    var s = adminSession();
+    if (s && s.role === 'admin' && s.device === 'mobile' && S.adminDev && S.adminDev.deviceId !== deviceId()) {
+      clearAdminSession(); closePanel(); openGateway('admin', '관리자 폰이 초기화되어 로그아웃되었습니다.');
+      toast('관리자 폰 등록이 바뀌어 로그아웃되었습니다.');
+    }
+    if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();
+  }
+
+  function applyDesk(v) {
+    S.desk = (v && typeof v === 'object') ? v : null;
+    writeJson(K_DESK, S.desk);
+    S.remote.desk = true;
+    /* 이 PC가 승인을 기다리는 중이면 결과를 바로 반영한다 */
+    if (S.deskWait && S.desk && S.desk.req && S.desk.req.id === S.deskWait) {
+      if (S.desk.req.status === 'approved') { finishDeskLogin(S.deskWait); return; }
+      if (S.desk.req.status === 'rejected') { finishDeskReject(); return; }
+    }
+    var s = adminSession();
+    /* 데스크탑 1대: 다른 PC가 새로 승인되면 이 PC는 즉시 로그아웃 */
+    if (s && s.role === 'admin' && s.device === 'desktop') {
+      var active = S.desk && S.desk.active;
+      if (active && active.id && active.id !== s.sid) { logoutByOtherDesktop(); return; }
+    }
+    if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();
+    paintBadge(); paintDeskPill();
+  }
+
+  function logoutByOtherDesktop() {
+    clearAdminSession();
+    closePanel();
+    openGateway('admin', '다른 기기에서 로그인되어 로그아웃되었습니다.');
+    toast('다른 기기에서 로그인되어 로그아웃되었습니다.');
+  }
+
+  function initSync() {
+    DB = initDb();
+    if (DB) {
+      try {
+        DB.ref(ROOT + '/auth_users').on('value', function (snap) { applyUsers(snap.val()); }, function () { });
+        DB.ref(ROOT + '/auth_admin').on('value', function (snap) {
+          var v = snap.val() || {};
+          applyAdminDev(v.phone || null);
+        }, function () { });
+        DB.ref(ROOT + '/auth_desktop').on('value', function (snap) { applyDesk(snap.val() || null); }, function () { });
+      } catch (_) { }
+      /* DB 첫 응답 전에 로컬 값으로 판단하지 않도록 잠시 여유를 준다 */
+      setTimeout(function () {
+        if (!S.remote.users) { S.remote.users = true; }
+      }, 2500);
+      return;
+    }
+    /* SDK 없음: REST 8초 폴링(설정이 있을 때) + 같은 브라우저 다른 탭 동기화 */
+    if (dbUrl()) {
+      function poll() {
+        restGet('auth_users').then(function (v) { if (v !== null) applyUsers(v); });
+        restGet('auth_admin').then(function (v) { if (v !== null) applyAdminDev((v && v.phone) || null); });
+        restGet('auth_desktop').then(function (v) { if (v !== null) applyDesk(v); });
+      }
+      setTimeout(poll, 900);
+      setInterval(poll, 8000);
+    } else {
+      S.remote.users = S.remote.admin = S.remote.desk = true;
+    }
+    try {
+      window.addEventListener('storage', function (e) {
+        if (!e || !e.key) return;
+        if (e.key === K_USERS) applyUsers(readJson(K_USERS, {}));
+        else if (e.key === K_ADMINDEV) applyAdminDev(readJson(K_ADMINDEV, null));
+        else if (e.key === K_DESK) applyDesk(readJson(K_DESK, null));
+        else if (e.key === K_PENDING) { S.pending = readJson(K_PENDING, null); }
+        else if (e.key === K_ADMIN) refreshAuthSurface();
+      });
+    } catch (_) { }
+  }
+
+  /* ── 시작 ─────────────────────────────────────────────────────────────── */
+  function boot() {
+    if (S.booted) return;
+    S.booted = true;
+    S.pending = readJson(K_PENDING, null);
+    ensureDom();
+    initSync();
+    document.documentElement.classList.remove('jg-pending-lock');
+
+    var admin = adminSession();
+    var worker = workerSession();
+    var zone = currentZone();
+
+    /* 관리자·개발자: 전체 대시보드 */
+    if (admin) {
+      hideGate();
+      if (admin.role === 'admin' && admin.device === 'desktop') {
+        /* 원격 active 확인은 applyDesk 에서 한다 */
+      }
+      if (admin.role === 'admin' && admin.device === 'mobile' && S.remote.admin && S.adminDev && S.adminDev.deviceId !== deviceId()) {
+        clearAdminSession(); openGateway('admin', '등록된 관리자 폰이 아닙니다.');
+      }
+      refreshAuthSurface();
+      return;
+    }
+
+    /* 승인된 작업자 */
+    if (worker) {
+      var me = S.users[worker.key];
+      if (me && me.status === 'approved') {
+        if (!zone) {
+          /* 전체 대시보드는 관리자 전용 — 자기 구역으로 보낸다 */
+          var to = worker.zone || me.zone || 'outbound';
+          S.redirectedTo = to;
+          openGateway('worker');   /* 이동 전까지는 화면을 가려 둔다 */
+          try {
+            var u = new URL(location.href);
+            u.searchParams.set('zone', to);
+            u.searchParams.delete('enroll');
+            location.replace(u.toString());
+          } catch (_) { }
+          return;
+        }
+        refreshAuthSurface();
+        return;
+      }
+      if (S.remote.users || !me) {
+        clearWorkerSession();
+        try { localStorage.removeItem('jisu-user'); } catch (_) { }
+      }
+    }
+
+    /* 잠금 */
+    if (!zone) { openGateway('admin'); return; }
+    if (isEnrollUrl()) { openEnroll(zone.k); return; }
+    if (S.pending && S.pending.key) { S.gateMode = 'pending'; renderGate(); return; }
+    openGateway('worker');
+  }
+
+  /* 화면이 살아 있는지 (테스트·닫힌 탭에서 타이머가 뒤늦게 도는 것을 막는다) */
+  function alive() { try { return !!document && !!document.body && !!document.getElementById('jgGate'); } catch (_) { return false; } }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  /* ── 공개 API (화면·테스트·미리보기) ──────────────────────────────────── */
+  window.JISU_LOGIN = {
+    ZONES: ZONES,
+    state: S,
+    adminSession: adminSession,
+    workerSession: workerSession,
+    deviceId: deviceId,
+    isMobile: isMobile,
+    zoneLabel: zoneLabel,
+    enrollUrl: enrollUrl,
+    qrMatrix: qrMatrix,
+    drawQr: drawQr,
+    openAdminLogin: function () { openGateway('admin'); },
+    openWorkerLogin: function () { openGateway('worker'); },
+    openEnroll: openEnroll,
+    openPanel: openPanel,
+    closePanel: closePanel,
+    loginAdmin: function (id, pw) { return doAdminLogin(id, pw); },
+    loginWorker: function (name) { return doWorkerLogin(name); },
+    submitEnroll: submitEnroll,
+    approve: approveUser,
+    removeUser: removeUserExec,
+    approveDesk: approveDesk,
+    rejectDesk: rejectDesk,
+    logoutAdmin: logoutAdmin,
+    logoutWorker: logoutWorker,
+    onLoginButton: function () {
+      var s = adminSession();
+      if (s) { openPanel(); return; }
+      openGateway('admin');
+    },
+    refresh: function () { paintBadge(); applyLock(); paintWorkerCard(); },
+    workerCard: paintWorkerCard,
+    hasAdminAccess: hasAdminAccess,
+    gateMode: function () { return S.gateMode; }
+  };
+})();

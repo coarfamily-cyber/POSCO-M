@@ -65,7 +65,7 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
   assert.match(html, /reply = ensureChiefPrefix\(reply\);/, 'AI 답변에 시작 멘트가 없다');
   assert.match(html, /모든 답변\(reply\)은 반드시 "지수 비서실장입니다\."로 시작/, '시스템 프롬프트의 시작 규칙이 없다');
   /* 빌드 번호 */
-  assert.match(html, /<meta name="jisu-build" content="202612021152">/, '빌드 번호가 갱신되지 않았다');
+  assert.match(html, /<meta name="jisu-build" content="202612021220">/, '빌드 번호가 갱신되지 않았다');
 });
 
 /* ── ①-2 정적: TTS 요청 본문에 톤 지시문이 없다(#34282) ─────────────────── */

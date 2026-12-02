@@ -1,7 +1,27 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612021152">
+  <meta name="jisu-build" content="202612021220">
+  <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
+       로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
+       login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
+  <script>
+  (function(){
+    try{
+      var q=new URLSearchParams(location.search);
+      var z=String(q.get('zone')||'').split(':')[0];
+      var a=null,w=null;
+      try{a=JSON.parse(localStorage.getItem('jisu-admin-session-v1')||'null');}catch(_){}
+      try{w=JSON.parse(localStorage.getItem('jisu-worker-session-v1')||'null');}catch(_){}
+      var okAdmin=!!(a&&(a.role==='admin'||a.role==='dev'));
+      var okWorker=!!(z&&w&&w.key&&w.zone);
+      if(!okAdmin&&!okWorker) document.documentElement.classList.add('jg-pending-lock');
+      /* login-gate.js 가 어떤 이유로든 뜰지 못하면 6초 뒤에는 화면을 보여 준다 */
+      setTimeout(function(){ try{ if(!window.JISU_LOGIN) document.documentElement.classList.remove('jg-pending-lock'); }catch(_){} },6000);
+    }catch(_){}
+  })();
+  </script>
+  <style>html.jg-pending-lock body{opacity:0}</style>
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -8222,7 +8242,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     function setKind(k){kind=k;document.querySelectorAll('[data-cmd-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmdKind===k)));updateSubmitLabel();text.placeholder=k==='notice'?'공지사항을 입력하세요':'금일작업 내용을 입력하세요 (예: A- 75 TON · 앞에 ! 붙이면 긴급)';}
     document.querySelectorAll('[data-cmd-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.cmdKind)));
     /* 대문자로 바꾸면 안 되는 입력칸 (API 키·사번·이름 등) */
-    const SKIP_UPPER_IDS=new Set(['hdrSearchInput','czGemKeyInput','jisuAuthId','jisuAuthPw','lid','lpw','loginName','inbNewWorker','admId','admPw']);
+    const SKIP_UPPER_IDS=new Set(['hdrSearchInput','czGemKeyInput','jisuAuthId','jisuAuthPw','lid','lpw','loginName','inbNewWorker','admId','admPw','jgAdminId','jgAdminPw','jgWorkerName','jgEnrollName']);
     document.addEventListener('input',e=>{
       const el=e.target;
       if(!el||e.isComposing) return;
@@ -9060,38 +9080,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
   })();
   </script>
   <script>
+  /* 2026-12-01 수뽕 님 지시: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만 열린다.
+     상단 오른쪽 로그인 버튼은 새 로그인 게이트(login-gate.js)로 넘긴다.
+       · 비로그인  → 밝은 글래스 로그인 화면(아이디·비밀번호)
+       · 로그인됨  → 관리자 창(가입 승인 요청 · 구역 QR 발급)
+     예전 '이름만 넣는' 작업자 로그인 창(#loginModal)은 작업자 ?zone= 화면의 게이트가 대신한다. */
   (function(){
-    const KEY='jisu-user', $=id=>document.getElementById(id);
-    const modal=$('loginModal'), btn=$('loginBtn'), lbl=$('loginLabel'), inp=$('loginName');
-    if(!modal||!btn) return;
-    /* 2026-11-29 수뽕 님: "데스크탑 로그인은 한개아이디 밖에 못하게".
-       데스크탑(>900px)의 👤 로그인 버튼은 ④ 관리자 단일 계정 로그인 카드를 연다.
-       모바일(≤900px)·키오스크·작업자(?zone=) 화면은 예전 이름 로그인 그대로 둔다. */
-    const adminCtx=()=>{ try{
-      if(document.documentElement.classList.contains('kiosk')||document.body.classList.contains('worker-zone-only')) return false;
-      if(window.matchMedia) return window.matchMedia('(min-width:901px)').matches;
-    }catch(_){} return (window.innerWidth||0)>900; };
-    const cur=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
-    function paint(){
-      const u=cur();
-      /* 데스크탑은 관리자 단일 계정 전용이라 이름(작업자 로그인)을 버튼에 띄우지 않는다 */
-      if(adminCtx()){ lbl.textContent='로그인'; btn.classList.remove('is-in'); btn.title='관리자 로그인 (단일 계정)'; }
-      else { lbl.textContent=u?u:'로그인'; btn.classList.toggle('is-in',!!u); btn.title=u?(u+' (누르면 로그아웃/변경)'):'작업자 로그인'; }
-      $('logoutBtn').hidden=!u; $('loginOk').textContent=u?'변경':'로그인';
-    }
-    function open(){ inp.value=cur(); modal.hidden=false; setTimeout(()=>inp.focus(),30); }
-    function close(){ modal.hidden=true; }
-    btn.addEventListener('click',()=>{
-      if(adminCtx() && typeof window.jisuAdminLoginOpen==='function'){ window.jisuAdminLoginOpen(); return; }
-      open();
+    const $=id=>document.getElementById(id);
+    const btn=$('loginBtn'), lbl=$('loginLabel');
+    if(!btn) return;
+    if(lbl) lbl.textContent='로그인';
+    btn.title='관리자 로그인 · 관리자 창';
+    btn.addEventListener('click',function(){
+      if(window.JISU_LOGIN && window.JISU_LOGIN.onLoginButton){ window.JISU_LOGIN.onLoginButton(); return; }
+      if(typeof window.jisuAdminLoginOpen==='function'){ window.jisuAdminLoginOpen(); return; }
     });
-    window.addEventListener('resize',paint);
-    $('loginCancel').addEventListener('click',close);
-    modal.addEventListener('click',e=>{ if(e.target===modal) close(); });
-    $('loginOk').addEventListener('click',()=>{ const v=inp.value.trim(); if(!v){inp.focus();return;} try{localStorage.setItem(KEY,v)}catch(e){} paint(); close(); });
-    $('logoutBtn').addEventListener('click',()=>{ try{localStorage.removeItem(KEY)}catch(e){} paint(); close(); });
-    inp.addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'){ e.preventDefault(); $('loginOk').click(); } if(e.key==='Escape') close(); });
-    paint();
   })();
   </script>
   <script>
@@ -9123,7 +9126,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       ov.hidden=true; setMsg('');
       try{ if(lastFocus && lastFocus.focus) lastFocus.focus(); }catch(_){ }
     }
-    window.jisuAdminLoginOpen=open;
+    /* 새 게이트(login-gate.js)가 있으면 밝은 글래스 관리자 로그인 화면을 그쪽에서 연다 */
+    window.jisuAdminLoginOpen=function(){ if(window.JISU_LOGIN && window.JISU_LOGIN.openAdminLogin){ window.JISU_LOGIN.openAdminLogin(); return; } open(); };
     window.jisuAdminLoginClose=close;
     window.jisuAdminLoginIsOpen=isOpen;
     closeBtn.addEventListener('click',close);
@@ -9141,8 +9145,16 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       eye.classList.toggle('is-on',show);
       try{ const n=pwInp.value.length; pwInp.focus(); pwInp.setSelectionRange(n,n); }catch(_){ }
     });
-    /* 로그인 — 실제 Firebase Auth 등록/변경을 시도하지 않는다(서버 키 전 단계) */
-    go.addEventListener('click',()=>{ setMsg(NOT_READY); });
+    /* 로그인 — login-gate.js 의 계정 검사(JISU/4321 · 7777/7777)로 넘긴다.
+       (이 카드는 새 게이트가 없을 때만 쓰는 예비 화면이다) */
+    go.addEventListener('click',()=>{
+      if(window.JISU_LOGIN && window.JISU_LOGIN.loginAdmin){
+        const r=window.JISU_LOGIN.loginAdmin(idInp.value,pwInp.value);
+        if(r && r.error){ setMsg(r.error); pwInp.value=''; pwInp.focus(); return; }
+        setMsg(''); close(); return;
+      }
+      setMsg(NOT_READY);
+    });
     [idInp,pwInp].forEach(el=>el.addEventListener('keydown',e=>{
       e.stopPropagation();
       if(e.key==='Enter'){ e.preventDefault(); go.click(); }
@@ -14888,6 +14900,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
+<script src="./qr-gen.js?v=202612021220"></script>
+<script src="./login-gate.js?v=202612021220"></script>
 <script>
 (function(){
   'use strict';
@@ -19939,7 +19953,7 @@ paint()})();</script>
      구역 상세 z-50) 위로 떠서 창을 가리던 충돌. 창이 열려 있으면 자동 브리핑을 미루고,
      이미 열려 있던 말풍선은 창이 닫힐 때까지 내려 둔다(창이 닫히면 다시 띄운다).
      목록은 페이지의 다른 곳(새로고침·확대창 하나만 열기·사진 열기)에서 쓰는 것과 같게 맞춘다. */
-  var BLOCKING_OVERLAYS = ['#calModal','.rv-modal','#jisuNote','#loginModal','#jisuAdmLogin','#detailModal','#perfModal'];
+  var BLOCKING_OVERLAYS = ['#calModal','.rv-modal','#jisuNote','#loginModal','#jisuAdmLogin','#detailModal','#perfModal','#jgGate','#jgAdmin'];   /* 12-01: 로그인 게이트·관리자 창이 떠 있으면 브리핑은 미룬다 */
   function overlayShown(el){
     if(!el) return false;
     try{ if(el.hidden) return false; }catch(_){}
