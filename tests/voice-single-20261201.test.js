@@ -6,7 +6,8 @@
 //   ② 기기에 예전 목소리·톤이 저장돼 있어도 무조건 Sulafat + sweet 로 덮어쓴다.
 //   ③ 답변은 '지수 비서실장입니다.' 로 시작한다(첫 인사·코드 집계 답변·AI 답변 모두).
 //   ④ (#34427, 빌드 202612012135) 음성인식은 중간 결과를 말하는 대로 보여 주고 확정되면 한 번만 자동 전송,
-//      AI 답변은 성공한 모델을 기억(preferredChatModel)하고 maxOutputTokens 450 으로 부른다.
+//      AI 답변은 성공한 모델을 기억(preferredChatModel)하고 maxOutputTokens 580 으로 부른다.
+//      (2026-12-03 능동형 비서실장 — 답변 JSON 에 후속 제안(followups) 배열이 붙어 450 → 580 으로 늘었다.)
 // 읽기 전용. 운영 Firebase·푸시로 나가지 않는다(가짜 Firebase + 모든 외부 요청 차단).
 const fs = require('fs');
 const path = require('path');
@@ -338,7 +339,7 @@ test('긴 답변(220자 초과)은 시작 멘트 뒤 첫 몇 문장을 100~180�
 });
 
 /* ══ ④ (#34427 · 빌드 202612012135) 음성인식 실시간 표시·즉시 전송 + AI 응답 속도 ══════ */
-test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주고 확정되면 한 번만 보내며, AI 호출은 성공 모델 캐시 + 450토큰', () => {
+test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주고 확정되면 한 번만 보내며, AI 호출은 성공 모델 캐시 + 580토큰', () => {
   const block = html.slice(html.indexOf('const recognition = new SpeechRecognition();'), html.indexOf('recognition.onerror'));
   assert.ok(block.length > 500, '음성인식 블록을 찾을 수 없다');
   assert.match(block, /recognition\.interimResults = true;/, 'interimResults 가 true 가 아니다');
@@ -358,7 +359,7 @@ test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주�
   assert.match(html, /if\(preferredChatModel === model\) rememberChatModel\(null\);/, '실패한 모델을 캐시에서 비우지 않는다');
   const gm = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
   assert.ok(gm.length > 500, 'callGemini 본문을 찾을 수 없다');
-  assert.match(gm, /var g = \{ temperature:0\.2, maxOutputTokens:450, responseMimeType:'application\/json' \};/, 'maxOutputTokens 가 450 이 아니다');
+  assert.match(gm, /var g = \{ temperature:0\.2, maxOutputTokens:580, responseMimeType:'application\/json' \};/, 'maxOutputTokens 가 580(후속 제안 포함 응답)이 아니다');
   assert.equal(gm.indexOf('maxOutputTokens:900'), -1, 'maxOutputTokens 900 이 남아 있다');
   assert.match(gm, /var order = preferredChatModel\s*\? \[preferredChatModel\]\.concat\(MODELS\.filter/, '캐시된 모델을 1순위로 두지 않는다');
 });
@@ -460,7 +461,7 @@ function chatHooks(seen, opts) {
   };
 }
 
-test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델을 다음 질문 1순위로 바로 부른다(maxOutputTokens 450)', async () => {
+test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델을 다음 질문 1순위로 바로 부른다(maxOutputTokens 580)', async () => {
   const seen = [];
   const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
   const w = p.w;
@@ -489,8 +490,8 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
       assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
       assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']), '캐시 모델이 실패하면 캐시를 비우고 기본 순서로 폴백하지 않는다: ' + models.join(' > '));
     } finally { softClose(w2); }
-    /* 모든 채팅 요청이 450 토큰 */
-    seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 450, 'maxOutputTokens 가 450 이 아니다: ' + x.model + ' ' + x.maxOutputTokens));
+    /* 모든 채팅 요청이 580 토큰(2026-12-03 능동형 비서실장 — 후속 제안 포함) */
+    seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 580, 'maxOutputTokens 가 580 이 아니다: ' + x.model + ' ' + x.maxOutputTokens));
     /* 답변 문구 */
     const aiBubs = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.ai .cb-bub')).map(el => (el.textContent || '').trim());
     assert.ok(aiBubs.some(t => t.indexOf('테스트 답변입니다') > -1), 'AI 답변이 화면에 없다');

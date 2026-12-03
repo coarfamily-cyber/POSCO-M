@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612031920">
+  <meta name="jisu-build" content="202612032030">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -5873,6 +5873,32 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     #chiefBubble .cb-bub{font-size:12px;}
     #chiefBubble .cb-msgs{max-height:min(38vh, 210px);}
   }
+  /* ── 능동형 비서실장: 후속 제안 칩 · 선제 질문 카드 (2026-12-03) ── */
+  #chiefBubble .cb-followups{
+    display:flex; flex-wrap:wrap; gap:6px; margin-top:7px;
+  }
+  #chiefBubble .cb-fu-btn{
+    border:1px solid rgba(164,255,0,.38); background:rgba(164,255,0,.10);
+    color:#E8FFB8; font-size:11px; font-weight:700; padding:5px 10px;
+    border-radius:9999px; cursor:pointer; font-family:inherit;
+    transition:all .15s ease;
+  }
+  #chiefBubble .cb-fu-btn:hover{
+    background:rgba(164,255,0,.22); border-color:rgba(222,255,59,.8); color:#fff;
+    transform:translateY(-1px);
+  }
+  #chiefBubble .cb-fu-btn.is-dismiss{
+    border-color:rgba(148,163,184,.28); background:rgba(148,163,184,.08); color:#CBD5E1;
+  }
+  #chiefBubble .cb-fu-btn.is-dismiss:hover{
+    background:rgba(148,163,184,.18); color:#fff;
+  }
+  #chiefBubble .cb-proactive-tag{
+    display:inline-block; font-size:10px; font-weight:800; letter-spacing:.02em;
+    color:#7DD3FC; background:rgba(95,227,255,.14); border:1px solid rgba(95,227,255,.32);
+    padding:1px 7px; border-radius:9999px; margin-bottom:5px;
+  }
+
   </style>
   <!-- ═══ 지수 비서실장 3D 캐릭터 (2026-11-28 승인) — 사이드바 상단 부유형 마스코트 ══════════════════
        · 네모 박스 없이 캐릭터 자체가 둥둥 뜨고(float) 갸우뚱(tilt) 통통 튄다(squash & stretch).
@@ -9661,6 +9687,239 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-i
   transform: scale(0.94) !important;
 }
 </style>
+<style id="cmd-work-pill-css">
+/* ==========================================================================
+   이동작업 카드의 [작업중] — 삭제 칩과 같은 22px 컴팩트 유리 알약 (2026-12-03 수뽕 님 지시)
+   · 지시: "작업중 알림버튼을 삭제 왼쪽에 균형있게 맞춰서 두면 버튼 길이도 줄고 훨씬 좋을것 같은데 카드가 너무 길어"
+   · 자리: ① 관리자 완료 카드 = 시간 줄(.ci-right) 안 [시간] [작업중] [삭제] — 작업중이 [삭제] 바로 왼쪽.
+            ② 미완료 카드·작업자 화면(삭제 없음) = 본문 버튼 줄에서 [작업완료/완료됨] 바로 왼쪽.
+     두 경우 모두 카드 본문에서 34px 버튼 한 줄이 사라지거나 22px 로 줄어 카드가 짧아진다.
+   · 모양·동작: 기존 [data-cmd-working] 토글 그대로(카드 완료 클릭과 섞이지 않음).
+     작업 중이면 앰버 유리로 은은하게 맥동, 아니면 카드와 같은 흰 유리.
+   · 범위: 파스텔 카드(피치 포함) 전 구역 + 자세히보기 창(#modalCmds, 어두운 판).
+   ========================================================================== */
+/* 시간 줄이 알약+칩과 한 줄에 들어갈 만큼 넓으면 시간만 살짝 줄여 한 줄로 유지한다
+   (넓은 카드가 알약 때문에 한 줄 길어지는 것을 막는다. 좁은 카드는 min-width 44px 아래로 줄지 않아
+    지금처럼 시간이 윗줄에 남고 두 버튼이 아랫줄에 나란히 선다) */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right:has(> .ci-pair) > .ci-when,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right:has(> .ci-pair) > .ci-when,
+#detailModal #modalCmds .cmd-item .meta .ci-right:has(> .ci-pair) > .ci-when {
+  flex: 0 1 auto !important;
+  min-width: 44px !important;
+  max-width: calc(100% - 120px) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* 넓은 카드(.pv-wide)는 한 줄 유지 — 시간이 남는 폭만큼만 줄고 [작업중][삭제] 는 오른쪽 끝에 */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item.pv-wide .meta,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item.pv-wide .meta,
+#detailModal #modalCmds .cmd-item.pv-wide .meta {
+  flex-wrap: nowrap !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item.pv-wide .meta .ci-right,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item.pv-wide .meta .ci-right,
+#detailModal #modalCmds .cmd-item.pv-wide .meta .ci-right {
+  flex-wrap: nowrap !important;
+  min-width: 0 !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item.pv-wide .meta .ci-right .ci-when,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item.pv-wide .meta .ci-right .ci-when,
+#detailModal #modalCmds .cmd-item.pv-wide .meta .ci-right .ci-when {
+  max-width: none !important;
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+}
+
+/* 알약 + 삭제 칩은 한 덩어리 — 좁은 카드에서 시간만 윗줄로 빠지고 두 버튼은 나란히 남는다 */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .ci-pair,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .ci-pair,
+#detailModal #modalCmds .cmd-item .meta .ci-right .ci-pair {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  height: 22px !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.58) 46%, rgba(255, 255, 255, 0.82) 100%) !important;
+  color: #475569 !important;
+  font-family: inherit !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 4px rgba(148, 163, 184, 0.18),
+    0 2px 6px rgba(80, 90, 110, 0.12) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
+  backdrop-filter: blur(8px) saturate(160%) !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
+  transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease !important;
+  animation: none !important;
+}
+
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill::before,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill::before,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill::before,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill::before,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill::before,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill::before {
+  content: none !important;
+  display: none !important;
+}
+
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill.is-working,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill.is-working,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill.is-working,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill.is-working,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill.is-working,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill.is-working {
+  border-color: rgba(255, 234, 190, 0.98) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 231, 0.98) 0%, rgba(253, 214, 158, 0.9) 52%, rgba(255, 236, 206, 0.96) 100%) !important;
+  color: #b45309 !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 5px rgba(245, 158, 11, 0.26),
+    0 3px 10px rgba(217, 119, 6, 0.20) !important;
+  animation: cmdWorkPillPulse 2s ease-in-out infinite !important;
+}
+
+@keyframes cmdWorkPillPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.98),
+      inset 0 -2px 5px rgba(245, 158, 11, 0.24),
+      0 3px 10px rgba(217, 119, 6, 0.16);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 1),
+      inset 0 -2px 5px rgba(245, 158, 11, 0.34),
+      0 4px 14px rgba(217, 119, 6, 0.32);
+  }
+}
+
+@media (hover: hover) {
+  html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill:hover,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill:hover,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:hover,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill:hover,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill:hover,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:hover {
+  color: #92400e !important;
+  background:
+    linear-gradient(180deg, rgba(255, 251, 235, 0.99) 0%, rgba(254, 226, 178, 0.92) 52%, rgba(255, 240, 214, 0.96) 100%) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    inset 0 -2px 5px rgba(245, 158, 11, 0.32),
+    0 3px 10px rgba(190, 120, 30, 0.22) !important;
+}
+
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill:active,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill:active,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:active,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill:active,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill:active,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:active {
+  transform: scale(0.94) !important;
+}
+
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .meta .ci-right .cmd-work-pill:focus-visible,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .meta .ci-right .cmd-work-pill:focus-visible,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:focus-visible,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#hotspot-pitch) .cmd-item .work-ctrl .cmd-work-pill:focus-visible,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cmd-work-pill:focus-visible,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:focus-visible {
+  outline: 2px solid rgba(217, 119, 6, 0.45) !important;
+  outline-offset: 2px !important;
+}
+
+/* ── 자세히보기 창(#detailModal · 어두운 판) — 같은 버튼이 크게 남지 않게 ── */
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  height: 22px !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 6px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.06) 100%) !important;
+  color: #cbd5e1 !important;
+  font-family: inherit !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.20),
+    0 2px 8px rgba(0, 0, 0, 0.35) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
+  backdrop-filter: blur(8px) saturate(160%) !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
+  transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease !important;
+  animation: none !important;
+}
+
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill.is-working,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill.is-working {
+  border-color: rgba(253, 230, 138, 0.55) !important;
+  background: linear-gradient(180deg, rgba(253, 230, 138, 0.30) 0%, rgba(245, 158, 11, 0.18) 100%) !important;
+  color: #fde68a !important;
+}
+
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:hover,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:hover,
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:focus-visible,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:focus-visible {
+  background: linear-gradient(180deg, rgba(253, 230, 138, 0.34) 0%, rgba(245, 158, 11, 0.20) 100%) !important;
+  color: #fffbeb !important;
+}
+
+#detailModal #modalCmds .cmd-item .meta .ci-right .cmd-work-pill:active,
+#detailModal #modalCmds .cmd-item .work-ctrl .cmd-work-pill:active {
+  transform: scale(0.94) !important;
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between text-slate-100">
 
@@ -10976,16 +11235,22 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-i
       const isWork=x.kind!=='notice'; const isMove=isMoveWork(x); const g=isMove?goalOf(x.text):null;
       const cmdEditing=editCmdId!==null&&editCmdId===x.id;
       const adminEdit=!!withAdminEdit&&x.id!=='demo_dispatch_1'&&!document.documentElement.classList.contains('worker-zone-only');
-      let right='';
+      let right=''; let workPill=''; let pillInMeta=false;   /* 이동작업 [작업중] 알약 — 삭제 칩이 보이는 카드만 시간 줄(.ci-right)로 */
       const imgData = cmdImgOf(x);
       const imgSrc = imgData ? (window.JisuCore ? window.JisuCore.safeImgSrc(imgData) : '') : '';
       const hasImg = Boolean(imgSrc);
       if(isWork){
         const isGoalDone = !!(x.completed || (g && x.done != null && x.done !== '' && !isNaN(Number(x.done)) && Number(x.done) === Number(g.n)));
-        /* 작업중 버튼은 이동작업 카드에만 둔다 — 일반 작업지시는 작업완료 하나만 */
+        /* 이동작업 [작업중] — 삭제 칩과 같은 컴팩트 유리 알약(22px). 자리는 카드에 따라 두 곳:
+           ① 삭제 칩이 있는 관리자 완료 카드 = 시간 줄(.ci-right)의 [삭제] 바로 왼쪽,
+           ② 미완료 카드·작업자 화면(삭제 없음) = 본문 버튼 줄의 [작업완료/완료됨] 왼쪽.
+           (2026-12-03 수뽕 님 "작업중 알림버튼을 삭제 왼쪽에 균형있게 맞춰서 두면 버튼 길이도 줄고 …카드가 너무 길어") */
+        pillInMeta=withDel&&!adminEdit;   /* 삭제 칩이 보이는 카드에서만 시간 줄로 — 사이드바 수정·삭제 알약 줄은 예전 그대로 */
+        workPill=isMove?'<button type="button" class="work-complete work-progress cmd-work-pill'+(x.working&&!x.completed?' is-working':'')+'" data-cmd-working="'+esc(x.id)+'">작업중</button>':'';
+        /* 작업중 버튼은 이동작업 카드에만 — 일반 작업지시는 작업완료 하나만 */
         right='<div class="work-ctrl'+(isMove?'':' is-solo')+'">'
           +(isMove ? '<div class="work-done-col">'+carrySub(x)+'<label class="work-done-num">완료 <input type="text" class="'+(isGoalDone?'is-goal-done':'is-in-progress')+'" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" enterkeyhint="done" data-cmd-progress="'+esc(x.id)+'" data-cmd-goal="'+(g?esc(g.n):'')+'" value="'+(x.done!=null?esc(x.done):'')+'" placeholder="0"'+progWAttr(x.done)+(x.completed?' disabled':'')+'>'+'<span class="work-unit">'+(g?'/ '+esc(g.n)+(g.u?' '+esc(g.u):''):'')+'</span>'+'</label></div>' : '')
-          +(isMove ? '<button type="button" class="work-complete work-progress'+(x.working&&!x.completed?' is-working':'')+'" data-cmd-working="'+esc(x.id)+'">작업중</button>' : '')
+          +(isMove&&!pillInMeta ? workPill : '')
           +'<button type="button" class="work-complete'+(x.completed?' is-done':'')+'" data-cmd-complete="'+esc(x.id)+'">'+(x.completed?(x.short?'부족 완료':'완료됨'):'작업완료')+'</button>'
           +'</div>';
       }
@@ -11027,7 +11292,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-i
       const whenHtml=(x.by?esc(x.by)+' · ':'')+esc(x.at)+(x.completed&&x.completedAt?' · 완료 '+esc(x.completedAt):(x.working&&x.startedAt?' · 작업중 '+esc(x.startedAt):''));
       /* 완료 카드의 [삭제] — 브라우저 기본 회색 네모 대신 카드와 같은 반투명 유리 칩 (2026-12-03 수뽕 님 "삭제 버튼 좀 자연스럽게") */
       const actsHtml=adminEdit?'<span class="ci-acts"><button type="button" class="ci-b" data-cmd-edit="'+esc(x.id)+'">수정</button><button type="button" class="ci-b del" data-cmd-del="'+esc(x.id)+'">삭제</button></span>':(withDel?'<button type="button" class="cmd-del-chip" data-cmd-del="'+esc(x.id)+'" title="이 작업지시 삭제" aria-label="이 작업지시 삭제">삭제</button>':'');
-      return '<div class="cmd-item'+(!isWork?' is-notice':'')+(hasImg?' has-img':'')+(x.completed?' is-completed':'')+(x.review==='pending'?' is-pending':'')+(isCarryover(x)?' is-carry':'')+(x.urgent&&!x.completed?' is-urgent':'')+(cmdEditing?' is-editing':'')+'"><div class="meta">'+metaLeft+(actsHtml?'<span class="ci-right"><span class="ci-when">'+whenHtml+'</span>'+actsHtml+'</span>':'<span style="margin-left:auto;">'+whenHtml+'</span>')+'</div>'
+      return '<div class="cmd-item'+(!isWork?' is-notice':'')+(hasImg?' has-img':'')+(x.completed?' is-completed':'')+(x.review==='pending'?' is-pending':'')+(isCarryover(x)?' is-carry':'')+(x.urgent&&!x.completed?' is-urgent':'')+(cmdEditing?' is-editing':'')+'"><div class="meta">'+metaLeft+((actsHtml||(workPill&&pillInMeta))?'<span class="ci-right"><span class="ci-when">'+whenHtml+'</span>'+(workPill&&pillInMeta?'<span class="ci-pair">'+workPill+actsHtml+'</span>':(pillInMeta?workPill:'')+actsHtml)+'</span>':'<span style="margin-left:auto;">'+whenHtml+'</span>')+'</div>'
         +'<div class="cmd-row">'+bodyHtml+right+'</div></div>';
     }
     /* HOME 상태 사이드바: 오늘 전체 현황 (등록된 금일작업 기준, 임의 숫자 없음) */
@@ -18204,8 +18469,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612031920"></script>
-<script src="./login-gate.js?v=202612031920"></script>
+<script src="./qr-gen.js?v=202612032030"></script>
+<script src="./login-gate.js?v=202612032030"></script>
 <script>
 (function(){
   'use strict';
@@ -22356,9 +22621,11 @@ paint()})();</script>
       '{"type":"add_notice","target":"* 또는 구역","text":"내용","urgent":false}',
       '{"type":"add_memo","target":"* 또는 구역","text":"내용","urgent":false}',
       '읽기·요약 질문이면 actions 를 빈 배열로 두세요. 한 번에 최대 5개까지만.',
+      '애매한 지시 되묻기: 사용자가 작업 등록·완료·이월을 지시했는데 구역·품목·수량·대상이 빠져 있거나 여러 건 중 애매하면 임의로 실행하지 말고 actions 를 빈 배열로 둔 채 reply 에서 한 줄로 되묻고, followups 에 선택지 2~3개를 넣으세요.',
+      '후속 제안(followups): 답변 후 관리자가 바로 눌러 이어갈 만한 짧은 후속 질문·행동이 있으면 followups 배열에 최대 2개(각 18자 이내) 넣으세요. 없으면 빈 배열 [].',
       '',
       '응답은 아래 JSON 만 출력하세요(설명·코드블록 없이):',
-      '{"reply":"사용자에게 보여줄 답", "actions":[]}',
+      '{"reply":"사용자에게 보여줄 답", "actions":[], "followups":[]}',
       '',
       '[집계]',
       snapshotBrief(snap, query, hist)
@@ -22378,7 +22645,7 @@ paint()})();</script>
        API가 400으로 거부하면 그 요청만 thinkingConfig 를 빼고 곧바로 다시 보낸다(안전 폴백). */
     var contents = buildChiefContents(text, snap, hist);
     function mkBody(withThinking){
-      var g = { temperature:0.2, maxOutputTokens:450, responseMimeType:'application/json' };
+      var g = { temperature:0.2, maxOutputTokens:580, responseMimeType:'application/json' };
       if(withThinking) g.thinkingConfig = { thinkingBudget:0 };
       return { contents:contents, generationConfig:g };
     }
@@ -23095,7 +23362,24 @@ paint()})();</script>
       var reply = res && res.reply ? String(res.reply) : '';
       if(!reply) reply = '답변을 만들지 못했습니다. 다시 한 번 말씀해 주세요.';
       reply = ensureChiefPrefix(reply);
-      addMsg('ai', fmt(reply));
+      var aiEl = addMsg('ai', fmt(reply));
+      var fus = Array.isArray(res && res.followups)
+        ? res.followups.map(function(x){ return String(x == null ? '' : x).trim().slice(0, 32); }).filter(Boolean).slice(0, 3)
+        : [];
+      if(fus.length && aiEl){
+        var fuWrap = document.createElement('div');
+        fuWrap.className = 'cb-followups';
+        fus.forEach(function(q){
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cb-fu-btn';
+          b.setAttribute('data-cb-followup', q);
+          b.textContent = q;
+          fuWrap.appendChild(b);
+        });
+        aiEl.appendChild(fuWrap);
+        scrollEnd();
+      }
       var acts = normalizeActions(res && res.actions, snap);
       histPush('m', reply + (acts.length ? '\n(제안한 실행 — 사용자 확인 대기: ' + acts.map(describeAction).join(' / ') + ')' : ''));
       if(acts.length){
@@ -23452,8 +23736,163 @@ paint()})();</script>
     briefTry = 0;
     open();
     showBriefingMessage(b);
+    try{ appendHandoverPrompt(b && b.id); }catch(_){}
     return true;
   }
+  /* ══ 능동형 비서실장 (1) 이상 징후 선제 질문 + (4) 교대 대화형 인수인계 (2026-12-03) ══ */
+  var PROACTIVE_KEY = 'jisu-chief-proactive-seen-v1';
+  function proactiveSeenMap(){
+    try{
+      var m = JSON.parse(localStorage.getItem(PROACTIVE_KEY) || '{}');
+      return (m && typeof m === 'object') ? m : {};
+    }catch(_){ return {}; }
+  }
+  function proactiveWasSeen(id){
+    var m = proactiveSeenMap();
+    return m[id] === kstDay();
+  }
+  function markProactiveSeen(id){
+    try{
+      var m = proactiveSeenMap();
+      var today = kstDay();
+      Object.keys(m).forEach(function(k){ if(m[k] !== today) delete m[k]; });
+      m[id] = today;
+      localStorage.setItem(PROACTIVE_KEY, JSON.stringify(m));
+    }catch(_){}
+  }
+  function renderProactiveCard(tag, text, buttons){
+    var el = addMsg('ai', '<span class="cb-proactive-tag">' + esc(tag) + '</span><br>' + fmt(ensureChiefPrefix(text)));
+    if(el && buttons && buttons.length){
+      var wrap = document.createElement('div');
+      wrap.className = 'cb-followups';
+      buttons.forEach(function(btn){
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cb-fu-btn' + (btn.dismiss ? ' is-dismiss' : '');
+        if(btn.dismiss) b.setAttribute('data-cb-dismiss', '1');
+        else if(btn.focusInput) b.setAttribute('data-cb-focus', btn.focusInput);
+        else b.setAttribute('data-cb-followup', btn.ask || btn.label);
+        b.textContent = btn.label;
+        wrap.appendChild(b);
+      });
+      el.appendChild(wrap);
+      scrollEnd();
+    }
+    histPush('m', '[선제 질문] ' + text);
+  }
+  function appendHandoverPrompt(briefId){
+    var hid = 'handover:' + String(briefId || kstDay());
+    if(proactiveWasSeen(hid)) return;
+    markProactiveSeen(hid);
+    renderProactiveCard(
+      '교대 인수인계 체크',
+      '다음 교대에 넘길 특이사항이나 공지할 내용이 있으신가요? 아래 버튼을 누르거나 말씀해 주시면 바로 정리해 드립니다.',
+      [
+        { label: '특이사항 등록할게', focusInput: '다음 교대에 넘길 특이사항을 입력하거나 마이크로 말씀해 주세요...' },
+        { label: '미완료 건 이월 정리', ask: '오늘 미완료 작업 이월 정리해 줘' },
+        { label: '인수인계 없음', dismiss: true }
+      ]
+    );
+  }
+  function kstHM(){
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  }
+  function parseAtToMs(atStr){
+    try{
+      var m = String(atStr || '').match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{1,2}):(\d{2})/);
+      if(!m) return 0;
+      var nowK = new Date(Date.now() + 9 * 3600 * 1000);
+      var y = nowK.getUTCFullYear();
+      var utcMs = Date.UTC(y, Number(m[1]) - 1, Number(m[2]), Number(m[3]) - 9, Number(m[4]));
+      return utcMs;
+    }catch(_){ return 0; }
+  }
+  function checkProactiveAlerts(){
+    try{
+      if(!isAdminScreen() || state.busy || briefBlocked()) return false;
+      var hm = kstHM();
+      var today = kstDay();
+      var cmds = arr('jisu-commands-v1').filter(function(c){
+        return c && !c.closed && c.kind !== 'notice' && c.status !== 'done' && !c.done;
+      });
+
+      /* (A) 교대 40분 전 미완료 경고 (07:20~07:39 / 17:20~17:39 KST) */
+      var shiftSlot = (hm >= 440 && hm <= 459) ? 'am' : ((hm >= 1040 && hm <= 1059) ? 'pm' : '');
+      if(shiftSlot && cmds.length > 0){
+        var sid = 'shift-warn:' + shiftSlot;
+        if(!proactiveWasSeen(sid)){
+          markProactiveSeen(sid);
+          open();
+          renderProactiveCard(
+            '교대 마감 40분 전',
+            '교대 40분 전인데 미완료 작업 **' + cmds.length + '건**이 남아 있습니다. 이월 정리할까요?',
+            [
+              { label: '남은 작업 요약', ask: '오늘 남은 작업 요약' },
+              { label: '이월 정리해 줘', ask: '미완료 작업 이월 정리해 줘' },
+              { label: '확인했어', dismiss: true }
+            ]
+          );
+          return true;
+        }
+      }
+
+      /* (B) 3시간 이상 지연 중인 작업 감지 */
+      var nowMs = Date.now();
+      for(var i = 0; i < cmds.length; i++){
+        var c = cmds[i];
+        var st = parseAtToMs(c.startedAt || c.at);
+        if(st > 0 && (nowMs - st) >= 3 * 3600 * 1000 && (nowMs - st) < 18 * 3600 * 1000){
+          var did = 'delay:' + String(c.id || i);
+          if(!proactiveWasSeen(did)){
+            markProactiveSeen(did);
+            var zLbl = itemLabel(c.target || '*');
+            var shortTxt = String(c.text || '').slice(0, 28);
+            open();
+            renderProactiveCard(
+              '장시간 지연 감지',
+              '**' + zLbl + ' · ' + shortTxt + '** 작업이 3시간 넘게 완료되지 않았습니다. 이월 처리할까요, 확인 공지를 보낼까요?',
+              [
+                { label: '이월 처리해 줘', ask: zLbl + ' ' + shortTxt + ' 이월 처리해 줘' },
+                { label: '확인 공지 보내기', ask: zLbl + ' 구역에 ' + shortTxt + ' 진행 상황 확인 공지 올려 줘' },
+                { label: '괜찮아, 유지', dismiss: true }
+              ]
+            );
+            return true;
+          }
+        }
+      }
+
+      /* (C) 08:15 이후 오늘 날짜 미반영 예약 감지 */
+      if(hm >= 495){
+        var unapplied = arr('jisu-schedule-v1').filter(function(s){
+          return s && s.date === today && !s.applied;
+        });
+        if(unapplied.length > 0){
+          var uid = 'unapplied-sched:' + unapplied.length;
+          if(!proactiveWasSeen(uid)){
+            markProactiveSeen(uid);
+            open();
+            renderProactiveCard(
+              '미반영 예약 감지',
+              '오늘 날짜 예약 **' + unapplied.length + '건**이 아직 작업 카드에 반영되지 않았습니다. 확인해 볼까요?',
+              [
+                { label: '오늘 일정 확인', ask: '오늘 예약 일정 알려줘' },
+                { label: '확인했어', dismiss: true }
+              ]
+            );
+            return true;
+          }
+        }
+      }
+      return false;
+    }catch(e){
+      try{ if(window.jisuLogError) window.jisuLogError('chief-proactive', e); }catch(_){}
+      return false;
+    }
+  }
+  setTimeout(checkProactiveAlerts, 8000);
+  setInterval(checkProactiveAlerts, 180000);
   scheduleBriefCheck(900);                                   /* 페이지를 열 때 */
   window.addEventListener('load', function(){ scheduleBriefCheck(500); });
   window.addEventListener('storage', function(e){
@@ -23484,6 +23923,32 @@ paint()})();</script>
       e.preventDefault();
       var pz = ph.getAttribute('data-photo-zone'), pi = ph.getAttribute('data-photo-id');
       try{ if(typeof window.jisuOpenPhotoById === 'function') window.jisuOpenPhotoById(pz, pi); }catch(_){}
+      return;
+    }
+    var fu = e.target.closest && e.target.closest('[data-cb-followup]');
+    if(fu){
+      e.preventDefault();
+      var q = fu.getAttribute('data-cb-followup');
+      var bar = fu.closest('.cb-followups');
+      if(bar) bar.remove();
+      ask(q);
+      return;
+    }
+    var dm = e.target.closest && e.target.closest('[data-cb-dismiss]');
+    if(dm){
+      e.preventDefault();
+      var dbar = dm.closest('.cb-followups');
+      if(dbar) dbar.remove();
+      addMsg('sys', '알겠습니다. 그대로 유지하겠습니다.');
+      return;
+    }
+    var fc = e.target.closest && e.target.closest('[data-cb-focus]');
+    if(fc){
+      e.preventDefault();
+      var phTxt = fc.getAttribute('data-cb-focus');
+      var fbar = fc.closest('.cb-followups');
+      if(fbar) fbar.remove();
+      if(input){ input.placeholder = phTxt || input.placeholder; input.focus(); }
       return;
     }
     var chip = e.target.closest && e.target.closest('[data-cb-chip]');
