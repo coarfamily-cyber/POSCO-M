@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612031650">
+  <meta name="jisu-build" content="202612031920">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -9527,6 +9527,140 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#h
   flex: 0 0 auto !important;
 }
 </style>
+
+<style id="cmd-del-chip-css">
+/* ==========================================================================
+   완료 카드의 [삭제] — 파스텔 유리 칩 (2026-12-03 수뽕 님 "삭제 버튼 좀 자연스럽게 만들어줘")
+   · 관리자 화면에서 완료된 카드에만 나오는 작은 삭제 버튼이 브라우저 기본 회색 네모
+     (border-radius 0 · rgb(239,239,239) · outset 테두리)로 카드 위에 떠 있던 것을,
+     카드와 같은 반투명 프로스트 유리 알약으로 다듬는다.
+   · 자리: 시간 줄(.ci-right) 오른쪽 끝. 시간이 길면 시간만 말줄임되고 삭제 칩은 줄지 않는다
+     — 좁은 2열 카드(360 · 412)에서도 카드 밖으로 나가거나 다른 요소와 겹치지 않는다.
+   · 이벤트는 그대로: 기존 [data-cmd-del] 삭제 경로 하나이고, 입고 카드 전체 클릭(완료 토글)은
+     INBOUND_CARD_OWN 이 [data-cmd-del]을 제외하므로 칩을 눌러도 완료가 같이 눌리지 않는다.
+   · 범위: 파스텔 카드(피치 포함) 전 구역 + 자세히보기 창(#modalCmds, 어두운 판).
+   ========================================================================== */
+
+/* ── 파스텔 카드(전 구역 · 피치 포함) ─────────────────────────────────── */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .ci-right {
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  gap: 4px 6px !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .ci-when {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .cmd-del-chip {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 22px !important;
+  min-width: 0 !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.60) 46%, rgba(255, 255, 255, 0.82) 100%) !important;
+  color: #b4232f !important;
+  font-family: inherit !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -2px 4px rgba(226, 114, 134, 0.20),
+    0 2px 6px rgba(120, 80, 92, 0.12) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
+  backdrop-filter: blur(8px) saturate(160%) !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
+  transition: transform 0.12s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease !important;
+}
+@media (hover: hover) {
+  html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .cmd-del-chip:hover {
+    background:
+      linear-gradient(180deg, rgba(255, 244, 245, 0.98) 0%, rgba(255, 216, 222, 0.86) 52%, rgba(255, 231, 234, 0.94) 100%) !important;
+    color: #9f1239 !important;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 1),
+      inset 0 -2px 5px rgba(226, 114, 134, 0.28),
+      0 3px 10px rgba(190, 70, 90, 0.20) !important;
+  }
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .cmd-del-chip:active {
+  transform: scale(0.94) !important;
+  background: linear-gradient(180deg, rgba(255, 228, 232, 0.98) 0%, rgba(252, 198, 206, 0.92) 100%) !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"] .cmd-item .meta .cmd-del-chip:focus-visible {
+  outline: 2px solid rgba(180, 35, 47, 0.45) !important;
+  outline-offset: 2px !important;
+}
+
+/* ── 자세히보기 창(#detailModal · 어두운 판) — 같은 버튼이 회색 네모로 남지 않게 ── */
+#detailModal #modalCmds .cmd-item .meta {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+#detailModal #modalCmds .cmd-item .meta .ci-right {
+  flex-wrap: wrap !important;
+  justify-content: flex-end !important;
+  gap: 4px 6px !important;
+}
+#detailModal #modalCmds .cmd-item .meta .ci-when {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+#detailModal #modalCmds .cmd-item .meta .cmd-del-chip {
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 22px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 100%) !important;
+  color: #fda4af !important;
+  font-family: inherit !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: -0.01em !important;
+  text-shadow: none !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.20), 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(140%) !important;
+  backdrop-filter: blur(8px) saturate(140%) !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent !important;
+  transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease !important;
+}
+#detailModal #modalCmds .cmd-item .meta .cmd-del-chip:hover,
+#detailModal #modalCmds .cmd-item .meta .cmd-del-chip:focus-visible {
+  background: linear-gradient(180deg, rgba(255, 214, 220, 0.30) 0%, rgba(255, 160, 175, 0.16) 100%) !important;
+  color: #ffe4e6 !important;
+}
+#detailModal #modalCmds .cmd-item .meta .cmd-del-chip:active {
+  transform: scale(0.94) !important;
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between text-slate-100">
 
@@ -10891,7 +11025,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) .hotspot-wrapper[id^="hotspot-"]:not(#h
         : '<div class="cmd-text">'+dispText+(isMove?'':carrySub(x))+'</div>';
       const metaLeft='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">'+kindTag+moveTag+(x.target==='*'&&!hasImg?'<span class="all-tag">전체</span>':'')+carryTags(x)+'</div>';
       const whenHtml=(x.by?esc(x.by)+' · ':'')+esc(x.at)+(x.completed&&x.completedAt?' · 완료 '+esc(x.completedAt):(x.working&&x.startedAt?' · 작업중 '+esc(x.startedAt):''));
-      const actsHtml=adminEdit?'<span class="ci-acts"><button type="button" class="ci-b" data-cmd-edit="'+esc(x.id)+'">수정</button><button type="button" class="ci-b del" data-cmd-del="'+esc(x.id)+'">삭제</button></span>':(withDel?'<button type="button" data-cmd-del="'+esc(x.id)+'">삭제</button>':'');
+      /* 완료 카드의 [삭제] — 브라우저 기본 회색 네모 대신 카드와 같은 반투명 유리 칩 (2026-12-03 수뽕 님 "삭제 버튼 좀 자연스럽게") */
+      const actsHtml=adminEdit?'<span class="ci-acts"><button type="button" class="ci-b" data-cmd-edit="'+esc(x.id)+'">수정</button><button type="button" class="ci-b del" data-cmd-del="'+esc(x.id)+'">삭제</button></span>':(withDel?'<button type="button" class="cmd-del-chip" data-cmd-del="'+esc(x.id)+'" title="이 작업지시 삭제" aria-label="이 작업지시 삭제">삭제</button>':'');
       return '<div class="cmd-item'+(!isWork?' is-notice':'')+(hasImg?' has-img':'')+(x.completed?' is-completed':'')+(x.review==='pending'?' is-pending':'')+(isCarryover(x)?' is-carry':'')+(x.urgent&&!x.completed?' is-urgent':'')+(cmdEditing?' is-editing':'')+'"><div class="meta">'+metaLeft+(actsHtml?'<span class="ci-right"><span class="ci-when">'+whenHtml+'</span>'+actsHtml+'</span>':'<span style="margin-left:auto;">'+whenHtml+'</span>')+'</div>'
         +'<div class="cmd-row">'+bodyHtml+right+'</div></div>';
     }
@@ -18069,8 +18204,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612031650"></script>
-<script src="./login-gate.js?v=202612031650"></script>
+<script src="./qr-gen.js?v=202612031920"></script>
+<script src="./login-gate.js?v=202612031920"></script>
 <script>
 (function(){
   'use strict';
