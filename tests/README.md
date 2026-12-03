@@ -8,6 +8,7 @@
 | 무엇 | 명령 |
 | --- | --- |
 | 서버·블록 단위 테스트 | `node --test tests/*.test.js` |
+| **2026-12-03 입고 카드 전체 클릭 = 작업완료 토글**(수뽕 님 #35261 "작업완료버튼 누르는게 아니라 이미지 사각형 전체를 버튼으로 하고 버튼 누르면 왼쪽하단에 작업완료 불들어오게") — `#hotspot-inbound .cmd-item` 파스텔 카드 어디를 눌러도(문구·시각·여백) `작업완료` ↔ 대기 토글, 완료 시 왼쪽 아래 pill 이 파란 발광 유리(is-done·`완료됨`)로 점등 · 카드 안의 다른 조작 요소(완료 수량 `input`·`작업중`·`삭제`·`수정`·사진 썸네일·정비완료·잔량 이월)는 `e.target.closest` 로 정확히 제외되어 카드 완료를 같이 누르지 않음 · 공지 카드·수정 중 카드는 대상 아님 · 다른 구역 카드와 자세히보기 창(`#modalCmds`)은 예전처럼 pill 로만 완료 · 카드 `cursor:pointer` + 기존 `:active`(scale .965) 눌림 피드백 | `node --test tests/inbound-card-click-20261203.test.js` |
 | **2026-12-02 외부 코드검토(구 커밋 54c8823 기준) 대조 반영** — ① 자정 이월(`rollover`)이 기기 시계 대신 서버 시각(`.info/serverTimeOffset` 보정, `window.jisuServerNow`)을 써서 시계가 틀어진 기기 한 대가 전 기기의 금일 작업을 조기 마감하지 않는다 ② 주·월간 실적 30초 `setInterval` 의 `JSON.parse` 예외 처리 ③ 입고완료 버튼 `try/finally`(엑셀 생성 실패에도 '엑셀 생성중…' 으로 잠기지 않음) ④ 통합 엑셀 재진입 가드(`{format:'busy'}`) ⑤ 자동 엑셀 교대 표식은 실제로 만든 뒤 기록 ⑥ 오전/오후로 나뉜 등록 알림에 원문(오후 포함) ⑦ 지도가 숨은 화면(`display:none`·0 크기)에서 이동동선 SVG 연산 스킵 ⑧ 사진 삭제 콜백이 스토어를 만드는 `openStore(zone)` 사용 ⑨ 사이드바 `#cmdText` 중복 input 리스너 제거 — 빌드 `202612022115` | `node --test tests/audit-fixes-20261202.test.js` |
 | **2026-12-02 전체 코드 점검 — 상단 검색 복구** — 11-29 상단 정리에서 `#hdrSearchKbd` 마크업을 지웠지만 `syncClear()` 의 `kbdHint` 참조가 남아 검색창 입력·포커스마다 `ReferenceError` 가 났고(그 줄이 먼저 터져 `openSearch()` 가 실행되지 않아 추천 목록이 열리지 않았다) → 참조 삭제 · 빌드 `202612022026` | `node --test tests/search-panel-20261202.test.js` |
 | 예약 스크립트 | `python3 tests/schedule_mirror_test.py` |
