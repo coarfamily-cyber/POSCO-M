@@ -63,9 +63,14 @@ test('폭 기준이 되는 작업완료 pill 규칙은 그대로 — 폰트/패�
   assert.doesNotMatch(pill, /width:\s*73\.53px/i, '작업완료 pill 자체를 고정 폭으로 바꾸면 안 된다');
 });
 
-test('범위 한정 — 전송 버튼 폭 규칙은 입고(#hotspot-inbound)에만 적용된다', () => {
-  const bad = RULES.filter(r => /\.memo-send\b/.test(r) && /width:\s*73\.53px/.test(r) && !/#hotspot-inbound/.test(r));
-  assert.equal(bad.length, 0, '다른 구역 전송 버튼까지 넓히는 규칙이 있다: ' + bad.join(' | '));
+test('범위 한정 — 전송 버튼 폭 규칙은 입고(#hotspot-inbound) 또는 파스텔 전 구역(allzones) 안에만 있다', () => {
+  /* 2026-12-03 "작은 2 + 긴 1" 배포: 전 구역 파스텔 유리(allzones-pastel-css)가 입고 규칙을
+     .hotspot-wrapper[id^="hotspot-"] 로 넓히면서 이 전송 버튼 스타일도 모든 구역에 적용된다
+     (수뽕 님이 승인한 미리보기 work/preview-2plus1-20261203 화면과 같은 모습 — 전 구역 파란 종이비행기 73.53px).
+     여기서 막는 것은 파스텔 스코프 밖(전역)으로 새는 규칙뿐이다. */
+  const scoped = r => /#hotspot-inbound/.test(r) || /\.hotspot-wrapper\[id\^="hotspot-"\]/.test(r);
+  const bad = RULES.filter(r => /\.memo-send\b/.test(r) && /width:\s*73\.53px/.test(r) && !scoped(r));
+  assert.equal(bad.length, 0, '파스텔 스코프 밖으로 새는 전송 버튼 폭 규칙이 있다: ' + bad.join(' | '));
 });
 
 test('빌드 번호 12자리 · 캐시 버스팅(?v=)이 같은 빌드를 가리킨다', () => {
