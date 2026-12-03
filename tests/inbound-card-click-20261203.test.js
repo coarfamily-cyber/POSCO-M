@@ -222,6 +222,64 @@ test('삭제 버튼은 삭제만 — 카드 완료를 같이 누르지 않는다
   } finally { softClose(w); }
 });
 
+test('⚡ 누른 즉시 파란불 — 저장·재렌더를 기다리지 않고 카드 DOM 이 먼저 바뀐다', async () => {
+  const p = await loadPage({ [KEY]: JSON.stringify(items()), [MKEY]: '[]' });
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    /* 저장(localStorage.setItem) 되는 순간의 화면을 붙잡아 둔다 — 그때 이미 파란불이면
+       사용자가 보는 첫 프레임은 저장·전체 재렌더보다 앞선다(2026-12-03 수뽕 님 "조금 늦게"). */
+    const snaps = [];
+    const proto = w.Storage.prototype, origSet = proto.setItem;
+    const doc = w.document;
+    proto.setItem = function (k, v) {
+      if (k === KEY) {
+        try {
+          const pl = doc.querySelector('#hotspot-inbound .cmd-item [data-cmd-complete="ib1"]');
+          const c = pl && pl.closest('.cmd-item');
+          snaps.push({ done: !!(pl && pl.classList.contains('is-done')), txt: pl ? pl.textContent.trim() : '', cardDone: !!(c && c.classList.contains('is-completed')) });
+        } catch (_) { }
+      }
+      return origSet.call(this, k, v);
+    };
+    click(w, card(w, 'inbound', 'ib1').querySelector('.cmd-text'));
+    assert.equal(snaps.length > 0, true, '완료를 저장하지 않았다');
+    assert.deepEqual(snaps[0], { done: true, txt: '완료됨', cardDone: true },
+      '저장 시점에 카드가 아직 파란불이 아니다(즉시 반영이 저장보다 뒤): ' + JSON.stringify(snaps[0]));
+    assert.equal(stored(w, 'ib1').completed, true, '저장값이 완료가 아니다');
+    /* 반대로 해제도 같은 규칙 */
+    snaps.length = 0;
+    click(w, card(w, 'inbound', 'ib1').querySelector('.cmd-text'));
+    assert.deepEqual(snaps[0], { done: false, txt: '작업완료', cardDone: false }, '해제도 즉시 반영되지 않았다');
+    /* 소스 순서 — 카드 즉시 반영(paintCmdCard)이 update( 저장·렌더 )보다 앞 */
+    const fn = html.slice(html.indexOf('function toggleCmdComplete('), html.indexOf('function onClick(e){'));
+    assert.ok(fn.indexOf('paintCmdCard') > -1, 'toggleCmdComplete 가 카드를 즉시 칠하지 않는다');
+    assert.ok(fn.indexOf('paintCmdCard') < fn.indexOf('update(id,fn'), '카드 즉시 반영이 update() 뒤에 있다');
+  } finally { softClose(w); }
+});
+
+test('⚡ 무거운 부가 갱신(지도 동선·구역 상태)은 한 프레임 뒤로 — 카드 클릭을 막지 않는다', async () => {
+  const p = await loadPage({ [KEY]: JSON.stringify(items()), [MKEY]: '[]' });
+  const w = p.w;
+  try {
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    let called = 0;
+    const orig = w.jisuStateRefresh;
+    assert.equal(typeof orig, 'function', 'jisuStateRefresh 가 없다');
+    w.jisuStateRefresh = function () { called++; return orig.apply(this, arguments); };
+    click(w, card(w, 'inbound', 'ib1').querySelector('.cmd-text'));
+    assert.equal(called, 0, '구역 상태 갱신이 클릭 프레임 안에서 돌았다(지연 원인)');
+    await sleep(180);
+    assert.equal(called > 0, true, '한 프레임 뒤 구역 상태 갱신이 실행되지 않았다');
+    /* 미뤄 둔 렌더가 끝난 뒤에도 카드·저장값은 그대로 */
+    const pl = pill(w, 'inbound', 'ib1');
+    assert.ok(pl.classList.contains('is-done'), '미뤄 둔 렌더 뒤 파란불이 꺼졌다');
+    assert.equal(pl.textContent.trim(), '완료됨');
+    assert.ok(card(w, 'inbound', 'ib1').classList.contains('is-completed'), '미뤄 둔 렌더 뒤 카드 완료 표시가 사라졌다');
+    assert.equal(stored(w, 'ib1').completed, true);
+  } finally { softClose(w); }
+});
+
 test('CSS — 입고 카드는 손가락 커서·눌림 피드백, 공지·수정 중 카드와 입력은 예외', async () => {
   const p = await loadPage({ [KEY]: JSON.stringify(items()), [MKEY]: '[]' });
   const w = p.w;
@@ -244,5 +302,15 @@ test('CSS — 입고 카드는 손가락 커서·눌림 피드백, 공지·수�
     /* 51e6718 그대로 — hover 들뜸은 마우스 기기에서만, 터치에서는 붙어 있게 */
     has(/@media \(hover: hover\)[^{]*\{[^}]*#hotspot-inbound \.cmd-item:hover[^}]*translateY\(-2px\)/i,
       '마우스 기기 전용 hover 규칙이 사라졌다');
+    /* ⚡ 2026-12-03 즉시 반응 — 모바일 터치 지연 제거 + pill 즉시 점등 + 짧은 눌림 */
+    const touch = [...w.document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } })
+      .map(r => r.cssText).find(t => /touch-action:\s*manipulation/i.test(t) && /#hotspot-inbound \.cmd-item/.test(t)) || '';
+    assert.ok(/\.cmd-item[\s,{]/.test(touch) || /#hotspot-inbound \.cmd-item,/.test(touch), '카드에 touch-action:manipulation 규칙이 없다: ' + touch);
+    assert.ok(/\.cmd-item \.work-complete/.test(touch), '작업완료 pill 에 touch-action:manipulation 이 없다: ' + touch);
+    assert.ok(/\.cmd-item \.work-progress/.test(touch), '작업중 pill 에 touch-action:manipulation 이 없다: ' + touch);
+    has(/#hotspot-inbound \.cmd-item \.work-complete\s*\{[^}]*transition:\s*none/i,
+      '작업완료 pill 이 즉시 점등(transition:none)이 아니다 — 0.18s 색 전환이 남아 있다');
+    has(/#hotspot-inbound \.cmd-item\s*\{[^}]*transition:\s*transform 0?\.06s/i,
+      '카드 눌림 transition 이 0.06s 로 줄지 않았다');
   } finally { softClose(w); }
 });

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612030910">
+  <meta name="jisu-build" content="202612031140">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -6697,7 +6697,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item {
   box-shadow: none !important;
   font-size: 13px !important;
   color: var(--pv-text) !important;
-  transition: transform 0.12s ease, filter 0.15s ease !important;
+  transition: transform 0.06s ease, filter 0.15s ease !important;
 }
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item[data-pv-theme="pink"]   { background: var(--pv-card-pink) !important; }
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item[data-pv-theme="yellow"] { background: var(--pv-card-yellow) !important; }
@@ -7654,6 +7654,19 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item.is-notice,
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item.is-editing { cursor: default !important; }
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item .work-done-num input,
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item textarea { cursor: text !important; }
+
+/* ⚡ 누른 즉시 파란불 (2026-12-03 수뽕 님 "버튼누르면 바로 적용되게 조금 늦게 버튼에 적용되는거 같아")
+   · 모바일 터치 지연(더블탭 확대 대기)을 없앤다 — manipulation 은 세로 스크롤·핀치를 그대로 허용한다
+   · 작업완료 pill 색은 서서히 차오르지 않고 한 프레임에 점등/소등(transition: none)
+   · 카드 눌림 피드백(scale)만 0.06s 로 짧게 (위 기본 규칙 0.12s → 0.06s) */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item .work-complete,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item .work-progress {
+  touch-action: manipulation !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item .work-complete {
+  transition: none !important;
+}
 
 /* 카드 파스텔 5색 — 입체 radial + 깊이/발광 */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .cmd-item[data-pv-theme="pink"] {
@@ -9437,7 +9450,21 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .ob-photo-sq-btn:activ
       box.innerHTML=items.length?'<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span></div>'+items.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'';
       try{ if(window.jisuFitCmdTexts) window.jisuFitCmdTexts(); }catch(_){}
     }
-    function update(id,fn){const all=load();const it=all.find(x=>x.id===id);if(!it)return;fn(it);save(all);render();if(modalKey)fillModal(modalKey);}
+    /* render() 을 카드 그리기(renderCards)와 나머지(지도 동선·잔량·구역 상태·사이드바)로 나눈다.
+       카드 클릭은 카드만 먼저 그리고(다음 프레임에 파란불) 나머지는 한 프레임 뒤로 미룬다 — 2026-12-03 ⚡ */
+    function update(id,fn,opts){const all=load();const it=all.find(x=>x.id===id);if(!it)return;fn(it);save(all);
+      if(opts&&opts.deferRest){ renderCards(); flushModal(); deferRest(); return; }
+      render();if(modalKey)fillModal(modalKey);}
+    function flushModal(){ try{ if(modalKey) fillModal(modalKey); }catch(_){} }
+    /* 무거운 부가 갱신(drawMoves·jisuCarryRefresh·jisuStateRefresh·사이드바 목록)을 한 프레임 뒤로.
+       카드의 파란불은 이미 그려졌으므로 화면은 첫 프레임에 바뀌고, 지도·구역 버튼 색만 1프레임 늦게 따라온다.
+       rAF 가 멈춘 화면(백그라운드 탭)에서도 상태가 뒤처지지 않도록 setTimeout 80ms 를 안전장치로 둔다. */
+    function deferRest(){
+      var done=false;
+      function run(){ if(done) return; done=true; try{ renderRest(); flushModal(); }catch(_){} }
+      try{ if(window.requestAnimationFrame) window.requestAnimationFrame(run); }catch(_){}
+      setTimeout(run,80);
+    }
     const nowStr=()=>new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     function onChange(e){const id=e.target.getAttribute&&e.target.getAttribute('data-cmd-progress');if(!id)return;e.stopPropagation();const n=window.jisuParseInputNum(e.target.value);update(id,it=>{it.done=n;});}
     /* 👆 입고 카드 전체 클릭 = 작업완료 토글 (2026-12-03 수뽕 님 지시)
@@ -9459,11 +9486,31 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .ob-photo-sq-btn:activ
       if(!id) return null;
       return {id:id,card:card};
     }
-    /* 작업완료 ↔ 대기 토글 — 작업완료 pill 과 카드 전체 클릭이 같은 규칙을 쓴다 */
+    /* 작업완료 ↔ 대기 — 데이터에 적용하는 규칙 한 곳(카드 즉시 반영과 저장이 같은 함수를 쓴다) */
+    function applyCmdComplete(it,liveNum){
+      if(liveNum!==null&&!isNaN(liveNum))it.done=liveNum;
+      if(it.completed){it.completed=false;it.completedAt=null;if(it.short){delete it.short;if(it.review==='pending'&&!it.carryFrom)delete it.review;}if('doneBefore' in it){it.done=it.doneBefore;delete it.doneBefore;}}
+      else{const g=isMoveWork(it)?goalOf(it.text):null;it.completed=true;it.working=false;it.completedAt=nowStr();it.doneBefore=(it.done==null?null:it.done);if(g){const goal=Number(g.n);const cur=Number(it.done);if(it.done!=null&&it.done!==''&&!isNaN(cur)&&cur<goal){it.short=true;it.review='pending';}else{it.done=(it.done==null||it.done===''||isNaN(cur))?goal:cur;}}}
+      return it;
+    }
+    /* 누른 카드의 작업완료 pill·카드 상태를 그 자리에서 바로 바꾼다 (저장·재렌더를 기다리지 않는다) */
+    function paintCmdCard(cardEl,it){
+      if(!cardEl||!it) return;
+      try{ cardEl.classList.toggle('is-completed',!!it.completed); cardEl.classList.toggle('is-pending',it.review==='pending'); }catch(_){}
+      const pill=cardEl.querySelector?cardEl.querySelector('[data-cmd-complete]'):null;
+      if(pill){ try{ pill.classList.toggle('is-done',!!it.completed); pill.textContent=it.completed?(it.short?'부족 완료':'완료됨'):'작업완료'; }catch(_){} }
+      const prog=cardEl.querySelector?cardEl.querySelector('[data-cmd-working]'):null;
+      if(prog&&it.completed){ try{ prog.classList.remove('is-working'); }catch(_){} }
+    }
+    /* 작업완료 ↔ 대기 토글 — 작업완료 pill 과 카드 전체 클릭이 같은 규칙을 쓴다.
+       ⚡ 첫 프레임 반응: 데이터의 다음 상태를 먼저 계산해 카드 DOM 을 즉시 바꾼 뒤 저장·렌더로 넘어간다.
+         (부족 완료 short·review 대기·doneBefore·작업중 해제 규칙은 applyCmdComplete 한 곳 그대로) */
     function toggleCmdComplete(id,cardEl){
       const liveInp=cardEl?cardEl.querySelector('[data-cmd-progress="'+id+'"]'):null;
       const liveNum=liveInp?window.jisuParseInputNum(liveInp.value):null;
-      update(id,it=>{if(liveNum!==null&&!isNaN(liveNum))it.done=liveNum;if(it.completed){it.completed=false;it.completedAt=null;if(it.short){delete it.short;if(it.review==='pending'&&!it.carryFrom)delete it.review;}if('doneBefore' in it){it.done=it.doneBefore;delete it.doneBefore;}}else{const g=isMoveWork(it)?goalOf(it.text):null;it.completed=true;it.working=false;it.completedAt=nowStr();it.doneBefore=(it.done==null?null:it.done);if(g){const goal=Number(g.n);const cur=Number(it.done);if(it.done!=null&&it.done!==''&&!isNaN(cur)&&cur<goal){it.short=true;it.review='pending';}else{it.done=(it.done==null||it.done===''||isNaN(cur))?goal:cur;}}}});
+      const fn=it=>applyCmdComplete(it,liveNum);
+      try{ const cur=load().find(x=>x.id===id); if(cur&&cardEl) paintCmdCard(cardEl,applyCmdComplete(Object.assign({},cur),liveNum)); }catch(_){}
+      update(id,fn,{deferRest:true});
     }
     function onClick(e){const t=e.target.closest?e.target.closest('[data-cmd-del],[data-cmd-complete],[data-cmd-working],[data-cmd-progress],.work-ctrl'):null;
       if(!t){const tap=inboundCardTap(e);if(tap){e.stopPropagation();toggleCmdComplete(tap.id,tap.card);}return;}
@@ -9616,8 +9663,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound .ob-photo-sq-btn:activ
       else { obSubTarget=''; sel.value=(val==='*')?'':(val||''); }   /* 전체(*) 칩을 눌러도 빈 값(HOME)으로 돌아간다 (2026-12-01) */
       try{localStorage.setItem('jisu-cmd-target',getTarget());}catch(_){}
     };
-    function render(){
-      renderCards(); drawMoves(); if(window.jisuCarryRefresh) window.jisuCarryRefresh(); if(window.jisuStateRefresh) window.jisuStateRefresh();
+    function render(){ renderCards(); renderRest(); }
+    /* 카드 밖의 화면 갱신 — 지도 이동동선·잔량 이월·구역 버튼 상태·현황 요약·사이드바 목록 */
+    function renderRest(){
+      drawMoves(); if(window.jisuCarryRefresh) window.jisuCarryRefresh(); if(window.jisuStateRefresh) window.jisuStateRefresh();
       const t=getTarget();
       (function(){const box=document.getElementById('cmdSummary'); if(!box) return; const all=load().filter(x=>!x.closed&&x.id!=='demo_dispatch_1'); const by={}; all.forEach(x=>{const o=by[x.target]||(by[x.target]={w:0,d:0,n:0}); if(x.kind==='notice') o.n++; else {o.w++; if(x.completed) o.d++;}});
         const keys=Object.keys(by); box.innerHTML=keys.length?'<div class="cmd-summary-h">전체 등록 현황 (누르면 이동)</div>'+keys.map(k=>{const o=by[k];return '<button type="button" class="cmd-sum-chip'+(k===t?' is-on':'')+'" data-cmd-goto="'+esc(k)+'">'+esc(NAMES[k]||k)+(o.w?' <b>'+(o.d?o.w+'/'+o.d:o.w)+'</b>':'')+(o.n?' <i>공지 '+o.n+'</i>':'')+'</button>';}).join(''):'';})();
@@ -16333,8 +16382,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612030910"></script>
-<script src="./login-gate.js?v=202612030910"></script>
+<script src="./qr-gen.js?v=202612031140"></script>
+<script src="./login-gate.js?v=202612031140"></script>
 <script>
 (function(){
   'use strict';
