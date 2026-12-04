@@ -42,6 +42,8 @@ test('배너 공용 스크립트 — 관리자·전 구역 공통, 키오스크�
   assert.match(js, /📱 앱 설치/, '[📱 앱 설치] 버튼 문구가 없다');
   assert.match(js, /e\.prompt\(\)/, '버튼을 눌러도 설치 창(prompt())을 열지 않는다');
   assert.match(js, /앱 설치 \/ 홈 화면에 추가/, 'beforeinstallprompt 가 없을 때 브라우저 메뉴(⋮) 안내가 없다');
+  assert.match(js, /이미 설치되어 있거나, 브라우저 메뉴\(⋮\)에서 추가해 주세요/, '설치 신호가 없을 때의 안내 문구(이미 설치·메뉴에서 추가)가 없다');
+  assert.doesNotMatch(js, /설치 버튼을 준비하고 있어요/, '「설치 버튼을 준비하고 있어요」 문구가 남아 있다(기다리다 헷갈린다)');
   assert.match(js, /앱 안 브라우저/, '카톡·네이버 앱 브라우저 안내가 없다');
   assert.match(js, /KAKAOTALK/, '카카오톡 인앱 브라우저 판정이 없다');
   assert.match(js, /NAVER\\\(inapp/, '네이버 인앱 브라우저 판정이 없다');

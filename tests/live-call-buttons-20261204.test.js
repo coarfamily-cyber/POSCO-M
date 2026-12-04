@@ -46,7 +46,7 @@ test('오른쪽 알약 — 대기에는 「통화 시작」, 대화 중에는 �
   assert.match(html, /if \(S\.st === 'idle' \|\| S\.st === 'error'\) \{ if \(S\.st === 'error'\) S\.st = 'idle'; start\(\); return; \}/, '대기 상태에서 눌러도 통화가 시작되지 않는다');
 });
 
-test('모양 — 둥근 알약(radius 999px), 대기=연한 푸른색 · 대화 중=빨간색, 스피커 눌림은 앰버', () => {
+test('모양 — 둥근 알약(radius 999px), 대기=연한 푸른색 · 대화 중=연한 붉은색, 스피커 눌림은 앰버', () => {
   const decl = r => { const m = r.match(/\{([\s\S]*)\}/); return m ? m[1] : ''; };
   const base = RULES.filter(r => /#chiefBubble \.cb-live-btn\s*\{/.test(r)).map(decl)[0] || '';
   assert.match(base, /border-radius:\s*999px/i, '알약(radius 999px)이 아니다');
@@ -55,14 +55,20 @@ test('모양 — 둥근 알약(radius 999px), 대기=연한 푸른색 · 대화 
   assert.match(endRule, /linear-gradient\(180deg,\s*#EDF6FF/i, '대기 상태 버튼이 연한 푸른색이 아니다');
   assert.match(endRule, /color:\s*#17518F/i, '대기 상태 수화기가 푸른색이 아니다');
   const liveRule = RULES.filter(r => /#chiefBubble \.cb-live-btn\.end\.is-live\s*\{/.test(r)).map(decl)[0] || '';
-  assert.match(liveRule, /linear-gradient\(180deg,\s*#F2453C/i, '대화 중 버튼이 빨간색이 아니다');
-  assert.match(liveRule, /color:\s*#fff/i, '대화 중 수화기가 흰색이 아니다');
+  // 2026-12-04 후속: 대기 연한 푸른색과 짝을 이루는 연한 붉은색(파스텔 로즈) — 원색 빨강 금지
+  assert.match(liveRule, /linear-gradient\(180deg,\s*#FFF1F0\s+0%,\s*#FFD6D3\s+100%\)/i, '대화 중 버튼이 연한 붉은색(#FFF1F0→#FFD6D3)이 아니다');
+  assert.doesNotMatch(liveRule, /#F2453C|#D4241E/i, '대화 중 버튼이 원색 빨강으로 남아 있다');
+  assert.match(liveRule, /color:\s*#B3261E/i, '대화 중 글자가 짙은 레드가 아니다');
+  assert.match(liveRule, /border:\s*1px solid rgba\(212,\s*36,\s*30,\s*\.28\)/i, '대화 중 테두리가 부드러운 붉은 틴트가 아니다');
+  assert.match(liveRule, /box-shadow:[^;]*rgba\(212,\s*36,\s*30,\s*\.20\)/i, '대화 중 그림자가 부드러운 붉은 틴트가 아니다');
+  const liveHover = RULES.filter(r => /#chiefBubble \.cb-live-btn\.end\.is-live:hover\s*\{/.test(r)).map(decl)[0] || '';
+  assert.match(liveHover, /linear-gradient\(180deg,\s*#FFE7E4,\s*#FFC7C2\)/i, '대화 중 hover 가 살짝 짙어진 연한 붉은색이 아니다');
   const pressed = RULES.filter(r => /#chiefBubble \.cb-live-btn\[aria-pressed="true"\]\s*\{/.test(r)).map(decl)[0] || '';
   assert.match(pressed, /FDF1DF|F6DFC0/i, '스피커 음소거(눌림) 상태 색이 없다');
   const icon = RULES.filter(r => /#chiefBubble \.cb-live-bicon svg\s*\{/.test(r)).map(decl)[0] || '';
   assert.match(icon, /fill:\s*#17518F/i, '대기 상태 수화기 아이콘이 푸른색이 아니다');
   const liveIcon = RULES.filter(r => /#chiefBubble \.cb-live-btn\.end\.is-live \.cb-live-bicon svg\s*\{/.test(r)).map(decl)[0] || '';
-  assert.match(liveIcon, /fill:\s*#fff/i, '대화 중 수화기 아이콘이 흰색이 아니다');
+  assert.match(liveIcon, /fill:\s*#C62828/i, '대화 중 수화기 아이콘이 짙은 레드(#C62828)가 아니다');
 });
 
 test('동작(jsdom) — 스피커를 누르면 음소거로 바뀌고 다시 누르면 돌아온다', async () => {
