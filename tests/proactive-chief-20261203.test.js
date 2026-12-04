@@ -15,15 +15,15 @@ const html = fs.readFileSync(FILE, 'utf8');
 const doc = new JSDOM(html).window.document;
 const RULES = [...doc.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).map(r => r.cssText);
 
-test('CSS — 후속 제안 칩 · 선제 질문 태그가 비서실장 말풍선 안에만 있다', () => {
+test('CSS — 후속 제안 칩이 비서실장 말풍선 안에만 있고, 선제 질문 라벨(2026-12-04 제거)은 없다', () => {
   const fu = RULES.filter(r => r.includes('.cb-fu-btn'));
   assert.ok(fu.length > 0, '.cb-fu-btn 스타일이 없다');
   assert.ok(fu.every(r => /#chiefBubble/.test(r)), '말풍선(#chiefBubble) 밖으로 새는 칩 규칙이 있다');
   assert.ok(fu.some(r => /border-radius:\s*9999px/.test(r)), '칩이 알약(radius 9999px)이 아니다');
   assert.ok(fu.some(r => /\.cb-fu-btn\.is-dismiss/.test(r)), '닫기(is-dismiss) 칩 스타일이 없다');
+  /* 2026-12-04 수뽕 님 "선제질문 이라는 텍스트는 빼줘" — 태그 칩은 화면에서 사라졌다 */
   const tag = RULES.filter(r => r.includes('.cb-proactive-tag'));
-  assert.ok(tag.length > 0, '.cb-proactive-tag 스타일이 없다');
-  assert.ok(tag.every(r => /#chiefBubble/.test(r)), '말풍선 밖으로 새는 태그 규칙이 있다');
+  assert.equal(tag.length, 0, '.cb-proactive-tag 스타일이 남아 있다');
   const wrap = RULES.filter(r => r.includes('.cb-followups'));
   assert.ok(wrap.some(r => /flex-wrap:\s*wrap/.test(r)), '후속 제안 줄이 줄바꿈(flex-wrap)되지 않는다');
 });
@@ -47,6 +47,8 @@ test('동작 코드 — 후속 제안 렌더·클릭, 선제 질문 3종, 인수
   assert.ok(html.includes("closest('[data-cb-focus]')"), '입력 포커스 처리기가 없다');
   /* 선제 질문 */
   assert.ok(html.includes('function checkProactiveAlerts()'), '선제 질문 검사 함수가 없다');
+  assert.ok(!html.includes('cb-proactive-tag">'), '선제 질문 라벨 칩이 화면에 남아 있다');
+  assert.ok(!html.includes("histPush('m', '[선제 질문] '"), '대화 기록에 선제 질문 라벨이 남는다');
   assert.ok(html.includes("'교대 마감 40분 전'"), '교대 40분 전 경고가 없다');
   assert.ok(html.includes("'장시간 지연 감지'"), '3시간 지연 감지가 없다');
   assert.ok(html.includes("'미반영 예약 감지'"), '미반영 예약 감지가 없다');
