@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612040640">
+  <meta name="jisu-build" content="202612041959">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·개발자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -5897,6 +5897,208 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     display:inline-block; font-size:10px; font-weight:800; letter-spacing:.02em;
     color:#7DD3FC; background:rgba(95,227,255,.14); border:1px solid rgba(95,227,255,.32);
     padding:1px 7px; border-radius:9999px; margin-bottom:5px;
+  }
+
+  /* ══════════ [Gemini 4 Live] 실시간 통화 · 목소리 Despina 고정 · 2026-12-04 ══════════ */
+  /* ══ Gemini 4 Live 실시간 음성 통화 (격리 프로토타입 · 2026-12-04) ══════════════
+     · 접두사는 #chiefBubble .cb-live-* 만 쓴다 — 기존 비서실장 스타일은 건드리지 않는다.
+     · 말풍선의 따뜻한 종이 테마(#F6F2EA→#EBE4D6 · 잉크 #1E242B · 에메랄드 #0F766E)를 그대로 따른다.
+     · 평상시에는 말풍선 안에 얇은 '실시간 통화' 줄 하나만 더한다.
+     · 통화를 시작하면 말풍선 안을 덮는 종이 카드(.cb-live-scr)가 열린다. */
+  #chiefBubble .cb-live-bar{
+    display:flex; align-items:center; gap:8px; flex:0 0 auto; padding:1px 0 0;
+  }
+  #chiefBubble .cb-live-open{
+    flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:8px;
+    padding:6px 9px !important; min-height:36px;
+    border-radius:12px !important; cursor:pointer;
+    border:1px solid rgba(30,36,43,.12) !important;
+    background:linear-gradient(135deg, rgba(255,255,255,.78) 0%, rgba(255,255,255,.58) 100%) !important;
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 1px 2px rgba(70,58,40,.07);
+    color:#1E242B !important; font-family:inherit; text-align:left;
+    transition:border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
+  }
+  #chiefBubble .cb-live-open:hover{
+    border-color:rgba(15,118,110,.46) !important;
+    background:linear-gradient(135deg, #FFFFFF 0%, rgba(255,255,255,.78) 100%) !important;
+    box-shadow:0 1px 0 rgba(255,255,255,.95) inset, 0 2px 6px rgba(70,58,40,.10);
+    transform:translateY(-1px);
+  }
+  #chiefBubble .cb-live-ic{
+    width:26px; height:26px; flex:0 0 auto; border-radius:9px;
+    display:flex; align-items:center; justify-content:center; font-size:14px;
+    background:rgba(15,118,110,.10); border:1px solid rgba(15,118,110,.18);
+  }
+  #chiefBubble .cb-live-tx{display:flex; flex-direction:column; gap:1px; min-width:0;}
+  #chiefBubble .cb-live-tx b{
+    font-size:11.5px; font-weight:800; letter-spacing:.01em; color:#1E242B; line-height:1.15;
+  }
+  #chiefBubble .cb-live-tx i{
+    font-style:normal; font-size:8.5px; font-weight:600; letter-spacing:.01em;
+    color:#5C636E; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #chiefBubble .cb-live-dot{
+    width:7px; height:7px; flex:0 0 auto; border-radius:99px; background:rgba(92,99,110,.45);
+    box-shadow:0 0 0 0 rgba(15,118,110,0);
+  }
+  #chiefBubble .cb-live-dot[data-st="connecting"]{background:#D97706; box-shadow:0 0 8px rgba(217,119,6,.55); animation:cbLivePulse 1.1s infinite;}
+  #chiefBubble .cb-live-dot[data-st="listening"]{background:#0F766E; box-shadow:0 0 8px rgba(15,118,110,.55);}
+  #chiefBubble .cb-live-dot[data-st="speaking"]{background:#7DA800; box-shadow:0 0 9px rgba(125,168,0,.60); animation:cbLivePulse 1.4s infinite;}
+  #chiefBubble .cb-live-dot[data-st="error"]{background:#B42318; box-shadow:0 0 8px rgba(180,35,24,.5);}
+
+  /* ── 통화 화면: 말풍선과 같은 따뜻한 종이 카드 ─────────────────────────── */
+  #chiefBubble .cb-live-scr{
+    position:absolute; inset:7px 9px 7px; z-index:6;
+    display:flex; flex-direction:column; gap:7px; min-height:0;
+    padding:11px 12px 10px; border-radius:20px;
+    background-color:#F7F3EB;
+    background-image:
+      radial-gradient(46% 34% at 24% 12%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 72%),
+      radial-gradient(118% 86% at 10% 2%, rgba(255,253,247,.85) 0%, rgba(255,253,247,0) 56%),
+      linear-gradient(158deg, #FBF8F1 0%, #F6F1E7 50%, #EFE8DA 100%);
+    border:1px solid rgba(120,108,92,.30);
+    box-shadow:0 18px 44px rgba(24,18,10,.30), 0 3px 8px rgba(24,18,10,.14), inset 0 1px 0 rgba(255,255,255,.92);
+    color:#1E242B;
+    font-family:'Noto Sans KR',-apple-system,sans-serif;
+  }
+  #chiefBubble .cb-live-scr[hidden]{display:none !important;}
+  #chiefBubble .cb-live-hd{display:flex; align-items:center; gap:6px; flex:0 0 auto;}
+  #chiefBubble .cb-live-pill{
+    display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:9999px;
+    font-size:9.5px; font-weight:800; letter-spacing:.01em; color:#0B5B54;
+    background:rgba(15,118,110,.10); border:1px solid rgba(15,118,110,.22); white-space:nowrap;
+  }
+  #chiefBubble .cb-live-pill i{
+    width:4px; height:4px; border-radius:99px; background:#0F766E; display:inline-block;
+    box-shadow:0 0 6px rgba(15,118,110,.7); animation:cbLivePulse 2s infinite;
+  }
+  #chiefBubble .cb-live-mode{
+    font-size:8.5px; font-weight:800; letter-spacing:.02em; padding:2px 7px; border-radius:9999px;
+    color:#8A4B0F; background:rgba(217,119,6,.10); border:1px solid rgba(217,119,6,.24);
+    white-space:nowrap;
+  }
+  #chiefBubble .cb-live-mode[data-mode="live"]{color:#0B5B54; background:rgba(15,118,110,.10); border-color:rgba(15,118,110,.26);}
+  #chiefBubble .cb-live-x{
+    margin-left:auto; width:26px !important; height:26px !important; min-width:26px !important;
+    padding:0 !important; border-radius:9px !important; cursor:pointer;
+    color:#2B3440 !important; background:rgba(30,36,43,.07) !important;
+    border:1px solid rgba(30,36,43,.13) !important; font-size:12px; line-height:1;
+    box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
+  }
+  #chiefBubble .cb-live-x:hover{background:rgba(30,36,43,.13) !important; color:#111827 !important;}
+
+  #chiefBubble .cb-live-stage{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    flex:1 1 auto; min-height:90px; padding:2px 0 3px;
+  }
+  #chiefBubble .cb-live-orb{
+    position:relative; width:74px; height:74px; border-radius:99px; display:block;
+    background:radial-gradient(circle at 34% 28%, rgba(255,255,255,.95) 0%, rgba(15,118,110,.20) 46%, rgba(15,118,110,0) 72%);
+    border:1px solid rgba(15,118,110,.30);
+    box-shadow:0 0 24px rgba(15,118,110,.14), inset 0 0 20px rgba(15,118,110,.10);
+    transition:box-shadow .3s ease, border-color .3s ease, background .3s ease;
+  }
+  #chiefBubble .cb-live-orb b{
+    position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px;
+    border-radius:99px; background:radial-gradient(circle at 38% 32%, #F4FFFD 0%, #2BA79A 46%, #0B5B54 100%);
+    box-shadow:0 0 14px rgba(15,118,110,.55);
+  }
+  #chiefBubble .cb-live-orb i{
+    position:absolute; inset:-1px; border-radius:99px; border:1px solid rgba(15,118,110,.30);
+    opacity:0; transform:scale(.82);
+  }
+  #chiefBubble .cb-live-orb[data-st="connecting"]{
+    border-color:rgba(217,119,6,.42); box-shadow:0 0 24px rgba(217,119,6,.14), inset 0 0 20px rgba(217,119,6,.10);
+  }
+  #chiefBubble .cb-live-orb[data-st="connecting"] b{background:radial-gradient(circle at 38% 32%, #FFF9EC 0%, #F0A93C 50%, #9A5406 100%); box-shadow:0 0 14px rgba(217,119,6,.5);}
+  #chiefBubble .cb-live-orb[data-st="listening"] i{animation:cbLiveRing 2.2s ease-out infinite;}
+  #chiefBubble .cb-live-orb[data-st="listening"] i:nth-of-type(2){animation-delay:.7s;}
+  #chiefBubble .cb-live-orb[data-st="listening"] i:nth-of-type(3){animation-delay:1.4s;}
+  #chiefBubble .cb-live-orb[data-st="speaking"]{
+    border-color:rgba(125,168,0,.46);
+    background:radial-gradient(circle at 34% 28%, rgba(245,255,205,.95) 0%, rgba(160,200,40,.22) 46%, rgba(125,168,0,0) 74%);
+    box-shadow:0 0 26px rgba(125,168,0,.16), inset 0 0 22px rgba(125,168,0,.11);
+    animation:cbLiveBreathe 1.25s ease-in-out infinite;
+  }
+  #chiefBubble .cb-live-orb[data-st="speaking"] b{background:radial-gradient(circle at 38% 32%, #FDFFE8 0%, #C8EE3A 42%, #6C8F00 100%); box-shadow:0 0 16px rgba(160,200,40,.6);}
+  #chiefBubble .cb-live-orb[data-st="error"]{
+    border-color:rgba(180,35,24,.42); box-shadow:0 0 24px rgba(180,35,24,.12), inset 0 0 20px rgba(180,35,24,.08);
+  }
+  #chiefBubble .cb-live-orb[data-st="error"] b{background:radial-gradient(circle at 38% 32%, #FFF3F2 0%, #E07A72 48%, #8F1D14 100%); box-shadow:0 0 14px rgba(180,35,24,.5);}
+
+  #chiefBubble .cb-live-st{font-size:12.5px; font-weight:800; letter-spacing:.01em; color:#182322; text-align:center; line-height:1.2;}
+  #chiefBubble .cb-live-sub{font-size:9.5px; font-weight:600; letter-spacing:.01em; color:#5C636E; text-align:center; line-height:1.35;}
+
+  #chiefBubble .cb-live-tr{
+    flex:0 1 auto; max-height:54%; min-height:38px; overflow-y:auto; scrollbar-width:thin;
+    display:flex; flex-direction:column; gap:5px; padding:8px 2px 0; justify-content:flex-end;
+    border:0; border-top:1px solid rgba(30,36,43,.10); border-radius:0; background:transparent;
+  }
+  #chiefBubble .cb-live-tr::-webkit-scrollbar{width:5px;}
+  #chiefBubble .cb-live-tr::-webkit-scrollbar-thumb{background:rgba(30,36,43,.18); border-radius:99px;}
+  #chiefBubble .cb-live-line{display:flex; gap:5px; align-items:flex-start; font-size:10.5px; line-height:1.45; color:#2A3138;}
+  #chiefBubble .cb-live-line b{
+    flex:0 0 auto; font-size:8.5px; font-weight:800; letter-spacing:.02em; padding:1px 5px; border-radius:99px;
+    margin-top:1px; color:#0B5B54; background:rgba(15,118,110,.10); border:1px solid rgba(15,118,110,.20);
+  }
+  #chiefBubble .cb-live-line.me b{color:#0E7490; background:rgba(14,116,144,.08); border-color:rgba(14,116,144,.20);}
+  #chiefBubble .cb-live-line.sys{color:#6B7280; font-size:9.5px;}
+  #chiefBubble .cb-live-line.sys b{display:none;}
+  #chiefBubble .cb-live-line em{font-style:normal; color:#0B5B54; font-weight:700;}
+  #chiefBubble .cb-live-line .cb-live-txt{min-width:0; word-break:keep-all; overflow-wrap:anywhere;}
+
+  /* 실행 제안 — [적용 확인] 전에는 아무것도 저장하지 않는다 */
+  #chiefBubble .cb-live-card{
+    flex:0 0 auto; display:flex; flex-direction:column; gap:5px; padding:7px 8px;
+    border-radius:12px; background:rgba(215,254,1,.15); border:1px solid rgba(125,168,0,.34);
+  }
+  #chiefBubble .cb-live-card p{margin:0; font-size:10px; line-height:1.4; color:#28380B;}
+  #chiefBubble .cb-live-card .cb-live-cardb{display:flex; gap:6px;}
+  #chiefBubble .cb-live-card button{
+    flex:1 1 0; min-width:0; height:26px !important; padding:0 6px !important; border-radius:8px !important;
+    font-size:10px; font-weight:800; cursor:pointer; font-family:inherit;
+  }
+  #chiefBubble .cb-live-card .ok{color:#1B2500 !important; background:#D7FE01 !important; border:1px solid #A9C900 !important; box-shadow:0 1px 0 rgba(255,255,255,.7) inset;}
+  #chiefBubble .cb-live-card .no{color:#3B4652 !important; background:rgba(255,255,255,.78) !important; border:1px solid rgba(30,36,43,.16) !important;}
+
+  #chiefBubble .cb-live-ctrl{display:flex; gap:6px; flex:0 0 auto;}
+  #chiefBubble .cb-live-btn{
+    flex:1 1 0; min-width:0; height:34px !important; padding:0 4px !important; border-radius:11px !important;
+    display:flex; align-items:center; justify-content:center; gap:4px; cursor:pointer;
+    font-size:10px; font-weight:800; font-family:inherit; letter-spacing:.01em;
+    color:#24303A !important; background:rgba(255,255,255,.76) !important;
+    border:1px solid rgba(30,36,43,.14) !important;
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 1px 2px rgba(70,58,40,.06);
+  }
+  #chiefBubble .cb-live-btn:hover{background:#FFFFFF !important; border-color:rgba(15,118,110,.32) !important;}
+  #chiefBubble .cb-live-btn[aria-pressed="true"]{color:#1B2500 !important; background:#D7FE01 !important; border-color:#A9C900 !important;}
+  #chiefBubble .cb-live-btn.danger{color:#8F1D14 !important; background:rgba(180,35,24,.07) !important; border-color:rgba(180,35,24,.24) !important;}
+  #chiefBubble .cb-live-btn.danger:hover{background:rgba(180,35,24,.14) !important;}
+  #chiefBubble .cb-live-btn:disabled{opacity:.42; cursor:default;}
+  #chiefBubble .cb-live-foot{
+    flex:0 0 auto; font-size:8px; font-weight:600; letter-spacing:.01em; line-height:1.35;
+    color:#7A7368; text-align:center;
+  }
+  #chiefBubble .cb-live-foot .warn{color:#8A4B0F;}
+
+  @keyframes cbLivePulse{0%,100%{opacity:1;} 50%{opacity:.42;}}
+  @keyframes cbLiveRing{0%{opacity:.55; transform:scale(.82);} 70%{opacity:0; transform:scale(1.28);} 100%{opacity:0; transform:scale(1.28);}}
+  @keyframes cbLiveBreathe{0%,100%{transform:scale(1);} 50%{transform:scale(1.045);}}
+
+  @media (max-width:900px){
+    #chiefBubble .cb-live-open{min-height:34px; padding:5px 8px !important;}
+    #chiefBubble .cb-live-tx b{font-size:11px;}
+    #chiefBubble .cb-live-tx i{font-size:8px;}
+    #chiefBubble .cb-live-scr{inset:5px 6px 5px; padding:9px 10px 8px; gap:6px;}
+    #chiefBubble .cb-live-orb{width:64px; height:64px;}
+    #chiefBubble .cb-live-st{font-size:12px;}
+    #chiefBubble .cb-live-tr{min-height:32px;}
+    #chiefBubble .cb-live-line{font-size:10px;}
+    #chiefBubble .cb-live-btn{height:32px !important; font-size:9.5px;}
+  }
+  @media (max-height:560px){
+    #chiefBubble .cb-live-orb{width:52px; height:52px;}
+    #chiefBubble .cb-live-sub{display:none;}
   }
 
   </style>
@@ -18526,8 +18728,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612040640"></script>
-<script src="./login-gate.js?v=202612040640"></script>
+<script src="./qr-gen.js?v=202612041959"></script>
+<script src="./login-gate.js?v=202612041959"></script>
 <script>
 (function(){
   'use strict';
@@ -21963,6 +22165,13 @@ paint()})();</script>
         <button type="button" class="cb-chip" data-cb-chip="특이사항 공지">특이사항 공지</button>
       </div>
       <div class="cb-msgs" id="cbMsgs" role="log" aria-live="polite"></div>
+      <div class="cb-live-bar" id="cbLiveBar">
+        <button type="button" class="cb-live-open" id="cbLiveOpen" aria-label="Gemini 4 Live 실시간 음성 통화 시작">
+          <span class="cb-live-ic" aria-hidden="true">🎧</span>
+          <span class="cb-live-tx"><b>실시간 통화</b><i id="cbLiveBarSub">Gemini 4 Live · Despina · 무료 한도</i></span>
+          <span class="cb-live-dot" id="cbLiveDot" data-st="idle" aria-hidden="true"></span>
+        </button>
+      </div>
       <div class="cb-keybox" id="cbKeyBox">
         <input class="cb-in-in" id="cbKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API 키 붙여넣기 (AIza...)" aria-label="Gemini API 키">
         <button type="button" class="cb-act" id="cbKeySave">저장</button>
@@ -21989,6 +22198,25 @@ paint()})();</script>
           🎙️
         </button>
         <span id="voiceStatus" style="font-size: 13px; color: #64748b;">마이크를 누르고 말하면 인식된 명령을 바로 비서실장에 전송합니다</span>
+      </div>
+      <div class="cb-live-scr" id="cbLiveScr" hidden aria-hidden="true" role="dialog" aria-label="지수 비서실장 실시간 통화">
+        <div class="cb-live-hd">
+          <span class="cb-live-pill"><i aria-hidden="true"></i>Gemini 4 Live</span>
+          <span class="cb-live-mode" id="cbLiveMode" data-mode="mock">데모</span>
+          <button type="button" class="cb-live-x" id="cbLiveX" aria-label="통화 종료">✕</button>
+        </div>
+        <div class="cb-live-stage">
+          <span class="cb-live-orb" id="cbLiveOrb" data-st="idle" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+          <div class="cb-live-st" id="cbLiveSt" aria-live="polite">준비됨</div>
+          <div class="cb-live-sub" id="cbLiveSub">Despina 목소리 · 마이크를 허용하면 바로 연결합니다</div>
+        </div>
+        <div class="cb-live-tr" id="cbLiveTr" role="log" aria-live="polite"></div>
+        <div class="cb-live-ctrl">
+          <button type="button" class="cb-live-btn" id="cbLiveMic" aria-pressed="false" title="마이크 끄기/켜기">🎙 <span>마이크</span></button>
+          <button type="button" class="cb-live-btn" id="cbLiveBarge" title="비서실장 말을 즉시 멈추고 끼어들기">✋ <span>끼어들기</span></button>
+          <button type="button" class="cb-live-btn danger" id="cbLiveEnd" title="통화 종료">■ <span>종료</span></button>
+        </div>
+        <div class="cb-live-foot" id="cbLiveFoot">무료 한도 · 오디오는 Google로 전송 · 세션 최대 15분</div>
       </div>
       <div class="cb-foot"><span>기록만 읽어 답합니다 · 마감은 버튼으로만</span><span id="cbMem" hidden></span><button type="button" id="cbNewChat" title="대화 맥락 비우기">새 대화</button><button type="button" id="cbVoiceToggle">음성 설정</button><button type="button" id="cbKeyToggle">키 설정</button></div>
     </div>
@@ -22829,6 +23057,7 @@ paint()})();</script>
     return false;
   }
 
+  window.__jisuChiefRunAction = runAction;
   /* 새 작업·공지: 사이드바 폼의 DOM(#cmdTarget·#cmdText·#cmdSubmit)을 직접 건드리지 않는다.
      사이드바에 쓰던 글이나 첨부 대기 사진(pendingCmdImg)을 비서실장 등록이 덮어쓰지 않도록,
      앱이 내주는 등록 다리(jisuChiefBridge.addCommand → commitCommand)로 등록한다.
@@ -25600,6 +25829,969 @@ paint()})();</script>
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
+</script>
+
+<!-- ══════════ [Gemini 4 Live] 실시간 통화 모듈 · 목소리 Despina 고정 · 2026-12-04 ══════════ -->
+<script id="cb-live-js">
+/* ══════════════════════════════════════════════════════════════════════════
+   Gemini 4 Live 실시간 음성 통화 — 격리 프로토타입 (2026-12-04)
+   · POSCO-M 지수 비서실장 말풍선 안에서만 동작한다(#chiefBubble .cb-live-*).
+   · 기존 문자 채팅·브리핑·작업 제어 버튼은 손대지 않는다.
+   · 읽기: window.buildChiefContextSnapshot() (앱이 이미 내보내는 함수)
+   · 쓰기: window.__jisuChiefRunAction() — 앱의 기존 실행 경로(같은 update/addCommand).
+           [적용 확인]을 누르기 전에는 localStorage 에 아무것도 쓰지 않는다.
+   · API 키가 없거나 ?live=mock 이면 모의 세션으로 프로토콜·UI 를 검증한다.
+   · 목소리는 Despina(매끄러움) 하나로 고정한다 — 목소리 선택 버튼·저장값 분기는 없다(2026-12-04).
+   ══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.__cbLiveInstalled) return;
+  window.__cbLiveInstalled = true;
+
+  var MODEL = 'gemini-4-live';
+  var LANG = 'ko-KR';
+  /* 목소리 고정 — Despina(매끄러움). 기기에 예전 선택값이 남아 있어도 무시한다. */
+  var VOICE = 'Despina';
+  var VOICE_KO = '매끄러움';
+  var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+  var KEY_PRIMARY = 'jisu-chief-gemini-key';
+  var KEY_FALLBACK = 'jisu-gemini-key';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    bar: $('cbLiveBar'), open: $('cbLiveOpen'), dot: $('cbLiveDot'),
+    scr: $('cbLiveScr'), mode: $('cbLiveMode'), x: $('cbLiveX'),
+    orb: $('cbLiveOrb'), st: $('cbLiveSt'), sub: $('cbLiveSub'), tr: $('cbLiveTr'),
+    mic: $('cbLiveMic'), barge: $('cbLiveBarge'), end: $('cbLiveEnd'), foot: $('cbLiveFoot'),
+    bubble: $('chiefBubble')
+  };
+  if (!window.__cbLiveDisableAuto && (!els.scr || !els.open || !els.bubble)) return;
+
+  function getKey() {
+    try { return String(localStorage.getItem(KEY_PRIMARY) || localStorage.getItem(KEY_FALLBACK) || '').trim(); }
+    catch (_) { return ''; }
+  }
+  function forceMock() {
+    try {
+      if (window.__CB_LIVE_FORCE_MOCK__) return true;
+    } catch (_) {}
+    try { if (/[?&]live=mock\b/.test(location.search)) return true; } catch (_) {}
+    return !getKey();
+  }
+
+  /* ── 상태 ─────────────────────────────────────────────────────────────── */
+  var S = {
+    st: 'idle', mock: true, ending: false, ready: false, muted: false,
+    ws: null, retries: 0, resume: '', resuming: false,
+    stream: null, inCtx: null, inNode: null, outCtx: null, micOn: false,
+    pcmParts: [], pcmBytes: 0, playAt: 0, sources: [], speakTimer: null,
+    muteTurn: false, lastBarge: 0,
+    sentCount: 0, sentMock: [], lastSetup: null, toolCalls: [], toolResponses: [],
+    errors: [], lastError: '', audioChunks: 0, audioFrames: 0, audioBytes: 0, seenSpeaking: false, sessionId: '',
+    curAi: null, curMe: null, cards: 0, startAt: 0, timer: null
+  };
+  window.__cbLiveState = S;
+
+  var SILENCE_B64 = (function () {
+    try {
+      var n = 1920, b = new Uint8Array(n * 2);
+      var s = '';
+      for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return btoa(s);
+    } catch (_) { return ''; }
+  })();
+
+  /* ── 화면 ─────────────────────────────────────────────────────────────── */
+  function stateText(st) {
+    switch (st) {
+      case 'connecting': return ['연결 중…', 'Gemini 4 Live · ' + VOICE + ' (ko-KR)'];
+      case 'listening': return ['듣고 있어요', VOICE + ' 목소리 · 말 끊으면 즉시 멈춥니다'];
+      case 'thinking': return ['확인 중…', '대시보드 기록을 읽고 있습니다'];
+      case 'speaking': return ['지수 비서실장이 말하는 중', VOICE + ' 목소리 · 끼어들려면 그냥 말하세요'];
+      case 'error': return ['연결하지 못했습니다', S.lastError || '잠시 뒤 다시 시도해 주세요'];
+      default: return ['준비됨', VOICE + ' 목소리 · 마이크를 허용하면 바로 연결합니다'];
+    }
+  }
+  function setState(st) {
+    S.st = st;
+    if (st === 'speaking') S.seenSpeaking = true;
+    if (els.orb) els.orb.setAttribute('data-st', st);
+    if (els.dot) els.dot.setAttribute('data-st', st);
+    var t = stateText(st);
+    if (els.st) els.st.textContent = t[0];
+    if (els.sub) els.sub.textContent = t[1];
+    if (st === 'error') {
+      if (els.mic) els.mic.disabled = false;
+    }
+  }
+  function addLine(who, text, cls) {
+    if (!els.tr) return null;
+    var row = document.createElement('div');
+    row.className = 'cb-live-line ' + (cls || who);
+    var tag = document.createElement('b');
+    tag.textContent = who === 'me' ? '나' : (who === 'ai' ? '지수' : '');
+    var span = document.createElement('span');
+    span.className = 'cb-live-txt';
+    span.textContent = String(text == null ? '' : text);
+    if (who === 'sys') row.appendChild(span);
+    else { row.appendChild(tag); row.appendChild(span); }
+    els.tr.appendChild(row);
+    els.tr.scrollTop = els.tr.scrollHeight;
+    return row;
+  }
+  function aiLine(text) {
+    if (!S.curAi || S.curAi.parentNode !== els.tr) S.curAi = addLine('ai', '');
+    if (text) {
+      var sp = S.curAi.querySelector('.cb-live-txt');
+      sp.textContent += text;
+      els.tr.scrollTop = els.tr.scrollHeight;
+    }
+    return S.curAi;
+  }
+  function meLine(text) {
+    if (!S.curMe || S.curMe.parentNode !== els.tr) S.curMe = addLine('me', '');
+    if (text) {
+      var sp = S.curMe.querySelector('.cb-live-txt');
+      sp.textContent += text;
+      els.tr.scrollTop = els.tr.scrollHeight;
+    }
+    return S.curMe;
+  }
+  function resetTurnLines() { S.curAi = null; S.curMe = null; }
+
+  function showOverlay(on) {
+    if (!els.scr) return;
+    if (on) { els.scr.hidden = false; els.scr.setAttribute('aria-hidden', 'false'); }
+    else { els.scr.hidden = true; els.scr.setAttribute('aria-hidden', 'true'); }
+    if (els.bubble) els.bubble.classList.toggle('cb-live-on', !!on);
+  }
+  function setMode(mock) {
+    if (!els.mode) return;
+    els.mode.setAttribute('data-mode', mock ? 'mock' : 'live');
+    els.mode.textContent = mock ? '데모(모의 세션)' : '실제 연결';
+    if (els.foot) {
+      els.foot.innerHTML = mock
+        ? '지금은 모의 세션입니다 — Gemini 키를 저장하면 실제 Google 실시간 연결 · 세션 최대 15분'
+        : '무료 한도 · 오디오는 Google로 전송 · 15분마다 세션 자동 연장';
+    }
+  }
+
+  /* 목소리 고정 — 알약줄·선택·재연결 함수 없음 (Despina) */
+
+  /* ── Base64 ───────────────────────────────────────────────────────────── */
+  function b64FromBuffer(buf) {
+    var bytes = new Uint8Array(buf), s = '', n = bytes.length;
+    for (var i = 0; i < n; i += 0x8000) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 0x8000, n)));
+    }
+    return btoa(s);
+  }
+
+  /* ── 세션 설정 ─────────────────────────────────────────────────────────── */
+  var TOOLS = [{
+    functionDeclarations: [
+      {
+        name: 'get_dashboard_summary',
+        description: 'POSCO-M 대시보드의 오늘 작업·입고·특이사항·공지·환경·달력·날씨 집계를 읽는다. 숫자는 이 결과만 사용한다.',
+        parameters: {
+          type: 'OBJECT',
+          properties: { day: { type: 'STRING', description: 'YYYY-MM-DD. 없거나 오늘이면 비운다.' } }
+        }
+      },
+      {
+        name: 'find_tasks',
+        description: '작업 항목을 구역·상태·검색어로 찾아 id와 내용을 돌려준다. 완료·이월 제안에는 반드시 이 id를 쓴다.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            zone: { type: 'STRING', description: '출고·입고·포장·피치·환경·생산A~H 등. 없으면 전체' },
+            status: { type: 'STRING', description: '대기·작업중·완료·이월 중 하나. 없으면 미완료 전체' },
+            query: { type: 'STRING', description: '작업 내용 검색어' }
+          }
+        }
+      },
+      {
+        name: 'propose_complete',
+        description: '작업 하나를 완료 처리하겠다고 제안한다. 실제 저장은 사용자가 화면의 [적용 확인]을 눌러야만 일어난다.',
+        parameters: {
+          type: 'OBJECT', properties: { id: { type: 'STRING', description: 'find_tasks/get_dashboard_summary 가 준 항목 id' } }, required: ['id']
+        }
+      },
+      {
+        name: 'propose_carry',
+        description: '작업 하나를 이월 표시하겠다고 제안한다. 실제 저장은 [적용 확인] 뒤에만 일어난다.',
+        parameters: {
+          type: 'OBJECT', properties: { id: { type: 'STRING', description: '항목 id' } }, required: ['id']
+        }
+      },
+      {
+        name: 'propose_add_work',
+        description: '금일 작업을 새로 등록하겠다고 제안한다. 실제 등록은 [적용 확인] 뒤에만 일어난다.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            target: { type: 'STRING', description: 'outbound|inbound|pitch|environment|packaging|production-a..h|inbound:HH' },
+            text: { type: 'STRING', description: '작업 내용' }
+          },
+          required: ['target', 'text']
+        }
+      },
+      {
+        name: 'propose_notice',
+        description: '공지나 특이사항을 등록하겠다고 제안한다. 실제 등록은 [적용 확인] 뒤에만 일어난다.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            kind: { type: 'STRING', description: 'notice(공지) 또는 memo(특이사항). 기본 notice' },
+            target: { type: 'STRING', description: '* 또는 구역' },
+            text: { type: 'STRING', description: '내용' },
+            urgent: { type: 'BOOLEAN', description: '긴급 여부' }
+          },
+          required: ['text']
+        }
+      }
+    ]
+  }];
+
+  function systemPrompt() {
+    return [
+      '당신은 POSCO-M 지수 통합 관제 대시보드의 사내 비서실장 "지수"입니다.',
+      '모든 답은 "지수 비서실장입니다."로 시작하고, 현장에서 듣기 좋게 짧은 한국어 1~2문장(최대 80자)으로 말합니다.',
+      '숫자는 반드시 get_dashboard_summary 도구의 결과만 쓰고, 없는 값은 "기록에 없습니다"라고 말합니다.',
+      '공장 규칙: 구역은 출고·입고·포장·피치·환경·생산A~H, 하루 두 교대(08시·18시), 파렛트 288 EA = 1대, HH·SH 는 입고 품목 코드입니다.',
+      '실행(완료·이월·등록·공지)은 propose_* 도구로만 제안합니다. 실제 반영은 사용자가 화면의 [적용 확인]을 눌렀을 때만 일어나므로, 반영됐다고 먼저 말하지 마세요.',
+      '날씨를 말할 때 동파·배관 동결 안내는 하지 않습니다.',
+      '사용자가 말을 끊으면 즉시 멈추고 듣습니다. 모르면 추측하지 말고 짧게 되묻습니다.'
+    ].join('\n');
+  }
+
+  function setupPayload(resumeHandle) {
+    var setup = {
+      model: 'models/' + MODEL,
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } },
+          languageCode: LANG
+        }
+      },
+      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      tools: TOOLS,
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      contextWindowCompression: { triggerTokens: 25600, slidingWindow: { targetTokens: 12800 } }
+    };
+    if (resumeHandle) setup.sessionResumption = { handle: resumeHandle };
+    else setup.sessionResumption = {};
+    return setup;
+  }
+  function wsUrl(key) {
+    return WS_BASE + '?key=' + encodeURIComponent(key || '');
+  }
+
+  /* ── 전송 ─────────────────────────────────────────────────────────────── */
+  function send(obj) {
+    if (!S.ws || S.ws.readyState !== 1) return false;
+    try {
+      S.ws.send(JSON.stringify(obj));
+      S.sentCount++;
+      return true;
+    } catch (e) {
+      noteError(e && e.message || '전송 실패');
+      return false;
+    }
+  }
+  function noteError(msg) {
+    S.lastError = String(msg || '알 수 없는 오류').slice(0, 160);
+    S.errors.push(S.lastError);
+    if (S.errors.length > 20) S.errors.shift();
+  }
+
+  /* ── 대시보드 도구 ─────────────────────────────────────────────────────── */
+  function kstDay() {
+    try {
+      var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      return p;
+    } catch (_) { return new Date().toISOString().slice(0, 10); }
+  }
+  function snapshot(day) {
+    try {
+      if (typeof window.buildChiefContextSnapshot === 'function') return window.buildChiefContextSnapshot(day || undefined);
+    } catch (e) { noteError('집계 실패: ' + (e && e.message || e)); }
+    return null;
+  }
+  function cut(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  function compactSummary(snap) {
+    if (!snap) return { error: '기록을 읽지 못했습니다' };
+    var zones = (snap.work && snap.work.zones || []).map(function (z) {
+      return {
+        zone: z.label || z.zone,
+        total: z.total, remaining: z.remaining, working: z.working, carried: z.carried,
+        items: (z.items || []).filter(function (i) { return i.status !== '완료'; }).slice(0, 12).map(function (i) {
+          return { id: i.id, text: cut(i.text, 48), status: i.status, urgent: !!i.urgent, goal: i.goal || '', done: i.done };
+        })
+      };
+    });
+    return {
+      day: snap.day, weekday: snap.weekday, time: snap.time, shift: snap.shift, weather: snap.weather,
+      work: {
+        total: snap.work.total, done: snap.work.done, remaining: snap.work.remaining,
+        working: snap.work.working, pending: snap.work.pending, carried: snap.work.carried, zones: zones
+      },
+      inbound: { tons: snap.inbound.tons, rows: snap.inbound.rows, bags: snap.inbound.bags },
+      memos: { total: snap.memos.total, unacked: snap.memos.unacked, list: (snap.memos.list || []).slice(0, 5) },
+      notices: (snap.notices || []).slice(0, 5),
+      env: { done: snap.env.done, total: snap.env.total },
+      plans: snap.plans
+    };
+  }
+  function allItems(snap) {
+    var out = [];
+    if (!snap || !snap.work) return out;
+    (snap.work.zones || []).forEach(function (z) {
+      (z.items || []).forEach(function (i) {
+        out.push({ id: String(i.id), text: i.text, status: i.status, zone: z.label || z.zone, urgent: !!i.urgent, goal: i.goal || '' });
+      });
+    });
+    return out;
+  }
+  function findItem(id) {
+    var items = allItems(snapshot());
+    for (var i = 0; i < items.length; i++) if (items[i].id === String(id)) return items[i];
+    return null;
+  }
+
+  function toolGetSummary(args) {
+    var snap = snapshot(args && args.day);
+    return compactSummary(snap);
+  }
+  function toolFindTasks(args) {
+    args = args || {};
+    var items = allItems(snapshot());
+    var zone = String(args.zone || '').trim();
+    var status = String(args.status || '').trim();
+    var q = String(args.query || '').trim();
+    var found = items.filter(function (i) {
+      if (zone && String(i.zone).indexOf(zone) < 0 && String(i.zone) !== zone) return false;
+      if (status && i.status !== status) return false;
+      if (q && String(i.text).indexOf(q) < 0) return false;
+      return true;
+    });
+    return { count: found.length, items: found.slice(0, 20).map(function (i) {
+      return { id: i.id, text: cut(i.text, 60), status: i.status, zone: i.zone, urgent: i.urgent };
+    }) };
+  }
+
+  /* [적용 확인] 카드 — 누르기 전에는 아무것도 저장하지 않는다 */
+  function addPending(action, title) {
+    var card = document.createElement('div');
+    card.className = 'cb-live-card';
+    card.setAttribute('data-cb-live-card', '1');
+    var p = document.createElement('p');
+    p.textContent = title;
+    var row = document.createElement('div');
+    row.className = 'cb-live-cardb';
+    var ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'ok'; ok.textContent = '적용 확인';
+    var no = document.createElement('button');
+    no.type = 'button'; no.className = 'no'; no.textContent = '취소';
+    row.appendChild(ok); row.appendChild(no);
+    card.appendChild(p); card.appendChild(row);
+    els.tr.appendChild(card);
+    els.tr.scrollTop = els.tr.scrollHeight;
+    S.cards++;
+    S._lastPending = { action: action, title: title };
+    function closeCard(msg) {
+      ok.disabled = true; no.disabled = true;
+      var done = document.createElement('p');
+      done.textContent = msg;
+      card.appendChild(done);
+    }
+    no.addEventListener('click', function () { closeCard('취소했습니다 — 저장하지 않았습니다.'); });
+    ok.addEventListener('click', function () {
+      var ran = false;
+      try {
+        if (typeof window.__jisuChiefRunAction === 'function') ran = !!window.__jisuChiefRunAction(action);
+      } catch (e) { noteError('실행 실패: ' + (e && e.message || e)); }
+      if (!ran) { closeCard('실행하지 못했습니다 — 대시보드에서 직접 처리해 주세요.'); return; }
+      closeCard('반영했습니다.');
+      addLine('sys', '적용 확인 → ' + title);
+      send({
+        clientContent: {
+          turns: [{ role: 'user', parts: [{ text: '[화면] 사용자가 [적용 확인]을 눌렀습니다. 방금 제안한 "' + title + '" 이(가) 반영되었습니다. 한 줄로 확인해 주세요.' }] }],
+          turnComplete: true
+        }
+      });
+    });
+    return card;
+  }
+
+  function toolPropose(fc, args) {
+    args = args || {};
+    if (fc === 'propose_complete' || fc === 'propose_carry') {
+      var it = findItem(args.id);
+      if (!it) return { ok: false, reason: '해당 id의 작업을 찾지 못했습니다. find_tasks로 다시 확인하세요.' };
+      if (it.status === '완료') return { ok: false, reason: '이미 완료된 작업입니다.' };
+      var isC = fc === 'propose_carry';
+      addPending(
+        isC ? { type: 'carry', id: it.id } : { type: 'complete', id: it.id },
+        (isC ? '이월 표시' : '작업 완료 처리') + ' · ' + it.zone + ' — ' + cut(it.text, 34)
+      );
+      return { ok: true, status: 'pending_user_confirmation', id: it.id, note: '화면 카드의 [적용 확인]을 눌러야 반영됩니다.' };
+    }
+    if (fc === 'propose_add_work') {
+      if (!args.text) return { ok: false, reason: '작업 내용이 없습니다.' };
+      var target = String(args.target || 'outbound');
+      addPending({ type: 'add_work', target: target, text: String(args.text) }, '금일작업 등록 · ' + cut(args.text, 40));
+      return { ok: true, status: 'pending_user_confirmation', note: '화면 카드의 [적용 확인]을 눌러야 등록됩니다.' };
+    }
+    if (fc === 'propose_notice') {
+      if (!args.text) return { ok: false, reason: '내용이 없습니다.' };
+      var kind = (String(args.kind || 'notice').toLowerCase() === 'memo') ? 'add_memo' : 'add_notice';
+      addPending(
+        { type: kind, target: String(args.target || '*'), text: String(args.text), urgent: !!args.urgent },
+        (kind === 'add_memo' ? '특이사항 등록' : '공지 등록') + ' · ' + cut(args.text, 40)
+      );
+      return { ok: true, status: 'pending_user_confirmation', note: '화면 카드의 [적용 확인]을 눌러야 등록됩니다.' };
+    }
+    return { ok: false, reason: '알 수 없는 도구입니다.' };
+  }
+
+  function handleToolCall(tc) {
+    var calls = (tc && tc.functionCalls) || [];
+    if (!calls.length) return;
+    var responses = [];
+    calls.forEach(function (fc) {
+      var name = String(fc.name || '');
+      var args = fc.args || {};
+      if (typeof args === 'string') { try { args = JSON.parse(args); } catch (_) { args = {}; } }
+      var result;
+      S.toolCalls.push({ id: fc.id, name: name, args: args });
+      try {
+        if (name === 'get_dashboard_summary') result = toolGetSummary(args);
+        else if (name === 'find_tasks') result = toolFindTasks(args);
+        else if (name.indexOf('propose_') === 0) result = toolPropose(name, args);
+        else result = { ok: false, reason: '지원하지 않는 도구: ' + name };
+      } catch (e) {
+        result = { ok: false, reason: '도구 실행 오류: ' + (e && e.message || e) };
+        noteError(result.reason);
+      }
+      responses.push({ id: fc.id, name: name, response: { result: result } });
+      if (name === 'get_dashboard_summary') {
+        var r = result || {};
+        var w = r.work || {};
+        addLine('sys', '대시보드 읽기 · 남은 ' + (w.remaining == null ? '?' : w.remaining) + '건 / 전체 ' + (w.total == null ? '?' : w.total) + '건');
+      }
+    });
+    S.toolResponses.push(responses);
+    send({ toolResponse: { functionResponses: responses } });
+  }
+
+  /* ── 서버 메시지 ───────────────────────────────────────────────────────── */
+  function handleServer(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.setupComplete) {
+      S.ready = true;
+      setState('listening');
+      addLine('sys', '연결됨 · ' + VOICE + ' 목소리 · 한국어' + (S.mock ? ' · 모의 세션' : ''));
+      startMic();
+      if (!S.resuming) {
+        send({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text: '통화를 시작합니다. "지수 비서실장입니다"로 시작해 짧게 인사하고, 오늘 남은 작업이 몇 건인지 한 문장으로 알려주세요.' }] }],
+            turnComplete: true
+          }
+        });
+      }
+      S.resuming = false;
+      return;
+    }
+    if (msg.goAway) {
+      S.gotGoAway = true;
+      addLine('sys', '세션 시간이 다 되어 자동으로 이어갑니다…');
+      return;
+    }
+    if (msg.sessionResumptionUpdate && msg.sessionResumptionUpdate.newHandle) {
+      S.resume = msg.sessionResumptionUpdate.newHandle;
+      return;
+    }
+    var sc = msg.serverContent;
+    if (sc) {
+      if (sc.interrupted) {
+        stopOutput();
+        S.muteTurn = false;
+        setState('listening');
+        addLine('sys', '— 말 끊김 —');
+      }
+      if (sc.inputTranscription && sc.inputTranscription.text) {
+        if (!S.curMe) resetTurnLines();
+        meLine(sc.inputTranscription.text);
+        if (S.st === 'speaking') { /* 사용자가 말하면 바로 멈춘다 */ stopOutput(); setState('listening'); }
+      }
+      if (sc.modelTurn && sc.modelTurn.parts) {
+        sc.modelTurn.parts.forEach(function (p) {
+          if (p && p.inlineData && p.inlineData.data) {
+            if (S.muteTurn) return;                 /* 끼어든 뒤 이번 차례의 남은 오디오는 버린다 */
+            if (S.st !== 'speaking') setState('speaking');
+            playPcm(p.inlineData.data);
+          }
+        });
+      }
+      if (sc.outputTranscription && sc.outputTranscription.text) {
+        if (!S.muteTurn && S.st !== 'speaking') setState('speaking');
+        aiLine(sc.outputTranscription.text);
+      }
+      if (sc.interactionStatus) {
+        if (sc.interactionStatus === 'IN_PROGRESS' && S.st === 'listening') setState('thinking');
+        if (sc.interactionStatus === 'IDLE' && S.st === 'thinking') setState('listening');
+      }
+      if (sc.turnComplete) {
+        S.muteTurn = false;
+        armSpeechEnd();
+        setTimeout(function () { S.curAi = null; S.curMe = null; }, 0);
+      }
+    }
+    if (msg.toolCall) handleToolCall(msg.toolCall);
+    if (msg.toolCallCancellation) { /* 취소된 도구는 무시 */ }
+  }
+
+  function armSpeechEnd() {
+    clearTimeout(S.speakTimer);
+    var wait = 160;
+    if (S.outCtx && S.sources.length) wait = Math.max(160, (S.playAt - S.outCtx.currentTime) * 1000 + 140);
+    S.speakTimer = setTimeout(function () {
+      if (S.st === 'speaking' && !S.sources.length) setState('listening');
+    }, wait);
+  }
+
+  /* ── 오디오 출력 (24kHz PCM) ───────────────────────────────────────────── */
+  function ensureOut() {
+    if (S.outCtx) return S.outCtx;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    S.outCtx = new Ctx({ sampleRate: 24000 });
+    return S.outCtx;
+  }
+  function playPcm(b64) {
+    var ctx = ensureOut();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} }
+    try {
+      var bin = atob(b64);
+      var n = bin.length;
+      if (n < 2) return;
+      var bytes = new Uint8Array(n);
+      for (var i = 0; i < n; i++) bytes[i] = bin.charCodeAt(i);
+      var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      var len = Math.floor(n / 2);
+      var buf = ctx.createBuffer(1, len, 24000);
+      var ch = buf.getChannelData(0);
+      for (var j = 0; j < len; j++) ch[j] = view.getInt16(j * 2, true) / 32768;
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      var t = Math.max(ctx.currentTime + 0.04, S.playAt);
+      src.start(t);
+      S.playAt = t + buf.duration;
+      S.sources.push(src);
+      S.audioChunks++;
+      src.onended = function () {
+        var k = S.sources.indexOf(src);
+        if (k >= 0) S.sources.splice(k, 1);
+        if (!S.sources.length && S.st === 'speaking') armSpeechEnd();
+      };
+      armSpeechEnd();
+    } catch (e) { noteError('재생 실패: ' + (e && e.message || e)); }
+  }
+  function stopOutput() {
+    clearTimeout(S.speakTimer);
+    S.sources.slice().forEach(function (s) { try { s.stop(); } catch (_) {} });
+    S.sources = [];
+    S.playAt = 0;
+  }
+
+  /* ── 마이크 (16kHz PCM) ───────────────────────────────────────────────── */
+  function micError(e) {
+    var name = e && e.name || '';
+    if (name === 'NotAllowedError' || name === 'SecurityError') return '마이크 권한이 필요합니다 — 주소창의 마이크 허용을 켜 주세요.';
+    if (name === 'NotFoundError' || name === 'NotReadableError') return '사용할 수 있는 마이크를 찾지 못했습니다.';
+    return '마이크를 열지 못했습니다: ' + (e && e.message || e);
+  }
+  function abortSessionForMic(msg) {
+    S.ending = true;
+    try { stopMic(); } catch (_) {}
+    noteError(msg);
+    setState('error');
+    addLine('sys', msg);
+    try { if (S.ws) S.ws.close(); } catch (_) {}
+    S.ws = null; S.ready = false;
+    if (els.mic) { var sp = els.mic.querySelector('span'); if (sp) sp.textContent = '다시 시도'; }
+  }
+  async function startMic() {
+    if (S.micOn) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      abortSessionForMic('마이크를 쓰려면 HTTPS 주소로 열어야 합니다.');
+      return;
+    }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      });
+      S.stream = stream;
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      S.inCtx = new Ctx({ sampleRate: 16000 });
+      if (S.inCtx.state === 'suspended') { try { await S.inCtx.resume(); } catch (_) {} }
+      var srcNode = S.inCtx.createMediaStreamSource(stream);
+      if (S.inCtx.audioWorklet && window.AudioWorkletNode) {
+        var code = 'class CBTap extends AudioWorkletProcessor{process(inputs){var ch=inputs[0]&&inputs[0][0];if(ch&&ch.length){var pcm=new Int16Array(ch.length);var sum=0;for(var i=0;i<ch.length;i++){var v=Math.max(-1,Math.min(1,ch[i]));pcm[i]=v<0?v*32768:v*32767;sum+=v*v;}this.port.postMessage({b:pcm.buffer,r:Math.sqrt(sum/ch.length)},[pcm.buffer]);}return true;}}registerProcessor("cb-pcm-tap",CBTap);';
+        var url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+        await S.inCtx.audioWorklet.addModule(url);
+        S.inNode = new AudioWorkletNode(S.inCtx, 'cb-pcm-tap');
+        S.inNode.port.onmessage = function (ev) { onPcm(ev.data); };
+        srcNode.connect(S.inNode);
+        S.inNode.connect(S.inCtx.destination);
+      } else {
+        var sp = S.inCtx.createScriptProcessor(2048, 1, 1);
+        sp.onaudioprocess = function (ev) {
+          var ch = ev.inputBuffer.getChannelData(0), pcm = new Int16Array(ch.length), sum = 0;
+          for (var i = 0; i < ch.length; i++) { var v = Math.max(-1, Math.min(1, ch[i])); pcm[i] = v < 0 ? v * 32768 : v * 32767; sum += v * v; }
+          onPcm({ b: pcm.buffer, r: Math.sqrt(sum / ch.length) });
+        };
+        srcNode.connect(sp);
+        sp.connect(S.inCtx.destination);
+        S.inNode = sp;
+      }
+      S.micOn = true;
+      S.muted = false;
+      if (els.mic) { els.mic.setAttribute('aria-pressed', 'false'); els.mic.querySelector('span').textContent = '마이크'; }
+    } catch (e) {
+      abortSessionForMic(micError(e));
+    }
+  }
+  function stopMic() {
+    try { if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+    S.stream = null;
+    try { if (S.inNode && S.inNode.disconnect) S.inNode.disconnect(); } catch (_) {}
+    try { if (S.inCtx) S.inCtx.close(); } catch (_) {}
+    S.inCtx = null; S.inNode = null; S.micOn = false;
+  }
+  function checkBarge(rms) {
+    if (S.st === 'speaking' && rms > 0.055 && Date.now() - S.lastBarge > 900) {
+      S.lastBarge = Date.now();
+      localBarge();
+      return true;
+    }
+    return false;
+  }
+  function onPcm(d) {
+    if (!d || !d.b || S.muted || S.ending || !S.micOn) return;
+    var rms = d.r || 0;
+    if (!window.__CB_LIVE_DISABLE_AUTO_BARGE__) checkBarge(rms);
+    S.audioFrames++;
+    S.audioBytes += (d.b.byteLength || 0);
+    S.pcmParts.push(new Uint8Array(d.b));
+    S.pcmBytes += d.b.byteLength;
+    if (S.pcmBytes < 4096) return;      /* 약 128ms(2048샘플)씩 보낸다 */
+    var all = new Uint8Array(S.pcmBytes), off = 0;
+    S.pcmParts.forEach(function (p) { all.set(p, off); off += p.length; });
+    S.pcmParts = []; S.pcmBytes = 0;
+    send({ realtimeInput: { audio: { data: b64FromBuffer(all.buffer), mimeType: 'audio/pcm;rate=16000' } } });
+  }
+  function localBarge() {
+    stopOutput();
+    S.muteTurn = true;
+    setState('listening');
+    addLine('sys', '끼어들기 — 비서실장 말을 멈췄습니다. 말씀하세요.');
+  }
+
+  /* ── 모의 세션 ─────────────────────────────────────────────────────────── */
+  function makeMock() {
+    var closed = false, speaking = false, timers = [], h = {}, ws;
+    function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); }
+    function emit(o) { if (closed) return; try { h.message && h.message(JSON.stringify(o)); } catch (_) {} }
+    function speech(text, ms) {
+      speaking = true;
+      emit({ serverContent: { outputTranscription: { text: text } } });
+      var n = Math.max(1, Math.ceil((ms || 1100) / 80));
+      for (var i = 0; i < n; i++) {
+        (function (i) {
+          later(function () {
+            if (closed || !speaking) return;
+            emit({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: SILENCE_B64 } }] } } });
+            if (i === n - 1) later(function () { if (!closed) { speaking = false; emit({ serverContent: { turnComplete: true } }); } }, 80);
+          }, 60 * i);
+        })(i);
+      }
+    }
+    function handle(m) {
+      if (m.setup) {
+        S.lastSetup = m.setup;
+        later(function () { emit({ setupComplete: {} }); }, 110);
+        return;
+      }
+      if (m.clientContent) {
+        var txt = ((m.clientContent.turns || []).map(function (t) {
+          return (t.parts || []).map(function (p) { return p.text || ''; }).join(' ');
+        }).join(' ')) || '';
+        if (/남은 작업이 몇 건|남은|현황|요약/.test(txt)) {
+          later(function () {
+            emit({ toolCall: { functionCalls: [{ id: 'fc_sum_' + Date.now(), name: 'get_dashboard_summary', args: {} }] } });
+          }, 180);
+        } else {
+          later(function () { speech('지수 비서실장입니다. 듣고 있습니다.', 900); }, 180);
+        }
+        return;
+      }
+      if (m.toolResponse) {
+        later(function () {
+          var cnt = '?', pending = false;
+          try {
+            var r = m.toolResponse.functionResponses[0].response.result;
+            if (r && r.work) cnt = r.work.remaining;
+            if (r && r.status === 'pending_user_confirmation') pending = true;
+          } catch (_) {}
+          if (pending) speech('지수 비서실장입니다. 화면 카드에서 [적용 확인]을 눌러 주세요.', 1000);
+          else speech('지수 비서실장입니다. 오늘 남은 작업은 ' + cnt + '건입니다.', 1000);
+        }, 220);
+        return;
+      }
+      if (m.realtimeInput && m.realtimeInput.audio) {
+        if (speaking && window.__CB_LIVE_MOCK_BARGE_ON_AUDIO__) {
+          speaking = false;
+          emit({ serverContent: { interrupted: true } });
+          later(function () { speech('네, 말씀하세요.', 700); }, 420);
+        }
+        return;
+      }
+    }
+    ws = {
+      _mock: true, readyState: 0,
+      send: function (raw) {
+        var m; try { m = JSON.parse(raw); } catch (_) { return; }
+        S.sentMock.push(m);
+        handle(m);
+      },
+      close: function () {
+        if (closed) return;
+        closed = true; ws.readyState = 3;
+        timers.forEach(clearTimeout);
+        try { h.close && h.close({ code: 1000, reason: 'mock close' }); } catch (_) {}
+      },
+      _emit: emit,
+      _userBarge: function () { speaking = false; }
+    };
+    setTimeout(function () {
+      if (closed) return;
+      ws.readyState = 1;
+      try { h.open && h.open(); } catch (_) {}
+      if (window.__CB_LIVE_MOCK_FAIL__) {
+        later(function () {
+          if (closed) return;
+          closed = true; ws.readyState = 3;
+          try { h.close && h.close({ code: 1007, reason: 'API key not valid. Please pass a valid API key.' }); } catch (_) {}
+        }, 260);
+      }
+    }, 120);
+    return {
+      ws: ws,
+      on: function (name, fn) { h[name] = fn; }
+    };
+  }
+
+  /* ── 연결 ─────────────────────────────────────────────────────────────── */
+  function connect() {
+    S.ending = false;
+    S.ready = false;
+    setState('connecting');
+    var key = getKey();
+    S.mock = forceMock();
+    setMode(S.mock);
+    if (!S.mock && !key) { showKeyBox(); fail('Gemini API 키가 필요합니다 — 말풍선의 [키 설정]에서 저장해 주세요.'); return; }
+    ensureOut();
+    var transport;
+    if (S.mock) {
+      transport = makeMock();
+      S.ws = transport.ws;
+      transport.on('open', function () {
+        try {
+          S.ws.send(JSON.stringify({ setup: setupPayload(S.resume || '') }));
+          S.sentCount++;
+        } catch (e) { fail('세션 설정을 보내지 못했습니다'); }
+      });
+      transport.on('message', function (raw) { onRaw(raw); });
+      transport.on('close', function (ev) { onClose(ev); });
+    } else {
+      try {
+        S.ws = new WebSocket(wsUrl(key));
+        S.ws.binaryType = 'arraybuffer';
+      } catch (e) { fail('WebSocket을 열지 못했습니다: ' + (e && e.message || e)); return; }
+      S.ws.onopen = function () {
+        try {
+          S.ws.send(JSON.stringify({ setup: setupPayload(S.resume || '') }));
+          S.sentCount++;
+        } catch (e) { fail('세션 설정을 보내지 못했습니다'); }
+      };
+      S.ws.onmessage = function (ev) { onRaw(ev.data); };
+      S.ws.onerror = function () { noteError('연결 오류가 발생했습니다'); };
+      S.ws.onclose = function (ev) { onClose(ev); };
+    }
+  }
+  async function onRaw(data) {
+    var text = '';
+    try {
+      if (typeof data === 'string') text = data;
+      else if (data instanceof Blob) text = await data.text();
+      else if (data instanceof ArrayBuffer) text = new TextDecoder('utf-8').decode(new Uint8Array(data));
+      else if (data && data.buffer) text = new TextDecoder('utf-8').decode(new Uint8Array(data.buffer));
+    } catch (_) { return; }
+    if (!text) return;
+    var msg = null;
+    try { msg = JSON.parse(text); } catch (_) { return; }
+    handleServer(msg);
+  }
+  function onClose(ev) {
+    if (S.ending) return;
+    if (S.gotGoAway) {
+      S.gotGoAway = false; S.resuming = true; S.retries = 0;
+      addLine('sys', '세션을 이어서 다시 연결합니다…');
+      setTimeout(connect, 120);
+      return;
+    }
+    var code = ev && ev.code, reason = String(ev && ev.reason || '');
+    if (code === 1000) { finish('close'); return; }
+    var raw = reason || ('연결이 끊겼습니다 (코드 ' + code + ')');
+    var fatal = code === 1007 || /api key|permission|unauthor|quota|resource_exhausted|429|키가 올바르지/i.test(raw);
+    var m = raw;
+    if (/api key|permission|unauthor|키가 올바르지/i.test(raw) || code === 1007) m = 'API 키가 올바르지 않거나 권한이 없습니다. 키를 다시 확인해 주세요.';
+    else if (/quota|resource_exhausted|429/i.test(raw)) m = '무료 사용량 한도에 걸렸습니다. 잠시 뒤 다시 시도해 주세요.';
+    if (S.retries < 2 && !fatal) {
+      S.retries++;
+      S.resuming = !!S.resume;
+      addLine('sys', '연결이 끊겨 다시 연결합니다… (' + S.retries + '/2)');
+      setState('connecting');
+      setTimeout(connect, 1200);
+      return;
+    }
+    fail(m);
+  }
+  function fail(msg) {
+    S.ending = true;
+    noteError(msg);
+    stopOutput();
+    stopMic();
+    try { if (S.ws) S.ws.close(); } catch (_) {}
+    S.ws = null;
+    setState('error');
+    addLine('sys', S.lastError);
+    if (els.mic) { els.mic.disabled = false; var sp = els.mic.querySelector('span'); if (sp) sp.textContent = '다시 시도'; }
+  }
+  function finish(reason) {
+    stopOutput();
+    stopMic();
+    try { if (S.ws) S.ws.close(); } catch (_) {}
+    S.ws = null;
+    S.ready = false; S.ending = true; S.retries = 0; S.resume = '';
+    clearInterval(S.timer);
+    setState('idle');
+    showOverlay(false);
+    if (els.mic) { els.mic.disabled = false; var sp = els.mic.querySelector('span'); if (sp) sp.textContent = '마이크'; }
+    window.__cbLiveActive = false;
+  }
+
+  /* ── 시작 / 종료 ───────────────────────────────────────────────────────── */
+  function start() {
+    if (S.st !== 'idle' && S.st !== 'error') return;
+    showOverlay(true);
+    setState('connecting');
+    resetTurnLines();
+    try { while (els.tr && els.tr.firstChild) els.tr.removeChild(els.tr.firstChild); } catch (_) {}
+    S.toolCalls = []; S.toolResponses = []; S.errors = []; S.lastError = '';
+    S.sentCount = 0; S.sentMock = []; S.audioChunks = 0; S.cards = 0;
+    S.startAt = Date.now();
+    window.__cbLiveActive = true;
+    try { if (window.jisuChiefVoice && typeof window.jisuChiefVoice.stop === 'function') window.jisuChiefVoice.stop(); } catch (_) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      if (S.st === 'idle') return;
+      var left = Math.max(0, 15 * 60 - Math.floor((Date.now() - S.startAt) / 1000));
+      if (els.foot && !S.mock && left <= 60) els.foot.innerHTML = '<span class="warn">세션 ' + left + '초 남음 — 자동으로 다시 연결합니다</span>';
+    }, 1000);
+    connect();
+  }
+  function endCall() {
+    if (S.st === 'idle') return;
+    finish('user');
+  }
+
+  function showKeyBox() {
+    try {
+      var box = document.getElementById('cbKeyBox');
+      if (box) box.classList.add('is-on');
+      var inp = document.getElementById('cbKeyInput');
+      if (inp) inp.focus({ preventScroll: true });
+    } catch (_) {}
+  }
+
+  /* ── 이벤트 ───────────────────────────────────────────────────────────── */
+  if (els.open) els.open.addEventListener('click', function (e) { e.stopPropagation(); start(); });
+  if (els.x) els.x.addEventListener('click', function (e) { e.stopPropagation(); endCall(); });
+  if (els.end) els.end.addEventListener('click', function (e) { e.stopPropagation(); endCall(); });
+  if (els.barge) els.barge.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (S.st !== 'speaking') { addLine('sys', '지금은 비서실장이 말하고 있지 않습니다.'); return; }
+    localBarge();
+  });
+  if (els.mic) els.mic.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (S.st === 'error') { S.st = 'idle'; start(); return; }
+    S.muted = !S.muted;
+    try { if (S.stream) S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); } catch (_) {}
+    els.mic.setAttribute('aria-pressed', S.muted ? 'true' : 'false');
+    var sp = els.mic.querySelector('span'); if (sp) sp.textContent = S.muted ? '음소거됨' : '마이크';
+    addLine('sys', S.muted ? '마이크를 껐습니다 — 상대 소리만 들립니다.' : '마이크를 켰습니다.');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && S.st !== 'idle') endCall();
+  });
+  window.addEventListener('pagehide', function () { if (S.st !== 'idle') finish('pagehide'); });
+
+  /* 말풍선이 닫히면 통화도 끊는다 — 마이크가 켜진 채 남지 않게 */
+  if (els.bubble && window.MutationObserver) {
+    new MutationObserver(function () {
+      if (!els.bubble.classList.contains('is-open') && S.st !== 'idle') endCall();
+    }).observe(els.bubble, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /* ── 진단/테스트 훅 ────────────────────────────────────────────────────── */
+  window.__cbLiveDebug = function () {
+    return {
+      st: S.st, mode: S.mock ? 'mock' : 'live', hasKey: !!getKey(), ready: S.ready, seenSpeaking: !!S.seenSpeaking,
+      voice: VOICE, voiceKo: VOICE_KO,
+      overlay: !!(els.scr && !els.scr.hidden), mic: S.micOn, muted: S.muted,
+      playing: S.sources.length, audioChunks: S.audioChunks, audioFrames: S.audioFrames, audioBytes: S.audioBytes,
+      sent: S.sentCount, toolCalls: S.toolCalls.length, toolResponses: S.toolResponses.length,
+      setup: S.lastSetup, lastError: S.lastError, errors: S.errors.slice(),
+      cards: S.cards, pendingAction: S._lastPending || null,
+      trLines: els.tr ? els.tr.children.length : 0,
+      state: stateText(S.st)[0]
+    };
+  };
+  window.__cbLiveTest = {
+    setupPayload: function () { return setupPayload(''); },
+    wsUrl: wsUrl,
+    emitToolCall: function (name, args) {
+      if (S.ws && S.ws._emit) S.ws._emit({ toolCall: { functionCalls: [{ id: 'fc_test_' + Date.now(), name: name, args: args || {} }] } });
+    },
+    emitBarge: function () {
+      if (S.ws && S.ws._emit) S.ws._emit({ serverContent: { interrupted: true } });
+    },
+    micLevel: function (rms) { return checkBarge(Number(rms) || 0); },
+    state: function () { return S.st; }
+  };
+})();
+
 </script>
 </body>
 </html>
