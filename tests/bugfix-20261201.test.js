@@ -52,14 +52,20 @@ test('H-3 음성 대기 45초(12초 아님) + callGemini 완료·실패 시 정�
 });
 
 /* ───────────────────────── M-2 마이크 ───────────────────────── */
-test('M-2 마이크 클릭: TTS 먼저 중지 + start/stop try/catch + 상태 초기화', () => {
-  const block = slice('const micBtn = document.getElementById', "function resetMicState()");
-  assert.match(block, /function stopChiefSpeech\(\)/, 'TTS 중지 함수');
-  assert.match(block, /window\.jisuChiefVoice[^\n]*\.stop\(\)/, 'jisuChiefVoice.stop 호출');
-  assert.ok(block.indexOf('stopChiefSpeech();') < block.indexOf('recognition.start();'), 'start 전에 TTS 중지');
-  assert.match(block, /try\s*\{\s*recognition\.start\(\);/, 'start 예외 처리');
-  assert.match(block, /catch \(err\)[\s\S]{0,200}resetMicState\(\);/, 'start 실패 시 마이크 상태 초기화');
-  assert.match(block, /try\s*\{\s*recognition\.stop\(\);/, 'stop 예외 처리');
+/* 2026-12-04 통합(#36871·#36912) — 말풍선 맨 아래 파란 🎙️ 마이크(1회성 음성인식) 줄은 없앴다.
+   음성 입력은 첫 화면 [📞 통화] 알약으로 여는 Gemini 4 Live 가 맡고, 통화 시작 전에 비서실장 TTS 를 먼저 멈춘다. */
+test('M-2 마이크: 1회성 음성인식 경로는 없어졌고, 실시간 통화는 시작 전 TTS 를 먼저 멈춘다', () => {
+  assert.equal(html.indexOf('const micBtn = document.getElementById'), -1, '옛 1회성 음성인식 블록이 남아 있다');
+  assert.equal(html.indexOf('new SpeechRecognition()'), -1, '옛 음성인식 객체 생성이 남아 있다');
+  const start = html.slice(html.indexOf('function start() {\n    if (S.st'), html.indexOf('function endCall()'));
+  assert.ok(start.length > 200, '실시간 통화 start() 를 찾을 수 없다');
+  assert.match(start, /window\.jisuChiefVoice[^\n]*\.stop\(\)/, '통화 시작 전 비서실장 TTS 중지(jisuChiefVoice.stop)가 없다');
+  assert.match(start, /window\.speechSynthesis[^\n]*\.cancel\(\)/, '통화 시작 전 브라우저 음성 취소가 없다');
+  /* 마이크 열기/닫기는 예외를 삼키고 안내로 끝난다(권한 거부·비HTTPS 에서 죽지 않는다) */
+  const mic = html.slice(html.indexOf('async function startMic()'), html.indexOf('function stopMic()'));
+  assert.ok(mic.length > 100, 'startMic 을 찾을 수 없다');
+  assert.match(mic, /try\s*\{/, 'startMic 예외 처리(try)가 없다');
+  assert.match(mic, /catch \(e\)\s*\{\s*abortSessionForMic/, '마이크 실패를 세션 중단으로 안전하게 처리하지 않는다');
 });
 
 /* ───────────────────────── M-4 이스케이프 ───────────────────────── */

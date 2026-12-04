@@ -62,12 +62,12 @@ const finish = async () => { opened.forEach(softClose); await sleep(150); opened
 if (typeof test.after === 'function') test.after(finish);
 
 /* ── ① Chirp 3 HD (정적) ───────────────────────────────────────────────────── */
-test('Chirp 3 HD — 단일 목소리(Sulafat · 따뜻·감미톤) UI·Google Cloud TTS 요청·브라우저 음성 폴백이 함께 들어왔다', () => {
-  /* 2026-12-01 수뽕 님 지시: 목소리는 'Sulafat · 따뜻·감미톤' 하나로 고정 — 다른 목소리·톤 선택지는 없다 */
+test('Chirp 3 HD — 단일 목소리(Despina · 매끄러운톤) UI·Google Cloud TTS 요청·브라우저 음성 폴백이 함께 들어왔다', () => {
+  /* 2026-12-01 수뽕 님 지시: 목소리는 'Despina · 매끄러운톤' 하나로 고정 — 다른 목소리·톤 선택지는 없다 */
   assert.match(html, /id="cbVoiceToggle"[^>]*>음성 설정</, '"음성 설정" 버튼이 없다');
   assert.match(html, /<div class="cb-voicebox" id="cbVoiceBox">/, '음성 설정 상자(cbVoiceBox)가 없다');
   assert.match(html, /\.cb-voicebox\.is-on\{display:flex;\}|#chiefBubble \.cb-voicebox\.is-on\{display:flex;\}/, '음성 상자 열림 규칙이 없다');
-  assert.match(html, /id="cbVoiceFixed"[^>]*>Sulafat · 따뜻·감미톤</, '고정 목소리 라벨(Sulafat · 따뜻·감미톤)이 없다');
+  assert.match(html, /id="cbVoiceFixed"[^>]*>Despina · 매끄러운톤</, '고정 목소리 라벨(Despina · 매끄러운톤)이 없다');
   assert.match(html, /id="cbVoiceTest">미리듣기</, '미리듣기 버튼이 없다');
   assert.match(html, /id="cbTtsKeyInput"[^>]*placeholder="별도 TTS 키/, '별도 TTS 키 입력칸이 없다');
   /* 요청: Cloud TTS v1 text:synthesize · MP3 · SSML/speakingRate 없음 */
@@ -219,7 +219,7 @@ test('Smart Context — 실제 집계로 질문별 선별·압축되고 통계�
   } finally { softClose(w); }
 });
 
-test('Chirp 3 HD — 단일 목소리 설정 UI 가 열리고, 예전 저장값이 있어도 Sulafat·따뜻·감미톤만 쓴다', async () => {
+test('Chirp 3 HD — 단일 목소리 설정 UI 가 열리고, 예전 저장값이 있어도 Despina·매끄러운톤만 쓴다', async () => {
   const p = await loadPage([]);
   const w = p.w;
   try {
@@ -232,18 +232,18 @@ test('Chirp 3 HD — 단일 목소리 설정 UI 가 열리고, 예전 저장값�
     assert.equal(box.classList.contains('is-on'), false, '음성 설정이 처음부터 열려 있다');
     toggle.dispatchEvent(new w.Event('click', { bubbles: true }));
     assert.equal(box.classList.contains('is-on'), true, '"음성 설정" 을 눌러도 열리지 않는다');
-    assert.equal(fixed.textContent, 'Sulafat · 따뜻·감미톤', '고정 목소리 라벨이 다르다: ' + fixed.textContent);
+    assert.equal(fixed.textContent, 'Despina · 매끄러운톤', '고정 목소리 라벨이 다르다: ' + fixed.textContent);
     const voice = w.jisuChiefVoice;
     assert.ok(voice && voice.selected, 'jisuChiefVoice 가 없다');
     assert.equal(voice.selected().engine, 'gemini-tts', '엔진 표기가 Gemini TTS 가 아니다');
-    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', '목소리가 Sulafat 이 아니다');
-    assert.equal(voice.selected().tone, 'sweet', '톤이 sweet 가 아니다');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Despina', '목소리가 Despina 이 아니다');
+    assert.equal(voice.selected().tone, 'smooth', '톤이 smooth 가 아니다');
     /* 예전 기기 값(Kore)이 남아 있어도 무시하고 고정값으로 덮어쓴다 */
     w.localStorage.setItem('jisu-chief-tts-voice-v1', 'ko-KR-Chirp3-HD-Kore');
     voice.setVoice('ko-KR-Chirp3-HD-Kore');
-    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', '다른 목소리가 적용됐다');
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v3'), 'ko-KR-Chirp3-HD-Sulafat', '고정 음성이 저장되지 않는다');
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-tone-v2'), 'sweet', '고정 톤이 저장되지 않는다');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Despina', '다른 목소리가 적용됐다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v3'), 'ko-KR-Chirp3-HD-Despina', '고정 음성이 저장되지 않는다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-tone-v2'), 'smooth', '고정 톤이 저장되지 않는다');
     /* 키가 없을 때: 재생을 시도해도 예외 없이 폴백 안내만 (jsdom 은 소리 없음) */
     assert.doesNotThrow(() => voice.setKey(''), 'setKey 가 예외를 던진다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

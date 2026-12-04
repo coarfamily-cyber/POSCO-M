@@ -1,9 +1,9 @@
 // 실행: NODE_PATH=<jsdom 설치 경로> node --test tests/voice-single-20261201.test.js
 // 2026-12-01 수뽕 님 지시 — 비서실장 목소리 단일 고정 회귀
-//   ① 목소리는 'Sulafat · 따뜻·감미톤'(ko-KR-Chirp3-HD-Sulafat + sweet) 하나뿐.
+//   ① 목소리는 'Despina · 매끄러운톤'(ko-KR-Chirp3-HD-Despina + sweet) 하나뿐.
 //      다른 9개 목소리(Despina·Gacrux·Vindemiatrix·Aoede·Kore·Leda·Zephyr·Achernar·Autonoe),
 //      톤 선택(섹시·도도·차분·발랄·커스텀)과 커스텀 톤 입력줄은 화면·코드 어디에도 없다.
-//   ② 기기에 예전 목소리·톤이 저장돼 있어도 무조건 Sulafat + sweet 로 덮어쓴다.
+//   ② 기기에 예전 목소리·톤이 저장돼 있어도 무조건 Despina + sweet 로 덮어쓴다.
 //   ③ 답변은 '지수 비서실장입니다.' 로 시작한다(첫 인사·코드 집계 답변·AI 답변 모두).
 //   ④ (#34427, 빌드 202612012135) 음성인식은 중간 결과를 말하는 대로 보여 주고 확정되면 한 번만 자동 전송,
 //      AI 답변은 성공한 모델을 기억(preferredChatModel)하고 maxOutputTokens 580 으로 부른다.
@@ -19,7 +19,7 @@ const { makeFakeFirebase } = require('./integration/fakefb');
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
 const html = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const OTHER_VOICES = ['Despina', 'Gacrux', 'Vindemiatrix', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'Achernar', 'Autonoe'];
+const OTHER_VOICES = ['Sulafat', 'Gacrux', 'Vindemiatrix', 'Aoede', 'Kore', 'Leda', 'Zephyr', 'Achernar', 'Autonoe'];
 
 const opened = [];
 function softClose(w) {
@@ -30,9 +30,9 @@ const finish = async () => { opened.forEach(softClose); await sleep(150); opened
 if (typeof test.after === 'function') test.after(finish);
 
 /* ── ① 정적: 화면·코드에 목소리·톤이 하나뿐인가 ─────────────────────────── */
-test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤 선택지가 화면에도 코드에도 없다', () => {
+test('목소리는 Despina · 매끄러운톤 하나 — 다른 목소리·톤 선택지가 화면에도 코드에도 없다', () => {
   /* 화면: 고정 라벨만, select·톤 선택·커스텀 입력줄 없음 */
-  assert.match(html, /id="cbVoiceFixed"[^>]*>Sulafat · 따뜻·감미톤</, '고정 목소리 라벨이 없다');
+  assert.match(html, /id="cbVoiceFixed"[^>]*>Despina · 매끄러운톤</, '고정 목소리 라벨이 없다');
   assert.equal(html.indexOf('id="cbVoiceSelect"'), -1, '목소리 선택 select(#cbVoiceSelect)가 남아 있다');
   assert.equal(html.indexOf('id="cbToneSelect"'), -1, '톤 선택(#cbToneSelect)이 남아 있다');
   assert.equal(html.indexOf('id="cbCustomToneRow"'), -1, '커스텀 톤 입력줄(#cbCustomToneRow)이 남아 있다');
@@ -43,10 +43,10 @@ test('목소리는 Sulafat · 따뜻·감미톤 하나 — 다른 목소리·톤
     assert.equal(html.indexOf('<option value="ko-KR-Chirp3-HD-'), -1, '음성 option 마크업이 남아 있다');
   });
   /* 톤 프리셋: sweet 하나만 */
-  assert.match(html, /const DEFAULT_CHIRP_VOICE = 'ko-KR-Chirp3-HD-Sulafat';/, '기본 음성이 Sulafat 이 아니다');
-  assert.match(html, /const DEFAULT_TONE = 'sweet';/, '기본 톤이 sweet 가 아니다');
-  assert.match(html, /const CHIRP_VOICES = \['ko-KR-Chirp3-HD-Sulafat'\];/, 'CHIRP_VOICES 가 Sulafat 하나가 아니다');
-  assert.match(html, /label: '따뜻·감미'/, 'sweet 톤 라벨(따뜻·감미)이 없다');
+  assert.match(html, /const DEFAULT_CHIRP_VOICE = 'ko-KR-Chirp3-HD-Despina';/, '기본 음성이 Despina 이 아니다');
+  assert.match(html, /const DEFAULT_TONE = 'smooth';/, '기본 톤이 smooth 가 아니다');
+  assert.match(html, /const CHIRP_VOICES = \['ko-KR-Chirp3-HD-Despina'\];/, 'CHIRP_VOICES 가 Despina 하나가 아니다');
+  assert.match(html, /label: '매끄러운'/, 'smooth 톤 라벨(따뜻·감미)이 없다');
   ['sexy', 'chic', 'bright', 'custom'].forEach(k => {
     assert.ok(!new RegExp("\\n\\s{6}" + k + ":\\s*\\{").test(html), '톤 프리셋 ' + k + ' 가 남아 있다');
   });
@@ -149,7 +149,7 @@ async function loadPage(seed, hooks) {
   return { w: dom.window, errors };
 }
 
-test('예전 목소리·톤 저장값이 있는 기기에서도 Sulafat + sweet 로 덮어쓰고, 첫 인사는 "지수 비서실장입니다."로 시작한다', async () => {
+test('예전 목소리·톤 저장값이 있는 기기에서도 Despina + sweet 로 덮어쓰고, 첫 인사는 "지수 비서실장입니다."로 시작한다', async () => {
   const p = await loadPage({
     'jisu-chief-tts-voice-v1': 'ko-KR-Chirp3-HD-Kore',
     'jisu-chief-tts-tone-v2': 'sexy',
@@ -159,30 +159,30 @@ test('예전 목소리·톤 저장값이 있는 기기에서도 Sulafat + sweet 
   try {
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     /* 저장값이 고정값으로 덮어써짐 */
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v3'), 'ko-KR-Chirp3-HD-Sulafat', '음성이 Sulafat 으로 고정되지 않았다');
-    assert.equal(w.localStorage.getItem('jisu-chief-tts-tone-v2'), 'sweet', '톤이 sweet 로 고정되지 않았다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v3'), 'ko-KR-Chirp3-HD-Despina', '음성이 Despina 으로 고정되지 않았다');
+    assert.equal(w.localStorage.getItem('jisu-chief-tts-tone-v2'), 'smooth', '톤이 smooth 로 고정되지 않았다');
     assert.equal(w.localStorage.getItem('jisu-chief-tts-voice-v1'), null, '예전 음성 저장값이 남아 있다');
     assert.equal(w.localStorage.getItem('jisu-chief-tts-custom-tone-v1'), null, '예전 커스텀 톤이 남아 있다');
     /* 음성 API */
     const voice = w.jisuChiefVoice;
     assert.ok(voice && voice.selected && voice.settings, 'jisuChiefVoice 가 없다');
-    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', '목소리가 Sulafat 이 아니다');
-    assert.equal(voice.selected().tone, 'sweet', '톤이 sweet 가 아니다');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Despina', '목소리가 Despina 이 아니다');
+    assert.equal(voice.selected().tone, 'smooth', '톤이 smooth 가 아니다');
     const st = voice.settings();
-    assert.equal(JSON.stringify(st.voices), JSON.stringify(['ko-KR-Chirp3-HD-Sulafat']), '목소리 목록이 하나가 아니다');
-    assert.equal(JSON.stringify(st.presets), JSON.stringify(['sweet']), '톤 프리셋이 sweet 하나가 아니다');
+    assert.equal(JSON.stringify(st.voices), JSON.stringify(['ko-KR-Chirp3-HD-Despina']), '목소리 목록이 하나가 아니다');
+    assert.equal(JSON.stringify(st.presets), JSON.stringify(['smooth']), '톤 프리셋이 sweet 하나가 아니다');
     voice.setVoice('ko-KR-Chirp3-HD-Despina');
-    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Sulafat', 'setVoice 로 다른 목소리가 적용됐다');
+    assert.equal(voice.selected().name, 'ko-KR-Chirp3-HD-Despina', 'setVoice 로 다른 목소리가 적용됐다');
     /* 화면: 고정 라벨만 */
     const box = w.document.getElementById('cbVoiceBox');
     const fixed = w.document.getElementById('cbVoiceFixed');
     assert.ok(box && fixed, '음성 설정 UI 가 없다');
     assert.equal(w.document.getElementById('cbVoiceSelect'), null, '목소리 select 가 남아 있다');
     assert.equal(w.document.querySelectorAll('#cbVoiceBox select').length, 0, '음성 상자에 select 가 남아 있다');
-    assert.equal(fixed.textContent, 'Sulafat · 따뜻·감미톤', '고정 라벨 문구가 다르다: ' + fixed.textContent);
+    assert.equal(fixed.textContent, 'Despina · 매끄러운톤', '고정 라벨 문구가 다르다: ' + fixed.textContent);
     w.document.getElementById('cbVoiceToggle').dispatchEvent(new w.Event('click', { bubbles: true }));
     assert.equal(box.classList.contains('is-on'), true, '음성 설정이 열리지 않는다');
-    assert.equal(fixed.textContent, 'Sulafat · 따뜻·감미톤', '음성 설정을 열어도 라벨이 고정이 아니다');
+    assert.equal(fixed.textContent, 'Despina · 매끄러운톤', '음성 설정을 열어도 라벨이 고정이 아니다');
     /* 첫 인사: 말풍선을 열면 "지수 비서실장입니다." 로 시작한다 */
     w.document.getElementById('jisuChiefBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
     await sleep(150);
@@ -258,7 +258,7 @@ test('미리듣기 음성 — 지시문 없이 "지수 비서실장입니다."�
     assert.equal(reqs[0].body.contents[0].role, 'user', 'contents role 이 user 가 아니다');
     reqs.forEach(r => {
       assert.ok(!INSTRUCTION.test(ttsText(r)), '지시문이 섞인 요청이 있다: ' + ttsText(r).slice(0, 90));
-      assert.equal(r.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Sulafat', '목소리가 Sulafat 이 아니다');
+      assert.equal(r.body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Despina', '목소리가 Despina 이 아니다');
     });
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(w); }
@@ -338,20 +338,14 @@ test('긴 답변(220자 초과)은 시작 멘트 뒤 첫 몇 문장을 100~180�
   } finally { softClose(w); }
 });
 
-/* ══ ④ (#34427 · 빌드 202612012135) 음성인식 실시간 표시·즉시 전송 + AI 응답 속도 ══════ */
-test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주고 확정되면 한 번만 보내며, AI 호출은 성공 모델 캐시 + 580토큰', () => {
-  const block = html.slice(html.indexOf('const recognition = new SpeechRecognition();'), html.indexOf('recognition.onerror'));
-  assert.ok(block.length > 500, '음성인식 블록을 찾을 수 없다');
-  assert.match(block, /recognition\.interimResults = true;/, 'interimResults 가 true 가 아니다');
-  assert.equal(html.indexOf('recognition.interimResults = false'), -1, 'interimResults=false 가 남아 있다');
-  assert.match(block, /statusSpan\.textContent = '듣는 중: "' \+ live \+ '"';/, '중간 결과를 상태줄에 보여 주지 않는다');
-  assert.match(block, /let voiceSent = false;/, '한 발화 1회 전송 플래그(voiceSent)가 없다');
-  assert.match(block, /if \(voiceSent\) return;/, '이미 보낸 발화를 막지 않는다');
-  assert.match(block, /voiceSent = true;/, '전송 표시를 세우지 않는다');
-  assert.match(block, /voiceSent = false;   \/\* 새 발화/, '새 발화에서 전송 플래그를 되돌리지 않는다');
-  assert.match(block, /results\[i\]\.isFinal/, 'isFinal 로 확정을 구분하지 않는다');
-  assert.match(block, /chatForm\.requestSubmit\(\)/, '확정 결과를 requestSubmit 으로 바로 보내지 않는다');
-  assert.match(block, /if \(isRecording\) \{ try \{ recognition\.stop\(\); \} catch \(_\) \{ \} \}/, '말이 끝나도 마이크를 끄지 않는다');
+/* ══ ④ (#34493) AI 응답 속도 — 성공 모델 캐시 + 580토큰 ══════════════════════════════
+   (2026-12-04 수뽕 님 지시로 말풍선 맨 아래 파란 🎙️ 마이크 줄과 1회성 음성인식(webkitSpeechRecognition)
+    경로를 없앴다 — 음성 대화는 첫 화면 [📞 통화] 알약으로 여는 Gemini 4 Live 가 맡는다.
+    그래서 이 테스트에는 음성인식 정적 검사가 없고, AI 응답 속도 검사만 남긴다.) */
+test('정적 — AI 호출은 성공 모델 캐시 + 580토큰이고, 첫 화면 음성인식·마이크 줄은 없다', () => {
+  assert.equal(html.indexOf('new SpeechRecognition()'), -1, '1회성 음성인식 코드가 남아 있다');
+  assert.equal(html.indexOf('voiceCommandBtn'), -1, '파란 마이크 버튼(#voiceCommandBtn)이 남아 있다');
+  assert.equal(html.indexOf('voice-command-container'), -1, '마이크 줄(.voice-command-container)이 남아 있다');
   /* AI 답변 생성 속도 (#34493 — localStorage 영구 캐시) */
   assert.match(html, /var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';/, '채팅 모델 저장 키가 없다');
   assert.match(html, /function rememberChatModel\(m\)\{/, '모델 기억 함수(rememberChatModel)가 없다');
@@ -362,73 +356,6 @@ test('정적 — 음성인식은 interimResults 로 말하는 대로 보여 주�
   assert.match(gm, /var g = \{ temperature:0\.2, maxOutputTokens:580, responseMimeType:'application\/json' \};/, 'maxOutputTokens 가 580(후속 제안 포함 응답)이 아니다');
   assert.equal(gm.indexOf('maxOutputTokens:900'), -1, 'maxOutputTokens 900 이 남아 있다');
   assert.match(gm, /var order = preferredChatModel\s*\? \[preferredChatModel\]\.concat\(MODELS\.filter/, '캐시된 모델을 1순위로 두지 않는다');
-});
-
-/* 가짜 음성인식 — 마이크 클릭·중간 결과·확정 결과를 그대로 흉내 낸다 */
-function speechHooks(ref) {
-  return {
-    setup(w) {
-      class FakeSpeechRecognition {
-        constructor() { this.lang = ''; this.interimResults = false; this.maxAlternatives = 1; this.started = false; this.startCount = 0; this.stopCount = 0; ref.instance = this; }
-        start() { this.started = true; this.startCount++; if (this.onstart) this.onstart(); }
-        stop() { this.stopCount++; this.started = false; if (this.onend) this.onend(); }
-        abort() { this.stop(); }
-      }
-      w.SpeechRecognition = FakeSpeechRecognition;
-      w.webkitSpeechRecognition = FakeSpeechRecognition;
-    }
-  };
-}
-function speechEvent(transcript, isFinal) {
-  const res = Object.assign([{ transcript: transcript }], { isFinal: !!isFinal });
-  return { resultIndex: 0, results: [res] };
-}
-
-test('음성인식 — 말하는 동안 중간 결과가 입력칸에 보이고, 확정되면 딱 한 번 자동 전송하고 마이크를 끈다', async () => {
-  const ref = {};
-  const p = await loadPage({}, speechHooks(ref));   /* 키 없음 = 코드 집계 답변(외부 요청 없음) */
-  const w = p.w;
-  try {
-    assert.equal(p.errors.length, 0, p.errors.join(' | '));
-    const rec = ref.instance;
-    assert.ok(rec, 'SpeechRecognition 객체가 만들어지지 않았다');
-    assert.equal(rec.interimResults, true, 'interimResults 가 true 가 아니다');
-    const form = w.document.getElementById('cbForm');
-    const input = w.document.getElementById('cbInput');
-    const status = w.document.getElementById('voiceStatus');
-    let submits = 0;
-    form.addEventListener('submit', () => { submits++; }, true);
-    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
-    assert.equal(rec.startCount, 1, '마이크가 켜지지 않았다');
-    assert.ok(status.textContent.indexOf('듣고 있는 중') > -1, '듣기 시작 안내가 없다');
-    /* 중간 결과 — 아직 보내지 않고 입력칸·상태줄에 보여 준다 */
-    rec.onresult(speechEvent('오늘 출고', false));
-    assert.equal(input.value, '오늘 출고', '중간 결과가 입력칸에 보이지 않는다');
-    assert.equal(status.textContent, '듣는 중: "오늘 출고"', '중간 결과가 상태줄에 보이지 않는다: ' + status.textContent);
-    assert.equal(submits, 0, '중간 결과로 먼저 보내 버렸다');
-    rec.onresult(speechEvent('오늘 출고 몇 건이야', false));
-    assert.equal(input.value, '오늘 출고 몇 건이야', '중간 결과가 갱신되지 않는다');
-    assert.equal(submits, 0, '확정 전에 보냈다');
-    /* 확정 — 바로 전송 + 마이크 종료 */
-    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
-    assert.equal(submits, 1, '확정 결과를 보내지 않았다(또는 두 번 보냈다)');
-    assert.equal(input.value, '', '보낸 뒤 입력칸이 비워지지 않았다');
-    assert.equal(status.textContent, '인식된 명령 전송 중: "오늘 출고 몇 건이야"', '전송 안내가 다르다: ' + status.textContent);
-    assert.equal(rec.stopCount, 1, '확정 뒤 마이크를 바로 끄지 않았다');
-    /* 같은 발화의 확정이 또 와도 다시 보내지 않는다 */
-    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
-    assert.equal(submits, 1, '같은 발화를 두 번 보냈다');
-    /* 새 발화는 다시 보낼 수 있다 */
-    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
-    assert.equal(rec.startCount, 2, '두 번째 발화에서 마이크가 켜지지 않았다');
-    rec.onresult(speechEvent('2동 포장 남았어', true));
-    assert.equal(submits, 2, '새 발화가 전송되지 않았다');
-    await sleep(120);
-    const mines = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.me .cb-bub')).map(el => (el.textContent || '').trim());
-    assert.equal(mines.filter(t => t.indexOf('오늘 출고 몇 건이야') > -1).length, 1, '질문이 두 번 등록됐다: ' + mines.join(' / '));
-    assert.equal(mines.filter(t => t.indexOf('2동 포장 남았어') > -1).length, 1, '두 번째 질문이 한 번이 아니다');
-    assert.equal(p.errors.length, 0, p.errors.join(' | '));
-  } finally { softClose(w); }
 });
 
 /* 가짜 Gemini — 채팅 호출만 세고, TTS 등 나머지는 조용히 실패시킨다(소리·네트워크 없음) */
@@ -499,36 +426,7 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
   } finally { softClose(w); }
 });
 
-/* ══ ⑤ (#34493 · 빌드 202612012240) 침묵 자동 확정 · 모델 영구 캐시 · thinkingConfig ══ */
-test('음성인식 — 700ms 동안 새 음절이 없으면 isFinal 없이도 그 문장으로 보내고 마이크를 끈다', async () => {
-  const ref = {};
-  const p = await loadPage({}, speechHooks(ref));
-  const w = p.w;
-  try {
-    assert.equal(p.errors.length, 0, p.errors.join(' | '));
-    const rec = ref.instance;
-    const form = w.document.getElementById('cbForm');
-    const input = w.document.getElementById('cbInput');
-    const status = w.document.getElementById('voiceStatus');
-    let submits = 0;
-    form.addEventListener('submit', () => { submits++; }, true);
-    w.document.getElementById('voiceCommandBtn').dispatchEvent(new w.Event('click', { bubbles: true }));
-    rec.onresult(speechEvent('오늘 출고 몇 건이야', false));
-    assert.equal(submits, 0, '중간 결과만으로 먼저 보냈다');
-    await sleep(400);
-    assert.equal(submits, 0, '700ms 가 지나기 전에 보냈다');
-    await sleep(600);
-    assert.equal(submits, 1, '700ms 침묵 뒤에도 보내지 않았다(자동 확정 없음)');
-    assert.equal(status.textContent, '인식된 명령 전송 중: "오늘 출고 몇 건이야"', '자동 확정 안내가 다르다: ' + status.textContent);
-    assert.equal(rec.stopCount, 1, '자동 확정 뒤 마이크를 끄지 않았다');
-    /* 늦게 도착한 isFinal 이 같은 발화를 두 번 보내지 않는다 */
-    rec.onresult(speechEvent('오늘 출고 몇 건이야', true));
-    await sleep(800);
-    assert.equal(submits, 1, '자동 확정 뒤 isFinal 이 또 보냈다');
-    assert.equal(p.errors.length, 0, p.errors.join(' | '));
-  } finally { softClose(w); }
-});
-
+/* ══ ⑤ (#34493) 모델 영구 캐시 · thinkingConfig ══════════════════════════════════ */
 test('AI 답변 — 성공한 모델을 localStorage 에 남겨 새로고침 뒤 첫 질문도 그 모델로 바로 부른다', async () => {
   const seen = [];
   const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
