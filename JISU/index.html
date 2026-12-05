@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612052200">
+  <meta name="jisu-build" content="202612052245">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -6195,22 +6195,26 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     35%{transform:rotate(-1.5deg) scale(1.012, .99);}
     70%{transform:rotate(1.1deg) scale(.994, 1.01);}
   }
-  /* 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 안에 두면 머리가 잘린다 —
-     body 직속 fixed 로 옮겨 헤더·검색창·사이드바보다 위(z-index:9990)에 걸친다(머리 잘림 0). */
+  /* 데스크탑(>900px): 2026-12-05 수뽕 님 — 매달린 클링 대신 엄지 척 상반신이
+     '이월' 버튼 위 오른쪽 끝에 걸터앉는다. 자리는 syncChiefDock() 이 이월 줄(sideToolsRow) 기준으로 잡는다.
+     #cmdSide 는 overflow-y:auto 라 안에 두면 머리가 잘린다 — body 직속 fixed 로 두고 헤더·카드보다 위에 그린다. */
   #jisuChiefBtn.is-docked-top{
     position:fixed !important;
     z-index:9990 !important;
-    width:100px !important; height:238px !important;
-    min-width:100px !important; min-height:238px !important;
+    width:110px !important; height:104px !important;
+    min-width:110px !important; min-height:104px !important;
     padding:0 !important; margin:0 !important;
-    justify-content:flex-start !important;
+    justify-content:flex-end !important;
     overflow:visible !important;
     pointer-events:auto !important;
   }
-  #jisuChiefBtn.is-docked-top .jcb-stage{width:100px !important; height:238px !important; align-items:flex-start !important; justify-content:flex-start !important; overflow:visible !important;}
-  /* 손이 사이드바 모서리를 잡은 자리(이미지 왼쪽 위 3~11% · 30%)가 회전 중심 — 걸친 채로 숨만 쉰다 */
-  #jisuChiefBtn.is-docked-top .jcb-tilt{transform-origin:14% 30% !important;}
-  #jisuChiefBtn.is-docked-top .jcb-hero{width:100px !important; height:auto !important;}
+  #jisuChiefBtn.is-docked-top .jcb-stage{width:110px !important; height:104px !important; align-items:flex-end !important; justify-content:center !important; overflow:visible !important;}
+  /* 상반신(엄지 척 / 이월 있으면 화난 얼굴)만 보인다 — 클링 포즈·그림자·발광은 숨긴다 */
+  #jisuChiefBtn.is-docked-top .jcb-float{display:none !important;}
+  #jisuChiefBtn.is-docked-top:not(.is-angry) .jcb-dhero{display:flex !important;}
+  #jisuChiefBtn.is-docked-top.is-angry .jcb-dangry{display:flex !important;}
+  #jisuChiefBtn.is-docked-top .jcb-dhero img,
+  #jisuChiefBtn.is-docked-top .jcb-dangry img{height:104px; filter:drop-shadow(0 6px 10px rgba(4,8,16,.50));}
   #jisuChiefBtn.is-docked-top .jcb-shadow{display:none !important;}
   #jisuChiefBtn.is-docked-top .jcb-glow{display:none !important;}
   /* 2026-11-30 실측: 달력·실적 같은 전체 화면 창(.cal-modal)을 열면 캐릭터(z 9990)가 창(z 120) 위에 떠서
@@ -6221,25 +6225,86 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   body.worker-zone-only #jisuChiefBtn.is-docked-top{
     display:none !important;
   }
-  /* 모바일(≤900px): 화면 우측 끝에서 안쪽으로 좌우 반전해 매달림(잘림 0, 스크롤해도 우측에 자연 고정) */
+  /* 캐릭터 그림 4종 — 평소 / 이월 있음(화남) × PC(반신) / 모바일(전신). 기본은 모두 숨기고 상태 클래스로만 보인다. */
+  #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-dangry,
+  #jisuChiefBtn .jcb-mhero, #jisuChiefBtn .jcb-mangry{display:none; position:absolute; inset:0; align-items:flex-end; justify-content:center; z-index:1;}
+  #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-dangry img,
+  #jisuChiefBtn .jcb-mhero img, #jisuChiefBtn .jcb-mangry img{display:block; width:auto; -webkit-user-drag:none; user-select:none; pointer-events:none; will-change:transform;}
+  /* ── 2026-12-05 수뽕 님: 캐릭터가 살아 움직인다 (첨부 영상 기준) ──────────────────────────
+     · 평소(엄지 척 · 웃는 전신): 아주 느린 숨쉬기 + 살짝 살랑임
+     · 이월 있음(화난 지수): 부들부들 좌우 떨림 + 으르렁 스쿼시·점프 + 붉은 열기 펄스
+     · 움직임은 transform/opacity 만 쓴다(자리·겹침을 바꾸지 않는다). prefers-reduced-motion: reduce 에서는 정지. */
+  #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-mhero{animation:jcbCalmBreath 4.6s cubic-bezier(.45,.05,.55,.95) infinite; transform-origin:50% 100%;}
+  #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-mhero img{animation:jcbCalmSway 6.4s ease-in-out infinite; transform-origin:50% 100%;}
+  #jisuChiefBtn .jcb-dangry, #jisuChiefBtn .jcb-mangry{animation:jcbRageShake .19s linear infinite; transform-origin:50% 100%;}
+  #jisuChiefBtn .jcb-dangry img, #jisuChiefBtn .jcb-mangry img{animation:jcbRageGrowl .86s cubic-bezier(.4,.05,.5,.95) infinite; transform-origin:50% 100%;}
+  /* 붉은 열기 — 화난 지수 뒤에서 은은하게 끓는다 */
+  #jisuChiefBtn .jcb-rage{
+    position:absolute; left:50%; bottom:-8px; width:136px; height:136px; margin-left:-68px; border-radius:50%;
+    z-index:0; display:none; pointer-events:none;
+    background:radial-gradient(circle at 50% 62%, rgba(255,86,72,.60) 0%, rgba(255,64,56,.30) 44%, rgba(255,40,40,0) 72%);
+    filter:blur(7px);
+  }
+  /* 붉은 열기는 배치된 캐릭터(PC 걸터앉음·모바일 이월 줄)에서만 — 제목줄(키오스크·작업자)에는 띄우지 않는다 */
+  #jisuChiefBtn.is-docked-top.is-angry .jcb-rage,
+  #jisuChiefBtn.is-docked-mobile.is-angry .jcb-rage{display:block; animation:jcbRageGlow 1.15s ease-in-out infinite;}
+  @keyframes jcbCalmBreath{
+    0%,100%{transform:translateY(0) scale(1,1);}
+    50%{transform:translateY(-1.8px) scale(1.008,.993);}
+  }
+  @keyframes jcbCalmSway{
+    0%,100%{transform:rotate(-.55deg);}
+    50%{transform:rotate(.65deg);}
+  }
+  @keyframes jcbRageShake{
+    0%,100%{transform:translateX(-1.5px) rotate(-.55deg);}
+    24%{transform:translateX(1.7px) rotate(.5deg);}
+    49%{transform:translateX(-1.3px) rotate(-.4deg);}
+    74%{transform:translateX(1.4px) rotate(.45deg);}
+  }
+  @keyframes jcbRageGrowl{
+    0%,100%{transform:translateY(0) scale(1.025,.968);}
+    20%{transform:translateY(-2.6px) scale(.982,1.032);}
+    38%{transform:translateY(.7px) scale(1.035,.962);}
+    55%{transform:translateY(-1.8px) scale(.99,1.02);}
+    74%{transform:translateY(.5px) scale(1.028,.972);}
+  }
+  @keyframes jcbRageGlow{
+    0%,100%{opacity:.5; transform:scale(.93);}
+    45%{opacity:.95; transform:scale(1.07);}
+  }
+  /* ── 2026-12-05 수뽕 님: 모바일 '이월' 줄 오른쪽 칸의 전신 지수 (평소 웃는 얼굴 / 이월 있으면 화난 얼굴) ──
+     · 클링(매달린) 포즈는 숨기고 서 있는 전신을 높이 100px 로 크게, 선명하게.
+     · 버튼(96×104)은 그대로 #jisuChiefBtn 이라 누르면 같은 비서실장 말풍선이 열린다. */
   @media (max-width:900px){
-    /* 2026-12-05 B안: 카드(사이드바) 우측 끝에 38×90 으로 매달린다 — right:-12px 이던 12px 잘림 제거(잘림 0px²) */
+    #jisuChiefBtn.is-docked-mobile .jcb-float{display:none !important;}
+    #jisuChiefBtn.is-docked-mobile:not(.is-angry) .jcb-mhero{display:flex !important; justify-content:flex-end; padding-right:12px;}
+    #jisuChiefBtn.is-docked-mobile.is-angry .jcb-mangry{display:flex !important; justify-content:flex-end; padding-right:12px;}
+    #jisuChiefBtn.is-docked-mobile .jcb-mhero img,
+    #jisuChiefBtn.is-docked-mobile .jcb-mangry img{height:100px; filter:drop-shadow(0 5px 9px rgba(4,8,16,.55));}
+    #jisuChiefBtn.is-docked-mobile .jcb-rage{width:112px; height:112px; margin-left:-56px; bottom:-6px;}
+  }
+  /* 모바일(≤900px): 2026-12-05 수뽕 님 — 카드 오른쪽 끝 38×90 매달림을 없애고
+     '이월' 버튼 줄을 2열(flex)로 만든다. 왼쪽 이월(약 68%) · 오른쪽 전신 지수(높이 100px).
+     캐릭터는 사이드바 안 실제 자리(문서 흐름)에 놓이므로 fixed·좌표가 필요 없다(겹침 0). */
+  @media (max-width:900px){
+    #sideToolsRow.is-carry-hero-row{display:flex !important; grid-template-columns:none !important; align-items:center !important; gap:8px !important; margin:8px 0 10px !important;}
+    #sideToolsRow.is-carry-hero-row .carry-tool-btn{flex:0 1 68% !important; width:auto !important; min-width:0 !important; margin:0 !important;}
     html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile{
-      position:fixed !important;
-      top:54px !important;
-      right:2px !important;
-      left:auto !important;
-      z-index:9990 !important;
-      width:38px !important; height:90px !important;
-      min-width:38px !important; min-height:90px !important;
+      position:relative !important;
+      left:auto !important; right:auto !important; top:auto !important; bottom:auto !important;
+      z-index:5 !important;
+      flex:1 1 96px !important;
+      width:auto !important; height:104px !important;
+      min-width:96px !important; min-height:104px !important; max-width:none !important;
       padding:0 !important; margin:0 !important;
-      justify-content:flex-start !important;
+      justify-content:flex-end !important;
       overflow:visible !important;
       pointer-events:auto !important;
     }
-    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-stage{width:38px !important; height:90px !important; align-items:flex-start !important; justify-content:flex-start !important; overflow:visible !important;}
-    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-tilt{transform-origin:86% 30% !important;}
-    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-hero{width:38px !important; height:auto !important; transform:scaleX(-1) !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-stage{width:100% !important; height:104px !important; align-items:flex-end !important; justify-content:flex-end !important; overflow:visible !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-tilt{transform-origin:50% 88% !important;}
+    html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-hero{width:auto !important; height:100px !important; transform:none !important;}
     html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-shadow{display:none !important;}
     html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #jisuChiefBtn.is-docked-mobile .jcb-glow{display:none !important;}
     html.kiosk #jisuChiefBtn.is-docked-mobile,    body.worker-zone-only #jisuChiefBtn.is-docked-mobile{display:none !important;}
@@ -6313,7 +6378,10 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   }
   @media (prefers-reduced-motion: reduce){
     #jisuChiefBtn .jcb-float, #jisuChiefBtn .jcb-tilt, #jisuChiefBtn .jcb-hero,
-    #jisuChiefBtn .jcb-glow, #jisuChiefBtn .jcb-shadow, #jisuChiefBtn .jcb-dot{animation:none !important;}
+    #jisuChiefBtn .jcb-glow, #jisuChiefBtn .jcb-shadow, #jisuChiefBtn .jcb-dot,
+    #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-dangry, #jisuChiefBtn .jcb-mhero, #jisuChiefBtn .jcb-mangry,
+    #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-dangry img, #jisuChiefBtn .jcb-mhero img,
+    #jisuChiefBtn .jcb-mangry img, #jisuChiefBtn .jcb-rage{animation:none !important; transform:none !important;}
   }
   </style>
   <!-- ═══ 지수 비서실장 말풍선 — 따뜻한 고급 종이 질감 (2026-11-28 승인 · 수뽕 님 "이걸로 배포해주고") ══════
@@ -10218,7 +10286,15 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
                  옛 3D 캐릭터 base64(약 139KB)는 이 교체로 완전히 빠졌다. -->
             <span class="jcb-stage" aria-hidden="true">
               <span class="jcb-glow"></span>
-              <span class="jcb-float"><span class="jcb-tilt"><img class="jcb-hero" src="./assets/jisu-futurem-cling.png?v=202612052200" alt="" draggable="false"></span></span>
+              <span class="jcb-float"><span class="jcb-tilt"><img class="jcb-hero" src="./assets/jisu-futurem-cling.png?v=202612052245" alt="" draggable="false"></span></span>
+              <!-- 2026-12-05 수뽕 님: 데스크탑은 '이월' 버튼 오른쪽 끝 위에 올라앉은 엄지 척 상반신(thumbsup),
+                   모바일은 '이월' 오른쪽 칸의 전신(hero). 이월 버튼에 불이 들어오면(has-pending)
+                   화난 지수(반신 bust · 전신 full)로 자동 전환 — 네 장을 미리 두고 CSS 로만 바꿔 깜박임이 없다. -->
+              <span class="jcb-rage" aria-hidden="true"></span>
+              <span class="jcb-dhero"><img src="./assets/jisu-futurem-thumbsup.png?v=202612052245" alt="" draggable="false"></span>
+              <span class="jcb-dangry"><img src="./assets/jisu-futurem-angry-bust.png?v=202612052245" alt="" draggable="false"></span>
+              <span class="jcb-mhero"><img src="./assets/jisu-futurem-hero.png?v=202612052245" alt="" draggable="false"></span>
+              <span class="jcb-mangry"><img src="./assets/jisu-futurem-angry-full.png?v=202612052245" alt="" draggable="false"></span>
               <span class="jcb-shadow"></span>
             </span>
           </button>
@@ -18984,8 +19060,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612052200"></script>
-<script src="./login-gate.js?v=202612052200"></script>
+<script src="./qr-gen.js?v=202612052245"></script>
+<script src="./login-gate.js?v=202612052245"></script>
 <script>
 (function(){
   'use strict';
@@ -23526,38 +23602,43 @@ paint()})();</script>
         document.body.classList.contains('worker-zone-only');
       var isDesk = window.innerWidth > 900 && !hiddenMode;
       var isMob = window.innerWidth <= 900 && !hiddenMode;
+      /* '이월' 줄 2열은 모바일 전용 — 데스크탑·키오스크·작업자 화면에서는 항상 벗긴다 */
+      var rowEl = document.getElementById('sideToolsRow');
+      if(rowEl) rowEl.classList.remove('is-carry-hero-row');
       if(isDesk && side){
         if(btn.parentElement !== document.body) document.body.appendChild(btn);
         btn.classList.remove('is-docked-mobile');
         btn.classList.add('is-docked-top');
+        /* 2026-12-05 수뽕 님: 매달린 클링 → 엄지 척 상반신이 '이월' 버튼 위 오른쪽 끝에 걸턴앉는다.
+           · 캐릭터 밑면(가슴 반사띠 아래 평평한 끝) = 이월 버튼 위 테두리 + 2px
+           · 오른쪽 끝 = 이월 버튼 오른쪽 끝(카드 안쪽) → 머리는 카드 위로 살작, 헤더 제목·'!' 버튼(가로 257~278)과는 겹치지 않는다
+           · 사이드바가 스크롤되면 다시 잡는다(scroll 리스너) */
+        var dRow = document.getElementById('sideToolsRow');
+        var rr = null;
+        try{ rr = dRow ? dRow.getBoundingClientRect() : null; }catch(_){}
+        var boxW = 110, boxH = 104;
         var sr = side.getBoundingClientRect();
-        if(sr && sr.width > 0){
-          var bw = 104;
-          /* 머리 잘림 0: 캐릭터 높이만큼은 화면 위로 올라가지 못하게 막는다.
-             (헤더가 짧아 사이드바 위 끝이 높아도 머리가 화면 밖으로 나가지 않는다) */
-          var hh = 0;
-          try{ hh = btn.querySelector('.jcb-hero').getBoundingClientRect().height || 0; }catch(_){}
-          if(!(hh > 0)) hh = 108;
-          /* 사이드바 우측 세로 모서리 상단(top + 8px)에 손을 걸치고 매달리는 배치.
-             2026-12-05 B안(클링 100px 폭): 몸통이 이월 버튼·대상 버튼 글자 위로 오지 않도록
-             상자 왼쪽을 사이드바 오른쪽 − 6px 에 맞춘다(손 3~11% = 모서리를 그대로 잡는다). */
+        if(rr && rr.width > 0 && rr.height > 0){
+          btn.style.left = Math.round(rr.right - boxW) + 'px';
+          btn.style.top = Math.max(6, Math.round(rr.top + 2 - boxH)) + 'px';
+        }else if(sr && sr.width > 0){
           btn.style.left = Math.round(sr.right - 6) + 'px';
           btn.style.top = Math.max(8, Math.round(sr.top + 8)) + 'px';
         }
       }else if(isMob && side){
-        if(btn.parentElement !== document.body) document.body.appendChild(btn);
+        /* 2026-12-05 수뽕 님: 모바일은 카드 오른쪽 끝에 매달지 않고 '이월' 버튼 줄 2열의 오른쪽 칸에
+           전신 캐릭터로 앉힌다 — 사이드바 안 실제 자리(문서 흐름)라 fixed·좌표가 필요 없다.
+           같은 요소를 옭기므로 클릭·말풍선·aria 동작은 그대로 유지된다. */
+        if(rowEl){
+          rowEl.classList.add('is-carry-hero-row');
+          if(btn.parentElement !== rowEl) rowEl.appendChild(btn);
+        }else if(btn.parentElement !== document.body){
+          document.body.appendChild(btn);
+        }
         btn.classList.remove('is-docked-top');
         btn.classList.add('is-docked-mobile');
         btn.style.left = '';
-        var mhb = hdrBottomEdge();   /* 2026-11-30: headerBottom() 이라는 없는 함수를 부르고 있었다 —
-                                        예외가 빈 catch 로 삼켜져 모바일에서 인라인 top 이 안 잡히고,
-                                        아래 '열린 말풍선 다시 놓기(place)' 까지 건너뛰었다. */
-        /* 2026-12-05 B안: 카드(사이드바) 위 테두리에 손을 걸치고 매단다 — 카드 위 11px (미리보기 54px 실측) */
-        var mst = 0;
-        try{ mst = side.getBoundingClientRect().top; }catch(_){}
-        var mtop = (mst > 0 ? Math.round(mst - 11) : 0);
-        if(!(mtop > 0)) mtop = (mhb > 0 ? Math.max(54, Math.round(mhb - 2)) : 54);
-        btn.style.top = Math.max(40, mtop) + 'px';
+        btn.style.top = '';
       }else{
         btn.classList.remove('is-docked-top', 'is-docked-mobile');
         btn.style.left = ''; btn.style.top = '';
@@ -23569,6 +23650,33 @@ paint()})();</script>
   }
   syncChiefDock();
   window.addEventListener('resize', syncChiefDock);
+  /* 2026-12-05 데스크탑은 캐릭터가 body 직속 fixed 라, 사이드바나 화면을 스크롤하면
+     '이월' 줄을 따라 다시 잡는다(모바일은 문서 흐름이라 건드리지 않는다 — 말풍선이 따라 움직이면 거슬린다). */
+  function syncChiefOnScroll(){ try{ if(btn && btn.classList.contains('is-docked-top')) syncChiefDock(); }catch(_){} }
+  if(side) side.addEventListener('scroll', syncChiefOnScroll, { passive:true });
+  window.addEventListener('scroll', syncChiefOnScroll, { passive:true });
+  /* ── 2026-12-05 수뽕 님: 이월 작업이 생겨 기존 '이월' 버튼에 불이 들어오면(has-pending)
+     지수도 화난 얼굴로 바뀐다. 이월 버튼의 스타일·클래스·알림 로직은 건드리지 않고
+     그 상태(클래스)를 읽어서 #jisuChiefBtn 에 is-angry 만 붙인다(읽기 전용 감시). */
+  function syncChiefMood(){
+    try{
+      var hb = document.querySelector('#sideToolsRow .carry-tool-btn');
+      var angry = !!(hb && hb.classList.contains('has-pending'));
+      if(btn.classList.contains('is-angry') !== angry) btn.classList.toggle('is-angry', angry);
+      btn.setAttribute('data-mood', angry ? 'angry' : 'calm');
+    }catch(_){}
+  }
+  window.jisuChiefMoodSync = syncChiefMood;
+  try{
+    var moodHb = document.querySelector('#sideToolsRow .carry-tool-btn');
+    if(moodHb && typeof MutationObserver === 'function'){
+      new MutationObserver(syncChiefMood).observe(moodHb, { attributes:true, attributeFilter:['class','title'], childList:true, subtree:true });
+    }
+  }catch(_){}
+  window.addEventListener('storage', syncChiefMood);
+  document.addEventListener('visibilitychange', syncChiefMood);
+  setInterval(syncChiefMood, 30000);
+  syncChiefMood();
   window.addEventListener('load', syncChiefDock);
   try{ if(typeof ResizeObserver === 'function' && side){ new ResizeObserver(syncChiefDock).observe(side); } }catch(_){}
   var msgs = $('cbMsgs'), input = $('cbInput'), form = $('cbForm');
@@ -23714,7 +23822,7 @@ paint()})();</script>
     var W = o.bubbleW, H = o.bubbleH, left, top, mode, maxHeight = H;
     if(o.vw > 900){
       mode = 'leftTop';
-      left = Math.round(o.sideRight + 144);
+      left = Math.round(o.sideRight + CB_GAP);
       top = Math.round(Math.max(12, o.btnTop - 4));
       /* 2026-11-29 수뽕 님: "데스크탑에서 검색창 가려지면 안된다 검색창 밑으로 나오게"
          — 말풍선은 상단 검색창을 덮지 않고 그 밑에서 시작한다.
@@ -23753,6 +23861,8 @@ paint()})();</script>
     var mobile = window.innerWidth <= 900;
     /* 지난번에 줄여 둔 높이를 먼저 풀고 자연 높이로 다시 잰다 */
     bubble.style.maxHeight = '';
+    var cbInner = bubble.querySelector('.cb-inner');
+    if(cbInner) cbInner.style.removeProperty('max-height');
     /* 상단 검색창·헤더 아래 끝 — 데스크탑에서 말풍선이 그 위로 올라가지 않게 한다 */
     var boxEl = document.getElementById('hdrSearchBox');
     var hdrEl = document.querySelector('body > header');
@@ -23783,6 +23893,12 @@ paint()})();</script>
          2026-12-05: height:auto(내용 높이)라 offsetHeight 로 다시 깎으면 내용이 자라난 뒤
          종이 밖으로 삐져나온다 — 남는 화면 높이(g.maxHeight)를 그대로 상한으로 쓴다. */
       bubble.style.maxHeight = g.maxHeight + 'px';
+      /* 2026-12-05 수뽕 님: 캐릭터가 '이월' 줄로 내려오면서 360×740 처럼 낮은 폰은 남는 세로가 줄었다.
+         종이는 maxHeight 로 잘리는데 안쪽(.cb-inner)은 내용 높이라 글자·버튼이 종이 밖으로
+         삐져나왔다(실측 23px). 안쪽도 같은 상한으로 묶어 .cb-msgs 가 그만큼 줄어 스크롤하게 한다. */
+      if(cbInner) cbInner.style.maxHeight = g.maxHeight + 'px';
+    }else{
+      if(cbInner) cbInner.style.removeProperty('max-height');
     }
     /* 데스크탑은 높이를 --cb-h 로 정했으니(지도 1동·환경 버튼 위까지) 검색창 아래에서 시작해도
        화면 안에 들어온다 — 여기서 maxHeight 로 줄이지 않는다. */
@@ -23791,10 +23907,12 @@ paint()})();</script>
   }
 
   /* ── 상단 검색창 좌·우 끝 = 비서실장 말풍선 본체 좌·우 끝 (2026-11-29) ─────────────
-     말풍선 자리: left = 사이드바 오른쪽 + 144 (화면 밖으로 넘칠 때만 오른쪽 16px 여백까지 당김) — geometry() 와 같은 규칙.
+     말풍선 자리: left = 사이드바 오른쪽 + CB_GAP (화면 밖으로 넘칠 때만 오른쪽 16px 여백까지 당김) — geometry() 와 같은 규칙.
+     2026-12-05 수뽕 님 "말풍선 위치랑 길이 잘 맞춰줘": 캐릭터가 카드 안쪽 '이월' 줄 위로 오면서
+     꼬리 끝(tipX=-34)이 캐릭터 오른쪽 끝 바로 옆에 닿도록 간격을 144 → 34 로 좁혔다.
      말풍선 폭: CSS clamp(436px, 436px + (100vw − 1366px) × 0.19, 560px) — 화면 폭에 따라 달라진다.
      검색창은 말풍선 본체의 왼쪽과 오른쪽을 기준선으로 맞춘다. 시계·로그인 칩이 침범하지 않으면 그 폭을 적용한다. */
-  var CB_GAP = 144, CB_EDGE = 16, CB_CLOCK_GAP = 8;
+  var CB_GAP = 34, CB_EDGE = 16, CB_CLOCK_GAP = 8;
   var hdrBox = $('hdrSearchBox'), hdrClock = $('liveClock');
   /* 검색창이 없거나 데스크탑이 아니면 손대지 않는다 */
   function searchAlignable(vw){ return !!hdrBox && vw > 900; }
@@ -24879,6 +24997,7 @@ paint()})();</script>
     checkProactiveAlerts:checkProactiveAlerts, parseAtToMs:parseAtToMs, validTarget:validTarget,
     outerLeftTop:outerLeftTop, outerTop:outerTop, leftTail:LEFT_TAIL, buildPaths:buildPaths,
     chiefBubbleHeight:chiefBubbleHeight, bottomAnchorTop:bottomAnchorTop, pillGap:function(){ return CB_PILL_GAP; },
+    bubbleGap:function(){ return CB_GAP; }, moodSync:function(){ try{ syncChiefMood(); }catch(_){} },
     alignBriefTop:alignBriefTop,
     showCallPopup:showCallPopup, acceptCall:acceptCall, closeCallPopup:closeCallPopup, callOf:callOf,
     callRowsHtml:callRowsHtml, callSpeechText:callSpeechText,

@@ -4,9 +4,9 @@
 //   ① 캐릭터 팔·다리 걸침 배치 (syncChiefDock)
 //      · 데스크탑(>900px): #cmdSide 는 overflow-y:auto 라 제목줄 안에 두면 머리가 잘린다
 //        → #jisuChiefBtn 을 body 직속으로 옮겨 position:fixed, 사이드바 오른쪽 위 테두리에 건다.
-//      · 모바일(≤900px): body 직속 fixed, 화면 오른쪽 끝에서 12px 밖으로 매달린다(right:-12px) — 스크롤해도 우측 고정.
-//        (2026-11-29 20:00 수뽕 님 첨부 대시보드 반영본에서 사이드바 안 absolute → 화면 우측 매달림으로 바뀌었다.
-//         이 테스트는 그 배포본 기준으로 자리 계산식을 고정한다.)
+//      · 모바일(≤900px): (2026-12-05 수뽕 님 변경) 카드 오른쪽 끝 38×90 매달림을 없애고
+//        '이월' 버튼 줄(#sideToolsRow)을 2열 flex 로 — 왼쪽 이월 68%, 오른쪽 칸에 전신 지수(#jisuChiefBtn).
+//        (2026-11-29 20:00 첨부 대시보드 반영본의 '화면 우측 fixed 매달림'은 12-05 에 문서 흐름으로 돌아왔다.)
 //      · 키오스크(?kiosk=1)·작업자(?zone=) 화면은 예전처럼 제목줄 안(걸침 없음) — 걸침 클래스도 숨긴다.
 //      · '비서실장' 글자·알약(.jisu-chief-label·.jisu-chief-pill-dock)은 넣지 않는다 — 3D 캐릭터만.
 //   ② 엑셀 collectPhotos() 작업자 구역 사진 분기
@@ -113,15 +113,22 @@ test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실�
     /* 데스크탑: body 직속 fixed, 머리 잘림 0 → 사이드바·헤더보다 위 */
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*position:fixed/.test(css), '데스크탑 걸침이 fixed 가 아니다');
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*z-index:9990/.test(css), '데스크탑 걸침 z-index 가 낮다(머리가 잘린다)');
-    /* 2026-12-05 B안(수뽕 님 "B안으로 해주고"): 퓨처엠 유니폼 매달린(클링) 포즈 — 100×238 */
-    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:100px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다(B안 100px)');
-    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*height:238px/.test(css), '데스크탑 걸침 상자 높이가 238px 가 아니다');
+    /* 2026-12-05 PC 새 배치: 매달린 클링 → 엄지 척 상반신이 '이월' 줄 위 오른쪽 끝에 걸턴앉는다(110×104) */
+    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*width:110px !important; height:104px !important/.test(css), '데스크탑 상반신 상자(110×104)가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top:not\(\.is-angry\) \.jcb-dhero\{display:flex !important/.test(css), '평소 엄지 척 상반신 규칙이 없다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top\.is-angry \.jcb-dangry\{display:flex !important/.test(css), '이월 있음 화난 상반신 규칙이 없다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-dhero img,[\s\S]*?#jisuChiefBtn\.is-docked-top \.jcb-dangry img\{height:104px/.test(css), '상반신 높이가 104px 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-float\{display:none/.test(css), '데스크탑에서 클링 포즈를 숨기지 않는다');
     assert.ok(/#jisuChiefBtn \.jcb-hero\{[^}]*width:auto; height:52px/.test(css), '제목줄(키오스크·작업자)용 기본 크기가 클링 비율이 아니다');
-    /* 모바일: 카드 오른쪽 끝에 38×90 으로 매달린다 — 12px 잘림 없음(2026-12-05) */
-    assert.ok(/@media \(max-width:900px\)[\s\S]*?#jisuChiefBtn\.is-docked-mobile\{[^}]*position:fixed/.test(css), '모바일 매달림이 fixed 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:2px/.test(css), '모바일 캐릭터가 카드 오른쪽 끝에 매달려 있지 않다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*width:38px !important; height:90px/.test(css), '모바일 캐릭터가 38×90 이 아니다');
-    assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일에서 12px 잘리는 옛 자리가 남아 있다');
+    /* 2026-12-05 수뽕 님: 모바일은 매달리지 않는다 — '이월' 버튼 줄 2열의 오른쪽 칸에 전신 캐릭터 */
+    assert.ok(/@media \(max-width:900px\)[\s\S]*?#jisuChiefBtn\.is-docked-mobile\{[^}]*position:relative/.test(css), '모바일 캐릭터가 문서 흐름(relative)이 아니다');
+    assert.ok(/#sideToolsRow\.is-carry-hero-row\{[^}]*display:flex/.test(css), '이월 줄이 2열 flex 가 아니다');
+    assert.ok(/#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:0 1 68%/.test(css), '이월 버튼 폭이 68% 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile:not\(\.is-angry\) \.jcb-mhero\{display:flex/.test(css), '모바일 평소 전신 캐릭터가 보이지 않는다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\.is-angry \.jcb-mangry\{display:flex/.test(css), '모바일 화난 전신 캐릭터 규칙이 없다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/.test(css), '모바일 전신 캐릭터 높이가 100px 가 아니다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile \.jcb-float\{display:none/.test(css), '모바일에서 클링(매달린) 포즈가 숨겨지지 않는다');
+    assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일에서 12px 잘리던 옛 자리가 남아 있다');
     /* 키오스크에서는 걸침을 숨긴다 */
     assert.ok(/html\.kiosk #jisuChiefBtn\.is-docked-top/.test(css), '키오스크에서 걸침 캐릭터를 숨기지 않는다');
     /* 수뽕 님 지시: 글자·알약은 넣지 않는다 */
@@ -147,10 +154,8 @@ test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른�
     assert.equal(btn.parentElement, doc.body, '사이드바 밖(body 직속)으로 옮겨지지 않았다 — overflow 에 머리가 잘린다');
     assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-mobile'), false, '데스크탑인데 모바일 걸침 클래스가 붙었다');
-    /* 2026-11-29 20:00 첨부 반영본: 사이드바 우측 세로 모서리 상단에 손을 걸고 매달린다
-       → 위 = 사이드바 위 + 8 (화면 위로는 8px 아래까지)
-       2026-12-05 B안: 클링 몸통(100px 폭)이 이월 버튼·대상 버튼 글자를 덮지 않도록
-       왼쪽 = 사이드바 오른쪽 − 6 (손 3~11% 가 모서리를 잡는다 · 겹침 0px²) */
+    /* 2026-12-05 수뽕 님: PC 새 배치 — 상반신(110×104)이 이월 줄 오른쪽 끝 위에 걸턴앉는다.
+       jsdom 은 레이아웃이 없어 이월 줄 사각형이 0 → 사이드바 기준 폴백 자리로 떨어진다. */
     assert.equal(btn.style.left, (400 + 16 - 6) + 'px', '가로 자리: ' + btn.style.left);
     assert.equal(btn.style.top, (120 + 8) + 'px', '세로 자리: ' + btn.style.top);
     /* 사이드바 위 끝이 화면 꼭대기에 가까우면 캐릭터 머리가 잘리지 않게 8px 아래로 막는다 */
@@ -162,19 +167,24 @@ test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른�
 });
 
 /* ───────────────── 3. 모바일: body 직속 fixed, 화면 오른쪽 끝에 매달린다 ───────────────── */
-test('모바일 412: 캐릭터가 body 직속 fixed 로 화면 오른쪽 끝에 매달린다', async () => {
+/* ───────────────── 3. 모바일: '이월' 줄 2열 오른쪽 칸으로 들어간다 ───────────────── */
+test('모바일 412: 캐릭터가 이월 버튼 줄(sideToolsRow) 오른쪽 칸으로 옮겨지고 좌표 고정이 없다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
+    const row = doc.getElementById('sideToolsRow');
     const side = stubLayout(p.w, { vw: 412, top: 150, left: 14, width: 384, height: 1200 });
-    /* 2026-11-29 20:00 첨부 반영본: 사이드바 안 absolute → 화면 우측 매달림(fixed)으로 바뀌었다 */
-    assert.equal(btn.parentElement, doc.body, '모바일에서 캐릭터가 body 직속이 아니다');
+    /* 2026-12-05 수뽕 님: 카드 오른쪽 끝 매달림 → '이월' 버튼 줄 2열의 오른쪽 칸 */
+    assert.equal(btn.parentElement, row, '모바일에서 캐릭터가 이월 줄(sideToolsRow) 안에 없다');
     assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 걸침 클래스가 남아 있다');
-    /* 가로 자리는 CSS(right:2px)가 잡는다. 세로는 카드(사이드바) 위 테두리 − 11px (jsdom 사이드바 top 150 → 139px) */
+    assert.equal(row.classList.contains('is-carry-hero-row'), true, '이월 줄에 2열 클래스가 붙지 않았다');
+    /* fixed 좌표로 매달리던 인라인 left/top 은 남기지 않는다(문서 흐름이 자리를 잡는다) */
     assert.equal(btn.style.left, '', '인라인 left 가 남아 있다: ' + btn.style.left);
-    assert.equal(btn.style.top, '139px', '모바일 세로 자리: ' + btn.style.top);
+    assert.equal(btn.style.top, '', '인라인 top 이 남아 있다: ' + btn.style.top);
+    /* 이월 버튼이 줄의 첫 칸(왼쪽)에 그대로 있다 */
+    assert.equal(row.firstElementChild && row.firstElementChild.classList.contains('carry-tool-btn'), true, '이월 버튼이 왼쪽 칸에 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
@@ -191,9 +201,12 @@ test('창 폭을 바꾸면 데스크탑↔모바일 걸침이 따라 바뀐다 (
     stubLayout(p.w, { vw: 600, top: 100, left: 14, width: 572, height: 1000 });
     assert.equal(btn.classList.contains('is-docked-mobile'), true, '좁은 폭으로 바꿨는데 모바일 걸침이 아니다');
     assert.equal(btn.classList.contains('is-docked-top'), false);
+    assert.equal(btn.parentElement, doc.getElementById('sideToolsRow'), '좁은 폭에서 이월 줄로 옮겨지지 않았다');
+    assert.equal(doc.getElementById('sideToolsRow').classList.contains('is-carry-hero-row'), true, '이월 줄 2열 클래스가 없다');
     stubLayout(p.w, { vw: 1600, top: 100, left: 16, width: 330, height: 900 });
     assert.equal(btn.parentElement, doc.body, '넓은 폭으로 바꿨는데 body 직속이 아니다');
     assert.equal(btn.classList.contains('is-docked-top'), true);
+    assert.equal(doc.getElementById('sideToolsRow').classList.contains('is-carry-hero-row'), false, '넓은 폭인데 이월 줄이 2열로 남아 있다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });

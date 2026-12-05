@@ -1,7 +1,7 @@
 // 실행: NODE_PATH=<jsdom 설치 경로> node --test tests/chief-cling-login-sw-20261205.test.js
 // 2026-12-05 수뽕 님 지시 배포 회귀 — 한 번에 넣은 네 가지를 고정한다.
-//   ① B안: #jisuChiefBtn 의 옛 3D base64 캐릭터를 퓨처엠 유니폼 '매달린(클링)' 누끼 PNG 로 교체
-//      (PC 100×238 · 모바일 38×90 좌우반전 · 12px 잘림 없음 · 이월 버튼/글자 겹침 0px²)
+//   ① B안: #jisuChiefBtn 의 옛 3D base64 캐릭터를 퓨처엠 유니폼 캐릭터로 교체
+//      (PC 2026-12-05: '이월' 줄 위 오른쪽 끝에 엄지 척 상반신 110×104 · 모바일은 '이월' 줄 오른쪽 칸의 전신)
 //   ② 2안: 로그인 게이트 카드 왼쪽(PC)/위(모바일)에 전신 캐릭터 + '어서 오세요!' 말풍선
 //   ③ 모바일 말풍선: 고정 430px → 내용 높이. 내용이 종이(클립패스) 밖으로 삐져나오지 않는다
 //   ④ 알림: showNotification icon 없음(오른쪽 회사 마크 없음) + 접속 즉시 reg.update() 로 sw.js 갱신
@@ -36,19 +36,21 @@ test('관제 캐릭터가 퓨처엠 유니폼 클링 PNG 로 바뀌었고 옛 3D
   assert.ok(p.bytes > 20000 && p.bytes < 600000, '클링 PNG 크기가 이상하다: ' + p.bytes);
 });
 
-test('데스크탑은 사이드바 모서리에 손을 걸치고(100×238), 모바일은 카드 끝에 38×90 으로 잘리지 않는다', () => {
-  assert.match(html, /#jisuChiefBtn\.is-docked-top\{[^}]*width:100px !important; height:238px !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:100px !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-tilt\{transform-origin:14% 30% !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-glow\{display:none !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*width:38px !important; height:90px !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile \.jcb-hero\{width:38px !important;[^}]*transform:scaleX\(-1\) !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*right:2px !important/, '모바일 오른쪽 자리가 카드 끝이 아니다');
+test('데스크탑은 이월 줄 위 오른쪽 끝의 엄지 척 상반신(110×104), 모바일은 이월 줄 오른쪽 칸의 전신 캐릭터다', () => {
+  assert.match(html, /#jisuChiefBtn\.is-docked-top\{[^}]*width:110px !important; height:104px !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-top:not\(\.is-angry\) \.jcb-dhero\{display:flex !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-top\.is-angry \.jcb-dangry\{display:flex !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-float\{display:none !important/);
+  /* 2026-12-05 수뽕 님: 모자일은 매달리지 않고 '이월' 버튼 줄 2열 오른쪽 칸의 전신 캐릭터 */
+  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:relative !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/, '모바일 전신 캐릭터 높이가 100px 가 아니다');
   assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(html), '12px 잘리던 옛 자리가 남아 있다');
-  /* 몸통이 사이드바 안쪽(이월·대상 버튼)을 덮지 않도록 왼쪽 = 사이드바 오른쪽 − 6 */
-  assert.match(html, /btn\.style\.left = Math\.round\(sr\.right - 6\) \+ 'px'/, '데스크탑 가로 자리 계산이 바뀌었다');
-  /* 모바일 세로: 카드 위 테두리 − 11px */
-  assert.match(html, /var mtop = \(mst > 0 \? Math\.round\(mst - 11\) : 0\)/, '모바일 세로 자리가 카드 기준이 아니다');
+  /* 이월 줄 사각형이 있으면 그 오른쪽 끝 위에 앉는다(스크롤해도 다시 잡음) */
+  assert.match(html, /btn\.style\.left = Math\.round\(rr\.right - boxW\) \+ 'px'/, 'PC 가로 자리가 이월 줄 기준이 아니다');
+  assert.match(html, /btn\.style\.top = Math\.max\(6, Math\.round\(rr\.top \+ 2 - boxH\)\) \+ 'px'/, 'PC 세로 자리가 이월 줄 위가 아니다');
+  /* 모바일은 문서 흐름 — 인라인 좌표(left/top)를 남기지 않는다 */
+  assert.match(html, /btn\.style\.left = '';\s*btn\.style\.top = '';/, '모바일에서 인라인 좌표를 지우지 않는다');
+  assert.match(html, /is-carry-hero-row/, '이월 줄 2열 클래스가 없다');
 });
 
 /* ── ② 2안: 로그인 카드 반김 캐릭터 ─────────────────────────────────────────── */
