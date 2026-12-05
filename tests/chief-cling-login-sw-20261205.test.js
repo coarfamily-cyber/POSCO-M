@@ -36,13 +36,16 @@ test('관제 캐릭터가 퓨처엠 유니폼 클링 PNG 로 바뀌었고 옛 3D
   assert.ok(p.bytes > 20000 && p.bytes < 600000, '클링 PNG 크기가 이상하다: ' + p.bytes);
 });
 
-test('데스크탑은 이월 줄 위 오른쪽 끝의 엄지 척 상반신(110×104), 모바일은 이월 줄 오른쪽 칸의 전신 캐릭터다', () => {
+test('데스크탑은 이월 줄 위 오른쪽 끝의 엄지 척 상반신, 모바일은 전체 폭 버튼 위에 전신 캐릭터가 겹친다', () => {
   assert.match(html, /#jisuChiefBtn\.is-docked-top\{[^}]*width:110px !important; height:104px !important/);
   assert.match(html, /#jisuChiefBtn\.is-docked-top:not\(\.is-angry\) \.jcb-dhero\{display:flex !important/);
   assert.match(html, /#jisuChiefBtn\.is-docked-top\.is-angry \.jcb-dangry\{display:flex !important/);
   assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-float\{display:none !important/);
-  /* 2026-12-05 수뽕 님: 모자일은 매달리지 않고 '이월' 버튼 줄 2열 오른쪽 칸의 전신 캐릭터 */
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:relative !important/);
+  /* 모바일도 이월 버튼은 PC와 같은 전체 폭, 캐릭터는 우측 위 absolute 오버레이 */
+  assert.match(html, /#sideToolsRow\.is-carry-hero-row\{[^}]*position:relative !important[^}]*height:104px !important/);
+  assert.match(html, /#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:1 1 100% !important[^}]*width:100% !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:absolute !important/);
+  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*right:0 !important; top:-9px !important/);
   assert.match(html, /#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/, '모바일 전신 캐릭터 높이가 100px 가 아니다');
   assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(html), '12px 잘리던 옛 자리가 남아 있다');
   /* 이월 줄 사각형이 있으면 그 오른쪽 끝 위에 앉는다(스크롤해도 다시 잡음) */
@@ -109,7 +112,7 @@ test('접속하면 reg.update() 로 sw.js 를 즉시 갱신하고, 화면 복귀
 
 /* ── ⑤ 이번 빌드·캐시 버스팅·기존 규칙 유지 ───────────────────────────────── */
 test('빌드 태그와 스크립트 캐시 버스팅이 이번 빌드로 맞춰져 있다', () => {
-  assert.ok(BUILD && /^20261205\d{4}$/.test(BUILD), 'jisu-build 가 2026-12-05 빌드가 아니다: ' + BUILD);
+  assert.ok(BUILD && /^20261206\d{4}$/.test(BUILD), 'jisu-build 가 2026-12-06 빌드가 아니다: ' + BUILD);
   assert.ok(html.includes('qr-gen.js?v=' + BUILD), 'qr-gen.js 캐시 버스팅이 안 맞는다');
   assert.ok(html.includes('login-gate.js?v=' + BUILD), 'login-gate.js 캐시 버스팅이 안 맞는다');
 });

@@ -1,9 +1,9 @@
 // 실행: NODE_PATH=<jsdom 설치 경로> node --test tests/mobile-carry-hero-20261205.test.js
-// 2026-12-05 수뽕 님 지시 — '이월' 옆 큰 지수 캐릭터 배치 회귀.
-//   · 모바일(≤900px): 카드 오른쪽 끝 38×90 매달림을 없애고 '이월' 버튼 줄(#sideToolsRow)을 2열 flex 로.
-//     왼쪽 = 이월 버튼(약 68%, 클릭·달력 배지·스타일 그대로) / 오른쪽 = 전신 지수(assets/jisu-futurem-hero.png, 높이 100px).
-//   · 오른쪽 캐릭터는 같은 #jisuChiefBtn 요소라 누르면 기존 비서실장 말풍선(#chiefBubble)이 그대로 열린다.
-//   · 데스크탑(>900px)은 엄지 척 상반신이 '이월' 버튼 위 오른쪽 끝에 걸터앉는다(110×104), 이월 줄 2열 클래스는 벗긴다.
+// 2026-12-06 지시 — 모바일에서도 이월 버튼 전체 폭을 유지하고 PC와 같은 우측 캐릭터 오버레이 배치.
+//   · 모바일(≤900px): #sideToolsRow는 104px 높이로 자리를 보존하고, 이월 버튼은 전체 폭으로 유지한다.
+//     전신 지수(assets/jisu-futurem-hero.png, 높이 100px)는 버튼 우측 위에 absolute 오버레이한다.
+//   · 같은 #jisuChiefBtn 요소라 누르면 기존 비서실장 말풍선(#chiefBubble)이 그대로 열린다.
+//   · 데스크탑(>900px)은 엄지 척 상반신이 '이월' 버튼 위 오른쪽 끝에 걸터앉는다(110×104).
 //   · 이월 버튼에 불이 들어오면(has-pending) 기존 이월 로직은 그대로 두고 지수만 화난 얼굴로 바뀐다
 //     (PC 화난 상반신 · 모바일 화난 전신) — 이월 버튼 클래스를 읽기만 한다.
 //   · 낮은 폰(360×740)에서 말풍선 종이와 안쪽(.cb-inner) 높이 상한이 같아 글자·버튼이 종이 밖으로 나가지 않는다.
@@ -85,17 +85,16 @@ function pngSize(file) {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), bytes: b.length };
 }
 
-/* ───────────── 1. 마크업·스타일: 이월 줄 2열 + 오른쪽 전신 캐릭터 ───────────── */
-test('모바일 이월 줄 2열 CSS 와 오른쪽 전신 캐릭터 마크업이 들어 있다', () => {
+/* ───────────── 1. 마크업·스타일: 모바일 전체 폭 이월 버튼 + 우측 위 전신 캐릭터 오버레이 ───────────── */
+test('모바일은 이월 버튼 전체 폭을 유지하고 전신 캐릭터를 우측 위에 오버레이한다', () => {
   const css = (html.match(/<style id="jisu-chief-3d-style">[\s\S]*?<\/style>/) || [''])[0];
   assert.ok(css, '비서실장 3D 스타일이 없다');
-  /* 이월 줄 = flex 2열, 왼쪽 이월 버튼 약 68% */
-  assert.match(css, /#sideToolsRow\.is-carry-hero-row\{[^}]*display:flex !important[^}]*align-items:center/);
-  assert.match(css, /#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:0 1 68% !important/);
-  /* 오른쪽 칸: 전신 지수(hero) — 높이 100px 지만 넓게 잡아 약 96px 이상 */
-  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:relative !important/);
-  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*flex:1 1 96px !important/);
-  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*height:104px !important/);
+  /* 버튼은 PC와 같은 100% 폭, 기존 모바일 세로 공간은 보존 */
+  assert.match(css, /#sideToolsRow\.is-carry-hero-row\{[^}]*display:flex !important[^}]*position:relative !important[^}]*height:104px !important/);
+  assert.match(css, /#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:1 1 100% !important[^}]*width:100% !important/);
+  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:absolute !important/);
+  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*right:0 !important; top:-9px !important/);
+  assert.match(css, /#jisuChiefBtn\.is-docked-mobile\{[^}]*width:110px !important; height:104px !important/);
   assert.match(css, /#jisuChiefBtn\.is-docked-mobile:not\(\.is-angry\) \.jcb-mhero\{display:flex !important/);
   assert.match(css, /#jisuChiefBtn\.is-docked-mobile\.is-angry \.jcb-mangry\{display:flex !important/);
   assert.match(css, /#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/);
@@ -165,8 +164,8 @@ test('모바일 이월 줄 2열 CSS 와 오른쪽 전신 캐릭터 마크업이 
   assert.ok(html.includes('./login-gate.js?v=' + BUILD) && html.includes('./qr-gen.js?v=' + BUILD), '스크립트 캐시 버스팅이 이번 빌드가 아니다');
 });
 
-/* ───────────── 2. 모바일: 캐릭터가 이월 줄 오른쪽 칸으로, 누르면 말풍선 ───────────── */
-test('모바일 412: 캐릭터가 이월 줄 오른쪽 칸으로 옮겨지고, 누르면 비서실장 말풍선이 열리고 닫힌다', async () => {
+/* ───────────── 2. 모바일: 전체 폭 버튼 위에 캐릭터가 겹치고, 누르면 말풍선 ───────────── */
+test('모바일 412: 전체 폭 이월 버튼은 유지되고 캐릭터 버튼 클릭으로 말풍선이 열리고 닫힌다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -177,12 +176,12 @@ test('모바일 412: 캐릭터가 이월 줄 오른쪽 칸으로 옮겨지고, �
     assert.equal(btn.parentElement, row, '모바일에서 캐릭터가 이월 줄 안에 없다');
     assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 배치 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 매달림 클래스가 남아 있다');
-    assert.equal(row.classList.contains('is-carry-hero-row'), true, '이월 줄 2열 클래스가 없다');
-    /* 왼쪽 칸 = 이월 버튼 그대로(클릭·배지 유지) */
+    assert.equal(row.classList.contains('is-carry-hero-row'), true, '모바일 오버레이 표식이 없다');
+    /* 이월 버튼은 같은 줄의 첫 항목으로 유지되어 클릭·배지가 보존된다 */
     const first = row.firstElementChild;
-    assert.ok(first && first.classList.contains('carry-tool-btn'), '이월 버튼이 왼쪽 칸에 없다');
+    assert.ok(first && first.classList.contains('carry-tool-btn'), '이월 버튼이 줄의 첫 항목이 아니다');
     assert.equal(first.textContent.trim().slice(0, 2), '이월', '이월 버튼 글자가 바뀌었다');
-    /* 캐릭터는 오른쪽 칸(문서 흐름) — 인라인 fixed 좌표 없음 */
+    /* 캐릭터는 같은 줄 안에서 CSS absolute 오버레이 — inline 좌표는 사용하지 않는다 */
     assert.equal(btn.style.left, '', '인라인 left 가 남아 있다');
     assert.equal(btn.style.top, '', '인라인 top 이 남아 있다');
     /* 오른쪽 전신 캐릭터는 같은 버튼 안 → 누르면 말풍선 */
@@ -201,7 +200,7 @@ test('모바일 412: 캐릭터가 이월 줄 오른쪽 칸으로 옮겨지고, �
 });
 
 /* ───────────── 3. 데스크탑: B안 그대로, 이월 줄은 1열로 돌아온다 ───────────── */
-test('데스크탑 1920: 캐릭터는 body 직속 fixed(이월 줄 위 상반신)이고 이월 줄 2열 클래스는 없다', async () => {
+test('데스크탑 1920: 캐릭터는 body 직속 fixed(이월 줄 위 상반신)이고 모바일 오버레이 표식은 없다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -210,14 +209,14 @@ test('데스크탑 1920: 캐릭터는 body 직속 fixed(이월 줄 위 상반신
     stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
     assert.equal(btn.parentElement, doc.body, '데스크탑에서 캐릭터가 body 직속이 아니다');
     assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 매달림 클래스가 없다');
-    assert.equal(row.classList.contains('is-carry-hero-row'), false, '데스크탑인데 이월 줄이 2열이다');
+    assert.equal(row.classList.contains('is-carry-hero-row'), false, '데스크탑에 모바일 오버레이 표식이 남아 있다');
     assert.equal(row.contains(btn), false, '데스크탑인데 캐릭터가 이월 줄 안에 남아 있다');
     assert.equal(btn.style.left, (400 + 16 - 6) + 'px', '데스크탑 가로 자리: ' + btn.style.left);
     /* 모바일로 갔다가 다시 넓히면 이월 줄 클래스가 벗겨진다 */
     stubLayout(p.w, { vw: 412, top: 150, left: 14, width: 384, height: 1200 });
-    assert.equal(row.classList.contains('is-carry-hero-row'), true, '모바일로 바꿨는데 2열이 아니다');
+    assert.equal(row.classList.contains('is-carry-hero-row'), true, '모바일 오버레이 표식이 없다');
     stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
-    assert.equal(row.classList.contains('is-carry-hero-row'), false, '넓혔는데 이월 줄이 2열로 남아 있다');
+    assert.equal(row.classList.contains('is-carry-hero-row'), false, '넓혔는데 모바일 오버레이 표식이 남아 있다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
