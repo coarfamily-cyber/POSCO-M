@@ -113,11 +113,15 @@ test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실�
     /* 데스크탑: body 직속 fixed, 머리 잘림 0 → 사이드바·헤더보다 위 */
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*position:fixed/.test(css), '데스크탑 걸침이 fixed 가 아니다');
     assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*z-index:9990/.test(css), '데스크탑 걸침 z-index 가 낮다(머리가 잘린다)');
-    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:106px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다');
-    /* 모바일: 화면 오른쪽 끝에서 12px 밖으로 매달린다(스크롤해도 우측 고정) */
+    /* 2026-12-05 B안(수뽕 님 "B안으로 해주고"): 퓨처엠 유니폼 매달린(클링) 포즈 — 100×238 */
+    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-hero\{width:100px/.test(css), '데스크탑 걸침 캐릭터 크기가 아니다(B안 100px)');
+    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*height:238px/.test(css), '데스크탑 걸침 상자 높이가 238px 가 아니다');
+    assert.ok(/#jisuChiefBtn \.jcb-hero\{[^}]*width:auto; height:52px/.test(css), '제목줄(키오스크·작업자)용 기본 크기가 클링 비율이 아니다');
+    /* 모바일: 카드 오른쪽 끝에 38×90 으로 매달린다 — 12px 잘림 없음(2026-12-05) */
     assert.ok(/@media \(max-width:900px\)[\s\S]*?#jisuChiefBtn\.is-docked-mobile\{[^}]*position:fixed/.test(css), '모바일 매달림이 fixed 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일 캐릭터가 화면 오른쪽 끝에 매달려 있지 않다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*top:76px/.test(css), '모바일 캐릭터 세로 자리가 다르다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:2px/.test(css), '모바일 캐릭터가 카드 오른쪽 끝에 매달려 있지 않다');
+    assert.ok(/#jisuChiefBtn\.is-docked-mobile\{[^}]*width:38px !important; height:90px/.test(css), '모바일 캐릭터가 38×90 이 아니다');
+    assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일에서 12px 잘리는 옛 자리가 남아 있다');
     /* 키오스크에서는 걸침을 숨긴다 */
     assert.ok(/html\.kiosk #jisuChiefBtn\.is-docked-top/.test(css), '키오스크에서 걸침 캐릭터를 숨기지 않는다');
     /* 수뽕 님 지시: 글자·알약은 넣지 않는다 */
@@ -144,8 +148,10 @@ test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른�
     assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-mobile'), false, '데스크탑인데 모바일 걸침 클래스가 붙었다');
     /* 2026-11-29 20:00 첨부 반영본: 사이드바 우측 세로 모서리 상단에 손을 걸고 매달린다
-       → 왼쪽 = 사이드바 오른쪽 − 17, 위 = 사이드바 위 + 8 (화면 위로는 8px 아래까지) */
-    assert.equal(btn.style.left, (400 + 16 - 17) + 'px', '가로 자리: ' + btn.style.left);
+       → 위 = 사이드바 위 + 8 (화면 위로는 8px 아래까지)
+       2026-12-05 B안: 클링 몸통(100px 폭)이 이월 버튼·대상 버튼 글자를 덮지 않도록
+       왼쪽 = 사이드바 오른쪽 − 6 (손 3~11% 가 모서리를 잡는다 · 겹침 0px²) */
+    assert.equal(btn.style.left, (400 + 16 - 6) + 'px', '가로 자리: ' + btn.style.left);
     assert.equal(btn.style.top, (120 + 8) + 'px', '세로 자리: ' + btn.style.top);
     /* 사이드바 위 끝이 화면 꼭대기에 가까우면 캐릭터 머리가 잘리지 않게 8px 아래로 막는다 */
     stubLayout(p.w, { vw: 1920, top: 0, left: 16, width: 400, height: 880 });
@@ -166,9 +172,9 @@ test('모바일 412: 캐릭터가 body 직속 fixed 로 화면 오른쪽 끝에 
     assert.equal(btn.parentElement, doc.body, '모바일에서 캐릭터가 body 직속이 아니다');
     assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 걸침 클래스가 없다');
     assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 걸침 클래스가 남아 있다');
-    /* 가로 자리는 CSS(right:-12px)가 잡는다. 세로는 헤더 아래(jsdom 은 헤더 높이 0 → 76px) */
+    /* 가로 자리는 CSS(right:2px)가 잡는다. 세로는 카드(사이드바) 위 테두리 − 11px (jsdom 사이드바 top 150 → 139px) */
     assert.equal(btn.style.left, '', '인라인 left 가 남아 있다: ' + btn.style.left);
-    assert.equal(btn.style.top, '76px', '모바일 세로 자리: ' + btn.style.top);
+    assert.equal(btn.style.top, '139px', '모바일 세로 자리: ' + btn.style.top);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });

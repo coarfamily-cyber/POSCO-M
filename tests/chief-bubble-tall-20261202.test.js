@@ -67,8 +67,9 @@ test('말풍선 높이가 고정 404px 이 아니라 --cb-h(자리계산) 를 �
   const css = (fs.readFileSync(FILE, 'utf8').match(/<style id="jisu-chief-style">[\s\S]*?<\/style>/) || [''])[0];
   const rule = (css.match(/#chiefBubble\{[^}]*\}/) || [''])[0];
   assert.ok(/height:var\(--cb-h,\s*404px\)/.test(rule), '데스크탑 높이가 --cb-h 로 바뀌지 않았다: ' + rule.slice(0, 160));
-  /* 모바일 430px 규칙은 그대로 남아 있어야 한다 */
-  assert.ok(/@media\s*\(max-width:\s*900px\)\{[\s\S]*?#chiefBubble\{[^}]*height:430px/.test(css), '모바일 430px 규칙이 사라졌다');
+  /* 모바일은 고정 430px 이 아니라 내용 높이(2026-12-05 수뽕 님 "모바일에서 창이 제대로 안 보여") */
+  assert.ok(/@media\s*\(max-width:\s*900px\)\{[\s\S]*?#chiefBubble\{[^}]*height:auto/.test(css), '모바일 내용 높이 규칙이 사라졌다');
+  assert.ok(/@media\s*\(max-width:\s*900px\)\{[\s\S]*?#chiefBubble \.cb-in\{position:relative/.test(css), '모바일에서 .cb-in 이 흐름에 있지 않아 말풍선 높이가 0 이 된다');
 });
 
 /* ── ② 순수 함수: 뷰포트별 높이 = 1동·환경 윗변 − 22 − 위 y ── */
@@ -124,10 +125,12 @@ test('place() 가 지도 1동·환경 버튼 자리를 읽어 --cb-h 를 넣는�
     env.getBoundingClientRect = () => rect(671, 708, 700, 794, 94, 37);
     w.jisuChiefTest.place();
     assert.equal(bubble.style.getPropertyValue('--cb-h'), '559px', '1920 에서 높이: ' + bubble.style.getPropertyValue('--cb-h'));
-    /* 모바일은 기존 규칙 — --cb-h 를 지우고 maxHeight 로만 줄인다 */
+    /* 모바일은 내용 높이 — --cb-h 를 지우고, 남는 화면 높이를 maxHeight 상한으로 쓴다 */
     w.innerWidth = 412; w.innerHeight = 915;
     w.jisuChiefTest.place();
     assert.equal(bubble.style.getPropertyValue('--cb-h'), '', '모바일에서 --cb-h 가 남았다');
+    assert.equal(bubble.style.maxHeight, (915 - parseInt(bubble.style.top, 10) - 12) + 'px',
+      '모바일 maxHeight 가 남는 화면 높이가 아니다: ' + bubble.style.maxHeight);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });

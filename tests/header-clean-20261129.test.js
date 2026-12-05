@@ -188,16 +188,16 @@ test('1366·1920 폭: 캐릭터가 사이드바 오른쪽 위 테두리에 매�
       group.getBoundingClientRect = () => ({ x: hdrRect.left, y: hdrRect.top, left: hdrRect.left, top: hdrRect.top, right: groupRight, bottom: hdrRect.top + 56, width: groupRight - hdrRect.left, height: 56 });
       p.w.dispatchEvent(new p.w.Event('resize'));
     };
-    /* 2026-11-29 20:00 첨부 반영본: 자리 = 사이드바 오른쪽 − 17, 사이드바 위 + 8 (두 폭 모두 같다) */
+    /* 2026-12-05 B안: 자리 = 사이드바 오른쪽 − 6(클링 몸통 100px 가 이월 버튼을 덮지 않게), 사이드바 위 + 8 */
     for (const [vw, sideRect] of [[1366, { top: 86, left: 16, width: 288, height: 660 }],
                                   [1920, { top: 86, left: 16, width: 393.59, height: 978 }]]) {
       stub(vw, sideRect, { top: 0, left: 0, width: vw, height: 80 }, 275);
       assert.equal(btn.classList.contains('is-docked-top'), true, vw + 'px 데스크탑 걸침 클래스가 없다');
       const sideRight = sideRect.left + sideRect.width;
-      assert.equal(btn.style.left, (Math.round(sideRight - 17)) + 'px', vw + 'px 가로 자리: ' + btn.style.left);
+      assert.equal(btn.style.left, (Math.round(sideRight - 6)) + 'px', vw + 'px 가로 자리: ' + btn.style.left);
       assert.equal(btn.style.top, '94px', vw + 'px 세로 자리: ' + btn.style.top);
-      /* 캐릭터 상자(사이드바 오른쪽 − 17 부터)가 제목 묶음(끝 275)과 겹치지 않는다 */
-      assert.ok(Math.round(sideRight - 17) > 275, vw + 'px 캐릭터가 제목 묶음을 덮는다');
+      /* 캐릭터 상자(사이드바 오른쪽 − 6 부터)가 제목 묶음(끝 275)과 겹치지 않는다 */
+      assert.ok(Math.round(sideRight - 6) > 275, vw + 'px 캐릭터가 제목 묶음을 덮는다');
       /* 머리가 화면 위로 나가지 않는다 */
       assert.ok(parseInt(btn.style.top, 10) >= 8, vw + 'px 캐릭터 머리가 화면 위로 나간다');
     }

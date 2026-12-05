@@ -246,6 +246,17 @@
       '#jgGate .jg-vig{position:absolute;inset:0;background:radial-gradient(130% 105% at 50% 45%,rgba(0,0,0,0) 46%,rgba(0,0,0,.58) 100%);}',
       '#jgGate .jg-scrim{position:absolute;inset:0;background:radial-gradient(120% 92% at 50% 46%,rgba(3,9,18,.30) 0%,rgba(3,9,18,.52) 62%,rgba(2,6,12,.72) 100%);}',
       '#jgGate .jg-wrap{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;width:100%;}',
+      /* ── 2026-12-05 2안(수뽕 님 선택): 퓨처엠 유니폼 지수 전신이 로그인 카드를 반긴다 ──
+         PC = 카드 왼쪽(약 440px 높이) · 모바일 = 카드 위(약 190px) · 카드/입력칸/버튼과 겹침 0 · 클릭 통과 */
+      '#jgGate .jg-mascot{position:absolute; right:calc(50% + 304px); bottom:0; height:min(440px,44vh); min-height:300px; width:auto; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; pointer-events:none; z-index:1;}',
+      '#jgGate .jg-mfig{position:relative; height:100%; display:flex; align-items:flex-end; justify-content:center;}',
+      '#jgGate .jg-mfig img{height:100%; width:auto; display:block; filter:drop-shadow(0 18px 30px rgba(2,8,20,.66)) drop-shadow(0 0 26px rgba(120,196,255,.18));}',
+      '#jgGate .jg-mshadow{position:absolute; left:50%; bottom:-4px; width:74%; height:14px; margin-left:-37%; background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.66) 0%, rgba(0,0,0,0) 74%); filter:blur(3px);}',
+      '#jgGate .jg-mbub{position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:2px; padding:11px 16px 12px; border-radius:18px; background:linear-gradient(160deg,#fffdf9 0%,#f4f7ff 62%,#e7efff 100%); border:1px solid rgba(255,255,255,.98); white-space:nowrap; box-shadow:0 20px 40px -14px rgba(2,10,26,.85),0 4px 12px rgba(2,10,26,.4),inset 0 1px 0 #fff;}',
+      '#jgGate .jg-mbub b{font-size:15px; font-weight:900; letter-spacing:-.4px; color:#0b1526;}',
+      '#jgGate .jg-mbub span{font-size:10.5px; font-weight:700; letter-spacing:-.2px; color:rgba(30,48,72,.62);}',
+      '#jgGate .jg-mbub::after{content:""; position:absolute; left:50%; bottom:-7px; width:14px; height:14px; margin-left:-7px; transform:rotate(45deg); background:#e9f0ff; border-right:1px solid rgba(255,255,255,.98); border-bottom:1px solid rgba(255,255,255,.98);}',
+
       '#jgGate .jg-card{position:relative;width:min(524px,100%);border-radius:28px;padding:30px 32px 26px;background:radial-gradient(120% 92% at 6% -8%,#fff 0%,rgba(255,255,255,0) 60%),linear-gradient(158deg,#fff 0%,#fdfeff 40%,#eef5ff 100%);-webkit-backdrop-filter:blur(38px) saturate(180%);backdrop-filter:blur(38px) saturate(180%);border:1px solid rgba(255,255,255,.98);box-shadow:0 0 80px rgba(146,196,255,.18),0 48px 96px -30px rgba(2,8,20,.92),0 14px 34px rgba(2,8,20,.38),inset 0 1px 0 #fff;animation:jgIn .2s cubic-bezier(.22,.9,.3,1);}',
       '@keyframes jgIn{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:none;}}',
       '#jgGate .jg-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.60) 0%,rgba(255,255,255,.14) 26%,rgba(255,255,255,0) 52%);opacity:.5;}',
@@ -405,7 +416,12 @@
       /* 좁은 화면 */
       '@media (max-width:900px){',
       '  #jgGate{padding:16px;align-items:flex-start;}',
-      '  #jgGate .jg-wrap{align-items:flex-start;padding-top:14px;}',
+      '  #jgGate .jg-wrap{align-items:flex-start;padding-top:14px;flex-direction:column;gap:0;}',
+      '  #jgGate .jg-mascot{position:relative; right:auto; bottom:auto; height:auto; min-height:0; width:100%; margin:0 auto 2px;}',
+      '  #jgGate .jg-mfig{height:clamp(120px,21vh,190px); width:auto; margin:0 auto;}',
+      '  #jgGate .jg-mbub{position:relative; left:auto; bottom:auto; transform:none; margin-bottom:9px;}',
+      '  #jgGate .jg-mbub b{font-size:13.5px;}',
+      '  #jgGate .jg-mbub span{font-size:10px;}',
       '  #jgGate .jg-card{width:100%;border-radius:26px;padding:20px 20px 18px;}',
       '  #jgGate .jg-brand img{width:32px;height:32px;border-radius:10px;}',
       '  #jgGate .jg-bt{font-size:13px;}',
@@ -432,6 +448,11 @@
       '  .jg-guide{gap:8px;}',
       '  .jg-gd{padding:10px 12px;border-radius:16px;}',
       '}',
+      /* 아주 낮은 화면: 캐릭터·말풍선을 줄여 카드가 스크롤 없이 들어오게 */
+      '@media (max-width:900px) and (max-height:760px){',
+      '  #jgGate .jg-mfig{height:104px;}',
+      '  #jgGate .jg-mbub{display:none;}',
+      '}',
       /* 잠금 중 배경 깜빡임 방지 */
       'html.jg-pending-lock body{opacity:0;}'
     ].join('\n');
@@ -449,7 +470,14 @@
       g.innerHTML =
         '<div class="jg-bgwrap"><img class="jg-bg" src="./assets/plant-map-rain.webp?v=20261201" alt=""><div class="jg-tint"></div><div class="jg-vig"></div></div>' +
         '<div class="jg-scrim"></div>' +
-        '<div class="jg-wrap"><div class="jg-card" id="jgCard"></div></div>';
+        '<div class="jg-wrap">' +
+          /* 2026-12-05 2안: 어서 오세요! 말풍선 + 퓨처엠 유니폼 전신 (클릭 통과 · aria-hidden) */
+          '<div class="jg-mascot" id="jgMascot" aria-hidden="true">' +
+            '<div class="jg-mbub"><b>어서 오세요!</b><span>오늘도 안전제일, 지수예요</span></div>' +
+            '<div class="jg-mfig"><span class="jg-mshadow"></span><img src="./assets/jisu-futurem-hero.png?v=202612052200" alt="" draggable="false"></div>' +
+          '</div>' +
+          '<div class="jg-card" id="jgCard"></div>' +
+        '</div>';
       document.body.appendChild(g);
     }
     if (!$('jgAdmin')) {

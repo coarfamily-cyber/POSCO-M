@@ -101,7 +101,8 @@ test('사이드바 오른쪽 위 테두리에 비서실장 캐릭터가 걸쳐 �
        제목줄 안에 남는 경우(키오스크·작업자 화면)는 tests/chief-ledge-20261129.test.js 가 따로 검사한다. */
     assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스(is-docked-top)가 없다');
     assert.equal(btn.parentElement, p.w.document.body, '데스크탑인데 body 직속으로 옮겨지지 않았다(사이드바 overflow 에 잘린다)');
-    assert.equal(btn.querySelector('img').getAttribute('src').slice(0, 15), 'data:image/png;', '아이콘은 data URI(오프라인에서도 바로 표시)');
+    /* 2026-12-05 B안: 옛 3D base64(인라인) → 퓨처엠 유니폼 클링 누끼 PNG(같은 출처 정적 파일, HTTP 캐시) */
+    assert.match(btn.querySelector('img').getAttribute('src'), /^\.\/assets\/jisu-futurem-cling\.png\?v=\d+$/, '캐릭터 아이콘 경로가 아니다');
     assert.equal(btn.getAttribute('aria-expanded'), 'false');
     assert.equal(bubble.getAttribute('aria-hidden'), 'true');
     assert.ok(!bubble.classList.contains('is-open'));
