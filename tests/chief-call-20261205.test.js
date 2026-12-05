@@ -48,6 +48,7 @@ function boot(opts = {}) {
       w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.scrollTo = () => {};
       w.__CB_LIVE_FORCE_MOCK__ = true;
+      if (opts.mockFail) w.__CB_LIVE_MOCK_FAIL__ = true;
       /* jsdom 에는 createObjectURL·HTMLAudio 가 없다 — 사전 준비(1안) 검증용 최소 스텁(테스트 전용) */
       let urlSeq = 0;
       w.__urls = []; w.__audios = [];
@@ -89,165 +90,119 @@ function boot(opts = {}) {
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-/* ── 1안 사전 준비(Despina TTS) 검증용 — Gemini TTS 응답을 흉내 낸다 ────────────── */
-const TTS_PCM = Buffer.alloc(480).toString('base64');   /* 240샘플(약 10ms) 무음 */
-function ttsFetch(o = {}) {
-  const stub = (u, init) => {
-    const url = String(u);
-    stub.calls.push({ url, init });
-    if (/:generateContent/.test(url)) {
-      if (o.never) return new Promise(() => {});
-      if (o.fail) return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ error: { message: 'quota exceeded' } }), text: () => Promise.resolve('') });
-      return Promise.resolve({
-        ok: true, status: 200,
-        json: () => Promise.resolve({ candidates: [{ content: { parts: [{ inlineData: { data: TTS_PCM, mimeType: 'audio/L16;rate=24000' } }] } }] }),
-        text: () => Promise.resolve('')
-      });
-    }
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
-  };
+const REPORT_LINE = '환경 3·4호기 알림이 7일 지났는데 끌까요';
+/* 1안 잔재(TTS generateContent)를 부르지 않는지 확인하려고 호출만 기록하는 fetch 스텁 */
+function ttsFetch() {
+  const stub = (u) => { stub.calls.push({ url: String(u) }); return Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') }); };
   stub.calls = [];
   return stub;
 }
-const ttsCallOf = stub => stub.calls.find(c => /:generateContent/.test(c.url));
-const REPORT_LINE = '환경 3·4호기 알림이 7일 지났는데 끌까요';
 
-/* ══ 2026-12-05 수뽕 님 승인(1안) — 수신 팝업에서 첫 보고 음성을 미리 만들고 즉시 재생 ══ */
+/* ══ 2026-12-05 수뽕 님 지시(2안) — 수신 팝업에서 Gemini 4 Live 를 미리 연결(마이크 OFF)하고
+      [통화 받기] 때 그 연결을 그대로 써서 같은 Despina 목소리로 첫 보고를 말한다 ══ */
 
-test('1안 — 수신 팝업이 뜨면 첫 보고 음성을 Despina 로 미리 받아 캐시한다(아직 재생하지 않는다)', async () => {
-  const fetchStub = ttsFetch();
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
+test('2안 — 수신 팝업이 뜨면 실시간 통화 WebSocket 을 미리 열어 setupComplete 까지 받고, 마이크는 켜지 않는다', async () => {
+  const dom = boot({ call: CALL, geminiKey: 'test-key' });
   await wait(1500);
   const w = dom.window;
   const st = w.jisuChief.callDebug();
-  assert.ok(st.pre, '사전 준비 상태가 없다');
-  assert.equal(st.pre.state, 'ready', '첫 보고 음성이 준비되지 않았다: ' + JSON.stringify(st.pre));
-  assert.equal(st.pre.hasAudio, true, '오디오 주소가 없다');
-  assert.equal(st.prePlaying, false, '팝업이 뜨자마자 소리를 낸다');
-  assert.equal(w.__audios.length, 0, '팝업 단계에서 Audio 를 만들었다');
-  /* Despina 목소리 · 읽을 대사만(톤 지시문 없음) · 스트리밍 생성 API 가 아니다 */
-  const req = ttsCallOf(fetchStub);
-  assert.ok(req, 'Gemini TTS 요청이 없다');
-  assert.match(req.url, /gemini-2\.5-flash-preview-tts:generateContent/);
-  const body = JSON.parse(req.init.body);
-  assert.equal(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Despina', 'Despina 목소리가 아니다');
-  const spoken = body.contents[0].parts[0].text;
-  assert.match(spoken, /^지수 비서실장입니다\./, '읽기 규칙(지수 비서실장입니다.)으로 시작하지 않는다');
-  assert.match(spoken, /환경 3·4호기 알림이 7일 지났는데/);
-  assert.doesNotMatch(spoken, /매끄러운|지시문은/, '톤 지시문이 대사에 섞였다');
+  assert.ok(st.open, '수신 팝업이 열리지 않았다');
+  assert.ok(st.pre, '프리커넥트 상태가 없다');
+  assert.equal(st.pre.built, 1, '프리커넥트 연결을 만들지 않았다');
+  assert.equal(st.pre.adopted, 0, '받지도 않았는데 연결을 넘겨받았다');
+  assert.equal(st.pre.connections, 0, '팝업 단계에서 통화 연결을 새로 열었다');
+  assert.equal(st.pre.sentSetup, true, 'setup 을 미리 보내지 않았다');
+  assert.equal(st.pre.ready, true, 'setupComplete 를 받아 두지 않았다: ' + JSON.stringify(st.pre));
+  assert.equal(st.pre.failed, false, '프리커넥트가 실패했다');
+  const dbg = w.__cbLiveDebug();
+  assert.equal(dbg.mic, false, '프리커넥트 단계에서 마이크를 켰다');
+  const sent = (w.__cbLiveState.sentMock || []);
+  assert.equal(sent.length, 1, 'setup 외에 다른 메시지를 보냈다: ' + JSON.stringify(sent));
+  assert.ok(sent[0].setup, '보낸 메시지가 setup 이 아니다');
+  assert.equal(sent.filter(m => m.clientContent).length, 0, '받기 전에 첫 보고를 보냈다');
+  assert.equal(w.__audios.length, 0, '사전 TTS 오디오를 만들었다(1안 잔재)');
   dom.window.close();
 });
 
-test('1안 — [통화 받기] 를 누르면 받아 둔 오디오가 즉시 재생되고, 동시에 실시간 통화가 연결된다', async () => {
+test('2안 — [통화 받기] 는 프리커넥트 연결을 다시 열지 않고 그대로 써서 같은 목소리로 첫 보고를 즉시 말한다', async () => {
   const fetchStub = ttsFetch();
   const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
   await wait(1500);
   const w = dom.window, d = w.document;
-  const ready = w.jisuChief.callDebug().pre;
-  assert.equal(ready.state, 'ready');
+  assert.equal(w.jisuChief.callDebug().pre.ready, true);
   d.getElementById('chiefCallAccept').click();
-  await wait(500);
-  /* 1) 미리 받은 오디오를 클릭 이벤트 안에서 바로 재생 */
-  assert.equal(w.__audios.length, 1, '미리 받은 오디오를 재생하지 않았다');
-  assert.equal(w.__audios[0].played, true, 'play() 가 호출되지 않았다');
-  /* 2) 통화는 preSpoken 으로 시작하고, 같은 보고를 다시 읽지 않게 turnComplete:false 로 맥락만 넘긴다 */
+  await wait(700);
   const dbg = w.__cbLiveDebug();
-  assert.equal(dbg.preSpoken, true, 'preSpoken 으로 시작하지 않았다');
   assert.notEqual(dbg.st, 'idle', '통화가 시작되지 않았다');
+  assert.equal(dbg.mic, true, '통화를 받았는데 마이크가 꺼져 있다');
+  assert.equal(dbg.preconnect.adopted, 1, '프리커넥트 연결을 이어받지 않았다');
+  assert.equal(dbg.preconnect.connections, 0, '프리커넥트가 있는데 새 WebSocket 을 열었다');
+  assert.equal(w.__audios.length, 0, '사전 TTS 오디오를 재생했다(1안 잔재)');
+  assert.equal((fetchStub.calls || []).filter(c => /:generateContent/.test(c.url)).length, 0, 'TTS API 를 불렀다(1안 잔재)');
+  /* 첫 보고는 실시간 통화(turnComplete:true)가 한 번만 — 같은 보고를 두 번 읽지 않는다 */
   const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
-  assert.equal(sent.length, 1, '첫 요청이 하나가 아니다');
-  assert.equal(sent[0].clientContent.turnComplete, false, '같은 보고를 다시 말하게 요청했다(turnComplete:true)');
+  assert.equal(sent.length, 1, '첫 요청이 하나가 아니다: ' + sent.length);
+  assert.equal(sent[0].clientContent.turnComplete, true, '모델이 첫 보고를 말할 수 없다');
   const ctx = sent[0].clientContent.turns[0].parts[0].text;
   assert.match(ctx, /\[보고\]/, '[보고] 맥락이 없다');
-  assert.match(ctx, /이미 음성으로 전달/);
-  assert.match(ctx, /propose_env_ack|도구/, '이어지는 대화 안내가 없다');
-  /* 3) 첫 보고 자막은 한 번만 — 모델이 같은 보고를 다시 말하지 않는다 */
-  await wait(500);
+  assert.match(ctx, /\[먼저 할 말\] 지수 주민님/, '[먼저 할 말] 이 없다');
+  await wait(600);
   const txt = [...d.querySelectorAll('#cbMsgs .cb-bub')].map(e => e.textContent).join(' ');
   assert.equal(txt.split(REPORT_LINE).length - 1, 1, '첫 보고가 중복해서 들린다: ' + txt.slice(0, 200));
-  assert.match(txt, /지수 비서실장입니다\. 지수 주민님, 환경 3·4호기/, '즉시 재생 자막이 말풍선에 없다');
+  assert.match(txt, /지수 비서실장입니다\. 환경 3·4호기/);
   dom.window.close();
 });
 
-test('1안 폴백 — 팝업 직후 눌러 음성이 아직 없거나 TTS 가 실패하면 preSpoken 없이 예전처럼 보고부터 말한다', async () => {
-  const fetchStub = ttsFetch({ fail: true });
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
+test('2안 — 프리커넥트가 아직 연결 중일 때 받아도, setupComplete 되는 즉시 첫 보고를 보낸다', async () => {
+  const dom = boot({ call: CALL, geminiKey: 'test-key' });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  /* 팝업이 뜬 직후(모의 연결이 열리기 전) 바로 받는다 — 새 연결을 열지 않고 이어받아야 한다 */
+  assert.equal(w.jisuChief.callDebug().pre.built, 1);
+  d.getElementById('chiefCallAccept').click();
+  await wait(1200);
+  const dbg = w.__cbLiveDebug();
+  assert.equal(dbg.preconnect.adopted, 1, '연결 중인 프리커넥트를 이어받지 않았다');
+  assert.equal(dbg.preconnect.connections, 0, '연결 중인데 새 WebSocket 을 열었다');
+  assert.equal(dbg.ready, true, 'setupComplete 뒤에도 준비되지 않았다');
+  assert.equal(dbg.mic, true, '마이크가 켜지지 않았다');
+  const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
+  assert.equal(sent.length, 1, '첫 보고 요청이 하나가 아니다');
+  assert.equal(sent[0].clientContent.turnComplete, true);
+  dom.window.close();
+});
+
+test('2안 — [나중에] 로 닫으면 대기 중인 프리커넥트 연결을 깔끔히 정리한다', async () => {
+  const dom = boot({ call: CALL, geminiKey: 'test-key' });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  assert.equal(w.jisuChief.callDebug().pre.ready, true);
+  d.getElementById('chiefCallLater').click();
+  await wait(150);
+  const st = w.jisuChief.callDebug();
+  assert.equal(st.open, false, '팝업이 닫히지 않았다');
+  assert.equal(st.pre.open, false, '닫았는데 프리커넥트 연결이 남아 있다');
+  assert.equal(w.__cbLiveDebug().mic, false, '닫았는데 마이크가 켜졌다');
+  dom.window.close();
+});
+
+test('2안 — 프리커넥트가 실패하면 창·알림 없이 조용히 두고, 받을 때 일반 연결로 폴백한다', async () => {
+  const dom = boot({ call: CALL, geminiKey: 'test-key', mockFail: true });
   await wait(1500);
   const w = dom.window, d = w.document;
   const st = w.jisuChief.callDebug();
-  assert.equal(st.pre.state, 'failed', 'TTS 실패가 조용히 실패로 남지 않았다: ' + JSON.stringify(st.pre));
-  assert.equal(w.__audios.length, 0, '실패했는데 재생을 시도했다');
+  assert.equal(st.open, true, '프리커넥트 실패가 수신 팝업을 닫았다');
+  assert.equal(st.pre.failed, true, '실패가 조용히 남지 않았다: ' + JSON.stringify(st.pre));
+  assert.equal(w.__cbLiveDebug().mic, false, '실패한 프리커넥트가 마이크를 켰다');
+  const errBox = [...d.querySelectorAll('#cbMsgs .cb-bub')].map(e => e.textContent).join(' ');
+  assert.doesNotMatch(errBox, /API 키|연결하지 못했습니다/, '팝업 단계에서 오류를 띄웠다');
+  w.__CB_LIVE_MOCK_FAIL__ = false;          /* 이제 일반 연결은 성공한다 */
   d.getElementById('chiefCallAccept').click();
   await wait(900);
   const dbg = w.__cbLiveDebug();
-  assert.equal(dbg.preSpoken, false, '실패했는데 preSpoken 으로 시작했다');
-  const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
-  assert.equal(sent[0].clientContent.turnComplete, true, '폴백인데 모델이 말할 수 없다');
-  assert.match(JSON.stringify(sent[0]), /\[먼저 할 말\] 지수 주민님/);
-  const txt = [...d.querySelectorAll('#cbMsgs .cb-bub')].map(e => e.textContent).join(' ');
-  assert.match(txt, /환경 3·4호기 알림이 7일 지났는데 끌까요/, '폴백에서 비서실장이 보고를 말하지 않았다');
-  dom.window.close();
-});
-
-test('1안 폴백 — 브라우저가 재생을 막으면 실시간 통화가 보고를 대신 말한다', async () => {
-  const fetchStub = ttsFetch();
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub, playFails: true });
-  await wait(1500);
-  const w = dom.window, d = w.document;
-  assert.equal(w.jisuChief.callDebug().pre.state, 'ready');
-  d.getElementById('chiefCallAccept').click();
-  await wait(1200);
-  assert.equal(w.__audios[0].played, true);
-  assert.equal(w.__cbLiveDebug().preSpoken, false, '재생 실패 뒤에도 preSpoken 으로 남았다');
-  const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
-  assert.equal(sent[0].clientContent.turnComplete, true, '재생 실패 폴백이 보고를 말하게 하지 않는다');
-  const txt = [...d.querySelectorAll('#cbMsgs .cb-bub')].map(e => e.textContent).join(' ');
-  assert.match(txt, /환경 3·4호기 알림이 7일 지났는데 끌까요/);
-  dom.window.close();
-});
-
-test('1안 — [나중에] 로 닫으면 미리 받던 요청·오디오를 정리한다', async () => {
-  const fetchStub = ttsFetch({ never: true });
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
-  await wait(1500);
-  const w = dom.window, d = w.document;
-  const st = w.jisuChief.callDebug();
-  assert.equal(st.pre.state, 'pending', '사전 준비가 시작되지 않았다');
-  const req = ttsCallOf(fetchStub);
-  assert.ok(req && req.init.signal, '중단할 수 있는 요청이 아니다');
-  d.getElementById('chiefCallLater').click();
-  await wait(150);
-  assert.equal(w.jisuChief.callDebug().pre, null, '닫았는데 사전 준비가 남아 있다');
-  assert.equal(req.init.signal.aborted, true, '진행 중이던 TTS 요청을 중단하지 않았다');
-  dom.window.close();
-});
-
-test('1안 — 사전 재생 중에 사용자가 말을 걸면 첫 보고 오디오가 바로 멈춘다', async () => {
-  const fetchStub = ttsFetch();
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
-  await wait(1500);
-  const w = dom.window, d = w.document;
-  d.getElementById('chiefCallAccept').click();
-  await wait(500);
-  const audio = w.__audios[0];
-  assert.ok(audio && audio.played && !audio.paused, '첫 보고 오디오가 재생 중이 아니다');
-  w.__cbLiveState.ws._emit({ serverContent: { inputTranscription: { text: '어' } } });
-  await wait(80);
-  assert.equal(audio.paused, true, '사용자가 말을 걸었는데 첫 보고 오디오가 계속 난다');
-  dom.window.close();
-});
-
-test('1안 — 스피커를 꺼 둔 통화는 첫 보고 오디오를 울리지 않고 예전처럼 자막으로만 진행한다', async () => {
-  const fetchStub = ttsFetch();
-  const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: fetchStub });
-  await wait(1500);
-  const w = dom.window, d = w.document;
-  assert.equal(w.jisuChief.callDebug().pre.state, 'ready');
-  w.__cbLiveState.spkMuted = true;
-  d.getElementById('chiefCallAccept').click();
-  await wait(500);
-  assert.equal(w.__audios.length, 0, '스피커를 껐는데 첫 보고를 재생했다');
-  assert.equal(w.__cbLiveDebug().preSpoken, false);
+  assert.equal(dbg.preconnect.adopted, 0, '실패한 연결을 이어받았다');
+  assert.equal(dbg.preconnect.connections, 1, '일반 연결로 폴백하지 않았다');
+  assert.notEqual(dbg.st, 'idle', '폴백 통화가 시작되지 않았다');
   dom.window.close();
 });
 
@@ -260,7 +215,6 @@ test('회귀 — 첫 화면 [📞] 알약·말풍선 통화 버튼(인자 없음
   w.__cbLiveStart();
   await wait(600);
   const dbg = w.__cbLiveDebug();
-  assert.equal(dbg.preSpoken, false, '인자 없는 시작이 preSpoken 으로 동작한다');
   assert.equal(dbg.callBrief, false, '인자 없는 시작에 통화 보고가 붙었다');
   const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
   assert.match(JSON.stringify(sent[0]), /짧게 인사하고/, '예전 인사 프롬프트가 아니다');

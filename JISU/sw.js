@@ -1,4 +1,4 @@
-/* jisu-sw 202612051300 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업 */
+/* jisu-sw 202612051832 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업 */
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -32,7 +32,8 @@ self.addEventListener('push', (event) => {
     Promise.all([
       self.registration.showNotification(payload.title, {
         body: payload.body,
-        icon: './icon-192.png?v=202611151130',
+        /* icon 은 넣지 않는다 — 안드로이드가 왼쪽 앱 마크(HS)와 오른쪽 썸네일(HS)에 같은 회사 마크를
+           두 번 그리던 문제(2026-12-05 수뽕 님 지시). badge(상태줄 작은 마크)만 남긴다. */
         badge: './icon-192.png?v=202611151130',
         vibrate: [150, 70, 150, 70, 260],
         data: { url: payload.url || '/POSCO-M/JISU/' },
