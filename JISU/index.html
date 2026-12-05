@@ -6209,12 +6209,11 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     pointer-events:auto !important;
   }
   #jisuChiefBtn.is-docked-top .jcb-stage{width:110px !important; height:104px !important; align-items:flex-end !important; justify-content:center !important; overflow:visible !important;}
-  /* 상반신(엄지 척 / 이월 있으면 화난 얼굴)만 보인다 — 클링 포즈·그림자·발광은 숨긴다 */
+  /* 평소 웃는 원본 이미지 / 이월 영상이 상태에 따라 보인다 — 클링 포즈·그림자·발광은 숨긴다 */
   #jisuChiefBtn.is-docked-top .jcb-float{display:none !important;}
   #jisuChiefBtn.is-docked-top:not(.is-angry) .jcb-dhero{display:flex !important;}
-  #jisuChiefBtn.is-docked-top.is-angry .jcb-dangry{display:flex !important;}
-  #jisuChiefBtn.is-docked-top .jcb-dhero img,
-  #jisuChiefBtn.is-docked-top .jcb-dangry img{height:104px; filter:drop-shadow(0 6px 10px rgba(4,8,16,.50));}
+  #jisuChiefBtn.is-docked-top.is-angry .jcb-carry-video{display:block !important;}
+  #jisuChiefBtn.is-docked-top .jcb-dhero img{height:104px; filter:drop-shadow(0 6px 10px rgba(4,8,16,.50));}
   #jisuChiefBtn.is-docked-top .jcb-shadow{display:none !important;}
   #jisuChiefBtn.is-docked-top .jcb-glow{display:none !important;}
   /* 2026-11-30 실측: 달력·실적 같은 전체 화면 창(.cal-modal)을 열면 캐릭터(z 9990)가 창(z 120) 위에 떠서
@@ -6225,19 +6224,16 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   body.worker-zone-only #jisuChiefBtn.is-docked-top{
     display:none !important;
   }
-  /* 캐릭터 그림 4종 — 평소 / 이월 있음(화남) × PC(반신) / 모바일(전신). 기본은 모두 숨기고 상태 클래스로만 보인다. */
-  #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-dangry,
-  #jisuChiefBtn .jcb-mhero, #jisuChiefBtn .jcb-mangry{display:none; position:absolute; inset:0; align-items:flex-end; justify-content:center; z-index:1;}
-  #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-dangry img,
-  #jisuChiefBtn .jcb-mhero img, #jisuChiefBtn .jcb-mangry img{display:block; width:auto; -webkit-user-drag:none; user-select:none; pointer-events:none; will-change:transform;}
-  /* ── 2026-12-05 수뽕 님: 캐릭터가 살아 움직인다 (첨부 영상 기준) ──────────────────────────
-     · 평소(엄지 척 · 웃는 전신): 아주 느린 숨쉬기 + 살짝 살랑임
-     · 이월 있음(화난 지수): 부들부들 좌우 떨림 + 으르렁 스쿼시·점프 + 붉은 열기 펄스
-     · 움직임은 transform/opacity 만 쓴다(자리·겹침을 바꾸지 않는다). prefers-reduced-motion: reduce 에서는 정지. */
+  /* 평소 웃는 원본 이미지 2종은 유지하고, 이월 있음은 제공 MP4의 지수 영역을 보여준다. */
+  #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-mhero,
+  #jisuChiefBtn .jcb-carry-video{display:none; position:absolute; inset:0; z-index:1;}
+  #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-mhero{align-items:flex-end; justify-content:center;}
+  #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-mhero img{display:block; width:auto; -webkit-user-drag:none; user-select:none; pointer-events:none; will-change:transform;}
+  #jisuChiefBtn .jcb-carry-video{overflow:hidden; pointer-events:none;}
+  #jisuChiefBtn .jcb-carry-video video{position:absolute; left:-180px; top:-35px; width:360px; height:640px; max-width:none; max-height:none; display:block; object-fit:fill; pointer-events:none; user-select:none;}
+  /* 평소 웃는 이미지만 숨쉬고·살랑인다. 이월 상태의 동작은 제공 MP4 그대로 재생한다. */
   #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-mhero{animation:jcbCalmBreath 4.6s cubic-bezier(.45,.05,.55,.95) infinite; transform-origin:50% 100%;}
   #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-mhero img{animation:jcbCalmSway 6.4s ease-in-out infinite; transform-origin:50% 100%;}
-  #jisuChiefBtn .jcb-dangry, #jisuChiefBtn .jcb-mangry{animation:jcbRageShake .19s linear infinite; transform-origin:50% 100%;}
-  #jisuChiefBtn .jcb-dangry img, #jisuChiefBtn .jcb-mangry img{animation:jcbRageGrowl .86s cubic-bezier(.4,.05,.5,.95) infinite; transform-origin:50% 100%;}
   /* 붉은 열기 — 화난 지수 뒤에서 은은하게 끓는다 */
   #jisuChiefBtn .jcb-rage{
     position:absolute; left:50%; bottom:-8px; width:136px; height:136px; margin-left:-68px; border-radius:50%;
@@ -6279,9 +6275,8 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   @media (max-width:900px){
     #jisuChiefBtn.is-docked-mobile .jcb-float{display:none !important;}
     #jisuChiefBtn.is-docked-mobile:not(.is-angry) .jcb-mhero{display:flex !important; justify-content:flex-end; padding-right:12px;}
-    #jisuChiefBtn.is-docked-mobile.is-angry .jcb-mangry{display:flex !important; justify-content:flex-end; padding-right:12px;}
-    #jisuChiefBtn.is-docked-mobile .jcb-mhero img,
-    #jisuChiefBtn.is-docked-mobile .jcb-mangry img{height:100px; filter:drop-shadow(0 5px 9px rgba(4,8,16,.55));}
+    #jisuChiefBtn.is-docked-mobile.is-angry .jcb-carry-video{display:block !important;}
+    #jisuChiefBtn.is-docked-mobile .jcb-mhero img{height:100px; filter:drop-shadow(0 5px 9px rgba(4,8,16,.55));}
     #jisuChiefBtn.is-docked-mobile .jcb-rage{width:112px; height:112px; margin-left:-56px; bottom:-6px;}
   }
   /* 모바일(≤900px): PC와 같은 전체 폭 이월 버튼을 유지하고, 전신 지수는 버튼 우측 위에 겹쳐 둔다.
@@ -6378,9 +6373,9 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   @media (prefers-reduced-motion: reduce){
     #jisuChiefBtn .jcb-float, #jisuChiefBtn .jcb-tilt, #jisuChiefBtn .jcb-hero,
     #jisuChiefBtn .jcb-glow, #jisuChiefBtn .jcb-shadow, #jisuChiefBtn .jcb-dot,
-    #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-dangry, #jisuChiefBtn .jcb-mhero, #jisuChiefBtn .jcb-mangry,
-    #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-dangry img, #jisuChiefBtn .jcb-mhero img,
-    #jisuChiefBtn .jcb-mangry img, #jisuChiefBtn .jcb-rage{animation:none !important; transform:none !important;}
+    #jisuChiefBtn .jcb-dhero, #jisuChiefBtn .jcb-mhero,
+    #jisuChiefBtn .jcb-dhero img, #jisuChiefBtn .jcb-mhero img,
+    #jisuChiefBtn .jcb-rage{animation:none !important; transform:none !important;}
   }
   </style>
   <!-- ═══ 지수 비서실장 말풍선 — 따뜻한 고급 종이 질감 (2026-11-28 승인 · 수뽕 님 "이걸로 배포해주고") ══════
@@ -10286,13 +10281,11 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <span class="jcb-stage" aria-hidden="true">
               <span class="jcb-glow"></span>
               <span class="jcb-float"><span class="jcb-tilt"><img class="jcb-hero" src="./assets/jisu-futurem-cling.png?v=202612060035" alt="" draggable="false"></span></span>
-              <!-- 데스크탑은 '이월' 버튼 오른쪽 끝 위에 엄지 척 상반신(thumbsup), 모바일은 전체 폭 이월 줄 위에 전신(hero)을 오버레이한다.
-                   이월 버튼에 불이 들어오면(has-pending) 화난 지수(반신 bust · 전신 full)로 자동 전환 — 네 장을 미리 두고 CSS 로만 바꿔 깜박임이 없다. -->
-              <span class="jcb-rage" aria-hidden="true"></span>
-              <span class="jcb-dhero"><img src="./assets/jisu-futurem-thumbsup.png?v=202612060035" alt="" draggable="false"></span>
-              <span class="jcb-dangry"><img src="./assets/jisu-futurem-angry-bust.png?v=202612060035" alt="" draggable="false"></span>
-              <span class="jcb-mhero"><img src="./assets/jisu-futurem-hero.png?v=202612060035" alt="" draggable="false"></span>
-              <span class="jcb-mangry"><img src="./assets/jisu-futurem-angry-full.png?v=202612060035" alt="" draggable="false"></span>
+               <!-- 평소 웃는 이미지는 기존 원본 그대로 유지하고, 이월 있음은 사용자가 준 MP4의 지수 장면을 재생한다. -->
+               <span class="jcb-rage" aria-hidden="true"></span>
+               <span class="jcb-carry-video" aria-hidden="true"><video src="./assets/jisu-carry-over.mp4?v=20261206" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>
+               <span class="jcb-dhero"><img src="./assets/jisu-futurem-thumbsup.png?v=202612060035" alt="" draggable="false"></span>
+               <span class="jcb-mhero"><img src="./assets/jisu-futurem-hero.png?v=202612060035" alt="" draggable="false"></span>
               <span class="jcb-shadow"></span>
             </span>
           </button>
@@ -23659,7 +23652,21 @@ paint()})();</script>
     try{
       var hb = document.querySelector('#sideToolsRow .carry-tool-btn');
       var angry = !!(hb && hb.classList.contains('has-pending'));
-      if(btn.classList.contains('is-angry') !== angry) btn.classList.toggle('is-angry', angry);
+      var wasAngry = btn.classList.contains('is-angry');
+      if(wasAngry !== angry){
+        btn.classList.toggle('is-angry', angry);
+        var clip = btn.querySelector('.jcb-carry-video video');
+        if(clip && typeof clip.canPlayType === 'function' && clip.canPlayType('video/mp4')){
+          if(angry){
+            try{ clip.currentTime = 0; }catch(_){}
+            var playResult = clip.play();
+            if(playResult && typeof playResult.catch === 'function') playResult.catch(function(){});
+          }else{
+            clip.pause();
+            try{ clip.currentTime = 0; }catch(_){}
+          }
+        }
+      }
       btn.setAttribute('data-mood', angry ? 'angry' : 'calm');
     }catch(_){}
   }
