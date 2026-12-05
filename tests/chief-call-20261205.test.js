@@ -155,10 +155,13 @@ test('2안 — [통화 받기] 는 프리커넥트 연결을 다시 열지 않�
 
 test('2안 — 프리커넥트가 아직 연결 중일 때 받아도, setupComplete 되는 즉시 첫 보고를 보낸다', async () => {
   const dom = boot({ call: CALL, geminiKey: 'test-key' });
-  await wait(1500);
   const w = dom.window, d = w.document;
-  /* 팝업이 뜬 직후(모의 연결이 열리기 전) 바로 받는다 — 새 연결을 열지 않고 이어받아야 한다 */
-  assert.equal(w.jisuChief.callDebug().pre.built, 1);
+  /* 팝업이 열리는 순간(모의 WebSocket 이 열리기 전) 바로 받는다 — 새 연결을 열지 않고 이어받아야 한다 */
+  let waited = 0;
+  while (waited < 4000 && !w.jisuChief.callDebug().open) { await wait(5); waited += 5; }
+  assert.ok(w.jisuChief.callDebug().open, '수신 팝업이 열리지 않았다');
+  assert.equal(w.jisuChief.callDebug().pre.built, 1, '프리커넥트 연결을 만들지 않았다');
+  assert.equal(w.jisuChief.callDebug().pre.ready, false, '이 시점에는 아직 setupComplete 전이어야 한다');
   d.getElementById('chiefCallAccept').click();
   await wait(1200);
   const dbg = w.__cbLiveDebug();
