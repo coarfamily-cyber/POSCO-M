@@ -200,6 +200,11 @@
   function adminSession() {
     var s = readJson(K_ADMIN, null);
     if (!s || (s.role !== 'admin' && s.role !== 'dev')) return null;
+    /* 7777 계정은 별도 개발자 권한이 아니라 지수 관리자 계정이다. */
+    if (s.role === 'dev' && s.id === DEV_ID) {
+      s.role = 'admin';
+      setAdminSession(s);
+    }
     return s;
   }
   function workerSession() {
@@ -740,11 +745,11 @@
     var now = nowMs();
 
     if (role === 'dev') {
-      setAdminSession({ role: 'dev', id: DEV_ID, sid: randId('dv'), device: device, at: now });
+      setAdminSession({ role: 'admin', id: DEV_ID, sid: randId('am'), device: 'desktop', at: now });
       hideGate(); S.gateMode = '';
       refreshAuthSurface();
       openPanel();
-      toast('개발자(7777)로 로그인했습니다.');
+      toast('관리자(7777)로 로그인했습니다.');
       return { ok: true };
     }
 
@@ -1044,6 +1049,10 @@
   function paintBadge() {
     var btn = $('loginBtn');
     if (!btn) return;
+    var lbl = $('loginLabel');
+    var s = adminSession();
+    if (lbl) lbl.textContent = s ? '관리자' : '로그인';
+    btn.title = s ? '관리자 창 열기' : '관리자 로그인 · 관리자 창';
     var n = pendingList().length;
     var s = adminSession();
     if (S.desk && S.desk.req && S.desk.req.status === 'pending' && s && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile'))) n += 1;
@@ -1090,7 +1099,7 @@
     var appr = approvedList();
     var req = S.desk && S.desk.req;
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
-    var roleLabel = s.role === 'dev' ? '개발자 · POSCO-M 관리' : 'POSCO-M · 가입 관리';
+    var roleLabel = 'POSCO-M · 가입 관리';
 
     var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo.png?v=202611151125" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
