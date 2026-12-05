@@ -12,19 +12,19 @@ const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) ||
 
 test('평소·이월 상태는 가이드의 투명 WebP 두 장을 쓴다', () => {
   assert.ok(button, '#jisuChiefBtn 마크업이 없다');
-  assert.match(button, /class="jcb-hero jcb-normal-img" src="\.\/assets\/mascot-normal\.webp\?v=202612060140"/);
-  assert.match(button, /class="jcb-hero jcb-angry-img" src="\.\/assets\/mascot-angry\.webp\?v=202612060140"/);
+  assert.match(button, /class="jcb-hero jcb-normal-img" src="\.\/assets\/mascot-normal\.webp\?v=202612060224"/);
+  assert.match(button, /class="jcb-hero jcb-angry-img" src="\.\/assets\/mascot-angry\.webp\?v=202612060224"/);
   assert.doesNotMatch(button, /<video\b|jcb-carry-video|jcb-dhero|jcb-mhero/);
   assert.match(webpCss, /\.jcb-angry-img\{display:none !important;\}/);
   assert.match(webpCss, /\.is-angry \.jcb-normal-img\{display:none !important;\}/);
   assert.match(webpCss, /\.is-angry \.jcb-angry-img\{display:block !important;/);
 });
 
-test('PC·모바일 캐릭터 버튼과 표시 이미지는 모두 112×92px이다', () => {
-  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:112px !important; height:92px !important;[\s\S]*?min-width:112px !important; min-height:92px !important;/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:112px !important; height:92px !important/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-hero\{[\s\S]*?width:112px !important; height:92px !important;[\s\S]*?object-fit:contain !important/);
-  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:112px !important; height:92px !important/);
+test('PC·모바일 캐릭터 버튼과 표시 이미지는 모두 124×102px이다', () => {
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:124px !important; height:102px !important;[\s\S]*?min-width:124px !important; min-height:102px !important;/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:124px !important; height:102px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-hero\{[\s\S]*?width:124px !important; height:102px !important;[\s\S]*?object-fit:contain !important/);
+  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:124px !important; height:102px !important/);
 });
 
 test('이월 새로고침은 기존 집계를 유지하면서 캐릭터 상태만 동기화한다', () => {

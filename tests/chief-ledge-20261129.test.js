@@ -99,7 +99,7 @@ function stubLayout(w, o) {
 }
 
 /* ───────────────── 1. 배경 투명 WebP 캐릭터·공통 크기 ───────────────── */
-test('투명 WebP 두 장과 112×92px 공통 배치를 사용하며 버튼은 제목줄에 있다', async () => {
+test('투명 WebP 두 장과 124×102px 공통 배치를 사용하며 버튼은 제목줄에 있다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -110,11 +110,11 @@ test('투명 WebP 두 장과 112×92px 공통 배치를 사용하며 버튼은 �
     assert.equal(btn.parentElement.classList.contains('jisu-chief-wrap'), true, '버튼이 기존 제목줄 래퍼를 벗어났다');
     assert.ok(btn.closest('.side-title-row'), '제목줄 안에 없다');
     assert.equal(btn.querySelectorAll('img').length, 2, '일반·화난 WebP 두 장이 아니다');
-    assert.match(btn.querySelector('.jcb-normal-img').getAttribute('src'), /mascot-normal\.webp\?v=202612060140/);
-    assert.match(btn.querySelector('.jcb-angry-img').getAttribute('src'), /mascot-angry\.webp\?v=202612060140/);
+    assert.match(btn.querySelector('.jcb-normal-img').getAttribute('src'), /mascot-normal\.webp\?v=202612060224/);
+    assert.match(btn.querySelector('.jcb-angry-img').getAttribute('src'), /mascot-angry\.webp\?v=202612060224/);
     assert.equal(btn.querySelector('video'), null, 'MP4 요소가 남아 있다');
-    assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:112px !important; height:92px !important/);
-    assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:112px !important; height:92px !important/);
+    assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:124px !important; height:102px !important/);
+    assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:124px !important; height:102px !important/);
     assert.match(webpCss, /object-fit:contain !important/);
     assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
