@@ -1,0 +1,215 @@
+// 실행: node --test tests/chief-call-20261205.test.js
+// 2026-12-05 수뽕 님 승인·지시 — "오전 07시 오후 17시 확인후 관리자헌테 통화알림 보내줘"
+//   · 스크립트(scheduled-actions/jisu-chief-call)가 jisu-chief-briefing-v1 에 kind:'call',
+//     call:{count, lines[], summary[], speech} 을 남기면 관리자 화면이 크림 유리 수신 팝업을 띄운다.
+//   · [통화 받기] → 말풍선 + Gemini 4 Live(Despina) 통화가 열리고 비서실장이 보고를 먼저 말한다.
+//   · 말로 "3·4호기 알림 꺼줘" → propose_env_ack → [적용 확인] → jisuEnvAck(앱의 기존 [확인] 경로).
+//   · ?zone= 작업자·?kiosk=1 키오스크 화면에는 뜨지 않는다.
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert/strict');
+const { test } = require('node:test');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const ROOT = path.join(__dirname, '..', 'JISU');
+const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(ROOT, 'index.html');
+const html = fs.readFileSync(FILE, 'utf8');
+const swjs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const doc = new JSDOM(html).window.document;
+const RULES = [...doc.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).map(r => r.cssText);
+const decl = r => { const m = r.match(/\{([\s\S]*)\}/); return m ? m[1] : ''; };
+
+const TODAY = '2026-12-05';
+const CALL = {
+  id: '2026-12-05-0700', slot: 'am', kind: 'call', title: '📞 07:00 통화 보고 · 주간',
+  text: '12. 05. 07:00 기준 · 12. 05.(토) 주간\n📋 금일작업 **3건** — 완료 **0** · 남음 **3**',
+  createdAt: Date.now(), expiresAt: Date.now() + 3600e3, photos: [], photoIds: [],
+  call: {
+    count: 2,
+    lines: ['환경 **3·4호기 알림** 7일 경과', '입고 **PP밴드** 미완료'],
+    summary: ['환경 3·4호기 알림이 7일 지났는데 끌까요?', '입고 PP밴드 건도 아직 미완료예요.'],
+    speech: '지수 주민님, 환경 3·4호기 알림이 7일 지났는데 끌까요? 입고 PP밴드 건도 아직 미완료예요.',
+    units: ['3,4'], digest: 'test0001'
+  }
+};
+
+function boot(opts = {}) {
+  const vm = new VirtualConsole();
+  vm.on('jsdomError', () => {});
+  const url = opts.url || 'https://jisu.test/POSCO-M/JISU/index.html';
+  return new JSDOM(html, {
+    url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vm,
+    beforeParse(w) {
+      w.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      w.alert = () => {}; w.confirm = () => true;
+      w.matchMedia = q => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+      w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
+      w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
+      w.scrollTo = () => {};
+      w.__CB_LIVE_FORCE_MOCK__ = true;
+      /* jsdom 에는 마이크·오디오가 없다 — 통화 모듈이 '마이크 없음'으로 세션을 끊지 않게 최소 스텁만 둔다(테스트 전용) */
+      try {
+        Object.defineProperty(w.navigator, 'mediaDevices', {
+          configurable: true,
+          value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop() {} }] }) }
+        });
+      } catch (e) {}
+      w.AudioContext = class {
+        constructor() { this.state = 'running'; this.destination = {}; this.currentTime = 0; this.sampleRate = 24000; }
+        resume() { return Promise.resolve(); }
+        close() {}
+        createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+        createScriptProcessor() { return { connect() {}, disconnect() {} }; }
+        createBuffer(ch, len) { return { duration: len / 24000, getChannelData: () => new Float32Array(len) }; }
+        createBufferSource() { return { buffer: null, connect() {}, start() {}, stop() {}, onended: null }; }
+      };
+      try {
+        if (opts.call) w.localStorage.setItem('jisu-chief-briefing-v1', JSON.stringify(opts.call));
+        w.localStorage.setItem('jisu-env-v1', JSON.stringify({ u: {}, a: { s: '' }, ack: {} }));
+        w.localStorage.setItem('jisu-env-log-v1', JSON.stringify([{ day: '2026-11-28', unit: '3,4', equip: '분체' }]));
+        if (opts.kiosk) w.localStorage.setItem('jisu-kiosk', '1');
+      } catch (e) {}
+    }
+  });
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+test('CSS — 크림 유리 수신 팝업이 #chiefCallModal 로만 스코프되고 기존 화면 규칙은 그대로', () => {
+  const rules = RULES.filter(r => r.includes('.ccm'));
+  assert.ok(rules.length > 0, '수신 팝업 스타일이 없다');
+  assert.ok(rules.every(r => /#chiefCallModal|#chiefCallBg/.test(r)), '팝업 밖으로 새는 규칙이 있다');
+  const card = RULES.filter(r => /#chiefCallModal \.ccm\s*\{/.test(r)).map(decl).join(' ');
+  assert.match(card, /linear-gradient\(158deg,\s*#FDFBF7/i, '크림 유리 그라데이션이 아니다');
+  assert.match(card, /border-radius:\s*26px/i, '카드 모서리(26px)가 시안과 다르다');
+  const ok = RULES.filter(r => /#chiefCallModal \.ccm-ok\s*\{/.test(r)).map(decl).join(' ');
+  assert.match(ok, /linear-gradient\(180deg,#22C99A 0%,#0F9E80 100%\)/i, '[통화 받기]가 초록 그라데이션이 아니다');
+  /* 기존 말풍선·통화 알약 규칙은 그대로 살아 있다 */
+  assert.ok(RULES.some(r => /#chiefBubble \.cb-live-btn\.end/.test(r)), '기존 통화 알약 스타일이 사라졌다');
+});
+
+test('마크업 — 팝업 요소·문구·버튼이 시안과 같고 처음엔 숨어 있다', () => {
+  const modal = doc.getElementById('chiefCallModal');
+  assert.ok(modal, '#chiefCallModal 이 없다');
+  assert.equal(modal.hidden, true, '처음부터 팝업이 떠 있다');
+  assert.equal(doc.getElementById('chiefCallBg').hidden, true, '배경이 처음부터 떠 있다');
+  assert.match(modal.textContent, /지수 비서실장/, '이름이 없다');
+  assert.match(modal.textContent, /통화를 받으면 비서실장이 먼저 말합니다/, '안내 문구가 없다');
+  assert.equal(doc.getElementById('chiefCallAccept').textContent.replace(/\s+/g, ' ').trim(), '📞 통화 받기');
+  assert.equal(doc.getElementById('chiefCallLater').textContent.trim(), '나중에');
+  assert.match(doc.querySelector('#chiefCallModal .ccm-orb img').getAttribute('src'), /chief-live-orange\.png/);
+});
+
+test('서비스워커 — 통화 알림 푸시는 관리자 창에 바로 알리고, 클릭하면 팝업을 연다', () => {
+  assert.match(swjs, /JISU_CHIEF_CALL/, '서비스워커가 통화 알림 메시지를 보내지 않는다');
+  assert.match(swjs, /tag === 'jisu-chief-call'/, '통화 알림 태그 판별이 없다');
+  assert.match(swjs, /chiefCallInClient/, '클릭 시 팝업을 여는 함수가 없다');
+  assert.match(swjs, /searchParams\.get\('chiefCall'\) === '1'/, '?chiefCall=1 클릭 판별이 없다');
+  assert.match(swjs, /if \(chiefCall && !cz\)/, '작업자 구역 창에 통화 알림을 띄우지 않는 가드가 없다');
+});
+
+test('동작 — kind:call 브리핑이 오면 말풍선 대신 수신 팝업이 뜬다', async () => {
+  const dom = boot({ call: CALL });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  assert.ok(w.jisuChief && w.jisuChief.callDebug, '비서실장 모듈이 없다');
+  const st = w.jisuChief.callDebug();
+  assert.equal(st.kind, 'call', '통화 보고로 인식하지 않는다: ' + JSON.stringify(st));
+  assert.equal(st.open, true, '수신 팝업이 뜨지 않았다');
+  assert.equal(d.getElementById('chiefBubble').classList.contains('is-open'), false, '말풍선이 먼저 열렸다');
+  assert.equal(d.getElementById('chiefCallSub').textContent.trim(), '보고 2건 · 통화로 바로 확인');
+  const rows = d.querySelectorAll('#chiefCallRows .ccm-row');
+  assert.equal(rows.length, 2, '요약 줄이 2개가 아니다');
+  assert.match(rows[0].innerHTML, /<em>3·4호기 알림<\/em>/, '핵심 강조(em)가 없다');
+  dom.window.close();
+});
+
+test('동작 — ?zone= 작업자 화면에는 통화 알림이 뜨지 않는다', async () => {
+  const dom = boot({ call: CALL, url: 'https://jisu.test/POSCO-M/JISU/index.html?zone=inbound' });
+  await wait(1500);
+  const st = dom.window.jisuChief.callDebug();
+  assert.equal(st.admin, false, '작업자 화면인데 관리자로 판정된다');
+  assert.equal(st.open, false, '작업자 화면에 통화 팝업이 떴다');
+  dom.window.close();
+});
+
+test('동작 — [나중에] 는 이 회차를 다시 묻지 않고 보고는 말풍선에 남긴다', async () => {
+  const dom = boot({ call: CALL });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  d.getElementById('chiefCallLater').click();
+  await wait(120);
+  assert.equal(d.getElementById('chiefCallModal').hidden, true, '팝업이 닫히지 않았다');
+  assert.equal(w.localStorage.getItem('jisu-chief-call-seen'), CALL.id, '이 회차를 본 것으로 기록하지 않았다');
+  assert.equal(w.localStorage.getItem('jisu-chief-briefing-seen'), CALL.id, '브리핑 확인 기록이 없다');
+  assert.ok(d.querySelector('[data-cb-briefing="' + CALL.id + '"]'), '보고 내용이 말풍선에 남아 있지 않다');
+  assert.equal(d.getElementById('chiefBubble').classList.contains('is-open'), false, '[나중에]인데 말풍선이 열렸다');
+  dom.window.close();
+});
+
+test('동작 — [통화 받기] → 말풍선 + 실시간 통화가 보고 내용으로 시작된다', async () => {
+  const dom = boot({ call: CALL });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  d.getElementById('chiefCallAccept').click();
+  await wait(900);
+  assert.equal(d.getElementById('chiefCallModal').hidden, true, '팝업이 닫히지 않았다');
+  assert.ok(d.getElementById('chiefBubble').classList.contains('is-open'), '말풍선이 열리지 않았다');
+  assert.ok(w.__cbLiveState, '실시간 통화 모듈이 없다');
+  assert.notEqual(w.__cbLiveState.st, 'idle', '통화가 시작되지 않았다');
+  const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
+  assert.ok(sent.length >= 1, '통화 첫 요청이 없다');
+  const first = JSON.stringify(sent[0]);
+  assert.match(first, /\[보고\]/, '비서실장에게 보고 내용을 넘기지 않았다');
+  assert.match(first, /3·4호기 알림이 7일 지났는데/, '보고 요약이 프롬프트에 없다');
+  /* 모의 세션도 실제처럼 보고를 먼저 말한다 */
+  const txt = [...d.querySelectorAll('#cbMsgs .cb-bub')].map(e => e.textContent).join(' ');
+  assert.match(txt, /환경 3·4호기 알림이 7일 지났는데 끌까요/, '비서실장이 보고를 먼저 말하지 않았다: ' + txt.slice(0, 120));
+  dom.window.close();
+});
+
+test('동작 — "3·4호기 알림 꺼줘" → propose_env_ack → [적용 확인] → 알림 끔(앱의 기존 확인 경로)', async () => {
+  const dom = boot({ call: CALL });
+  await wait(1500);
+  const w = dom.window, d = w.document;
+  d.getElementById('chiefCallAccept').click();
+  await wait(900);
+  assert.ok(w.jisuChiefTest.normalizeActions([{ type: 'env_ack', units: ['3,4'] }], w.jisuChief.buildSnapshot()).length === 1,
+    'env_ack 계획이 만들어지지 않는다');
+  const plan = w.jisuChiefTest.normalizeActions([{ type: 'env_ack', units: ['3,4', '3,4', 'bogus'] }], w.jisuChief.buildSnapshot());
+  assert.deepEqual(plan[0].units, ['3,4'], '호기 키 정규화(중복·오류 제거)가 안 된다');
+  assert.match(w.jisuChiefTest.describeAction(plan[0]), /환경 3·4호기/, '설명에 호기가 없다');
+
+  w.__cbLiveTest.emitToolCall('propose_env_ack', { units: ['3,4'] });
+  await wait(300);
+  const card = d.querySelector('#cbMsgs [data-cb-live-card]');
+  assert.ok(card, '통화 중 [적용 확인] 카드가 없다');
+  assert.match(card.textContent, /환경 3·4호기 알림 끄기/);
+  card.querySelector('button.ok').click();
+  await wait(400);
+  const env = JSON.parse(w.localStorage.getItem('jisu-env-v1'));
+  assert.equal(env.ack['3,4'], TODAY, '알림 끄기(ack)가 저장되지 않았다: ' + JSON.stringify(env.ack));
+  assert.match(d.querySelector('#cbMsgs [data-cb-live-card]').textContent, /반영했습니다/);
+  dom.window.close();
+});
+
+test('도구 — 실시간 통화에 propose_env_ack 이 등록되어 있고, 적용 전에는 저장하지 않는다', async () => {
+  const dom = boot({ call: CALL });
+  await wait(1500);
+  const w = dom.window;
+  const setup = w.__cbLiveTest.setupPayload();
+  const names = (setup.tools || []).flatMap(t => t.functionDeclarations || []).map(f => f.name);
+  assert.ok(names.includes('propose_env_ack'), 'propose_env_ack 도구가 없다: ' + names.join(','));
+  assert.match(JSON.stringify(setup), /메인통로/, '호기 키 설명이 없다');
+  dom.window.close();
+});
+
+test('회귀 — 전화형 알림이 아닌 평소 브리핑은 예전처럼 말풍선을 연다', async () => {
+  const plain = { id: '2026-12-05-0740', slot: 'am', title: '🌅 07:40 아침 브리핑 · 주간', text: '평소 브리핑', createdAt: Date.now(), expiresAt: Date.now() + 3600e3 };
+  const dom = boot({ call: plain });
+  await wait(1500);
+  const d = dom.window.document;
+  assert.equal(d.getElementById('chiefCallModal').hidden, true, '평소 브리핑에 통화 팝업이 떴다');
+  assert.ok(d.getElementById('chiefBubble').classList.contains('is-open'), '평소 브리핑이 말풍선을 열지 않는다');
+  dom.window.close();
+});

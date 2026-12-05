@@ -57,7 +57,7 @@ test('H-3 음성 대기 45초(12초 아님) + callGemini 완료·실패 시 정�
 test('M-2 마이크: 1회성 음성인식 경로는 없어졌고, 실시간 통화는 시작 전 TTS 를 먼저 멈춘다', () => {
   assert.equal(html.indexOf('const micBtn = document.getElementById'), -1, '옛 1회성 음성인식 블록이 남아 있다');
   assert.equal(html.indexOf('new SpeechRecognition()'), -1, '옛 음성인식 객체 생성이 남아 있다');
-  const start = html.slice(html.indexOf('function start() {\n    if (S.st'), html.indexOf('function endCall()'));
+  const start = html.slice(html.indexOf('function start(opts) {\n    if (S.st'), html.indexOf('function endCall()'));
   assert.ok(start.length > 200, '실시간 통화 start() 를 찾을 수 없다');
   assert.match(start, /window\.jisuChiefVoice[^\n]*\.stop\(\)/, '통화 시작 전 비서실장 TTS 중지(jisuChiefVoice.stop)가 없다');
   assert.match(start, /window\.speechSynthesis[^\n]*\.cancel\(\)/, '통화 시작 전 브라우저 음성 취소가 없다');

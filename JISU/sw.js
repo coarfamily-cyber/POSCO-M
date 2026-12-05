@@ -1,10 +1,22 @@
-/* jisu-sw 202611210935 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창을 바로 연다 */
+/* jisu-sw 202612051300 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업 */
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
+/* 열려 있는 관리자 창에 바로 알린다 — 새로고침 없이 통화 알림 팝업이 뜨게 (2026-12-05) */
+function tellAdminClients(message) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    for (const client of clients) {
+      try {
+        if (!client.url.includes('/POSCO-M/JISU/')) continue;
+        if (new URL(client.url).searchParams.get('zone')) continue;   /* 작업자 구역 창에는 띄우지 않는다 */
+        client.postMessage(message);
+      } catch (_) {}
+    }
+  });
+}
 self.addEventListener('push', (event) => {
   let payload = { title: '지수 통합 관제 알림', body: '새로운 작업지시 또는 공지사항이 도착했습니다.', url: '/POSCO-M/JISU/' };
   try {
@@ -15,6 +27,7 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     if (event.data) payload.body = event.data.text();
   }
+  const isChiefCall = payload.tag === 'jisu-chief-call' || !!payload.chiefCall;
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(payload.title, {
@@ -28,7 +41,8 @@ self.addEventListener('push', (event) => {
       }),
       (typeof navigator !== 'undefined' && typeof navigator.setAppBadge === 'function')
         ? navigator.setAppBadge(typeof payload.badge === 'number' && payload.badge > 0 ? payload.badge : 1).catch(() => {})
-        : Promise.resolve()
+        : Promise.resolve(),
+      isChiefCall ? tellAdminClients({ type: 'JISU_CHIEF_CALL', url: payload.url || '/POSCO-M/JISU/' }) : Promise.resolve()
     ])
   );
 });
@@ -59,6 +73,29 @@ function openPhotoInClient(client, targetUrl, openPhoto) {
     });
   });
 }
+/* 통화 알림을 눌렀을 때: 열린 관리자 창에 'JISU_CHIEF_CALL' 을 보내 팝업을 띄우고 창을 앞으로.
+   못 받으면(예전 화면) ?chiefCall=1 주소로 그 창을 이동시킨다. */
+function chiefCallInClient(client, targetUrl) {
+  return new Promise((resolve) => {
+    let acked = false;
+    try {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => { acked = true; };
+      client.postMessage({ type: 'JISU_CHIEF_CALL', url: targetUrl }, [ch.port2]);
+    } catch (_) {}
+    const focus = ('focus' in client) ? Promise.resolve(client.focus()).catch(() => {}) : Promise.resolve();
+    focus.then(() => {
+      setTimeout(() => {
+        if (acked) return resolve(true);
+        if (client.navigate) {
+          client.navigate(targetUrl).then(() => resolve(true)).catch(() => resolve(true));
+        } else {
+          resolve(true);
+        }
+      }, 900);
+    });
+  });
+}
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = (event.notification.data && event.notification.data.url) || '/POSCO-M/JISU/';
@@ -68,11 +105,14 @@ self.addEventListener('notificationclick', (event) => {
   const target = new URL(targetUrl);
   const targetZone = target.searchParams.get('zone');
   const openPhoto = target.searchParams.get('openPhoto') || '';
+  const chiefCall = target.searchParams.get('chiefCall') === '1';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if (!client.url.includes('/POSCO-M/JISU/') || !('focus' in client)) continue;
         const cz = new URL(client.url).searchParams.get('zone');
+        /* 통화 알림은 관리자 화면(?zone= 없는 창)에서만 연다. 구역 작업자 창에는 띄우지 않는다. */
+        if (chiefCall && !cz) return chiefCallInClient(client, targetUrl);
         /* 사진 알림은 관리자 화면(?zone= 없는 창)에서만 연다. 구역 작업자 창에는 띄우지 않는다. */
         if (openPhoto ? !cz : (targetZone ? cz === targetZone : !cz)) {
           return openPhotoInClient(client, targetUrl, openPhoto);
