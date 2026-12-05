@@ -213,3 +213,76 @@ test('회귀 — 전화형 알림이 아닌 평소 브리핑은 예전처럼 말
   assert.ok(d.getElementById('chiefBubble').classList.contains('is-open'), '평소 브리핑이 말풍선을 열지 않는다');
   dom.window.close();
 });
+
+test('서비스워커 동작 — 통화 알림 푸시는 관리자 창에만 JISU_CHIEF_CALL 을 보낸다', async () => {
+  const vm = require('vm');
+  const handlers = {};
+  const posted = [];
+  const clients = [
+    { url: 'https://x.test/POSCO-M/JISU/', postMessage: m => posted.push(['admin', m.type]), focus: () => Promise.resolve() },
+    { url: 'https://x.test/POSCO-M/JISU/?zone=inbound', postMessage: m => posted.push(['zone', m.type]), focus: () => Promise.resolve() }
+  ];
+  let shown = null;
+  const self = {
+    location: { origin: 'https://x.test' },
+    addEventListener: (t, fn) => { handlers[t] = fn; },
+    registration: { showNotification: (t, o) => { shown = { t, o }; return Promise.resolve(); } },
+    clients: { matchAll: () => Promise.resolve(clients), openWindow: () => Promise.resolve() },
+    skipWaiting() {}
+  };
+  vm.runInContext(swjs, vm.createContext({ self, URL, Promise, console, navigator: {}, MessageChannel: class { constructor() { this.port1 = {}; this.port2 = {}; } } }));
+  let waited = null;
+  handlers.push({
+    data: { json: () => ({ title: '📞 지수 비서실장 · 보고 2건', body: '환경 3·4호기 알림 7일 경과 외 1건 · 눌러서 통화로 확인하세요.', url: '/POSCO-M/JISU/?chiefCall=1', tag: 'jisu-chief-call', badge: 2 }) },
+    waitUntil: p => { waited = p; }
+  });
+  await waited;
+  assert.match(shown.t, /보고 2건/, '알림 제목이 그대로 뜨지 않는다');
+  assert.equal(shown.o.tag, 'jisu-chief-call', '알림 태그가 다르다');
+  assert.equal(shown.o.data.url, '/POSCO-M/JISU/?chiefCall=1', '클릭 주소가 ?chiefCall=1 이 아니다');
+  assert.deepEqual(posted, [['admin', 'JISU_CHIEF_CALL']], '관리자 창에만 알리지 않았다: ' + JSON.stringify(posted));
+});
+
+test('서비스워커 동작 — 알림을 누르면 열린 관리자 창에 팝업 요청을 보내고, 못 받으면 그 창을 ?chiefCall=1 로 연다', async () => {
+  const vm = require('vm');
+  const run = async (ack) => {
+    const handlers = {};
+    const log = { posted: [], focus: 0, navigate: [] };
+    let ch = null;
+    class MC {
+      constructor() {
+        this.port1 = {};
+        this.port2 = { ack: () => { try { this.port1.onmessage && this.port1.onmessage(); } catch (e) {} } };
+        ch = this;
+      }
+    }
+    const admin = {
+      url: 'https://x.test/POSCO-M/JISU/',
+      focus: () => { log.focus++; return Promise.resolve(); },
+      navigate: (u) => { log.navigate.push(u); return Promise.resolve(); },
+      postMessage: (m, ports) => { log.posted.push(m.type); if (ack && ports && ports[0] && ports[0].ack) setTimeout(() => ports[0].ack(), 20); }
+    };
+    const self = {
+      location: { origin: 'https://x.test' },
+      addEventListener: (t, fn) => { handlers[t] = fn; },
+      registration: { showNotification: () => Promise.resolve() },
+      clients: { matchAll: () => Promise.resolve([admin]), openWindow: () => Promise.resolve() },
+      skipWaiting() {}
+    };
+    vm.runInContext(swjs, vm.createContext({ self, URL, Promise, console, navigator: {}, MessageChannel: MC, setTimeout }));
+    let waited = null;
+    handlers.notificationclick({
+      notification: { close() {}, data: { url: 'https://x.test/POSCO-M/JISU/?chiefCall=1' } },
+      waitUntil: p => { waited = p; }
+    });
+    await waited;
+    if (!ack) await new Promise(r => setTimeout(r, 1100));
+    return log;
+  };
+  const ok = await run(true);
+  assert.deepEqual(ok.posted, ['JISU_CHIEF_CALL'], '클릭해도 팝업 요청을 보내지 않는다');
+  assert.equal(ok.navigate.length, 0, '화면이 응답했는데 창을 새로 열었다');
+  const fb = await run(false);
+  assert.equal(fb.navigate.length, 1, '예전 화면(응답 없음)에서 ?chiefCall=1 로 열지 않는다');
+  assert.match(fb.navigate[0], /chiefCall=1/, '이동 주소에 chiefCall 이 없다');
+});
