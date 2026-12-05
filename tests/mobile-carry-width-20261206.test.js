@@ -3,22 +3,17 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const html = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'index.html'), 'utf8');
-const css = (html.match(/<style id="jisu-chief-3d-style">[\s\S]*?<\/style>/) || [''])[0];
-const start = css.indexOf('/* 모바일(≤900px): PC와 같은 전체 폭 이월 버튼');
-const end = css.indexOf('/* 제목줄 정렬 */', start);
-const mobile = start >= 0 && end > start ? css.slice(start, end) : '';
-test('모바일 이월 버튼은 전체 폭을 쓰고 캐릭터는 우측 상단에 겹친다', () => {
-  assert.ok(mobile, '모바일 이월 레이아웃 규칙을 찾지 못했다');
-  assert.match(mobile, /#sideToolsRow\.is-carry-hero-row\{[^}]*position:relative !important[^}]*height:104px !important/);
-  const carry = mobile.match(/#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{([^}]*)\}/);
-  assert.ok(carry, '이월 버튼 규칙이 없다');
-  assert.match(carry[1], /flex:1 1 100% !important/);
-  assert.match(carry[1], /width:100% !important/);
-  assert.doesNotMatch(carry[1], /68%/);
-  const chief = mobile.match(/#jisuChiefBtn\.is-docked-mobile\{([^}]*)\}/);
-  assert.ok(chief, '캐릭터 오버레이 규칙이 없다');
-  assert.match(chief[1], /position:absolute !important/);
-  assert.match(chief[1], /right:0 !important; top:-9px !important/);
-  assert.match(chief[1], /width:110px !important; height:104px !important/);
-  assert.match(html, /rowEl\.appendChild\(btn\)/, '모바일에서도 같은 캐릭터 버튼을 옮기는 동작을 유지한다');
+const css = (html.match(/<style id="jisu-chief-3d-style">([\s\S]*?)<\/style>/) || ['', ''])[1];
+const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
+
+test('PC·모바일에서 이월 버튼은 전체 폭, 캐릭터는 공통 크기를 유지한다', () => {
+  assert.ok(webpCss, 'WebP 레이아웃 규칙을 찾지 못했다');
+  assert.match(webpCss, /#sideToolsRow\{[^}]*display:grid !important; grid-template-columns:1fr !important; width:100% !important;\}/);
+  assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:112px !important; height:92px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:112px !important; height:92px !important/);
+  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
+  const dock = (html.match(/function syncChiefDock\(\)\{[\s\S]*?\n  \}/) || [''])[0];
+  assert.match(dock, /btnHomeWrap\.insertBefore\(btn, btnHomeWrap\.firstChild\)/);
+  assert.doesNotMatch(dock, /rowEl\.appendChild\(btn\)|document\.body\.appendChild\(btn\)/);
 });

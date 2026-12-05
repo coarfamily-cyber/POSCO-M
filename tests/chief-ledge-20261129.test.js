@@ -98,153 +98,94 @@ function stubLayout(w, o) {
   return side;
 }
 
-/* ───────────────── 1. 스타일·마크업: 걸침 CSS 는 있고, 글자 알약은 없다 ───────────────── */
-test('걸침 스타일(고정·모바일·숨쉬기)이 들어 있고 비서실장 글자·알약은 없다', async () => {
+/* ───────────────── 1. 배경 투명 WebP 캐릭터·공통 크기 ───────────────── */
+test('투명 WebP 두 장과 112×92px 공통 배치를 사용하며 버튼은 제목줄에 있다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
-    const cssEl = doc.getElementById('jisu-chief-3d-style');
-    assert.ok(cssEl, '비서실장 3D 스타일이 없다');
-    const css = cssEl.textContent;
-    /* 위아래 둥둥(jcbFloat) 대신 걸친 자리에서 숨쉬는 회전(jcbLedgeBreath) */
-    assert.ok(/#jisuChiefBtn \.jcb-float\{[^}]*animation:none/.test(css), '팔·다리 걸침에서 위아래 흔들림이 꺼지지 않았다');
-    assert.ok(/@keyframes jcbLedgeBreath\{/.test(css), '걸침 숨쉬기 애니메이션(jcbLedgeBreath)이 없다');
-    assert.ok(/@keyframes jcbLedgeBreath\{[\s\S]*?rotate\(-1\.5deg\)/.test(css), '숨쉬기 회전이 빠졌다');
-    /* 데스크탑: body 직속 fixed, 머리 잘림 0 → 사이드바·헤더보다 위 */
-    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*position:fixed/.test(css), '데스크탑 걸침이 fixed 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*z-index:9990/.test(css), '데스크탑 걸침 z-index 가 낮다(머리가 잘린다)');
-    /* 2026-12-05 PC 새 배치: 매달린 클링 → 엄지 척 상반신이 '이월' 줄 위 오른쪽 끝에 걸턴앉는다(110×104) */
-    assert.ok(/#jisuChiefBtn\.is-docked-top\{[^}]*width:110px !important; height:104px !important/.test(css), '데스크탑 상반신 상자(110×104)가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-top:not\(\.is-angry\) \.jcb-dhero\{display:flex !important/.test(css), '평소 엄지 척 상반신 규칙이 없다');
-    assert.ok(/#jisuChiefBtn\.is-docked-top\.is-angry \.jcb-dangry\{display:flex !important/.test(css), '이월 있음 화난 상반신 규칙이 없다');
-    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-dhero img,[\s\S]*?#jisuChiefBtn\.is-docked-top \.jcb-dangry img\{height:104px/.test(css), '상반신 높이가 104px 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-top \.jcb-float\{display:none/.test(css), '데스크탑에서 클링 포즈를 숨기지 않는다');
-    assert.ok(/#jisuChiefBtn \.jcb-hero\{[^}]*width:auto; height:52px/.test(css), '제목줄(키오스크·작업자)용 기본 크기가 클링 비율이 아니다');
-    /* 2026-12-05 수뽕 님: 모바일은 매달리지 않는다 — '이월' 버튼 줄 2열의 오른쪽 칸에 전신 캐릭터 */
-    assert.ok(/@media \(max-width:900px\)[\s\S]*?#jisuChiefBtn\.is-docked-mobile\{[^}]*position:relative/.test(css), '모바일 캐릭터가 문서 흐름(relative)이 아니다');
-    assert.ok(/#sideToolsRow\.is-carry-hero-row\{[^}]*display:flex/.test(css), '이월 줄이 2열 flex 가 아니다');
-    assert.ok(/#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:0 1 68%/.test(css), '이월 버튼 폭이 68% 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile:not\(\.is-angry\) \.jcb-mhero\{display:flex/.test(css), '모바일 평소 전신 캐릭터가 보이지 않는다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile\.is-angry \.jcb-mangry\{display:flex/.test(css), '모바일 화난 전신 캐릭터 규칙이 없다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/.test(css), '모바일 전신 캐릭터 높이가 100px 가 아니다');
-    assert.ok(/#jisuChiefBtn\.is-docked-mobile \.jcb-float\{display:none/.test(css), '모바일에서 클링(매달린) 포즈가 숨겨지지 않는다');
-    assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(css), '모바일에서 12px 잘리던 옛 자리가 남아 있다');
-    /* 키오스크에서는 걸침을 숨긴다 */
-    assert.ok(/html\.kiosk #jisuChiefBtn\.is-docked-top/.test(css), '키오스크에서 걸침 캐릭터를 숨기지 않는다');
-    /* 수뽕 님 지시: 글자·알약은 넣지 않는다 */
-    assert.ok(!/\.jisu-chief-label\{/.test(css), "'비서실장' 글자 알약 스타일이 다시 들어왔다");
-    assert.ok(!/\.jisu-chief-pill-dock\{/.test(css), '데스크탑용 비서실장 알약(.jisu-chief-pill-dock)이 들어왔다');
     const btn = doc.getElementById('jisuChiefBtn');
-    assert.equal(btn.querySelector('.jisu-chief-label'), null, "'비서실장' 알약 요소가 생겼다");
-    assert.equal(btn.textContent.trim(), '', '캐릭터 버튼에 글자가 생겼다: ' + btn.textContent.trim());
-    assert.equal(doc.querySelector('.jisu-chief-pill-dock'), null, '데스크탑 알약 요소가 생겼다');
-    /* 말풍선 상단 알약도 그대로 '대시보드 연동' — 무료 Flash-Lite 표기가 되살아나지 않았다 */
-    assert.equal(doc.getElementById('chiefBubble').querySelector('.cb-badge').textContent.trim(), '대시보드 연동');
+    const css = doc.getElementById('jisu-chief-3d-style').textContent;
+    const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
+    assert.ok(btn, '비서실장 버튼이 없다');
+    assert.equal(btn.parentElement.classList.contains('jisu-chief-wrap'), true, '버튼이 기존 제목줄 래퍼를 벗어났다');
+    assert.ok(btn.closest('.side-title-row'), '제목줄 안에 없다');
+    assert.equal(btn.querySelectorAll('img').length, 2, '일반·화난 WebP 두 장이 아니다');
+    assert.match(btn.querySelector('.jcb-normal-img').getAttribute('src'), /mascot-normal\.webp\?v=202612060140/);
+    assert.match(btn.querySelector('.jcb-angry-img').getAttribute('src'), /mascot-angry\.webp\?v=202612060140/);
+    assert.equal(btn.querySelector('video'), null, 'MP4 요소가 남아 있다');
+    assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:112px !important; height:92px !important/);
+    assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:112px !important; height:92px !important/);
+    assert.match(webpCss, /object-fit:contain !important/);
+    assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-/* ───────────────── 2. 데스크탑: body 직속 fixed, 사이드바 오른쪽 위 테두리에 매달린다 ───────────────── */
-test('데스크탑 1920: 캐릭터가 body 직속 fixed 로 사이드바 오른쪽 위 테두리에 매달린다', async () => {
+/* ───────────────── 2. 뷰포트 변경에도 캐릭터는 도킹하지 않는다 ───────────── */
+test('데스크톱·모바일 폭 변경에도 버튼은 제목줄 래퍼와 이월 버튼 폭을 유지한다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
-    stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
-    assert.equal(btn.parentElement, doc.body, '사이드바 밖(body 직속)으로 옮겨지지 않았다 — overflow 에 머리가 잘린다');
-    assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스가 없다');
-    assert.equal(btn.classList.contains('is-docked-mobile'), false, '데스크탑인데 모바일 걸침 클래스가 붙었다');
-    /* 2026-12-05 수뽕 님: PC 새 배치 — 상반신(110×104)이 이월 줄 오른쪽 끝 위에 걸턴앉는다.
-       jsdom 은 레이아웃이 없어 이월 줄 사각형이 0 → 사이드바 기준 폴백 자리로 떨어진다. */
-    assert.equal(btn.style.left, (400 + 16 - 6) + 'px', '가로 자리: ' + btn.style.left);
-    assert.equal(btn.style.top, (120 + 8) + 'px', '세로 자리: ' + btn.style.top);
-    /* 사이드바 위 끝이 화면 꼭대기에 가까우면 캐릭터 머리가 잘리지 않게 8px 아래로 막는다 */
-    stubLayout(p.w, { vw: 1920, top: 0, left: 16, width: 400, height: 880 });
-    const top = parseInt(btn.style.top, 10);
-    assert.ok(top >= 8, '머리 잘림 방지로 내려가지 않았다(top=' + top + ')');
-    assert.equal(p.errors.length, 0, p.errors.join(' | '));
-  } finally { softClose(p.w); }
-});
-
-/* ───────────────── 3. 모바일: body 직속 fixed, 화면 오른쪽 끝에 매달린다 ───────────────── */
-/* ───────────────── 3. 모바일: '이월' 줄 2열 오른쪽 칸으로 들어간다 ───────────────── */
-test('모바일 412: 캐릭터가 이월 버튼 줄(sideToolsRow) 오른쪽 칸으로 옮겨지고 좌표 고정이 없다', async () => {
-  const p = await loadPage({});
-  try {
-    const doc = p.w.document;
-    const btn = doc.getElementById('jisuChiefBtn');
+    const home = btn.parentElement;
     const row = doc.getElementById('sideToolsRow');
-    const side = stubLayout(p.w, { vw: 412, top: 150, left: 14, width: 384, height: 1200 });
-    /* 2026-12-05 수뽕 님: 카드 오른쪽 끝 매달림 → '이월' 버튼 줄 2열의 오른쪽 칸 */
-    assert.equal(btn.parentElement, row, '모바일에서 캐릭터가 이월 줄(sideToolsRow) 안에 없다');
-    assert.equal(btn.classList.contains('is-docked-mobile'), true, '모바일 걸침 클래스가 없다');
-    assert.equal(btn.classList.contains('is-docked-top'), false, '모바일인데 데스크탑 걸침 클래스가 남아 있다');
-    assert.equal(row.classList.contains('is-carry-hero-row'), true, '이월 줄에 2열 클래스가 붙지 않았다');
-    /* fixed 좌표로 매달리던 인라인 left/top 은 남기지 않는다(문서 흐름이 자리를 잡는다) */
-    assert.equal(btn.style.left, '', '인라인 left 가 남아 있다: ' + btn.style.left);
-    assert.equal(btn.style.top, '', '인라인 top 이 남아 있다: ' + btn.style.top);
-    /* 이월 버튼이 줄의 첫 칸(왼쪽)에 그대로 있다 */
-    assert.equal(row.firstElementChild && row.firstElementChild.classList.contains('carry-tool-btn'), true, '이월 버튼이 왼쪽 칸에 없다');
+    for (const vw of [1920, 1366, 900, 600, 412, 360]) {
+      stubLayout(p.w, { vw, top: 120, left: 16, width: Math.min(vw - 24, 400), height: 880 });
+      assert.equal(btn.parentElement, home, vw + 'px: 버튼이 제목줄에서 이동했다');
+      assert.equal(btn.classList.contains('is-docked-top'), false, vw + 'px: PC 도킹 클래스');
+      assert.equal(btn.classList.contains('is-docked-mobile'), false, vw + 'px: 모바일 도킹 클래스');
+      assert.equal(btn.style.left, '', vw + 'px: 인라인 left가 남았다');
+      assert.equal(btn.style.top, '', vw + 'px: 인라인 top이 남았다');
+      assert.equal(row.classList.contains('is-carry-hero-row'), false, vw + 'px: 이월 행 오버레이 클래스가 남았다');
+    }
+    assert.equal(row.querySelector('.carry-tool-btn').style.width, '', '집계 버튼의 폭을 인라인으로 바꾸지 않는다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-/* ───────────────── 4. 창 폭을 바꾸면 걸침 자리가 따라 바뀐다 ───────────────── */
-test('창 폭을 바꾸면 데스크탑↔모바일 걸침이 따라 바뀐다 (새로고침 없이)', async () => {
+/* ───────────────── 3. 화난 상태·말풍선 상호작용 유지 ──────────────────────── */
+test('이월 상태는 캐릭터만 바꾸고 기존 비서실장 말풍선은 계속 열린다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
-    stubLayout(p.w, { vw: 1366, top: 110, left: 16, width: 300, height: 800 });
-    assert.equal(btn.classList.contains('is-docked-top'), true);
-    assert.equal(btn.parentElement, doc.body);
-    stubLayout(p.w, { vw: 600, top: 100, left: 14, width: 572, height: 1000 });
-    assert.equal(btn.classList.contains('is-docked-mobile'), true, '좁은 폭으로 바꿨는데 모바일 걸침이 아니다');
-    assert.equal(btn.classList.contains('is-docked-top'), false);
-    assert.equal(btn.parentElement, doc.getElementById('sideToolsRow'), '좁은 폭에서 이월 줄로 옮겨지지 않았다');
-    assert.equal(doc.getElementById('sideToolsRow').classList.contains('is-carry-hero-row'), true, '이월 줄 2열 클래스가 없다');
-    stubLayout(p.w, { vw: 1600, top: 100, left: 16, width: 330, height: 900 });
-    assert.equal(btn.parentElement, doc.body, '넓은 폭으로 바꿨는데 body 직속이 아니다');
-    assert.equal(btn.classList.contains('is-docked-top'), true);
-    assert.equal(doc.getElementById('sideToolsRow').classList.contains('is-carry-hero-row'), false, '넓은 폭인데 이월 줄이 2열로 남아 있다');
+    const hb = doc.querySelector('#sideToolsRow .carry-tool-btn');
+    const bubble = doc.getElementById('chiefBubble');
+    hb.classList.add('has-pending');
+    p.w.jisuChiefMoodSync();
+    assert.equal(btn.classList.contains('is-angry'), true, '이월 상태에서 화난 WebP가 선택되지 않았다');
+    assert.equal(hb.classList.contains('has-pending'), true, '이월 집계 클래스를 지웠다');
+    hb.classList.remove('has-pending');
+    p.w.jisuChiefMoodSync();
+    assert.equal(btn.classList.contains('is-angry'), false, '이월 해제 후 평소 WebP로 돌아오지 않았다');
+    btn.click();
+    assert.equal(bubble.classList.contains('is-open'), true, '캐릭터 클릭으로 말풍선이 열리지 않았다');
+    assert.equal(btn.getAttribute('aria-expanded'), 'true');
+    btn.click();
+    assert.equal(bubble.classList.contains('is-open'), false, '다시 눌러도 말풍선이 닫히지 않았다');
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-/* ───────────────── 5. 키오스크·작업자 화면은 예전처럼 제목줄 안 (걸침 없음) ───────────────── */
+/* ───────────────── 4. 키오스크·작업자 화면도 기존 제목줄 위치 유지 ───────── */
 for (const [label, url] of [['키오스크 ?kiosk=1', 'https://jisu.test/POSCO-M/JISU/index.html?kiosk=1'],
                             ['작업자 ?zone=production-a', 'https://jisu.test/POSCO-M/JISU/index.html?zone=production-a']]) {
-  test(label + ': 걸침 없이 제목줄 안에 그대로 있고, 걸침 클래스·인라인 자리가 없다', async () => {
+  test(label + ': 캐릭터 도킹 없이 제목줄 안에 남는다', async () => {
     const p = await loadPage({ url });
     try {
       const doc = p.w.document;
       const btn = doc.getElementById('jisuChiefBtn');
-      stubLayout(p.w, { vw: 1920, top: 120, left: 16, width: 400, height: 880 });
+      stubLayout(p.w, { vw: 412, top: 120, left: 12, width: 388, height: 880 });
       assert.ok(btn.closest('.side-title-row'), label + ': 제목줄 안에 없다');
-      assert.equal(btn.classList.contains('is-docked-top'), false, label + ': 데스크탑 걸침 클래스가 붙었다');
-      assert.equal(btn.classList.contains('is-docked-mobile'), false, label + ': 모바일 걸침 클래스가 붙었다');
-      assert.equal(btn.style.left, '', label + ': 인라인 left 가 남아 있다');
-      assert.equal(btn.style.top, '', label + ': 인라인 top 이 남아 있다');
+      assert.equal(btn.classList.contains('is-docked-top'), false, label + ': 데스크톱 도킹 클래스가 붙었다');
+      assert.equal(btn.classList.contains('is-docked-mobile'), false, label + ': 모바일 도킹 클래스가 붙었다');
+      assert.equal(btn.style.left, '', label + ': 인라인 좌표가 남았다');
+      assert.equal(btn.style.top, '', label + ': 인라인 좌표가 남았다');
       assert.equal(p.errors.length, 0, p.errors.join(' | '));
     } finally { softClose(p.w); }
   });
 }
-
-/* ───────────────── 6. 엑셀 사진: 작업자 구역 분기 (onlyZone) ───────────────── */
-const photoUrl = (zoneKey) => zoneKey
-  ? DEFAULT_DB + '/jisu/photos/' + encodeURIComponent(zoneKey) + '.json'
-  : DEFAULT_DB + '/jisu/photos.json';
-const zoneShots = (zone) => ({ [zone]: { 'p1': { id: 'p1', at: today + ' 09:10', day: today, name: '입고_1.jpg', data: 'data:image/jpeg;base64,AAAA' } } });
-/* jsdom 은 이미지를 실제로 디코딩하지 않아 imgSize() 의 onload 가 영영 안 온다 —
-   사진 크기 측정만 가짜 Image 로 대신한다(앱 코드는 그대로). */
-function stubImage(w) {
-  w.Image = class {
-    constructor() { this.naturalWidth = 300; this.naturalHeight = 210; }
-    set src(v) { this._src = v; if (this.onload) setTimeout(() => { try { this.onload(); } catch (_) { } }, 0); }
-    get src() { return this._src; }
-  };
-}
-
 test('작업자 로그인(claims.zone)이면 자기 구역 사진만 읽는다 — /photos/{구역}.json', async () => {
   const p = await loadPage({ photoJson: { inbound: { 'p1': { id: 'p1', at: today + ' 09:10', day: today, name: '입고_1.jpg', data: 'data:image/jpeg;base64,AAAA' } } } });
   try {

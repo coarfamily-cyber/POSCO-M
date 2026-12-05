@@ -23,39 +23,30 @@ function pngSize(file) {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), bytes: b.length };
 }
 
-/* ── ① B안: 매달린 퓨처엠 유니폼 캐릭터 ─────────────────────────────────────── */
-test('관제 캐릭터가 퓨처엠 유니폼 클링 PNG 로 바뀌었고 옛 3D base64 는 남지 않았다', () => {
-  const m = html.match(/<img class="jcb-hero" src="([^"]+)" alt="" draggable="false">/);
-  assert.ok(m, '.jcb-hero 이미지를 찾지 못했다');
-  assert.match(m[1], /^\.\/assets\/jisu-futurem-cling\.png\?v=\d+$/, 'B안 캐릭터 경로가 아니다: ' + m[1]);
-  assert.ok(m[1].includes('v=' + BUILD), '캐릭터 캐시 버스팅이 이번 빌드가 아니다: ' + m[1]);
-  assert.equal((html.match(/jcb-hero" src="data:image\/png;base64/g) || []).length, 0, '옛 base64 캐릭터가 남아 있다');
-  const p = pngSize(path.join(JISU, 'assets', 'jisu-futurem-cling.png'));
-  const ratio = p.w / p.h;
-  assert.ok(Math.abs(ratio - 531 / 1263) < 0.01, '클링 비율이 아니다(인물이 찌그러진다): ' + p.w + '×' + p.h);
-  assert.ok(p.bytes > 20000 && p.bytes < 600000, '클링 PNG 크기가 이상하다: ' + p.bytes);
+/* ── ① 배경 투명 WebP 캐릭터 ─────────────────────────────────────────────── */
+test('관제 캐릭터는 평소·이월 상태에 투명 WebP를 사용한다', () => {
+  const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) || [''])[0];
+  assert.ok(button, '#jisuChiefBtn 이 없다');
+  assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp\?v=202612060140/);
+  assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp\?v=202612060140/);
+  assert.doesNotMatch(button, /<video\b|jisu-carry-over\.mp4/);
+  for (const name of ['mascot-normal.webp', 'mascot-angry.webp']) {
+    const b = fs.readFileSync(path.join(JISU, 'assets', name));
+    assert.equal(b.toString('ascii', 0, 4), 'RIFF', name + ' RIFF 헤더가 아니다');
+    assert.equal(b.toString('ascii', 8, 12), 'WEBP', name + ' WEBP 형식이 아니다');
+  }
 });
 
-test('데스크탑은 이월 줄 위 오른쪽 끝의 엄지 척 상반신, 모바일은 전체 폭 버튼 위에 전신 캐릭터가 겹친다', () => {
-  assert.match(html, /#jisuChiefBtn\.is-docked-top\{[^}]*width:110px !important; height:104px !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top:not\(\.is-angry\) \.jcb-dhero\{display:flex !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top\.is-angry \.jcb-dangry\{display:flex !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-top \.jcb-float\{display:none !important/);
-  /* 모바일도 이월 버튼은 PC와 같은 전체 폭, 캐릭터는 우측 위 absolute 오버레이 */
-  assert.match(html, /#sideToolsRow\.is-carry-hero-row\{[^}]*position:relative !important[^}]*height:104px !important/);
-  assert.match(html, /#sideToolsRow\.is-carry-hero-row \.carry-tool-btn\{[^}]*flex:1 1 100% !important[^}]*width:100% !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*position:absolute !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile\{[^}]*right:0 !important; top:-9px !important/);
-  assert.match(html, /#jisuChiefBtn\.is-docked-mobile \.jcb-mhero img,[\s\S]*?height:100px/, '모바일 전신 캐릭터 높이가 100px 가 아니다');
-  assert.ok(!/#jisuChiefBtn\.is-docked-mobile\{[^}]*right:-12px/.test(html), '12px 잘리던 옛 자리가 남아 있다');
-  /* 이월 줄 사각형이 있으면 그 오른쪽 끝 위에 앉는다(스크롤해도 다시 잡음) */
-  assert.match(html, /btn\.style\.left = Math\.round\(rr\.right - boxW\) \+ 'px'/, 'PC 가로 자리가 이월 줄 기준이 아니다');
-  assert.match(html, /btn\.style\.top = Math\.max\(6, Math\.round\(rr\.top \+ 2 - boxH\)\) \+ 'px'/, 'PC 세로 자리가 이월 줄 위가 아니다');
-  /* 모바일은 문서 흐름 — 인라인 좌표(left/top)를 남기지 않는다 */
-  assert.match(html, /btn\.style\.left = '';\s*btn\.style\.top = '';/, '모바일에서 인라인 좌표를 지우지 않는다');
-  assert.match(html, /is-carry-hero-row/, '이월 줄 2열 클래스가 없다');
+test('PC·모바일은 같은 112×92px 버튼을 쓰고 도킹 없이 제목줄에 둔다', () => {
+  const css = (html.match(/<style id="jisu-chief-3d-style">([\s\S]*?)<\/style>/) || ['', ''])[1];
+  const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:112px !important; height:92px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:112px !important; height:92px !important/);
+  assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
+  const dock = (html.match(/function syncChiefDock\(\)\{[\s\S]*?\n  \}/) || [''])[0];
+  assert.match(dock, /btnHomeWrap\.insertBefore\(btn, btnHomeWrap\.firstChild\)/);
+  assert.doesNotMatch(dock, /appendChild|classList\.add/);
 });
-
 /* ── ② 2안: 로그인 카드 반김 캐릭터 ─────────────────────────────────────────── */
 test('로그인 게이트에 전신 캐릭터 + 어서 오세요 말풍선이 들어 있고 클릭을 막지 않는다', () => {
   assert.match(gate, /id="jgMascot"/, '로그인 캐릭터 요소가 없다');
