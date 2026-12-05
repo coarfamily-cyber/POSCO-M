@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612051840">
+  <meta name="jisu-build" content="202612051902">
   <!-- 2026-12-01 수뽕 님: 전체 대시보드는 관리자(JISU)·관리자(7777) 로그인 기기에서만.
        로그인 전 화면이 잠깐 보였다 가려지지 않도록, 첫 페인트 전에 body 를 감춰 두고
        login-gate.js 가 게이트를 그리거나 로그인 상태를 확인한 뒤 푼다. -->
@@ -14488,9 +14488,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
   /* 특이사항: 각 버튼 카드 맨 아래, 한 줄로 바로 남기기 */
   (function(){
     const KEY='jisu-memos-v1';
-    const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}, save=v=>localStorage.setItem(KEY,JSON.stringify(v));
+    const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
+    const save=v=>{try{localStorage.setItem(KEY,JSON.stringify(v));return true;}catch(e){console.warn('특이사항 저장 실패',e);return false;}};
     const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const nowStr=()=>new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const kstTodayMemo=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const me=()=>{try{return localStorage.getItem('jisu-user')||''}catch(e){return ''}};
     const wraps=[...document.querySelectorAll('.hotspot-wrapper')].filter(w=>w.id&&w.id.startsWith('hotspot-')&&w.querySelector(':scope > .expand-card'));
     const keyOf=w=>w.id.slice(8);
@@ -14511,13 +14513,16 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       });
     }
     function send(b){ const inp=b.querySelector('.memo-input'), v=inp.value.trim(); if(!v){ inp.focus(); return; } const k=b.dataset.memoFor;
-      const all=load(); const rec={id:Date.now().toString(36),target:k,tag:'issue',text:v,at:nowStr()}; const u=me(); if(u) rec.by=u; all.push(rec);
-      try{ save(all); }catch(err){ console.warn('특이사항 저장 실패', err); }
-      inp.value=''; render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh();
+      const all=load(); const rec={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),target:k,tag:'issue',text:v,at:nowStr(),day:kstTodayMemo()}; const u=me(); if(u) rec.by=u; all.push(rec);
+      /* 저장 실패 시 입력을 지우지 않는다. 저장 용량 부족·브라우저 차단에서도 사용자가 재시도할 수 있게 한다. */
+      if(!save(all)){ inp.placeholder='저장 실패: 입력을 유지했어요. 용량을 확인해 다시 눌러 주세요.'; inp.setAttribute('aria-invalid','true'); inp.focus(); return; }
+      inp.removeAttribute('aria-invalid'); inp.placeholder='Start writing... (특이사항 적기)'; inp.value=''; render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh();
       const ni=document.querySelector('.memo-box[data-memo-for="'+k+'"] .memo-input'); if(ni) ni.focus(); }
     document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('.memo-box'); if(!b) return; e.stopPropagation();
       if(e.target.closest('.memo-send')){ send(b); return; }
-      const ack=e.target.closest('[data-memo-ack]'); if(ack){ const all=load(), it=all.find(x=>x.id===ack.dataset.memoAck); if(it){ it.ack=true; it.ackAt=nowStr(); const u=me(); if(u) it.ackBy=u; save(all); } render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh(); } },true);
+      const ack=e.target.closest('[data-memo-ack]'); if(ack){ const all=load(), it=all.find(x=>String(x.id)===String(ack.dataset.memoAck)); if(it){ const before={ack:it.ack,ackAt:it.ackAt,ackBy:it.ackBy}; it.ack=true; it.ackAt=nowStr(); const u=me(); if(u) it.ackBy=u;
+        if(!save(all)){ Object.assign(it,before); console.warn('특이사항 확인 저장 실패'); return; }
+      } render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh(); } },true);
     document.addEventListener('keydown',e=>{ if(!(e.target.classList&&e.target.classList.contains('memo-input'))) return; e.stopPropagation(); if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); send(e.target.closest('.memo-box')); } },true);
     window.addEventListener('storage',e=>{ if(e.key===KEY){ render(); if(window.jisuStateRefresh) window.jisuStateRefresh(); } });
     window.jisuMemoRender=render; render();
@@ -18919,8 +18924,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612051832"></script>
-<script src="./login-gate.js?v=202612051840"></script>
+<script src="./qr-gen.js?v=202612051902"></script>
+<script src="./login-gate.js?v=202612051902"></script>
 <script>
 (function(){
   'use strict';
