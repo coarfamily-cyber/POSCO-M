@@ -15,11 +15,11 @@ test('모바일·데스크톱은 같은 투명 WebP 캐릭터 두 장을 사용�
   assert.equal((button.match(/<img\b/g) || []).length, 2);
 });
 
-test('모든 화면 크기에서 버튼·스테이지·이미지가 124×102px로 고정된다', () => {
-  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:124px !important; height:102px !important/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:124px !important; height:102px !important/);
+test('모든 화면 크기에서 버튼·스테이지·이미지가 136×112px로 고정된다', () => {
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:136px !important; height:112px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:136px !important; height:112px !important/);
   assert.match(webpCss, /#jisuChiefBtn \.jcb-hero\{[\s\S]*?object-fit:contain !important/);
-  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:124px !important; height:102px !important/);
+  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:136px !important; height:112px !important/);
 });
 
 test('이월 버튼 풀폭과 말풍선 접근성 연결을 유지한다', () => {

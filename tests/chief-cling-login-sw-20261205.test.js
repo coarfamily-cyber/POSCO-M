@@ -27,8 +27,8 @@ function pngSize(file) {
 test('관제 캐릭터는 평소·이월 상태에 투명 WebP를 사용한다', () => {
   const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) || [''])[0];
   assert.ok(button, '#jisuChiefBtn 이 없다');
-  assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp\?v=202612060224/);
-  assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp\?v=202612060224/);
+  assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp\?v=202612060237/);
+  assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp\?v=202612060237/);
   assert.doesNotMatch(button, /<video\b|jisu-carry-over\.mp4/);
   for (const name of ['mascot-normal.webp', 'mascot-angry.webp']) {
     const b = fs.readFileSync(path.join(JISU, 'assets', name));
@@ -37,11 +37,11 @@ test('관제 캐릭터는 평소·이월 상태에 투명 WebP를 사용한다',
   }
 });
 
-test('PC·모바일은 같은 124×102px 버튼을 쓰고 도킹 없이 제목줄에 둔다', () => {
+test('PC·모바일은 같은 136×112px 버튼을 쓰고 도킹 없이 제목줄에 둔다', () => {
   const css = (html.match(/<style id="jisu-chief-3d-style">([\s\S]*?)<\/style>/) || ['', ''])[1];
   const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
-  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:124px !important; height:102px !important/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:124px !important; height:102px !important/);
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:136px !important; height:112px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:136px !important; height:112px !important/);
   assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
   const dock = (html.match(/function syncChiefDock\(\)\{[\s\S]*?\n  \}/) || [''])[0];
   assert.match(dock, /btnHomeWrap\.insertBefore\(btn, btnHomeWrap\.firstChild\)/);
