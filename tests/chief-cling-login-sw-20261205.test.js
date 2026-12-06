@@ -27,8 +27,8 @@ function pngSize(file) {
 test('관제 캐릭터는 평소·이월 상태에 투명 WebP를 사용한다', () => {
   const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) || [''])[0];
   assert.ok(button, '#jisuChiefBtn 이 없다');
-  assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp\?v=202612060237/);
-  assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp\?v=202612060237/);
+  assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp\?v=\d{12}/);
+  assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp\?v=\d{12}/);
   assert.doesNotMatch(button, /<video\b|jisu-carry-over\.mp4/);
   for (const name of ['mascot-normal.webp', 'mascot-angry.webp']) {
     const b = fs.readFileSync(path.join(JISU, 'assets', name));

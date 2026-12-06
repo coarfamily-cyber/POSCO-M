@@ -12,8 +12,8 @@ const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) ||
 
 test('평소·이월 상태는 가이드의 투명 WebP 두 장을 쓴다', () => {
   assert.ok(button, '#jisuChiefBtn 마크업이 없다');
-  assert.match(button, /class="jcb-hero jcb-normal-img" src="\.\/assets\/mascot-normal\.webp\?v=202612060237"/);
-  assert.match(button, /class="jcb-hero jcb-angry-img" src="\.\/assets\/mascot-angry\.webp\?v=202612060237"/);
+  assert.match(button, /class="jcb-hero jcb-normal-img" src="\.\/assets\/mascot-normal\.webp\?v=\d{12}"/);
+  assert.match(button, /class="jcb-hero jcb-angry-img" src="\.\/assets\/mascot-angry\.webp\?v=\d{12}"/);
   assert.doesNotMatch(button, /<video\b|jcb-carry-video|jcb-dhero|jcb-mhero/);
   assert.match(webpCss, /\.jcb-angry-img\{display:none !important;\}/);
   assert.match(webpCss, /\.is-angry \.jcb-normal-img\{display:none !important;\}/);
@@ -49,7 +49,7 @@ test('도킹은 해제되고 캐릭터 버튼·말풍선 접근성 연결은 유
   assert.match(button, /aria-controls="chiefBubble"/);
 });
 
-test('다운로드된 WebP 자산은 원본 크기와 RIFF·WEBP 형식을 유지한다', () => {
+test('다운로드된 WebP 자산은 RIFF·WEBP 형식과 애니메이션을 유지한다', () => {
   const normal = fs.readFileSync(path.join(JISU, 'assets', 'mascot-normal.webp'));
   const angry = fs.readFileSync(path.join(JISU, 'assets', 'mascot-angry.webp'));
   for (const [name, bytes] of [['normal', normal], ['angry', angry]]) {
@@ -57,5 +57,10 @@ test('다운로드된 WebP 자산은 원본 크기와 RIFF·WEBP 형식을 유�
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name + ' WEBP 형식이 아니다');
   }
   assert.equal(normal.length, 12754);
-  assert.equal(angry.length, 874692);
+  /* 2026-12-06: 양쪽 귀 김 구름이 캔버스 좌우에서 직선으로 잘리던 것을 좌우 34px·상단 5px 투명 패딩
+     (373×220)으로 풀어 다시 저장했다 — 크기는 늘고 프레임 수는 그대로(애니메이션 WebP). */
+  assert.ok(angry.length > 200000 && angry.length < 3000000, '화난 캐릭터 WebP 크기: ' + angry.length);
+  let frames = 0;
+  for (let i = 0; i < angry.length - 4; i++) if (angry.toString('ascii', i, i + 4) === 'ANMF') frames++;
+  assert.ok(frames >= 2, '화난 캐릭터가 애니메이션 WebP 가 아니다(프레임 ' + frames + ')');
 });
