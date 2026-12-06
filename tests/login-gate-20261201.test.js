@@ -228,7 +228,9 @@ test('개발자 7777 — PC·모바일 모두 승인 없이 전체 대시보드,
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(120);
     const s = w.JISU_LOGIN.adminSession();
-    assert.ok(s && s.role === 'dev', '개발자 세션이 아니다');
+    /* 2026-12-05 3af04b6: 7777 은 별도 개발자 역할이 아니라 '지수 관리자(admin) + id 7777' 로 바뀌었다.
+       (세션 role:'dev' 는 adminSession() 이 admin 으로 승격해 준다) */
+    assert.ok(s && s.role === 'admin' && s.id === '7777', '7777 관리자 세션이 아니다: ' + JSON.stringify(s));
     assert.equal(gateOn(w), false, '개발자 로그인 후에도 게이트가 남아 있다');
     assert.ok(w.document.getElementById('jgAdmin').classList.contains('on'), '관리자 창이 열리지 않았다');
     assert.ok(w.JISU_LOGIN.state.adminDev === null, '개발자 로그인이 관리자 폰을 등록했다');
@@ -242,7 +244,7 @@ test('개발자 7777 — PC·모바일 모두 승인 없이 전체 대시보드,
     put(m.w, 'jgAdminId', '7777'); put(m.w, 'jgAdminPw', '7777');
     click(m.w, m.w.document.getElementById('jgAdminGo'));
     await sleep(120);
-    assert.ok(m.w.JISU_LOGIN.adminSession() && m.w.JISU_LOGIN.adminSession().role === 'dev', '모바일 개발자 로그인이 안 된다');
+    assert.ok(m.w.JISU_LOGIN.adminSession() && m.w.JISU_LOGIN.adminSession().role === 'admin' && m.w.JISU_LOGIN.adminSession().id === '7777', '모바일 7777 로그인이 안 된다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     assert.equal(m.errors.length, 0, m.errors.join(' | '));
     m.w.__jisuClosed = true;

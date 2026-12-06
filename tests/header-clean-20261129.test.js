@@ -138,72 +138,56 @@ test('검색창 좌·우 끝 = 말풍선 본체 좌·우 끝 (1920·1366), 1280 
   } finally { softClose(p.w); }
 });
 
-/* ─────────────── 3. 캐릭터가 제목을 가리지 않는다 (순수 함수) ─────────────── */
-test('캐릭터 자리(chiefDockPos): 1920 은 그대로 걸치고, 1366·1280 은 제목 묶음과 겹치면 헤더 아래로 내린다', async () => {
+/* ─────────────── 3·4. 캐릭터는 제목줄에 고정 (2026-12-05 디자인 변경) ─────────────── */
+/* 2026-12-05 수뽕 님 캐릭터 개편으로 "화면 크기에 따라 도크를 옮기는" 동작과 시험 훅
+   (jisuChiefTest.chiefDockPos)이 없어졌다. 지금 계약은 하나다 —
+   #jisuChiefBtn 은 사이드바 제목줄(.side-title-row) 안에 그대로 있고,
+   어떤 폭(1366·1920·412)에서도 is-docked-top/is-docked-mobile 클래스나 인라인 좌표가 붙지 않는다. */
+test('캐릭터는 도크 이동 없이 제목줄 안에 고정된다 (1366·1920·412 모두)', async () => {
   const p = await loadPage({});
   try {
-    const T = p.w.jisuChiefTest;
-    assert.equal(typeof T.chiefDockPos, 'function', 'chiefDockPos 가 테스트에 열려 있지 않다');
-    /* 1920 실측: 사이드바 오른쪽 409.59 · 위 86 · 캐릭터 높이 105.38 · 제목 묶음 오른쪽 275 · 헤더 아래 80 */
-    const d19 = T.chiefDockPos({ sideRight: 409.59, sideTop: 86, heroH: 105.38, leftGroupRight: 275, headerBottom: 80 });
-    assert.equal(d19.left, 300, '1920 가로 자리: ' + d19.left);
-    assert.equal(d19.top, 30, '1920 세로 자리: ' + d19.top);
-    assert.equal(d19.onHeader, true, '1920 은 예전처럼 헤더에 걸쳐야 한다');
-    /* 1366·1280 실측: 사이드바 오른쪽 304 · 캐릭터 높이 99 → 왼쪽 194 로 제목(끝 247)과 겹친다 */
-    for (const vw of [1366, 1280]) {
-      const d = T.chiefDockPos({ sideRight: 304, sideTop: 86, heroH: 99, leftGroupRight: 275, headerBottom: 80 });
-      assert.equal(d.left, 194, vw + ' 가로 자리: ' + d.left);
-      assert.equal(d.onHeader, false, vw + ' 에서 제목과 겹치는데 그대로 걸쳐 있다');
-      assert.ok(d.top >= 80 + 2, vw + ' 캐릭터가 헤더 아래로 내려가지 않았다: top=' + d.top);
-      /* 머리 끝(상자 위로 솟는 99−84=15)도 헤더 아래에 온다 */
-      const heroTop = d.top - Math.max(0, 99 - 84);
-      assert.ok(heroTop >= 80, vw + ' 캐릭터 머리가 아직 제목 줄에 걸린다: heroTop=' + heroTop);
-      /* 사이드바를 크게 벗어나지 않는다(안쪽 위 테두리에 앉는다) */
-      assert.ok(d.top + 84 <= 86 + 84 + 20, vw + ' 캐릭터가 사이드바 아래로 너무 내려갔다: ' + d.top);
+    const w = p.w, doc = w.document;
+    const btn = doc.getElementById('jisuChiefBtn');
+    assert.ok(btn, '#jisuChiefBtn 이 없다');
+    assert.ok(btn.closest('.side-title-row'), '캐릭터가 제목줄 안에 없다');
+    assert.equal(w.jisuChiefTest.chiefDockPos, undefined,
+      '없앤 시험 훅(chiefDockPos)이 다시 노출됐다 — 2e95727 에서 제거한 결함');
+    for (const vw of [1920, 1366, 1280, 412]) {
+      Object.defineProperty(w, 'innerWidth', { value: vw, configurable: true });
+      w.dispatchEvent(new w.Event('resize'));
+      assert.equal(btn.classList.contains('is-docked-top'), false, vw + 'px: 데스크탑 도크 클래스가 붙었다');
+      assert.equal(btn.classList.contains('is-docked-mobile'), false, vw + 'px: 모바일 도크 클래스가 붙었다');
+      assert.equal(btn.style.left, '', vw + 'px: 인라인 left 가 남았다');
+      assert.equal(btn.style.top, '', vw + 'px: 인라인 top 이 남았다');
+      assert.ok(btn.closest('.side-title-row'), vw + 'px: 제목줄 밖으로 옮겨졌다');
     }
-    /* 헤더 정보가 없으면(레이아웃 전) 예전 식 그대로 — 회귀 방지 */
-    const dOld = T.chiefDockPos({ sideRight: 400, sideTop: 120, heroH: 108 });
-    assert.equal(dOld.left, 400 - 104 - 6);
-    assert.equal(dOld.top, Math.max(120 - 56, 108 - 76, 2));
-    /* 넓은 화면에서 제목 묶음이 캐릭터보다 왼쪽이면 내리지 않는다 */
-    const dWide = T.chiefDockPos({ sideRight: 409.59, sideTop: 86, heroH: 105.38, leftGroupRight: 280, headerBottom: 80 });
-    assert.equal(dWide.top, 30, '넓은 화면인데 캐릭터를 내렸다: ' + dWide.top);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
 
-/* ─────────────── 4. 실제 배치(DOM): 엄지 척 상반신이 이월 줄 오른쪽 끝 위에 앉는다 ─────────────── */
-test('1366·1920 폭: 캐릭터(엄지 척 상반신)가 이월 줄 오른쪽 끝 위에 앉고 제목 묶음·헤더 글씨와 겹치지 않는다', async () => {
+test('실제 배치: 캐릭터가 이월 줄·제목을 가리지 않고 사이드바 안에 남는다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
     const btn = doc.getElementById('jisuChiefBtn');
     const side = doc.getElementById('cmdSide');
     const row = doc.getElementById('sideToolsRow');
-    const hdr = doc.querySelector('body > header');
-    const group = hdr.firstElementChild;
-    assert.ok(hdr && group, '헤더·제목 묶음을 찾지 못했다');
-    const stub = (vw, sideRect, rowRect, hdrRect, groupRight) => {
+    const stub = (vw, sideRect, rowRect) => {
       Object.defineProperty(p.w, 'innerWidth', { value: vw, configurable: true });
       side.getBoundingClientRect = rectOf(sideRect);
       row.getBoundingClientRect = rectOf(rowRect);
-      hdr.getBoundingClientRect = rectOf(hdrRect);
-      group.getBoundingClientRect = () => ({ x: hdrRect.left, y: hdrRect.top, left: hdrRect.left, top: hdrRect.top, right: groupRight, bottom: hdrRect.top + 56, width: groupRight - hdrRect.left, height: 56 });
       p.w.dispatchEvent(new p.w.Event('resize'));
     };
-    /* 2026-12-05 격리 Chromium 실측(1920): 사이드바 16~409.6 · 이월 줄 31~394.6(위 165.9) · 상자 110×104 */
     for (const [vw, sideRect, rowRect] of [
       [1366, { top: 86, left: 16, width: 288, height: 660 }, { top: 165.9, left: 31, width: 258, height: 35 }],
       [1920, { top: 86, left: 16, width: 393.59, height: 978 }, { top: 165.9, left: 31, width: 363.59, height: 35 }]
     ]) {
-      stub(vw, sideRect, rowRect, { top: 0, left: 0, width: vw, height: 80 }, 275);
-      assert.equal(btn.classList.contains('is-docked-top'), true, vw + 'px 데스크탑 걸침 클래스가 없다');
-      assert.equal(btn.style.left, Math.round(rowRect.left + rowRect.width - 110) + 'px', vw + 'px 가로 자리: ' + btn.style.left);
-      assert.equal(btn.style.top, Math.round(rowRect.top + 2 - 104) + 'px', vw + 'px 세로 자리: ' + btn.style.top);
-      /* 머리는 카드 위로 살짝 나가도, 헤더 제목 글씨(아래 56)와는 세로로 겹치지 않는다 */
-      assert.ok(parseInt(btn.style.top, 10) >= 56, vw + 'px 캐릭터 머리가 헤더 제목 줄을 덮는다: ' + btn.style.top);
-      /* 상자 오른쪽 끝 = 이월 줄 오른쪽 끝 — 카드 밖으로 나가지 않는다 */
-      assert.ok(Math.round(rowRect.left + rowRect.width) <= sideRect.left + sideRect.width + 1, vw + 'px 캐릭터가 카드 밖으로 나간다');
+      stub(vw, sideRect, rowRect);
+      assert.equal(btn.classList.contains('is-docked-top'), false, vw + 'px: 도크 클래스가 붙었다');
+      assert.ok(btn.closest('.side-title-row'), vw + 'px: 제목줄 안에 없다');
+      /* 제목줄 안에서 이월 줄(아래 줄) 위에 머문다 — 문서 흐름이라 겹치지 않는다 */
+      const titleRow = btn.closest('.side-title-row');
+      assert.ok(titleRow.querySelector('h2'), vw + 'px: 제목(h2)이 제목줄 안에 없다');
     }
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }

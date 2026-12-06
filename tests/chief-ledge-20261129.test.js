@@ -29,6 +29,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const DEFAULT_DB = 'https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app';
 
+/* ── 2026-12-06 보완: 아래 세 helper 가 파일에서 빠져 있어 3개 테스트가 '정의되지 않음'으로 실패했다.
+   (운영 DB·네트워크로 나가지 않는다 — 사진 주소는 가짜 fetch 가 받는다) */
+/* 사진 경로: 관리자 = /jisu/photos.json · 작업자 = /jisu/photos/{구역}.json */
+const photoUrl = zone => DEFAULT_DB + '/jisu/' + (zone ? 'photos/' + encodeURIComponent(zone) + '.json' : 'photos.json');
+/* 구역 사진 더미 — fake fetch 가 돌려줄 { 구역: { id: 사진 } } */
+const zoneShots = zone => ({ [zone]: { p1: { id: 'p1', at: today + ' 09:10', day: today, name: zone + '_1.jpg', data: 'data:image/jpeg;base64,AAAA' } } });
+/* jsdom 에는 캔버스 그리기가 없다 — 사진 합성 단계만 건너뛰게 한다(수집 결과에는 영향 없음) */
+function stubImage(w) {
+  try { w.HTMLCanvasElement.prototype.getContext = function () { return null; }; } catch (_) { }
+}
+
 const opened = [];
 function softClose(w) {
   try { w.__jisuClosed = true; } catch (_) { }

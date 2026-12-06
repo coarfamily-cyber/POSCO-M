@@ -158,8 +158,15 @@ test('열 때 나눈 결과가 Firebase 에도 두 건으로 올라간다 (다�
     }
     assert.deepEqual((arr || []).map(x => x && x.text), ['오전 HH 54 TON', '오후 HH 36 TON'],
       '서버 카드가 아직 합쳐져 있다: ' + JSON.stringify(arr));
-    const zone = p.fake.getServer('jisu/zones/inbound/commands') || {};
-    const ztexts = Object.values(zone).map(x => x && x.text);
+    /* 구역 사본(jisu/zones)은 조금 늦게 따라 써진다 — 고정 대기 대신 짧게 다시 확인한다
+       (2026-12-06: 같은 테스트가 실행에 따라 가끔 '{}' 로 먼저 읽혀 실패했다) */
+    let zone = null, ztexts = [];
+    for (let i = 0; i < 24; i++) {
+      zone = p.fake.getServer('jisu/zones/inbound/commands') || {};
+      ztexts = Object.values(zone).map(x => x && x.text);
+      if (ztexts.includes('오전 HH 54 TON') && ztexts.includes('오후 HH 36 TON')) break;
+      await sleep(250);
+    }
     assert.ok(ztexts.includes('오전 HH 54 TON') && ztexts.includes('오후 HH 36 TON'),
       '구역 사본에 두 카드가 없다: ' + JSON.stringify(zone));
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

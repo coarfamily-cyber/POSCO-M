@@ -96,13 +96,14 @@ test('사이드바 오른쪽 위 테두리에 비서실장 캐릭터가 걸쳐 �
     const btn = p.w.document.getElementById('jisuChiefBtn');
     const bubble = p.w.document.getElementById('chiefBubble');
     assert.ok(btn && bubble, '버튼·말풍선이 없다');
-    /* 2026-11-29 수뽕 님 지시: 제목줄 안 인라인 아이콘이 아니라 사이드바 오른쪽 위 테두리에 걸친다.
-       jsdom 기본 폭 1024(>900) = 데스크탑 → body 직속 + is-docked-top (자리 계산은 syncChiefDock).
-       제목줄 안에 남는 경우(키오스크·작업자 화면)는 tests/chief-ledge-20261129.test.js 가 따로 검사한다. */
-    assert.equal(btn.classList.contains('is-docked-top'), true, '데스크탑 걸침 클래스(is-docked-top)가 없다');
-    assert.equal(btn.parentElement, p.w.document.body, '데스크탑인데 body 직속으로 옮겨지지 않았다(사이드바 overflow 에 잘린다)');
-    /* 2026-12-05 B안: 옛 3D base64(인라인) → 퓨처엠 유니폼 클링 누끼 PNG(같은 출처 정적 파일, HTTP 캐시) */
-    assert.match(btn.querySelector('img').getAttribute('src'), /^\.\/assets\/jisu-futurem-cling\.png\?v=\d+$/, '캐릭터 아이콘 경로가 아니다');
+    /* 2026-12-05 캐릭터 개편: 화면 크기에 따라 도크(is-docked-top/mobile)를 옮기지 않고
+       사이드바 제목줄(.side-title-row) 안에 그대로 둔다 — 문서 흐름이라 사이드바에 잘리지 않는다.
+       (옛 'body 직속 + 데스크탑 걸침' 계약은 이 커밋에서 없어졌다) */
+    assert.equal(btn.classList.contains('is-docked-top'), false, '옛 데스크탑 걸침 클래스가 붙었다');
+    assert.equal(btn.classList.contains('is-docked-mobile'), false, '옛 모바일 걸침 클래스가 붙었다');
+    assert.ok(btn.closest('.side-title-row'), '캐릭터가 제목줄 안에 없다');
+    /* 2026-12-05 B안 → 2026-12-06 안경 모션: 같은 출처 정적 파일 + 빌드 캐시버스팅 */
+    assert.match(btn.querySelector('img').getAttribute('src'), /^\.?\/?assets\/[\w-]+\.(png|webp)\?v=\d+$/, '캐릭터 아이콘 경로가 아니다');
     assert.equal(btn.getAttribute('aria-expanded'), 'false');
     assert.equal(bubble.getAttribute('aria-hidden'), 'true');
     assert.ok(!bubble.classList.contains('is-open'));

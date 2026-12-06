@@ -41,7 +41,10 @@ test('없앤 것 — 🎧 실시간 통화 줄 · 별도 통화 화면 · 파란
   assert.equal(doc.getElementById('cbLiveEnd'), null, '오버레이의 통화 종료 버튼(#cbLiveEnd)이 남아 있다');
   assert.equal(doc.getElementById('cbLiveSpeaker'), null, '오버레이의 스피커 버튼(#cbLiveSpeaker)이 남아 있다');
   assert.equal(doc.getElementById('voiceCommandBtn'), null, '파란 마이크 버튼(#voiceCommandBtn)이 남아 있다');
-  assert.equal(doc.getElementById('voiceStatus'), null, 'Sulafat 안내 줄(#voiceStatus)이 남아 있다');
+  /* #voiceStatus 는 2026-12-04 한 화면 통합 뒤 '음성 설정' 상자(#cbVoiceBox) 안의 상태 한 줄로만 남아 있다
+     (Despina 미리듣기·저장 결과 표시). 예전처럼 말풍선에 따로 떠 있는 Sulafat 마이크 줄이 아니다. */
+  const vs = doc.getElementById('voiceStatus');
+  if (vs) assert.ok(vs.closest('#cbVoiceBox'), '#voiceStatus 가 음성 설정 상자 밖에 떠 있다');
   assert.doesNotMatch(html, /new SpeechRecognition\(\)/, '1회성 음성인식 코드가 남아 있다');
   assert.equal(html.indexOf('Sulafat'), -1, 'Sulafat 표기가 남아 있다');
 });

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612061340">
+  <meta name="jisu-build" content="202612061533">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4818,7 +4818,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612061340, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612061533, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10447,7 +10447,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612061340" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612061533" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -12439,7 +12439,14 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       let grid2=null; if(wraps2.every(Boolean)){ grid2=document.createElement('div'); grid2.className='prod-grid prod-grid-d'; stage.appendChild(grid2); wraps2.forEach(w=>grid2.appendChild(w)); }
       /* 3동(E~H) 그리드는 2동(A~D) 그리드의 '실제로 그려진 상자'를 그대로 복사한다.
          캡슐 글자 폭(C vs G)이 달라도 두 그리드의 칸 경계·중심이 정확히 같아진다(폰 포함). */
+      /* 2026-12-06 작업자 화면(?zone=production-e·f·g·h) 버그: 이 인라인 자리(translate(-50%,-50%)·left)는
+         지도 위 배치용이라 !important 로 박혀 있어, 작업자 화면의 static 카드 CSS 를 이긴다.
+         그 결과 카드가 화면 밖(왼쪽 -206px·위 -394px)에 놓여 빈 화면이 됐다.
+         작업자 화면(html.worker-zone-only)에서는 지도 배치를 하지 않고 인라인 값을 지워 CSS 가 잡게 한다. */
+      const isWorkerView=()=>{ try{ return document.documentElement.classList.contains('worker-zone-only'); }catch(_){ return false; } };
+      const clearGrid2Inline=()=>{ if(!grid2) return; ['width','left','transform','grid-template-columns','column-gap'].forEach(p=>{ try{ grid2.style.removeProperty(p); }catch(_){} }); };
       const place2=()=>{ if(!grid2) return;
+        if(isWorkerView()){ clearGrid2Inline(); return; }
         const sr=stage.getBoundingClientRect(); const gr=grid.getBoundingClientRect();
         if(!sr.width || !gr.width) return;
         const gcs=getComputedStyle(grid);
@@ -13520,11 +13527,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     function extractDispatchQty(s){
       const str=String(s||'');
-      const m1=str.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:KG|T|TON|EA)\s*\/\s*\d+\s*P(?:LT)?/i)
-        || str.match(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:KG|T|TON|EA)\s*\/\s*\d+\s*P(?:LT)?/i);
+      /* 2026-12-06: \d{1,3} 은 4자리 이상 중량을 잘라 버린다(1200 KG → 200 KG, 12000 KG → 000 KG).
+         앞자리를 통째로 읽도록 \d+ 로 바꾼다. 1,200 KG 같은 콤마 표기는 그 뒤 (?:,\d{3})* 가 받는다. */
+      const m1=str.match(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:KG|T|TON|EA)\s*\/\s*\d+\s*P(?:LT)?/i);
       if(m1) return m1[0].replace(/\s+/g,' ').trim();
-      const m2=str.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:KG|TON|톤|EA|PLT)(?![A-Za-z가-힣])/i)
-        || str.match(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:KG|TON|톤|EA|PLT)(?![A-Za-z가-힣])/i);
+      const m2=str.match(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:KG|TON|톤|EA|PLT)(?![A-Za-z가-힣])/i);
       if(m2) return m2[0].replace(/\s+/g,' ').trim();
       return '';
     }
@@ -13538,7 +13545,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function dispatchTokHasValue(t){
       const s=String(t||'');
       if(extractCarPlate(s)) return true;
-      if(/\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:KG|TON|톤|EA|PLT|P(?![A-Za-z가-힣])|대(?![A-Za-z가-힣]))/i.test(s)) return true;
+      if(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:KG|TON|톤|EA|PLT|P(?![A-Za-z가-힣])|대(?![A-Za-z가-힣]))/i.test(s)) return true;
       if(/(?:오전|오후)\s*\d{1,2}\s*(?:시|:|반)|\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시\s*(?:\d{1,2}\s*분|반)?/.test(s)) return true;
       return false;
     }
@@ -13619,7 +13626,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 표에 배차시간·톤수 열이 있으면 그 값도 함께 남긴다 (차종·구간·하차지는 넣지 않는다) */
         const fmtQty=s=>String(s||'').replace(/\s*\/\s*/g,' / ').replace(/(\d)\s*(KG|TON|EA|PLT|P)(?![A-Za-z가-힣])/gi,'$1 $2').replace(/\s+/g,' ').trim();
         const timeOf=s=>{ const m=String(s||'').match(/(?:오전|오후)\s*\d{1,2}\s*(?:시(?:\s*\d{1,2}\s*분|\s*반)?|:\s*\d{2})?/); return m?m[0].replace(/\s+/g,' ').trim():''; };
-        const tonOf=s=>{ const m=String(s||'').match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:TON|톤)|\d+(?:\.\d+)?\s*(?:TON|톤)/i); return m?m[0].replace(/\s+/g,' ').trim().replace(/톤$/,'TON'):''; };
+        const tonOf=s=>{ const m=String(s||'').match(/\d+(?:,\d{3})*(?:[.,]\d+)?\s*(?:TON|톤)/i); return m?m[0].replace(/\s+/g,' ').trim().replace(/톤$/,'TON'):''; };
         if(cols.length>=8){
           const dt=parseDt(cols[0]);
           let car=extractCarPlate(cols[7]||'')||extractCarPlate(l);
@@ -14056,10 +14063,39 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       return t.trim();
     }
-    /* 요일만 적힌 줄 — 날짜 헤더가 아니라 꾸밈 표기다. 작업으로 등록하지 않는다. */
+    /* 표 머리글 줄 판별 (2026-12-06): 앞 파이프를 떼면 "날짜 구역 내용" 처럼 머리글만 남는다.
+       그 줄이 작업 카드가 되지 않게 한다. 머리글 낱말만 나열된 줄만 대상이다. */
+    function isTableHeaderLine(line){
+      const s=String(line==null?'':line).replace(/[|]/g,' ').replace(/\s+/g,' ').trim();
+      if(!s) return false;
+      const words=s.split(' ');
+      if(words.length<2||words.length>8) return false;
+      const HEAD=/^(?:날짜|일자|일시|상차일|배차일|작업일|구역|동|대상|내용|작업|품목|품명|수량|단위|중량|톤수|시간|차량번호|차번|비고|공장|하차지|상차지|출발|도착)$/;
+      return words.every(w=>HEAD.test(w));
+    }
+    /* 요일만 적힌 줄 — 날짜 헤더가 아니라 꾸밈 표기다. 작업으로 등록하지 않는다.
+       2026-12-06: "월·수" 처럼 요일 여러 개만 적은 줄도 같은 꾸밈 표기다(예전에는 그 글자가 작업 카드가 됐다). */
     function isWeekdayOnlyLine(line){
       const s=String(line==null?'':line).trim();
-      return /^(?:\(?[월화수목금토일](?:요일)?\)?|[월화수목금토일]요일)$/.test(s);
+      return /^(?:\(?[월화수목금토일](?:요일)?\)?|[월화수목금토일]요일)(?:\s*[,·、\/]\s*\(?[월화수목금토일](?:요일)?\)?)*$/.test(s);
+    }
+    /* 요일 목록 헤더 (2026-12-06): "월·수" · "월,수" · "화/목요일" — 앞으로 오는 그 요일마다 같은 작업을 등록한다.
+       오늘이 그 요일이면 오늘을 포함하고, 목록이 하나뿐이면 null(일반 날짜·꾸밈 줄로 되돌린다). */
+    function isWeekdayListHeader(line){
+      const s=stripBatchLead(line,true);
+      if(!s) return null;
+      const m=s.match(/^((?:[월화수목금토일])(?:요일)?(?:\s*[,·、\/]\s*(?:[월화수목금토일])(?:요일)?)+)\s*(?:[:：|\-]\s*)?(.*)$/);
+      if(!m) return null;
+      const marks=Array.from(m[1].matchAll(/[월화수목금토일]/g)).map(x=>x[0]);
+      if(marks.length<2) return null;
+      const IDX='일월화수목금토';
+      const todayYmd=kstToday();
+      const tp=todayYmd.split('-').map(Number);
+      const todayDow=new Date(tp[0],tp[1]-1,tp[2]).getDay();
+      const deltas=Array.from(new Set(marks.map(ch=>{ const w=IDX.indexOf(ch); return (w-todayDow+7)%7; }))).sort((a,b)=>a-b);
+      const dates=deltas.map(d=>shiftYmd(todayYmd,d));
+      if(dates.length<2) return null;
+      return { dates:dates, trailing:stripDateTailMeta(m[2]||'') };
     }
     /* 날짜처럼 보이지만 달력에 없는 값(11/32, 2027/2/29, 2월 30일) 판별 — 오늘 작업으로 둔갑하지 않게 */
     function looseDateStart(line){
@@ -14138,6 +14174,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(!String(line||'').trim()) return null;
       const s=stripBatchLead(line,true);
       if(!s) return null;
+      /* 상대 날짜 범위 (2026-12-06): "오늘~모레" · "내일 ~ 모레" · "금일~내일".
+         예전에는 앞 날짜만 읽고 범위를 버려 하루치만 등록됐다. */
+      const rel=s.match(/^(오늘|금일|내일|명일|모레)\s*(?:~|～|〜|∼|–|—|부터|to|-)\s*(오늘|금일|내일|명일|모레)/);
+      if(rel){
+        const dOf=w=>((w==='오늘'||w==='금일')?0:((w==='내일'||w==='명일')?1:2));
+        const a=dOf(rel[1]), b=dOf(rel[2]);
+        const lo=Math.min(a,b), hi=Math.max(a,b);
+        const dates=[];
+        for(let k=lo;k<=hi;k++) dates.push(shiftYmd(kstToday(),k));
+        if(dates.length<2) return null;
+        return { dates:dates, trailing:stripDateTailMeta(s.slice(rel[0].length)), end:dates[dates.length-1], truncated:false };
+      }
       const D='(\\d{1,2})\\s*[월.\\-/]\\s*(\\d{1,2})\\s*일?';
       const re=new RegExp('^((?:\\d{4})\\s*[년.\\-/]\\s*)?'+D+'\\s*(?:\\([월화수목금토일](?:요일)?\\))?\\s*'+RANGE_SEP+'\\s*((?:\\d{4})\\s*[년.\\-/]\\s*)?(?:'+D+'|(\\d{1,2}))\\s*일?','i');   /* 'TO' 대소문자 무시 (2026-12-01) */
       const m=s.match(re);
@@ -14236,6 +14284,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* '특이사항'·'공지'로 명시한 줄은 작업·공지 등록 대상이므로 위 규칙에서 빼 둔다 */
       const memoNoticeHead=/^(?:\[\s*(?:특이\s*사항|공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|공지(?:사항)?)\s*】|(?:특이\s*사항|공지(?:사항)?)(?=[\s:：\/\-]|$))/;
       let curDate=null, curDates=null;
+      let skippedFactory1=0;   /* 배차표 1공장 행으로 보고 건너뛴 수 (2026-12-06) */
       const fallbackDate=(picked && /^\d{4}-\d{2}-\d{2}$/.test(picked))?picked:kstToday();
       const groups=new Map();
       /* 배차표 안의 차종·구간·하차지 장식 줄 제거용 (#29184): 이번 입력에 차량번호 줄이 있는가 · 바로 앞 줄이 배차 줄이었는가 */
@@ -14294,12 +14343,25 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
 
       for(let raw of lines){
-        const line=raw.trim();
+        let line=raw.trim();
+        if(!line) continue;
+        /* 메신저·엑셀 표를 그대로 복사하면 줄이 '|' 로 시작한다(예: "| 12/7 | 입고 | 20 TON |").
+           앞 파이프를 떼지 않으면 날짜로 읽히지 않아 오늘 날짜·구역 오분류가 된다 (2026-12-06).
+           앞에 파이프가 있는 줄만 안쪽 구분자도 공백으로 바꾼다(배차 줄 'YYYY-MM-DD | 차량번호' 형식은 그대로). */
+        if(/^\|/.test(line)) line=line.replace(/\|/g,' ').replace(/\s{2,}/g,' ').trim();
         if(!line) continue;
         /* 기호만 있는 줄(###, ◆◆◆, ---)은 작업 내용이 아니다 — 예전에는 '###' 이 그대로 카드가 됐다 */
         if(!/[0-9A-Za-z\uAC00-\uD7A3]/.test(line)) continue;
-        /* 요일만 적힌 줄((목), 목요일)은 꾸밈 표기 — 작업으로 등록하지 않는다 (2026-11-25) */
-        if(isWeekdayOnlyLine(line)) continue;
+        /* 요일만 적힌 줄((목), 목요일)은 꾸밈 표기 — 작업으로 등록하지 않는다 (2026-11-25)
+           단 "월·수" 처럼 요일 여러 개면 그 요일들 날짜 헤더로 쓴다 (2026-12-06). */
+        if(isWeekdayOnlyLine(line)){
+          const wlOnly=isWeekdayListHeader(line);
+          if(wlOnly && wlOnly.dates.length){
+            curDate=null; curDates=wlOnly.dates;
+            curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
+          }
+          continue;
+        }
         /* 배차표의 차종·구간·하차지 장식 줄(차량번호·수량·시간 없음)은 작업이 아니다 —
            차량번호가 있는 배차표 안에서만 버린다 (2026-11-25 #29184). 일반 이동작업·공지 줄은 그대로 둔다. */
         if((prevDispatchRow||sheetHasCarRow)&&isDispatchTailOnlyLine(line)) continue;
@@ -14316,6 +14378,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(!restWork) continue;
         }
         if(!/\d+\s*(?:TON|톤|EA|개|BAG|kg|set|PLT|박스|파레트|팔레트|파렛트)/i.test(line) && ignoreRes.some(r=>r.test(line))) continue;
+        /* 표 머리글 줄(날짜·구역·내용 / 상차일 차량번호 수량)은 작업이 아니다 (2026-12-06 표 복사) */
+        if(isTableHeaderLine(line)) continue;
+        /* 배차표 1공장 행은 세종2공장 작업이 아니다 — 차량번호·수량이 있는 배차 줄만 뺐다 (2026-12-06) */
+        if(/(?:세종\s*)?1\s*공장/.test(line) && !/(?:세종\s*)?2\s*공장/.test(line) && extractCarPlate(line)
+           && /\d+\s*(?:KG|TON|톤|EA|PLT|P(?![A-Za-z가-힣]))/i.test(line)){
+          skippedFactory1++;
+          continue;
+        }
         const md=isMultiDateHeader(line);
         if(md && md.dates.length){
           curDate=null; curDates=md.dates;
@@ -14339,6 +14409,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(dh.trailing) addLineItem(curDate,dh.trailing);
           continue;
         }
+        /* 요일 목록 헤더("월·수", "화/목") — 앞으로 오는 그 요일마다 같은 작업 */
+        const wl=isWeekdayListHeader(line);
+        if(wl && wl.dates.length){
+          curDate=null; curDates=wl.dates;
+          curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
+          if(wl.trailing) curDates.forEach(d=>addLineItem(d,wl.trailing));
+          continue;
+        }
         /* 달력에 없는 날짜(11/32, 2027/2/29) — 글자를 작업 내용으로 등록하지 않고, 뒤에 붙은 내용만 오늘 날짜로 */
         const bad=dh?null:looseDateStart(line);
         if(bad && !isValidYmd(bad.y,bad.mo,bad.d)){
@@ -14359,6 +14437,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         else addLineItem(curDate,line);
       }
 
+      if(skippedFactory1) batchWarnings.push('1공장 배차 '+skippedFactory1+'건은 자동 제외했습니다.');
       return Array.from(groups.entries())
         .map(([date,items])=>({date,items}))
         .filter(g=>g.items.length>0)
@@ -19107,8 +19186,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612061340"></script>
-<script src="./login-gate.js?v=202612061340"></script>
+<script src="./qr-gen.js?v=202612061533"></script>
+<script src="./login-gate.js?v=202612061533"></script>
 <script>
 (function(){
   'use strict';
@@ -20717,9 +20796,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612061340        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612061340   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612061340   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612061533        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612061533   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612061533   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -20734,7 +20813,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612061340', rain:'./assets/plant-map-rain.webp?v=202612061340', snow:'./assets/plant-map-snow.webp?v=202612061340' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612061533', rain:'./assets/plant-map-rain.webp?v=202612061533', snow:'./assets/plant-map-snow.webp?v=202612061533' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.

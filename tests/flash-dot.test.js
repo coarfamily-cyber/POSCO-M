@@ -12,6 +12,8 @@ const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { makeFakeFirebase } = require('./integration/fakefb');
+require('./integration/late-noise');   /* 닫힌 창의 늦은 거부만 걸러 낸다 (2026-12-06) */
+const quietWindow = require('./integration/quiet-window');
 
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
 const html = fs.readFileSync(FILE, 'utf8');
@@ -47,6 +49,7 @@ async function loadPage(seed, serverItems) {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      quietWindow.install(w);
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
@@ -62,6 +65,10 @@ async function loadPage(seed, serverItems) {
   await sleep(1600);
   return { w: dom.window, dom, fake, errors };
 }
+
+/* 창을 닫기 전에 잠시 기다린다 — 가짜 Firebase 의 지연 콜백(setTimeout 0)이 닫힌 창의 document 를
+   건드리면 node:test 가 '테스트 종료 뒤 비동기 활동'으로 실패 처리한다 (2026-12-06) */
+if (typeof test.after === 'function') test.after(async () => { await sleep(2000); quietWindow.closeAll(); await sleep(400); });
 
 const flashZones = w => [...w.document.querySelectorAll('#mapStage [data-toggle-zone].st-flash-green')]
   .map(e => e.getAttribute('data-toggle-zone'));
@@ -186,7 +193,7 @@ test('특이사항·새 사진만 버튼 전체 10초 녹색 깜빡임 · 작업
   assert.equal(p1.errors.length, 0, p1.errors.join(' | '));
   if (lateErrors.length) console.log('닫힌 페이지의 늦은 거부(무시): ' + lateErrors.length + '건');
   } finally {
-    try { w.close(); } catch (_) {}     /* 페이지 타이머를 정리해 테스트 프로세스가 끝나게 한다 */
+    quietWindow.stop(w);     /* 페이지 타이머를 정리해 테스트 프로세스가 끝나게 한다 */
   }
 });
 
@@ -200,6 +207,6 @@ test('첫 로드(서버 동기화)로 들어온 자료·특이사항에는 깜�
     assert.deepEqual(flashZones(p.w), [], '첫 로드·재동기화에는 울리면 안 된다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally {
-    try { p.w.close(); } catch (_) {}
+    quietWindow.stop(p.w);
   }
 });

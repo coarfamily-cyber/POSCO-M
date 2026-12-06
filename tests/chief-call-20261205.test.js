@@ -19,7 +19,9 @@ const doc = new JSDOM(html).window.document;
 const RULES = [...doc.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).map(r => r.cssText);
 const decl = r => { const m = r.match(/\{([\s\S]*)\}/); return m ? m[1] : ''; };
 
-const TODAY = '2026-12-05';
+/* 2026-12-06: 날짜를 고정하면 다음 날부터 '알림 끄기(ack)' 기대값이 어긋난다.
+   앱은 ack 에 오늘(KST) 날짜를 적으므로 테스트도 오늘을 쓴다. */
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const CALL = {
   id: '2026-12-05-0700', slot: 'am', kind: 'call', title: '📞 07:00 통화 보고 · 주간',
   text: '12. 05. 07:00 기준 · 12. 05.(토) 주간\n📋 금일작업 **3건** — 완료 **0** · 남음 **3**',
@@ -326,6 +328,8 @@ test('동작 — [통화 받기] → 말풍선 + 실시간 통화가 보고 내�
 
 test('동작 — "3·4호기 알림 꺼줘" → propose_env_ack → [적용 확인] → 알림 끔(앱의 기존 확인 경로)', async () => {
   const dom = boot({ call: CALL });
+  /* 실패해도 창을 닫는다 — 닫지 않으면 남은 타이머로 프로세스가 끝나지 않아 테스트가 240초에 매달린다 */
+  try {
   await wait(1500);
   const w = dom.window, d = w.document;
   d.getElementById('chiefCallAccept').click();
@@ -346,7 +350,7 @@ test('동작 — "3·4호기 알림 꺼줘" → propose_env_ack → [적용 확�
   const env = JSON.parse(w.localStorage.getItem('jisu-env-v1'));
   assert.equal(env.ack['3,4'], TODAY, '알림 끄기(ack)가 저장되지 않았다: ' + JSON.stringify(env.ack));
   assert.match(d.querySelector('#cbMsgs [data-cb-live-card]').textContent, /반영했습니다/);
-  dom.window.close();
+  } finally { try { dom.window.close(); } catch (_) { } }
 });
 
 test('도구 — 실시간 통화에 propose_env_ack 이 등록되어 있고, 적용 전에는 저장하지 않는다', async () => {
