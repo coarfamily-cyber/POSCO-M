@@ -56,7 +56,12 @@ test('다운로드된 WebP 자산은 RIFF·WEBP 형식과 애니메이션을 유
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', name + ' RIFF 헤더가 아니다');
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name + ' WEBP 형식이 아니다');
   }
-  assert.equal(normal.length, 12754);
+  /* 2026-12-06 수뽕 님 지시 "이월 없을때 지수캐릭터 및 모션": 평소(이월 0건) 캐릭터를
+     안경 올리는 모션(280×280 · 12프레임 · 6초 대기 → 1.4초 톡 올리기 반복)으로 교체했다. */
+  assert.equal(normal.length, 135718);
+  let normalFrames = 0;
+  for (let i = 0; i < normal.length - 4; i++) if (normal.toString('ascii', i, i + 4) === 'ANMF') normalFrames++;
+  assert.equal(normalFrames, 12, '평소 캐릭터가 12프레임 애니메이션 WebP 가 아니다(프레임 ' + normalFrames + ')');
   /* 2026-12-06: 양쪽 귀 김 구름이 캔버스 좌우에서 직선으로 잘리던 것을 좌우 34px·상단 5px 투명 패딩
      (373×220)으로 풀어 다시 저장했다 — 크기는 늘고 프레임 수는 그대로(애니메이션 WebP). */
   assert.ok(angry.length > 200000 && angry.length < 3000000, '화난 캐릭터 WebP 크기: ' + angry.length);
