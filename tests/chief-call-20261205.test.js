@@ -226,7 +226,7 @@ test('회귀 — 첫 화면 [📞] 알약·말풍선 통화 버튼(인자 없음
 
 test('빌드 — jisu-build 와 보조 스크립트 캐시 버스팅이 같은 시각으로 갱신된다', () => {
   const build = doc.querySelector('meta[name="jisu-build"]').content;
-  assert.match(build, /^20261205(0[5-9]|1[0-9]|2[0-3])\d{2}$/, '빌드 시각이 2026-12-05 작업 시각이 아니다: ' + build);
+  assert.match(build, /^20\d{10}$/, '빌드 시각(12자리)이 아니다: ' + build);
   assert.ok(html.includes('qr-gen.js?v=' + build), 'qr-gen.js 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('login-gate.js?v=' + build), 'login-gate.js 캐시 버스팅이 빌드와 다르다');
 });

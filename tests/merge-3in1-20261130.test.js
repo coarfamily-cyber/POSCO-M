@@ -112,27 +112,32 @@ test('Smart Context — 질문별 선별 함수·전체 스냅샷·기존 규칙
 });
 
 /* ── ③ 4K UHD 지도·스타일 ──────────────────────────────────────────────────── */
-test('4K UHD — 3840 지도 3장 + 전용 CSS + DPR 상한 3 + 캐시 버스팅', () => {
-  /* 2026-11-30 4차: 수뽕 님 첨부 진짜 4K 정렬 지도 3종 중 '원근 수정본' webp(3840×2143/2144)로 교체. */
+test('지도 3종(맑음·비·눈) — 새 공장 사진 2048×1143 + 전용 CSS + DPR 상한 3 + 캐시 버스팅', () => {
+  /* 2026-12-06: 수뽕 님 새 공장 사진(2048×1143) 원본 해상도 그대로 3종(맑음·비·눈) 교체.
+     (2026-11-30 의 3840 은 같은 그림을 업스케일한 4K 판이었다 — 원본 해상도로 되돌린다.) */
   ['plant-map.webp', 'plant-map-rain.webp', 'plant-map-snow.webp'].forEach(f => {
     const p = path.join(ASSETS, f);
     assert.ok(fs.existsSync(p), f + ' 가 없다');
     const size = imageSize(p);
-    assert.ok(size && size.w >= 3840, f + ' 가 4K 폭이 아니다: ' + JSON.stringify(size));
-    assert.ok(size.h >= 2000, f + ' 세로가 UHD 급이 아니다: ' + JSON.stringify(size));
+    assert.ok(size && size.w === 2048, f + ' 가 2048 폭이 아니다: ' + JSON.stringify(size));
+    assert.ok(size.h === 1143, f + ' 세로가 1143 이 아니다: ' + JSON.stringify(size));
   });
-  /* webp 실제 픽셀: 맑음 3840×2143 · 비 3840×2144 · 눈 3840×2143 */
-  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map.webp')), { w: 3840, h: 2143 }, '맑은 지도가 3840×2143 이 아니다');
-  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-rain.webp')), { w: 3840, h: 2144 }, '비 지도가 3840×2144 가 아니다');
-  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-snow.webp')), { w: 3840, h: 2143 }, '눈 지도가 3840×2143 이 아니다');
+  /* webp 실제 픽셀: 맑음·비·눈 모두 2048×1143 (같은 프레임 — 구역 좌표 이동 0) */
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map.webp')), { w: 2048, h: 1143 }, '맑은 지도가 2048×1143 이 아니다');
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-rain.webp')), { w: 2048, h: 1143 }, '비 지도가 2048×1143 이 아니다');
+  assert.deepEqual(imageSize(path.join(ASSETS, 'plant-map-snow.webp')), { w: 2048, h: 1143 }, '눈 지도가 2048×1143 이 아니다');
   assert.match(html, /<style id="jisu-4k-uhd-css">/, '4K 전용 CSS 블록이 없다');
   assert.match(html, /@media \(min-width: 2400px\)/, '2400px 이상 최적화 규칙이 없다');
   assert.match(html, /@media \(min-width: 3200px\)/, '3200px 이상 규칙이 없다');
   assert.match(html, /#mapStage > img\.map-bg \{/, '지도 배경 이미지 규칙이 없다');
   assert.match(html, /DPR=Math\.min\(3, window\.devicePixelRatio\|\|1\);/, 'DPR 상한이 3이 아니다');
-  assert.match(html, /src="\.\/assets\/plant-map\.webp\?v=202611302305"/, '지도 캐시 버스팅(v=202611302305)이 없다');
-  assert.match(html, /var PHOTO=\{ clear:'\.\/assets\/plant-map\.webp\?v=202611302305', rain:'\.\/assets\/plant-map-rain\.webp\?v=202611302305', snow:'\.\/assets\/plant-map-snow\.webp\?v=202611302305' \};/,
-    '날씨별 지도 3장의 캐시 버스팅이 없다');
+  const build = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
+  assert.ok(build, 'jisu-build 메타가 없다');
+  assert.ok(html.includes('src="./assets/plant-map.webp?v=' + build + '"'), '지도 캐시 버스팅이 빌드와 다르다: ' + build);
+  assert.ok(html.includes("clear:'./assets/plant-map.webp?v=" + build + "'") &&
+            html.includes("rain:'./assets/plant-map-rain.webp?v=" + build + "'") &&
+            html.includes("snow:'./assets/plant-map-snow.webp?v=" + build + "'"),
+    '날씨별 지도 3장의 캐시 버스팅이 빌드와 다르다');
 });
 
 /* ── 실제 렌더 경로 (jsdom 1회 로드) ───────────────────────────────────────── */
