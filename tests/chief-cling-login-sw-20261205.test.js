@@ -37,11 +37,11 @@ test('관제 캐릭터는 평소·이월 상태에 투명 WebP를 사용한다',
   }
 });
 
-test('PC·모바일은 같은 136×112px 버튼을 쓰고 도킹 없이 제목줄에 둔다', () => {
+test('PC·모바일은 같은 157×129px 버튼을 쓰고 도킹 없이 제목줄에 둔다', () => {
   const css = (html.match(/<style id="jisu-chief-3d-style">([\s\S]*?)<\/style>/) || ['', ''])[1];
   const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
-  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:136px !important; height:112px !important/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:136px !important; height:112px !important/);
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:157px !important; height:129px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:157px !important; height:129px !important/);
   assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
   const dock = (html.match(/function syncChiefDock\(\)\{[\s\S]*?\n  \}/) || [''])[0];
   assert.match(dock, /btnHomeWrap\.insertBefore\(btn, btnHomeWrap\.firstChild\)/);

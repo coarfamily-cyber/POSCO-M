@@ -99,7 +99,7 @@ function stubLayout(w, o) {
 }
 
 /* ───────────────── 1. 배경 투명 WebP 캐릭터·공통 크기 ───────────────── */
-test('투명 WebP 두 장과 136×112px 공통 배치를 사용하며 버튼은 제목줄에 있다', async () => {
+test('투명 WebP 두 장과 157×129px 공통 배치를 사용하며 버튼은 제목줄에 있다', async () => {
   const p = await loadPage({});
   try {
     const doc = p.w.document;
@@ -113,8 +113,8 @@ test('투명 WebP 두 장과 136×112px 공통 배치를 사용하며 버튼은 
     assert.match(btn.querySelector('.jcb-normal-img').getAttribute('src'), /mascot-normal\.webp\?v=\d{12}/);
     assert.match(btn.querySelector('.jcb-angry-img').getAttribute('src'), /mascot-angry\.webp\?v=\d{12}/);
     assert.equal(btn.querySelector('video'), null, 'MP4 요소가 남아 있다');
-    assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:136px !important; height:112px !important/);
-    assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:136px !important; height:112px !important/);
+    assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:157px !important; height:129px !important/);
+    assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:157px !important; height:129px !important/);
     assert.match(webpCss, /object-fit:contain !important/);
     assert.match(webpCss, /#sideToolsRow \.carry-tool-btn\{[^}]*width:100% !important/);
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

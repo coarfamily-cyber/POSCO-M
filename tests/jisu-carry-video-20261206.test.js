@@ -20,11 +20,11 @@ test('평소·이월 상태는 가이드의 투명 WebP 두 장을 쓴다', () =
   assert.match(webpCss, /\.is-angry \.jcb-angry-img\{display:block !important;/);
 });
 
-test('PC·모바일 캐릭터 버튼과 표시 이미지는 모두 136×112px이다', () => {
-  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:136px !important; height:112px !important;[\s\S]*?min-width:136px !important; min-height:112px !important;/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:136px !important; height:112px !important/);
-  assert.match(webpCss, /#jisuChiefBtn \.jcb-hero\{[\s\S]*?width:136px !important; height:112px !important;[\s\S]*?object-fit:contain !important/);
-  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:136px !important; height:112px !important/);
+test('PC·모바일 캐릭터 버튼과 표시 이미지는 모두 157×129px이다', () => {
+  assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:157px !important; height:129px !important;[\s\S]*?min-width:157px !important; min-height:129px !important;/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-stage\{[^}]*width:157px !important; height:129px !important/);
+  assert.match(webpCss, /#jisuChiefBtn \.jcb-hero\{[\s\S]*?width:157px !important; height:129px !important;[\s\S]*?object-fit:contain !important/);
+  assert.match(webpCss, /@media \(max-width:900px\), \(max-width:430px\)[\s\S]*?width:157px !important; height:129px !important/);
 });
 
 test('이월 새로고침은 기존 집계를 유지하면서 캐릭터 상태만 동기화한다', () => {
