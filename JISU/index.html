@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612071410">
+  <meta name="jisu-build" content="202612071545">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -2795,6 +2795,22 @@
       .cal-box .cal-side > #czBatchView.is-open-mobile{display:flex !important;}
       .cal-box.is-batch-mobile .cal-weekdays,.cal-box.is-batch-mobile .cal-week,.cal-box.is-batch-mobile .cal-grid,.cal-box.is-batch-mobile #czSingleView{display:none !important;}
     }
+    /* ===== 모바일 달력 상시 [📋 일괄등록] (2026-12-07) =====
+       모바일(≤720px)에서 달력을 열면 cz-head 바로 아래에 항상 보인다 — 사진만 올려도 일괄등록 화면으로 들어간다.
+       PC(>720px)는 오른쪽 #czBatchView 가 늘 보이므로 이 줄은 숨긴다. */
+    #czMobileBatchBar{display:none;margin:0 0 2px;}
+    #czOpenBatchMobileBtn{
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      width:100%; margin:0; padding:8px 12px; border-radius:11px; cursor:pointer; text-align:left;
+      font-size:12.5px; font-weight:800; letter-spacing:-.01em; color:#e0f2fe !important;
+      background:rgba(14,165,233,.20) !important; border:1px solid rgba(56,189,248,.45) !important;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.14); --hvs:1; --hvt:0px;
+    }
+    #czOpenBatchMobileBtn b{font-size:13px; font-weight:900;}
+    #czOpenBatchMobileBtn small{display:block; margin-top:1px; font-size:10.5px; font-weight:600; color:rgba(224,242,254,.74);}
+    #czOpenBatchMobileBtn .cz-obm-arrow{font-size:14px; font-weight:900; color:rgba(224,242,254,.85);}
+    @media(max-width:720px){ #czMobileBatchBar{display:flex !important;} }
+    @media(min-width:721px){ #czMobileBatchBar,#czOpenBatchMobileBtn{display:none !important;} }
     /* ===== 이월 색: 핑크 (#EC4899) — 작업중(주황)과 구분, 3회 이상은 빨강 유지 ===== */
     .carry-tag:not(.hot){background:#ec4899 !important;box-shadow:0 0 6px rgba(236,72,153,.55) !important;}
     .carry-sub{color:#f9a8d4 !important;}
@@ -4826,7 +4842,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612071410, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612071545, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6559,6 +6575,21 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   #chiefBubble .cb-foot{color:var(--cb-ink2); border-top:1px solid rgba(30,36,43,.12);}
   #chiefBubble .cb-foot button{color:#4B5563 !important;}
   #chiefBubble .cb-foot button:hover{color:#0F766E !important;}
+
+  /* ── 사진 첨부 버튼 · 채팅 썸네일 (2026-12-07) ─────────────────────
+     입력창·전송 버튼과 같은 36px 높이로 종이 위에 앉는다 — 360·412·1920 어디서도
+     .cb-form 이 넘치거나 겹치지 않게 flex:0 0 auto 이고, 확대(hover)는 폭 36px 기준 12%뿐이다. */
+  #chiefBubble .cb-attach{
+    flex:0 0 auto; width:36px !important; height:36px !important; min-width:36px !important; padding:0 !important;
+    display:inline-flex; align-items:center; justify-content:center; border-radius:10px !important; cursor:pointer;
+    font-size:15px; line-height:1;
+    color:#5B4E42 !important; background:#FFFFFF !important; border:1px solid rgba(120,96,72,.18) !important;
+    box-shadow:0 2px 8px rgba(84,58,38,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  #chiefBubble .cb-attach:hover{background:#FFFDF7 !important; border-color:rgba(15,118,110,.45) !important;}
+  #chiefBubble .cb-shot{display:inline-block; max-width:190px; vertical-align:top;}
+  #chiefBubble .cb-shot img{display:block; width:100%; max-height:150px; object-fit:cover; border-radius:10px; border:1px solid rgba(120,96,72,.22); background:#FFFFFF;}
+  #chiefBubble .cb-shot-hint{display:block; margin-top:3px; font-size:9.5px; font-weight:700; color:#8A7F72;}
 
   /* ── 모바일: 운영 규칙(거의 검정 유리)을 종이로 덮는다 ─────────────── */
   @media (max-width:900px){
@@ -10456,7 +10487,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612071410" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612071545" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -10929,6 +10960,14 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     <div class="cal-side">
       <div id="czSingleView">
         <div class="cz-head"><h4 id="czTitle"></h4><span class="cz-badge" id="czBadge"></span></div>
+        <!-- 2026-12-07 모바일(≤720px) 상시 [📋 일괄등록] — 사진만 올려서 일괄처리할 때 들어갈 버튼이 없던 문제.
+             달력 창을 열면 바로 보이고, PC(>720px)에서는 오른쪽 일괄등록 칸이 늘 보이므로 CSS 로 숨긴다. -->
+        <div id="czMobileBatchBar">
+          <button type="button" id="czOpenBatchMobileBtn" title="사진·일정표·여러 줄을 날짜별로 한 번에 등록">
+            <span><b>📋 일괄등록</b><small>사진만 올려도 날짜별로 자동 등록</small></span>
+            <span class="cz-obm-arrow" aria-hidden="true">›</span>
+          </button>
+        </div>
         <div class="cz-add"><textarea id="czText" rows="3" placeholder="출고 33 TON 출하&#10;입고 20 TON&#10;공지 출고 바닥 공사"></textarea>
           <div class="cmd-attach-row">
             <button type="button" id="czImgBtn" class="cmd-attach-btn">🖼️ 사진 첨부</button>
@@ -13778,6 +13817,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
     }
     window.jisuSetBatchView=setBatchView;
+    /* 모바일 달력 상시 [📋 일괄등록] (2026-12-07) — 사진만 올려도 일괄등록 화면으로 바로 들어간다.
+       PC(>720px)는 오른쪽 칸이 이미 보이므로 CSS 가 이 줄을 숨긴다. 닫기·취소는 같은 setBatchView(false). */
+    const batchMobileBtn=$('czOpenBatchMobileBtn');
+    if(batchMobileBtn) batchMobileBtn.addEventListener('click',e=>{ e.preventDefault(); setBatchView(true); });
 
     /* 공지 일괄 등록: 이미지 첨부 + Ctrl+V 붙여넣기 + Gemini 무료 AI 우선 / Tesseract 폴백 */
     let batchImgData=null, batchImgTon='';
@@ -13801,8 +13844,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           else{ gemGuideBox.setAttribute('hidden',''); gemGuideBtn.setAttribute('aria-expanded','false'); gemGuideBtn.textContent='🔒 지수가 확인'; }
         });
       }
-      const GKEY='jisu-gemini-key';
-      function getGemKey(){ try{return (localStorage.getItem(GKEY)||'').trim();}catch(_){return '';} }
+      const GKEY='jisu-gemini-key', GKEY_CHIEF='jisu-chief-gemini-key';
+      /* 일괄등록 칸에 따로 저장한 키가 없으면 지수 비서실장 [키 설정]에 저장한 같은 Gemini 키를 쓴다.
+         말풍선 사진 첨부(2026-12-07)는 비서실장 화면에서 시작되므로 두 저장소를 같이 본다. */
+      function getGemKey(){ try{return ((localStorage.getItem(GKEY)||localStorage.getItem(GKEY_CHIEF)||'')+'').trim();}catch(_){return '';} }
       function syncGemUi(){
         const k=getGemKey();
         if(gemIn) gemIn.value=k;
@@ -14035,6 +14080,33 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       imgBtn.addEventListener('click',()=>imgInput.click());
       imgInput.addEventListener('change',()=>{ const f=imgInput.files&&imgInput.files[0]; if(f) runBatchOcr(f); imgInput.value=''; });
+      /* 사진 글자 읽기 — 지수 비서실장 말풍선 등 다른 화면도 같은 규칙(일괄등록 프롬프트 → 무료 OCR)을 쓴다 (2026-12-07).
+         돌려주는 값: { ok, via:'gemini'|'ocr'|'none', text, reason } — 저장은 하지 않는다. */
+      async function readImageText(dataUrl,onStatus){
+        const say=(t,c)=>{ if(typeof onStatus==='function'){ try{ onStatus(t,c); }catch(_){} } };
+        if(!dataUrl) return { ok:false, via:'none', text:'', reason:'사진이 없습니다' };
+        const gKey=getGemKey();
+        if(gKey){
+          say('✨ Gemini AI가 사진을 읽고 있습니다...','#c4b5fd');
+          try{
+            const txt=await runGeminiExtract(gKey,dataUrl);
+            if(txt) return { ok:true, via:'gemini', text:txt };
+          }catch(ge){
+            say('Gemini 오류('+String((ge&&ge.message)||ge)+') → 기본 OCR로 전환 중...','#fbbf24');
+          }
+        }
+        say('⏳ 무료 OCR로 사진을 읽는 중...','#38bdf8');
+        try{
+          const T=await loadTesseract();
+          const out=await T.recognize(dataUrl,'kor+eng');
+          const raw=String((out&&out.data&&out.data.text)||'').trim();
+          if(!raw) return { ok:false, via:'ocr', text:'', reason:'글자를 읽지 못했어요. 사진이 흐리거나 글씨가 작으면 달력의 일괄등록 화면에서 직접 입력해 주세요.' };
+          return { ok:true, via:'ocr', text:raw };
+        }catch(err){
+          return { ok:false, via:'ocr', text:'', reason:'OCR 엔진을 불러오지 못했습니다('+String((err&&err.message)||err)+')' };
+        }
+      }
+      window.jisuReadImageText=readImageText;
       if(imgClear) imgClear.addEventListener('click',()=>{
         ocrSeq++; revokeObjUrl();
         batchImgData=null; batchImgTon='';
@@ -19356,8 +19428,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612071410"></script>
-<script src="./login-gate.js?v=202612071410"></script>
+<script src="./qr-gen.js?v=202612071545"></script>
+<script src="./login-gate.js?v=202612071545"></script>
 <script>
 (function(){
   'use strict';
@@ -20966,9 +21038,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612071410        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612071410   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612071410   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612071545        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612071545   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612071545   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -20983,7 +21055,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612071410', rain:'./assets/plant-map-rain.webp?v=202612071410', snow:'./assets/plant-map-snow.webp?v=202612071410' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612071545', rain:'./assets/plant-map-rain.webp?v=202612071545', snow:'./assets/plant-map-snow.webp?v=202612071545' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -22888,6 +22960,10 @@ paint()})();</script>
         <span class="cb-voice-status" id="voiceStatus" role="status" aria-live="polite"></span>
       </div>
       <form class="cb-form" id="cbForm" autocomplete="off">
+        <!-- 2026-12-07 사진 첨부 — 일정표·지시서 이미지를 올리면 바로 읽어 일괄등록 [적용 확인] 카드를 띄운다.
+             텍스트 없이 사진만 올려도 시작된다(입력창 Ctrl+V 붙여넣기도 같은 경로). -->
+        <button type="button" class="cb-attach" id="cbImgBtn" title="사진 첨부 (일정표·지시서)" aria-label="사진 첨부 (일정표·지시서)">🖼️</button>
+        <input type="file" id="cbImgInput" accept="image/*" hidden>
         <input class="cb-in-in" id="cbInput" type="text" placeholder="비서실장에게 지시 또는 질문..." aria-label="비서실장에게 지시 또는 질문">
         <button type="submit" class="cb-send">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
@@ -24417,6 +24493,117 @@ paint()})();</script>
     return span + ' 총 ' + info.count + '건의 일괄등록을 준비했습니다.';
   }
 
+  /* ── 사진 첨부 → 글자 읽기 → 일괄등록 [적용 확인] 카드 (2026-12-07) ────────────
+     일정표·지시서 사진을 말풍선에 올리면 텍스트 없이도 바로 분석해 카드를 띄운다.
+       · Gemini 키가 있으면 : 이미지 프롬프트(일괄등록 규칙) → parseBatch
+       · 없거나 실패하면     : 무료 OCR → parseBatch
+       · 읽은 글자가 빈 값이거나 파서가 못 잡으면 : 안내 + [📋 일괄등록 열기]
+     저장은 언제나 [적용 확인] 뒤에만 — 팝업 [일괄 저장]과 같은 함수(saveParsedBatch)다. */
+  var photoBusy = false;
+  function shotHtml(src, note){
+    return '<span class="cb-shot"><img src="' + esc(src) + '" alt="첨부한 사진">'
+      + (note ? '<span class="cb-shot-hint">' + esc(note) + '</span>' : '') + '</span>';
+  }
+  function setShotTarget(el, src){
+    try{
+      var bub = el && el.querySelector ? el.querySelector('.cb-bub') : null;
+      if(bub) bub.innerHTML = shotHtml(src, '첨부한 사진 · 비서실장이 읽는 중…');
+      scrollEnd();
+    }catch(_){}
+  }
+  function seedBatchText(text){
+    try{
+      var t = document.getElementById('czBatchText');
+      var src = String(text == null ? '' : text);
+      if(!t || !src.trim()) return false;
+      t.value = src;
+      try{ t.dispatchEvent(new Event('input', { bubbles:true })); }catch(_){}
+      return true;
+    }catch(_){ return false; }
+  }
+  function openBatchCard(reason, seenText){
+    var hint = seenText
+      ? '사진에서 읽은 글자를 일괄등록 입력칸에 넣어 두었습니다. 확인·수정 후 저장하세요.'
+      : '달력의 일괄등록 화면에서 사진·글자를 직접 확인해 주세요.';
+    addMsg('ai', '<b>사진을 일괄등록으로 넘기지 못했습니다.</b>'
+      + (reason ? '<br><span class="cb-keyhint">' + esc(reason) + '</span>' : '')
+      + '<br><span class="cb-keyhint">' + hint + '</span>'
+      + '<div class="cb-acts" style="margin-top:7px"><button type="button" class="cb-act primary" data-cb-open-batch="1">📋 일괄등록 열기</button></div>');
+    return false;
+  }
+  function photoPlan(info, via){
+    var act = { type:'batch_schedule', text:info.text, parsed:info.parsed, count:info.count, from:info.from, to:info.to, summary:'' };
+    var line = ensureChiefPrefix(batchLocalLine(info));
+    var how = via === 'gemini' ? '사진에서 Gemini AI가 읽었습니다.' : '사진에서 무료 OCR로 읽었습니다.';
+    addMsg('ai', fmt(line) + '<br><span class="cb-keyhint">' + how + ' [적용 확인]을 누르면 달력에 일괄등록됩니다.</span>');
+    histPush('m', plainOf(line));
+    state.pending = [act];
+    var el = addMsg('sys', planHtml([act]));
+    if(el) el.setAttribute('data-cb-plan', '1');
+    bindPlan(el, [act]);
+    return true;
+  }
+  function analyzePhoto(dataUrl){
+    var t = typing();
+    var reader = (typeof window.jisuReadImageText === 'function')
+      ? window.jisuReadImageText(dataUrl)
+      : Promise.reject(new Error('사진 읽기 도구를 찾지 못했습니다'));
+    return reader.then(function(r){
+      try{ t.remove(); }catch(_){}
+      var txt = String((r && r.text) || '').trim();
+      if(!txt) return openBatchCard((r && r.reason) || '사진에서 글자를 읽지 못했습니다.', false);
+      var info = batchInfo(txt);
+      /* 사진이 실제 일정·지시문인지: 항목 2개 이상 또는 날짜가 적혀 있어야 카드로 띄운다.
+         날짜 없는 잡문이 '오늘 1건'으로 둔갑해 엉뚱한 카드가 생기는 것을 막는다. */
+      var dateHits = txt.match(/(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?/g) || [];
+      if(info.count >= 2 || (info.count >= 1 && dateHits.length >= 1)) return photoPlan(info, r && r.via);
+      seedBatchText(txt);
+      return openBatchCard('읽은 글자에서 일괄등록 항목을 확정하지 못했습니다.', true);
+    }).catch(function(e){
+      try{ t.remove(); }catch(_){}
+      return openBatchCard(String((e && e.message) || e || '사진 분석에 실패했습니다.'), false);
+    });
+  }
+  function fileToDataUrl(file){
+    return new Promise(function(res, rej){
+      try{
+        var r = new FileReader();
+        r.onload = function(){ res(String(r.result || '')); };
+        r.onerror = function(){ rej(new Error('사진을 열지 못했습니다')); };
+        r.readAsDataURL(file);
+      }catch(e){ rej(e); }
+    });
+  }
+  /* 사진 한 장 첨부 — 채팅에 썸네일을 남기고 바로 읽는다 */
+  function attachPhoto(file){
+    if(!file) return Promise.resolve(false);
+    if(!/^image\//.test(String(file.type || ''))){
+      addMsg('ai', '사진 파일만 첨부할 수 있습니다. (JPG·PNG·WEBP)');
+      return Promise.resolve(false);
+    }
+    if(photoBusy){
+      addMsg('ai', '사진을 읽는 중입니다. 잠시만 기다려 주세요.');
+      return Promise.resolve(false);
+    }
+    photoBusy = true;
+    if(state.briefing) markBriefingSeen(state.briefing);
+    var el = addMsg('me', '<span class="cb-shot"><span class="cb-shot-hint">사진 분석 중…</span></span>');
+    var prep = (typeof window.jisuResizeImageFile === 'function')
+      ? window.jisuResizeImageFile(file, 1400, 0.84)
+      : Promise.reject(new Error('resize 없음'));
+    return prep.catch(function(){ return fileToDataUrl(file); })   /* 리사이즈가 안 되면 원본으로 */
+      .then(function(dataUrl){
+        if(!dataUrl) throw new Error('사진을 열지 못했습니다');
+        setShotTarget(el, dataUrl);
+        return analyzePhoto(dataUrl);
+      })
+      .catch(function(e){
+        try{ if(el && el.remove) el.remove(); }catch(_){}
+        return openBatchCard(String((e && e.message) || e || '사진을 열지 못했습니다'), false);
+      })
+      .then(function(v){ photoBusy = false; return v; }, function(){ photoBusy = false; return false; });
+  }
+
   function greeting(){
     var s = buildChiefContextSnapshot();
     var line = '지수 비서실장입니다. 오늘(' + s.day.slice(5).replace('-', '/') + ') 금일작업 <b>' + s.work.total + '건</b> 중 완료 <b>' + s.work.done +
@@ -25256,6 +25443,14 @@ paint()})();</script>
       if(input){ input.placeholder = phTxt || input.placeholder; input.focus(); }
       return;
     }
+    var ob = e.target.closest && e.target.closest('[data-cb-open-batch]');
+    if(ob){
+      e.preventDefault();
+      try{ runAction({ type:'open_batch' }); }catch(_){}
+      var obBar = ob.closest('.cb-acts');
+      if(obBar) obBar.remove();
+      return;
+    }
     var chip = e.target.closest && e.target.closest('[data-cb-chip]');
     if(chip){ e.preventDefault(); ask(chip.getAttribute('data-cb-chip')); }
   });
@@ -25266,6 +25461,33 @@ paint()})();</script>
     if(input) input.value = '';
     ask(v);
   });
+  /* 2026-12-07 사진 첨부 — 버튼·입력창 붙여넣기 모두 attachPhoto 한 곳으로 */
+  var cbImgBtn = $('cbImgBtn'), cbImgInput = $('cbImgInput');
+  if(cbImgBtn && cbImgInput){
+    cbImgBtn.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      try{ cbImgInput.click(); }catch(_){}
+    });
+    cbImgInput.addEventListener('change', function(){
+      var f = cbImgInput.files && cbImgInput.files[0];
+      if(f) attachPhoto(f);
+      try{ cbImgInput.value = ''; }catch(_){}
+    });
+  }
+  if(input){
+    input.addEventListener('paste', function(e){
+      var items = (e.clipboardData && e.clipboardData.items) || [];
+      for(var i = 0; i < items.length; i++){
+        var it = items[i];
+        if(it && it.type && it.type.indexOf('image/') === 0){
+          e.preventDefault();
+          var f = it.getAsFile();
+          if(f) attachPhoto(f);
+          break;
+        }
+      }
+    });
+  }
   if(keyToggle) keyToggle.addEventListener('click', function(){
     showKeyBox(!keyBox.classList.contains('is-on'));
     if(keyBox.classList.contains('is-on') && keyInput && !keyInput.value){ try{ keyInput.focus(); }catch(_){} }
@@ -25292,7 +25514,7 @@ paint()})();</script>
   });
 
   window.jisuChief = {
-    open:open, close:close, toggle:toggle, ask:ask,
+    open:open, close:close, toggle:toggle, ask:ask, attachPhoto:attachPhoto,
     /* 2026-12-04 통합 — 실시간 통화 자막도 문자 답변과 같은 말풍선으로 같은 대화창에 쌓는다.
        (실시간 통화 모듈이 이 함수로 한 줄을 붙인다) */
     addMsg:addMsg,
