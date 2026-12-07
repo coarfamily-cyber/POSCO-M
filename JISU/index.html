@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612062000">
+  <meta name="jisu-build" content="202612071110">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -241,8 +241,9 @@
       .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*개(?![가-힣])/g,'$1 EA')
       /* 단독 t/T 도 TON (2026-11-22): "50t" "50 T" "12.5T" "1,200t" → "50 TON".
          PLT·text·th·TB 처럼 다른 영단어 안의 t는 뒤 글자 검사로 걸러낸다. */
-      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*[tT](?![A-Za-z0-9가-힣\-])/g,'$1 TON')
-      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(ton|ea|set|kg|bag|pcs|ml|mm|cm|g|l)(?![A-Za-z0-9가-힣])/gi,(_,n,u)=>n+' '+u.toUpperCase());
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*[tT](?![A-Za-z0-9가-힣\-])(?!\s*\/)/g,'$1 TON')
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:LOT|L0T)(?![A-Za-z0-9가-힣])/g,'$1 LOT')
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(ton|lot|ea|set|kg|bag|pcs|ml|mm|cm|g|l)(?![A-Za-z0-9가-힣])/gi,(_,n,u)=>n+' '+u.toUpperCase());
     /* ctx = 대상 값(예: inbound:16kg 파렛트). 대상 자체가 파렛트 품목이면 수량만 적어도 대로 환산한다. */
     function conv(t,ctx){
       const b=base(t); let text=b, cnt=0;
@@ -4087,6 +4088,13 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
       border: 1px solid rgba(251, 191, 36, 0.35);
       border-radius: 8px;
       padding: 6px 8px;
+      /* 경고가 길어도 카드가 밀려나지 않게 경고 상자만 스크롤한다 (2026-12-07 일정표 미리보기) */
+      max-height: 120px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    @media (max-width: 720px) {
+      .cz-batch-warn { max-height: 84px; }
     }
     .cz-batch-group {
       background: rgba(30, 41, 59, 0.55);
@@ -4818,7 +4826,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612062000, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612071110, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10448,7 +10456,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612062000" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612071110" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -12138,8 +12146,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     function updateSubmitLabel(){if(kind==='notice'){ const nt=getTarget(); submit.disabled=false; submit.innerHTML='<span class="cmd-submit-target">'+esc(nt?(NAMES[nt]||nt):'모든 버튼')+'</span>에 공지사항 등록'; return; }const t=getTarget();if(!t){ submit.disabled=true;submit.textContent='대상 버튼을 먼저 선택하세요';return;} submit.disabled=false; const nm=NAMES[t]||t; submit.innerHTML='<span class="cmd-submit-target">'+esc(nm)+'</span>에 금일작업 내용 등록';}
     function setKind(k){kind=k;document.querySelectorAll('[data-cmd-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmdKind===k)));updateSubmitLabel();text.placeholder=k==='notice'?'공지사항을 입력하세요':'금일작업 내용을 입력하세요 (예: A- 75 TON · 앞에 ! 붙이면 긴급)';}
     document.querySelectorAll('[data-cmd-kind]').forEach(b=>b.addEventListener('click',()=>setKind(b.dataset.cmdKind)));
-    /* 대문자로 바꾸면 안 되는 입력칸 (API 키·사번·이름 등) */
-    const SKIP_UPPER_IDS=new Set(['hdrSearchInput','czGemKeyInput','jisuAuthId','jisuAuthPw','lid','lpw','loginName','inbNewWorker','admId','admPw','jgAdminId','jgAdminPw','jgWorkerName','jgEnrollName']);
+    /* 대문자로 바꾸면 안 되는 입력칸 (API 키·사번·이름 등)
+       + 일괄등록 입력칸(2026-12-07): 'L1 18t'(L1 은 제품명)·'2 lot' 처럼 소문자가 원래 글자인 표를 붙여 넣으면
+       자동 대문자가 'L1 18T' 로 바꿔서 단위 정규화가 '18 TON'·'1대' 로 잘못 읽었다 — 이 입력칸은 대문자로 바꾸지 않는다. */
+    const SKIP_UPPER_IDS=new Set(['hdrSearchInput','czGemKeyInput','jisuAuthId','jisuAuthPw','lid','lpw','loginName','inbNewWorker','admId','admPw','jgAdminId','jgAdminPw','jgWorkerName','jgEnrollName','czBatchText']);
     document.addEventListener('input',e=>{
       const el=e.target;
       if(!el||e.isComposing) return;
@@ -13117,7 +13127,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const NAMES={}; [...document.querySelectorAll('#cmdTarget option')].forEach(o=>{ if(o.value) NAMES[o.value]=o.textContent; }); Object.defineProperty(NAMES,'*',{value:'전체',enumerable:false,configurable:true});
     try{ Object.assign(NAMES, window.JISU_SUB_LABELS||{}); }catch(_){}
     const ALIAS=[]; Object.keys(NAMES).forEach(k=>{ const n=NAMES[k]; ALIAS.push([n,k]); ALIAS.push([n.replace(/[()\s]/g,''),k]); });
-    ALIAS.push(['3동포장','packaging-d'],['3동 포장','packaging-d'],['D동포장','packaging-d'],['포장D','packaging-d'],['D포장','packaging-d']); ALIAS.sort((a,b)=>b[0].length-a[0].length);
+    ALIAS.push(['3동포장','packaging-d'],['3동 포장','packaging-d'],['D동포장','packaging-d'],['포장D','packaging-d'],['D포장','packaging-d']);
+    /* 일정표의 '출하준비'는 출고 작업이다 — 예전에는 구역 낱말이 아니라 기본 대상(입고)으로 떨어졌다 (2026-12-07 미리보기 시안) */
+    ALIAS.push(['출하준비','outbound'],['출하 준비','outbound']); ALIAS.sort((a,b)=>b[0].length-a[0].length);
     const SINGLE_WORD_ZONES=new Set(['출고','입고','포장','피치','환경','창고','생산']);
     /* 앞쪽 '비작업' 안내 구문 (2026-12-01 수뽕 님 지시) — "출고 없이 입고 20 TON" 의 앞 '출고'는 작업 구역이 아니다.
        구역 접두사 매칭(ALIAS)보다 먼저 걷어내야 뒤의 실제 구역(입고)으로 등록된다 — 구역 반전·글자 손실 방지.
@@ -13209,8 +13221,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         return {target:mtgt,kind:'memo',text:(window.jisuNormUnitFor?window.jisuNormUnitFor(rest,mtgt||'memo'):rest),urgent:mUrgent};
       }
-      /* 포장1·포장2 — 달력에는 '포장' 구역 하나뿐이라 라인 번호를 '1라인'으로 살려 둔다 (2026-11-25) */
-      s=s.replace(/^(포장)\s*([1-9])(?=\s|$)/,'$1 $2라인');
+      /* 'L1 18t' 처럼 제품명+톤만 적힌 줄 — 출고 카드로 두고 글자를 그대로 쓴다 (차량 1대가 아니다, 2026-12-07 수뽕 님 지시) */
+      if(isProductTonLine(s)) return {target:'outbound',kind,text:s,urgent};
+      /* '똥백'·'똥백?' — 2동 포장 작업이다. 구역 낱말이 없어 기본 대상(입고)으로 떨어지지 않게 한다 (2026-12-07 수뽕 님 지시 "똥백은 포장으로") */
+      if(/^똥백(?![가-힣])/.test(s)) return {target:'packaging',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(s,'packaging'):s),urgent};
+      /* 포장1·포장2 — 달력에는 '포장' 구역 하나뿐이라 라인 번호를 '1라인'으로 살려 둔다 (2026-11-25)
+         단 '포장 2 LOT' 의 숫자는 라인 번호가 아니라 LOT 수량이다(0.5·8·10 포함) — 라인으로 바꾸지 않는다 (2026-12-07) */
+      if(!/^포장\s*[0-9]+(?:\.[0-9]+)?\s*LOT\b/i.test(s)) s=s.replace(/^(포장)\s*([1-9])(?=\s|$)/,'$1 $2라인');
       /* 공장간 이송(2공장→1공장 / 1공장→2공장) — 출고·입고의 '공장간이송' 하위 대상으로 등록한다 */
       const tr=s.match(/^(?:([출입]고)\s*)?([12])\s*공장\s*(?:→|->|⇒|>)\s*([12])\s*공장(?=\s|$|[^\s])(.*)$/);
       if(tr && tr[2]!==tr[3]){
@@ -13224,6 +13241,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         return {target:mb[1],kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(s,mb[1]):s),urgent};
       }
       const compact=s.replace(/\s+/g,'').toUpperCase();
+      /* '출하준비'만 적힌 줄 — 그 자체가 출고 작업이다. 구역 낱말만 있는 줄로 보고 버리지 않는다 (2026-12-07) */
+      if(/^출하\s*준비$/.test(s)) return {target:'outbound',kind,text:'출하준비',urgent};
       if(/^전체(\s|[:：/\-]|공지|$)/.test(s)){ let rest=s.replace(/^전체\s*[:：/\-]?\s*/,'').replace(/^공지(?:사항)?\s*[:：/\-]?\s*/,''); if(/^[!！]/.test(rest)){ urgent=true; rest=rest.replace(/^[!！]+\s*/,''); } if(!rest) return {err:'"'+String(line||'').trim()+'" - 내용이 없어요'}; return {target:'*',kind:'notice',text:rest,urgent}; }
       for(const [a,k] of ALIAS){ const ac=a.replace(/\s+/g,'').toUpperCase(); if(compact.startsWith(ac)){
           let i=0,j=0; while(i<s.length && j<ac.length){ if(/\s/.test(s[i])){i++;continue;} i++; j++; }
@@ -13246,6 +13265,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       return {err:'"'+String(line||'').trim()+'" - 맨 앞에 버튼 이름(출고, 입고, 생산A…)을 써주세요'};
     }
+    try{ window.__jisuParseLine=parseLine; }catch(_){}   /* 점검용 노출 — 동작·저장에는 영향 없음 */
     const lineOf=s=>(s.urgent?'!':'')+(s.kind==='notice'?'공지 ':(s.kind==='memo'?'특이사항 ':''))+(s.kind==='memo'?(NAMES[s.target]&&NAMES[s.target]!=='전체'?(NAMES[s.target]+' '):''):(NAMES[s.target]||s.target))+' '+s.text;
     /* 지난 기록: 금일작업·공지(jisu-commands-v1)와 특이사항(jisu-memos-v1)을 등록한 날짜로 모아 보기 */
     const MKEY='jisu-memos-v1';
@@ -13839,16 +13859,26 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           '1-3) 차량 배차 지시서를 읽을 때는 아래 B 규칙의 요약(출발→도착·납품처 포함)을 덧붙이지 않습니다. 표의 행만 위 형식으로 출력합니다. (B 규칙의 출발→도착은 카톡·안내 공지·일반 표에서만 씁니다.)',
           '',
           '■ B. 카톡·안내 공지나 일반 표인 경우',
-          '3) 표·문단이 여러 개면 각각 따로 한 줄씩 "YYYY-MM-DD | 요약내용"으로 출력합니다. 표를 통째로 건너뛰지 마세요.',
+          '3) 표·문단이 여러 개면 각각 따로 한 줄씩 "YYYY-MM-DD | 요약내용"으로 출력합니다. 표를 통째로 건너뛰지 마세요. (일정표 — 왼쪽 날짜 행과 칸마다 날짜·작업이 적힌 표 — 는 ■ C 규칙대로 칸마다 한 줄씩 출력합니다.)',
           '4) 요약에는 작업자가 알아야 할 조건을 모두 넣습니다: 배차 시간(오전 10시~), 차량 톤수·대수(14톤 차량, 차량 2대), 출발→도착(2공장 → 1공장), 수량·중량과 단위(EA, PLT, TON, KG), 품목명(피치 등), 주요 LOT·원료번호, 창고·납품처.',
           '5) 배차 시간·차량 조건은 그 작업 줄에 함께 적고, 조건만 따로 한 줄로 만들지 않습니다.',
           '6) 표 안의 행이 같은 조건(구간·중량·품목)이면 한 줄로 묶습니다. 연속된 번호는 첫 행부터 마지막 행까지 "시작~끝"으로 쓰고 앞자리 0을 지우지 않습니다. (예: 원료 RPB20250908-015~018 4건) 묶더라도 합계는 반드시 넣습니다. (예: 총 18,000 KG · 30 EA, 합계 4,748 KG)',
           '6-1) 단, LOT NO. 열의 번호가 서로 떨어져 있으면 "~"로 묶어 끝 번호를 추측하지 말고 첫 번호와 건수만 씁니다. (예: LOT NO. ET00126100029B09 외 5건) 원료번호(RPB…)는 6) 규칙대로 "시작~끝"으로 씁니다.',
           '',
+          '■ C. 일정표(왼쪽에 날짜 행이 있고, 칸마다 "12. 9 포장 2 LOT"처럼 날짜·작업이 적힌 표)인 경우',
+          'C-1) 카드 날짜는 행의 날짜가 아니라 칸 안에 적힌 날짜입니다. 칸 하나에 항목이 여러 개면 항목마다 따로 한 줄로 "YYYY-MM-DD | 구역 작업내용"을 출력합니다. 예: 칸이 "12. 23 포장 2 LOT / L1 1 LOT"이면 → 2026-12-23 | 포장 2 LOT · 2026-12-23 | 포장 L1 1 LOT 두 줄',
+          'C-2) "12. 9"처럼 점으로 쓴 날짜도 그대로 날짜입니다(12월 9일). 연도가 없으면 기준일과 가장 가까운 해로 씁니다.',
+          'C-3) 작업 글자에 "포장"이 있으면 구역 낱말 "포장"을, "출하준비"·"출하"가 있으면 "출고"를 줄 맨 앞에 붙입니다. (예: "12. 15 출하준비" → 2026-12-15 | 출고 출하준비, "12. 9 포장 8 LOT" → 2026-12-09 | 포장 8 LOT)',
+          'C-4) "포장 2 LOT"·"포장 8 LOT"·"포장 0.5 LOT"의 숫자는 포장 라인 번호가 아니라 LOT 수량입니다. "포장 2라인"으로 바꾸지 말고 "포장 2 LOT" 그대로 씁니다. (1~9 LOT 모두)',
+          'C-5) 맨 오른쪽 열처럼 숫자만 적힌 칸(0 · 52.5 · 70 · 35 · 52.5 / L1 18t)은 그 행의 출하 톤수입니다. 0이 아닌 값은 그 행의 날짜로 "YYYY-MM-DD | 출고 | 52.5 TON" 한 줄을 따로 출력합니다. 첫 숫자에 TON을 붙이고 " / L1 18t" 같은 뒷부분은 그대로 씁니다. 0은 출력하지 않습니다.',
+          'C-6) 표에 없는 달의 날짜(12월 표의 "10. 23")는 오타로 보고 12. 23로 읽습니다. 원문 날짜는 아래 ※ 줄로 남깁니다.',
+          'C-7) 뜻이 불확실한 칸("똥백?" · "구형화포장?")은 글자를 고치지 말고 "?"까지 그대로 출력합니다. "똥백?"은 2동 포장 작업이므로 "포장"을 붙입니다. 같은 칸의 다른 항목이 모두 포장이면 "포장"을 붙이고, 아니면 구역 없이 내용만 씁니다.',
+          'C-8) 같은 칸 안의 항목은 모두 그 칸의 날짜로 씁니다. 확인이 필요한 줄은 작업 줄을 지우지 말고 그 아래에 "※ 확인: …" 한 줄을 덧붙입니다.',
+          '',
           '■ 공통: 날짜',
           '7) "금일/오늘"은 '+T+', "명일/내일"은 '+N1+', "모레"는 '+N2+'입니다. 이 기준일로 계산해 YYYY-MM-DD로 씁니다.',
           '8) "11/19(목)", "11월 19일" 같은 날짜는 그 날짜로 씁니다. 연도가 없으면 기준일과 가장 가까운 해로 정합니다.',
-          '9) 본문에 적힌 날짜는 그 이미지의 모든 표·항목에 똑같이 적용합니다. 한 이미지 안에서 표마다 날짜가 따로 적혀 있지 않으면 모든 줄의 날짜는 같아야 합니다. 기준일(오늘)을 작업 날짜로 쓰는 것은 이미지에 날짜 단서가 전혀 없을 때뿐입니다. 표에 다른 날짜가 따로 적혀 있을 때만 그 날짜를 씁니다.',
+          '9) 본문에 적힌 날짜는 그 이미지의 모든 표·항목에 똑같이 적용합니다. 한 이미지 안에서 표마다 날짜가 따로 적혀 있지 않으면 모든 줄의 날짜는 같아야 합니다. 기준일(오늘)을 작업 날짜로 쓰는 것은 이미지에 날짜 단서가 전혀 없을 때뿐입니다. 표에 다른 날짜가 따로 적혀 있을 때만 그 날짜를 씁니다. (일정표처럼 칸마다 날짜가 적혀 있으면 ■ C 규칙대로 그 칸 날짜를 씁니다.)',
           '   예) 본문이 "명일 오전 10시 피치 4PLT 차량 2대 진행"이고 표가 두 개면 →',
           '   '+N1+' | 피치 4 PLT · 차량 2대 · 오전 10시~ · 첫 표 요약',
           '   '+N1+' | 둘째 표 요약',
@@ -13870,7 +13900,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         let prevDispatch=false;
         src.forEach(line=>{
           let l=line.replace(/\u00a0/g,' ').replace(/｜/g,'|').trim();
-          l=l.replace(/^(?:#{1,6}\s*|[-*•·–—]\s+|\d{1,2}[.)]\s+)/,'').trim();
+          /* "12. 9 포장 2 LOT" 의 '12.' 은 번호가 아니라 날짜다 — 지우면 9일만 남아 날짜를 잃는다 (2026-12-07) */
+          const nmDot=l.match(/^(\d{1,2})[.)]\s+(\d{1,2})(?=\s|$)/);
+          const dotDate=nmDot&&parseInt(nmDot[1],10)>=1&&parseInt(nmDot[1],10)<=12&&parseInt(nmDot[2],10)>=1&&parseInt(nmDot[2],10)<=31;
+          l=(dotDate?l.replace(/^(?:#{1,6}\s*|[-*•·–—]\s+)/,''):l.replace(/^(?:#{1,6}\s*|[-*•·–—]\s+|\d{1,2}[.)]\s+)/,'')).trim();
           if(!l) return;
           if(/^(?:설명|참고|요약|출력|결과|이미지)\s*[:：]?$/.test(l)) return;
           l=l.replace(/\s{2,}/g,' ');
@@ -13901,6 +13934,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         return out.join('\n').trim();
       }
       window.__jisuCleanGeminiText=cleanGeminiText;
+      window.__jisuBuildBatchPrompt=buildBatchPrompt;   /* 점검용 노출 — 동작·저장에는 영향 없음 */
       async function runGeminiExtract(key, dataUrl){
         const b64=dataUrl.split(',')[1];
         const mime=(dataUrl.match(/^data:([^;]+);/)||[])[1]||'image/jpeg';
@@ -14057,7 +14091,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         t=t.replace(/^(?:\uD83D[\uDC00-\uDFFF]|\uD83C[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+\s*/u,'');
         t=t.replace(sym,'');
         /* "11.26" 의 '11.' 을 번호로 걷어내면 날짜가 깨진다 — 번호는 뒤에 공백이 있을 때만 ("1. 11/26") */
-        t=t.replace(/^(?:\d{1,2}[.)](?=\s)|[①-⑳➀-➉])\s*/u,'');
+        /* "12. 9" 처럼 달·일이 되는 숫자 조합은 번호가 아니라 날짜다 — '12.' 를 번호로 걷어내 월이 사라지던 문제 (2026-12-07) */
+        const numLead=t.match(/^(\d{1,2})[.)](?=\s)/);
+        let dotDate=false;
+        if(numLead){ const mo=parseInt(numLead[1],10); const daM=t.slice(numLead[0].length).replace(/^\s+/,'').match(/^(\d{1,2})(?=\s|$)/); const da=daM?parseInt(daM[1],10):0; dotDate=(mo>=1&&mo<=12&&da>=1&&da<=31); }
+        if(!dotDate) t=t.replace(/^(?:\d{1,2}[.)](?=\s)|[①-⑳➀-➉])\s*/u,'');
         t=t.replace(/^\([월화수목금토일](?:요일)?\)\s*/,'');
         t=t.replace(/^[월화수목금토일]요일[\s,·:：\-]+/,'');
         if(t===before) break;
@@ -14073,6 +14111,38 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(words.length<2||words.length>8) return false;
       const HEAD=/^(?:날짜|일자|일시|상차일|배차일|작업일|구역|동|대상|내용|작업|품목|품명|수량|단위|중량|톤수|시간|차량번호|차번|비고|공장|하차지|상차지|출발|도착)$/;
       return words.every(w=>HEAD.test(w));
+    }
+    /* 숫자만 적힌 칸(0 · 52.5 · 70 · 35 · 52.5 / L1 18t) 판별 — 일정표 5열의 톤수다.
+       카드 글자로 그대로 쓰면 '52.5' 같은 의미 없는 카드가 되므로 '52.5 TON' 출고 카드로 만든다 (2026-12-07 수뽕 님 지시) */
+    function isTonnageOnlyLine(line){
+      const t=String(line==null?'':line).trim();
+      if(!t||!/[0-9]/.test(t)) return false;
+      /* 날짜 표기(2026.12.08 · 12.9 · 12/9)는 톤수가 아니다 — 날짜 줄을 숫자로 보고 버리면 안 된다 (2026-12-07) */
+      if(/^\d{4}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*\d{1,2}$/.test(t)) return false;
+      if(/^(?:[1-9]|1[0-2])\s*[.\/-]\s*(?:[1-9]|[12]\d|3[01])$/.test(t)) return false;
+      /* 숫자·소수·쉼표만, 또는 뒤에 L1 18t 같은 제품·톤 표기가 한 번 더 붙은 형태 */
+      if(/^[0-9][0-9.,]*(?:\s*\/\s*[A-Za-z]\s*[0-9]*\s*[0-9.,]*\s*(?:t|TON|톤)?)?$/.test(t)) return true;
+      /* AI가 '52.5 TON' 처럼 단위까지 붙여 보낸 톤수 줄 */
+      return /^[0-9][0-9.,]*\s*(?:t|TON|톤)$/i.test(t);
+    }
+    /* 톤수 칸을 카드 글자로 — '52.5'→'52.5 TON', '52.5 / L1 18t'→'52.5 TON / L1 18t'.
+       뒤에 붙은 제품 표기(L1 18t)는 단위 정규화를 거치지 않고 그대로 둔다('1대'·'18 TON' 으로 바뀌지 않게). 0은 빈 값. */
+    function tonnageCardText(line){
+      let t=String(line==null?'':line).trim();
+      /* 입력칸 자동 대문자로 '2 LOT'·'0.5 LOT' 이 '2 LOT' 표기가 어긋난 경우 원래 단위로 되돌린다 (2026-12-07) */
+      t=t.replace(/([0-9](?:[.,][0-9]+)?)\s*L0T/g,'$1 LOT');
+      const m=t.match(/^([0-9][0-9.,]*)\s*(?:TON|톤|t)?\s*(.*)$/i);
+      if(!m) return '';
+      const num=parseFloat(m[1].replace(/,/g,''));
+      if(!(num>0)) return '';
+      const rest=String(m[2]||'').trim();
+      return m[1]+' TON'+(rest?(' '+rest):'');
+    }
+    /* 'L1' 은 제품명이다 — 'L1 18t' 는 제품 L1 의 18톤 표기이고 차량 1대가 아니다 (2026-12-07 수뽕 님 지시).
+       글자를 그대로 카드 글자·톤 배지로 써서 '18 TON'·'1대' 로 바꾸지 않는다.
+       입력칸 자동 대문자('t'→'T') 때문에 'LOT' 이 'LOT' 가 아니게 보이는 것도 원래 글자로 되돌린다. */
+    function isProductTonLine(line){
+      return /^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(String(line==null?'':line).trim());
     }
     /* 요일만 적힌 줄 — 날짜 헤더가 아니라 꾸밈 표기다. 작업으로 등록하지 않는다.
        2026-12-06: "월·수" 처럼 요일 여러 개만 적은 줄도 같은 꾸밈 표기다(예전에는 그 글자가 작업 카드가 됐다). */
@@ -14285,6 +14355,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* '특이사항'·'공지'로 명시한 줄은 작업·공지 등록 대상이므로 위 규칙에서 빼 둔다 */
       const memoNoticeHead=/^(?:\[\s*(?:특이\s*사항|공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|공지(?:사항)?)\s*】|(?:특이\s*사항|공지(?:사항)?)(?=[\s:：\/\-]|$))/;
       let curDate=null, curDates=null;
+      let tonOnlyCount=0;   /* 일정표 5열 톤수로 출고 카드가 된 수 (2026-12-07) */
+      let tonZeroCount=0;   /* 톤수 0 — 카드로 만들지 않은 수 (2026-12-07) */
       let skippedFactory1=0;   /* 배차표 1공장 행으로 보고 건너뛴 수 (2026-12-06) */
       const fallbackDate=(picked && /^\d{4}-\d{2}-\d{2}$/.test(picked))?picked:kstToday();
       const groups=new Map();
@@ -14301,6 +14373,23 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 표에서 그대로 복사한 앞 파이프(|) 는 글자가 아니다 (2026-12-04) */
         clean=clean.replace(/^[|\s]+/,'').trim();
         if(!clean) return;
+        /* 날짜 뒤에 붙은 톤수 칸("2026-12-07 | 52.5")도 카드로 만들지 않는다 (2026-12-07) */
+        /* 날짜 뒤에 붙은 톤수 칸("2026-12-07 | 52.5") — 그 날짜의 출고 카드로 등록한다 (2026-12-07 수뽕 님 지시) */
+        if(isTonnageOnlyLine(clean) || isProductTonLine(clean)){
+          const tc=isProductTonLine(clean)?clean:tonnageCardText(clean); tonOnlyCount++;
+          if(tc) groups.get(d).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          else tonZeroCount++;
+          return;
+        }
+        /* '출고 | 52.5 / L1 18t' — 구역 낱말 뒤가 톤수면 그대로 톤수 카드로 만든다.
+           parseLine 의 단위 정규화를 거치면 '18 TON'·'1대' 로 바뀌어 원문 톤수가 달라진다 (2026-12-07) */
+        const noZoneT=clean.replace(/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*/,'');
+        if(noZoneT!==clean && (isTonnageOnlyLine(noZoneT)||isProductTonLine(noZoneT))){
+          const tc=isProductTonLine(noZoneT)?noZoneT:tonnageCardText(noZoneT); tonOnlyCount++;
+          if(tc) groups.get(d).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          else tonZeroCount++;
+          return;
+        }
         /* "12월9일 비입고" 같이 비입고·비출고만 적은 줄은 안내 문구다 — 날짜 뒤에 붙어도 작업으로 등록하지 않는다 */
         if(/^비\s*(?:입고|출고)(?:\s*(?:예정|없음|예정\s*없음))?$/.test(clean)) return;
         const memoDefault=(defTarget==='memo');   /* 기본 대상 목록에서 '특이사항'을 고른 경우 — 모든 줄을 특이사항으로 */
@@ -14315,7 +14404,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(p2&&!p2.err&&!(p2.kind==='memo'&&!p2.target)){ p=p2; timeLead=tm[0].trim()+' '; } } } }
         if(p&&!p.err){
           const isMemo=(p.kind==='memo');
-          groups.get(d).push({target:isMemo?(p.target||(memoDefault?'*':tgtDefault)):p.target,kind:p.kind,text:timeLead+p.text,urgent:!!p.urgent});
+          /* '출고 | 52.5 TON' 처럼 구역을 거친 톤수 줄도 카드 글자를 '52.5 TON' 형태로 다듬는다.
+             톤수는 출고 작업이므로 출고로 등록하고, 0은 카드로 만들지 않는다 (2026-12-07) */
+          let pTarget=p.target, pText=p.text, pTon='';
+          if((isTonnageOnlyLine(pText)||isProductTonLine(pText)) && (pTarget==='outbound'||!pTarget)){
+            tonOnlyCount++;
+            const tc=isProductTonLine(pText)?pText:tonnageCardText(pText);
+            if(!tc){ tonZeroCount++; return; }
+            pTarget='outbound'; pText=tc; pTon=tc;
+          }
+          const pItem={target:isMemo?(pTarget||(memoDefault?'*':tgtDefault)):pTarget,kind:p.kind,text:timeLead+pText,urgent:!!p.urgent};
+          if(pTon) pItem.tonText=pTon;   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          groups.get(d).push(pItem);
         } else {
           if(MEMO_HEAD.test(clean)) return;   /* "특이사항"만 있고 내용이 없는 줄은 등록하지 않는다 */
           let urgent=false, kind=(tgtDefault==='*'?'notice':'instruction');
@@ -14346,11 +14446,22 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       for(let raw of lines){
         let line=raw.trim();
         if(!line) continue;
+        /* AI가 남긴 확인 메모 줄(※ …) — 작업 카드가 아니라 미리보기 경고로 보여 준다 (2026-12-07) */
+        if(/^[※＊]\s*/.test(line)){ const note=line.replace(/^[※＊]\s*/,'').trim(); if(note) batchWarnings.push(/^확인\s*[:：]/.test(note)?note:('확인: '+note)); continue; }
         /* 메신저·엑셀 표를 그대로 복사하면 줄이 '|' 로 시작한다(예: "| 12/7 | 입고 | 20 TON |").
            앞 파이프를 떼지 않으면 날짜로 읽히지 않아 오늘 날짜·구역 오분류가 된다 (2026-12-06).
            앞에 파이프가 있는 줄만 안쪽 구분자도 공백으로 바꾼다(배차 줄 'YYYY-MM-DD | 차량번호' 형식은 그대로). */
         if(/^\|/.test(line)) line=line.replace(/\|/g,' ').replace(/\s{2,}/g,' ').trim();
         if(!line) continue;
+        /* 날짜 없이 온 5열 톤수(숫자만 적힌 줄)는 직전 행 날짜의 출고 카드로 등록한다. 0은 카드로 만들지 않는다 (2026-12-07 수뽕 님 지시) */
+        if(isTonnageOnlyLine(line)){
+          const tc=tonnageCardText(line); tonOnlyCount++;
+          const tDate=curDate||fallbackDate;
+          if(!groups.has(tDate)) groups.set(tDate,[]);
+          if(tc) groups.get(tDate).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          else tonZeroCount++;
+          continue;
+        }
         /* 기호만 있는 줄(###, ◆◆◆, ---)은 작업 내용이 아니다 — 예전에는 '###' 이 그대로 카드가 됐다 */
         if(!/[0-9A-Za-z\uAC00-\uD7A3]/.test(line)) continue;
         /* 요일만 적힌 줄((목), 목요일)은 꾸밈 표기 — 작업으로 등록하지 않는다 (2026-11-25)
@@ -14439,6 +14550,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
 
       if(skippedFactory1) batchWarnings.push('1공장 배차 '+skippedFactory1+'건은 자동 제외했습니다.');
+      if(tonOnlyCount) batchWarnings.push('5열 톤수 '+(tonOnlyCount-tonZeroCount)+'건은 그 행 날짜의 출고 카드로 등록했습니다'+(tonZeroCount?' (0 '+tonZeroCount+'건 제외)':'')+'.');
       return Array.from(groups.entries())
         .map(([date,items])=>({date,items}))
         .filter(g=>g.items.length>0)
@@ -14485,23 +14597,20 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         parsedBatchData=parsedBatchData.map(function(g){ return {date:g.date,items:window.jisuExpandAmPmItems(g.items)}; });
       }
 
-      /* 같은 날짜·구역·종류·내용이 한 붙여넣기 안에 두 번 있으면 한 번만 (저장 결과와 미리보기 건수를 맞춘다) */
-      if(parsedBatchData.length){
-        const seenKey=new Set(); let dupInBatch=0;
-        parsedBatchData=parsedBatchData.map(g=>({date:g.date,items:g.items.filter(it=>{
-          const k=[g.date,it.target,it.kind,it.text].join('\u0001');
-          if(seenKey.has(k)){ dupInBatch++; return false; }
-          seenKey.add(k); return true;
-        })})).filter(g=>g.items.length);
-        if(dupInBatch) batchWarnings.push('같은 내용 '+dupInBatch+'건은 한 번만 등록합니다.');
-      }
+      /* 같은 날짜·구역·내용이 여러 번 적혀 있어도 합치지 않는다 — 일정표의 반복작업(포장 2 LOT · 출하준비 등)은
+         같은 글자라도 날마다 따로 해야 하는 작업이다 (2026-12-07 수뽕 님 지시 "합치면 안되 매일 반복작업이라서") */
 
-      /* 미리보기에서 체크를 풀었거나 구역을 바꾼 항목을 반영한다 */
+      /* 미리보기에서 체크를 풀었거나 구역을 바꾼 항목을 반영한다.
+         같은 글자가 여러 개면 글자만으로는 구분되지 않으므로 순번까지 키에 넣는다 (체크 하나가 전부 꺼지지 않게) */
+      let batchRowSeq=0;
       parsedBatchData=parsedBatchData.map(g=>({date:g.date,items:g.items.map(it=>{
-        const k=[g.date,it.target,it.kind,it.text].join('\u0001');
+        const k=[g.date,it.target,it.kind,it.text,(batchRowSeq++)].join('\u0001');
         const st=batchRowState.get(k)||{};
         return Object.assign({},it,{_k:k,_off:!!st.off,target:st.target||it.target});
       })}));
+      /* 물음표가 붙은 칸(똥백?, 구형화포장?)은 뜻이 확인되지 않은 항목 — 글자 그대로 등록하되 미리보기에서 알린다 (2026-12-07) */
+      const qItems=[]; parsedBatchData.forEach(g=>g.items.forEach(it=>{ if(/[?？]/.test(it.text)) qItems.push(g.date.slice(5).replace('-','/')+' '+it.text); }));
+      if(qItems.length) batchWarnings.push('물음표가 붙은 항목 '+qItems.length+'건은 글자 그대로 등록합니다: '+qItems.join(' · '));
 
       let totalCount=0;
       parsedBatchData.forEach(g=>{ totalCount+=g.items.filter(it=>!it._off).length; });
@@ -14630,15 +14739,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
         const sch=load(SKEY);
         let addedCount=0, dupCount=0;
-        /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있거나, 같은 붙여넣기 안에 같은 줄이 두 번 있으면
-           두 번 저장하지 않는다. 오늘/지난 날짜로 이미 적용된 기록은 같은 작업을 다시 할 수 있으므로 중복으로 보지 않는다. */
+        /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있으면 두 번 저장하지 않는다.
+           단 같은 붙여넣기 안의 반복작업(같은 글자가 여러 번)은 서로 다른 작업이므로 그대로 모두 저장한다
+           — 일정표의 매일 반복되는 포장·출하준비가 합쳐지면 안 된다 (2026-12-07 수뽕 님 지시). */
         const seen=new Set(sch.filter(x=>x&&!x.applied).map(x=>[x.date,x.target,x.kind,x.text].join('\u0001')));
-        const isDup=(rec)=>{
-          const k=[rec.date,rec.target,rec.kind,rec.text].join('\u0001');
-          if(seen.has(k)) return true;
-          seen.add(k);
-          return false;
-        };
+        const isDup=(rec)=>seen.has([rec.date,rec.target,rec.kind,rec.text].join('\u0001'));
         const incImg=$('czBatchIncludeImg')&&$('czBatchIncludeImg').checked&&batchImgData;
         let imgPlaced=false;   /* A-5: 사진은 범위 전체에서 딱 1개 항목에만 — 예전 idx===0 은 날짜 그룹마다 0으로 되돌아가 사진이 날짜 수만큼 복사됐다 */
         parsedBatchData.forEach(g=>{
@@ -19187,8 +19292,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612062000"></script>
-<script src="./login-gate.js?v=202612062000"></script>
+<script src="./qr-gen.js?v=202612071110"></script>
+<script src="./login-gate.js?v=202612071110"></script>
 <script>
 (function(){
   'use strict';
@@ -20797,9 +20902,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612062000        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612062000   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612062000   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612071110        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612071110   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612071110   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -20814,7 +20919,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612062000', rain:'./assets/plant-map-rain.webp?v=202612062000', snow:'./assets/plant-map-snow.webp?v=202612062000' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612071110', rain:'./assets/plant-map-rain.webp?v=202612071110', snow:'./assets/plant-map-snow.webp?v=202612071110' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.

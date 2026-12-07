@@ -103,7 +103,8 @@ test('접속하면 reg.update() 로 sw.js 를 즉시 갱신하고, 화면 복귀
 
 /* ── ⑤ 이번 빌드·캐시 버스팅·기존 규칙 유지 ───────────────────────────────── */
 test('빌드 태그와 스크립트 캐시 버스팅이 이번 빌드로 맞춰져 있다', () => {
-  assert.ok(BUILD && /^20261206\d{4}$/.test(BUILD), 'jisu-build 가 2026-12-06 빌드가 아니다: ' + BUILD);
+  /* 빌드는 배포마다 새 시각으로 올라간다 — 날짜를 고정하지 않고 12자리 빌드 표기인지만 본다 (2026-12-07) */
+  assert.ok(BUILD && /^2026\d{8}$/.test(BUILD), 'jisu-build 가 12자리 빌드 표기가 아니다: ' + BUILD);
   assert.ok(html.includes('qr-gen.js?v=' + BUILD), 'qr-gen.js 캐시 버스팅이 안 맞는다');
   assert.ok(html.includes('login-gate.js?v=' + BUILD), 'login-gate.js 캐시 버스팅이 안 맞는다');
 });

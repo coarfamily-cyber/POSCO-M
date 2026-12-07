@@ -330,10 +330,10 @@ test('D. 공지/특이사항/긴급 분류·중복·XSS 글자', async () => {
     // 내용 없는 '특이사항' 줄은 등록하지 않는다
     assert.equal(preview(w, `${D}\n특이사항`).rows.length, 0);
 
-    // 같은 줄이 두 번 → 미리보기 1건 (저장도 1건)
+    // 같은 줄이 두 번 → 미리보기 2건 (2026-12-07 수뽕 님 지시 "합치면 안되 매일 반복작업이라서" — 반복작업은 따로 등록)
     r = preview(w, `${D}\n입고 사각박스 640EA\n입고 사각박스 640EA`);
-    assert.equal(r.rows.length, 1);
-    assert.match(r.warn, /같은 내용/);
+    assert.equal(r.rows.length, 2);
+    assert.doesNotMatch(r.warn, /같은 내용/);
 
     // XSS 글자는 화면에 글자로만 (태그로 실행되지 않는다)
     r = preview(w, `${D}\n입고 <img src=x onerror="window.__xss=1"> 사각박스 640EA`);
