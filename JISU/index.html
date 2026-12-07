@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612061533">
+  <meta name="jisu-build" content="202612062000">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4818,7 +4818,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612061533, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612062000, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6430,6 +6430,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     #sideToolsRow{grid-template-columns:1fr !important; width:100% !important;}
     #sideToolsRow .carry-tool-btn{width:100% !important; padding:7px 10px !important; font-size:12.5px !important; min-height:36px !important;}
   }
+  html.kiosk #jisuChiefBtn, body.worker-zone-only #jisuChiefBtn{display:none !important;}
   </style>
   <!-- ═══ 지수 비서실장 말풍선 — 따뜻한 고급 종이 질감 (2026-11-28 승인 · 수뽕 님 "이걸로 배포해주고") ══════
        · 배경: 주간·월간 보고서 페이퍼 덱(#jisuPerfPaperCss)과 같은 따뜻한 아이보리/크림 (#F6F2EA → #EBE4D6)
@@ -10447,7 +10448,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612061533" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612062000" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -14134,7 +14135,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(!r) break;
         const bare=!!r[5];
         const mo=bare?lastMo:parseInt(r[2],10), da=bare?parseInt(r[5],10):parseInt(r[3]||r[4],10);
-        let y=bare?lastY:(r[1]?parseInt(r[1],10):inferBatchYear(mo));
+        let y=bare?lastY:(r[1]?parseInt(r[1],10):lastY);   /* 앞 날짜의 연도(lastY)를 이어받아 2027-03-01, 3/5 연도 튐 방지 (2026-12-06) */
         /* "2026/12/31, 1/1" · "12/31, 1/1" — 월이 뒤로 가면 해가 넘어간다 */
         if(!bare && !r[1] && mo < lastMo) y=lastY+1;
         if(!isValidYmd(y,mo,da)) break;
@@ -14193,7 +14194,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const mo0=parseInt(m[2],10), da0=parseInt(m[3],10);
       let mo1=m[5]?parseInt(m[5],10):mo0, da1=parseInt(m[6]||m[7],10);
       const y0=m[1]?parseInt(m[1],10):inferBatchYear(mo0);
-      let y1=m[4]?parseInt(m[4],10):inferBatchYear(mo1);
+      let y1=m[4]?parseInt(m[4],10):y0;   /* 명시 시작 연도(예: 2027-03-01 ~ 3/5)는 끝 날짜도 y0를 이어받는다 (2026-12-06) */
       /* A-17: 4~9월에 '12/30~1/2' 처럼 해를 넘기는 범위는 끝 연도를 +1년으로 (예전에는 1/2가 같은 해라 범위가 뒤집혀 31일이 만들어졌다) */
       if(!m[4] && mo1<mo0) y1=y0+1;
       if(!isValidYmd(y0,mo0,da0)||!isValidYmd(y1,mo1,da1)) return null;
@@ -15007,7 +15008,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     const isCarryover=x=>(window.jisuIsCarryover?window.jisuIsCarryover(x):false);
     /* 배지 숫자는 모달의 판단 필요 + 진행 중 합계와 같은 식으로 센다 — 두 숫자가 어긋나지 않게 */
-    function refresh(){ const q=queue().length+openCarry().length, b=hb.querySelector('b'); b.hidden=!q; b.textContent=q; hb.classList.toggle('has-pending',q>0); hb.title=q?'이월 작업 · '+q+'건':'이월 작업 보기'; const cb=document.getElementById('jisuChiefBtn'); if(cb) cb.classList.toggle('is-angry',q>0); if(!modal.hidden) drawModal(); }
+    function refresh(){ const q=queue().length+openCarry().length, b=hb.querySelector('b'); b.hidden=!q; b.textContent=q; hb.classList.toggle('has-pending',q>0); hb.title=q?'이월 작업 · '+q+'건':'이월 작업 보기'; try{ if(typeof window.jisuChiefMoodSync==='function') window.jisuChiefMoodSync(); }catch(_){} const cb=document.getElementById('jisuChiefBtn'); if(cb) cb.classList.toggle('is-angry',q>0); if(!modal.hidden) drawModal(); }
     window.jisuCarryRefresh=refresh;
     const openModal=()=>{ form=null; msg=null; okForm=null; okMsg=null; modal.hidden=false; drawModal(); }, closeModal=()=>{ modal.hidden=true; form=null; msg=null; okForm=null; okMsg=null; };
     window.jisuOpenReview=openModal;
@@ -19186,8 +19187,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612061533"></script>
-<script src="./login-gate.js?v=202612061533"></script>
+<script src="./qr-gen.js?v=202612062000"></script>
+<script src="./login-gate.js?v=202612062000"></script>
 <script>
 (function(){
   'use strict';
@@ -20796,9 +20797,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612061533        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612061533   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612061533   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612062000        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612062000   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612062000   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -20813,7 +20814,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612061533', rain:'./assets/plant-map-rain.webp?v=202612061533', snow:'./assets/plant-map-snow.webp?v=202612061533' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612062000', rain:'./assets/plant-map-rain.webp?v=202612062000', snow:'./assets/plant-map-snow.webp?v=202612062000' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
