@@ -1,4 +1,4 @@
-/* jisu-sw 202612081935 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
+/* jisu-sw 202612082130 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
    2026-12-05: icon 미지정(오른쪽 썸네일·회사 마크 중복 없음) 유지 · index.html 이 등록 직후 reg.update() 로 즉시 갱신 */
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -6,6 +6,17 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
+/* 앱 아이콘 배지 지우기 (2026-12-08 수뽕 님 지시 [#41889])
+   — 푸시에서 setAppBadge 만 하고 지우는 곳이 없어 홈 화면 아이콘에 '1' 이 계속 떠 있었다.
+   알림을 눌렀을 때와, 앱 창이 열려 있을 때(index.html 쪽) 둘 다에서 지운다. */
+function clearAppBadgeSafe(){
+  try{
+    if (typeof navigator !== 'undefined' && navigator && typeof navigator.clearAppBadge === 'function') {
+      return Promise.resolve(navigator.clearAppBadge()).catch(function(){});
+    }
+  }catch(_){}
+  return Promise.resolve();
+}
 /* 열려 있는 관리자 창에 바로 알린다 — 새로고침 없이 통화 알림 팝업이 뜨게 (2026-12-05) */
 function tellAdminClients(message) {
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -100,6 +111,8 @@ function chiefCallInClient(client, targetUrl) {
 }
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  /* 알림을 눌러 들어오면 홈 화면 배지를 즉시 지운다 (2026-12-08) */
+  event.waitUntil(clearAppBadgeSafe());
   const rawUrl = (event.notification.data && event.notification.data.url) || '/POSCO-M/JISU/';
   let targetUrl = new URL(rawUrl, self.location.origin).href;
   // 다른 사이트로 가는 알림 클릭은 막고 기본 페이지로 연다

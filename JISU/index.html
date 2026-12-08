@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612081935">
+  <meta name="jisu-build" content="202612082130">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -960,6 +960,36 @@
     .cmd-in-card{background:rgba(79,70,229,.14);border:1px solid rgba(129,140,248,.35);border-radius:12px;padding:8px;margin-bottom:10px;display:flex;flex-direction:column;gap:6px;}
     .cmd-in-card-h{font-size:11px;font-weight:800;color:#c7d2fe;display:flex;justify-content:space-between;}
     .cmd-in-card-h span{color:#a5b4fc;font-weight:700;}
+    /* 2026-12-08 수뽕 님 지시 [#41914] — '금일작업 · 공지' 헤더 건수 배지 옆 [일괄 확인 N]
+       · 미완료 금일작업이 2건 이상일 때만 그린다(1건이면 단건 [작업완료] 로 충분).
+       · 헤더는 이미 justify-content:flex-start + gap 이라 배지 바로 뒤에 자연스럽게 붙고,
+         오른쪽 PHOTO·갤러리 자리는 헤더의 padding-right 가 비워 두므로 겹치지 않는다. */
+    .cmd-in-card-h .cmd-batch-btn{
+      flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+      height:22px;padding:0 9px;margin-left:6px;border-radius:9999px;cursor:pointer;
+      font-family:inherit;font-size:10.5px;font-weight:900;letter-spacing:-.01em;line-height:1;white-space:nowrap;
+      color:#0b3b46 !important;
+      background:rgba(56,189,248,.22) !important;
+      border:1px solid rgba(14,116,144,.45) !important;
+      box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 2px 6px rgba(15,23,42,.10);
+      transition:background .15s ease,border-color .15s ease,transform .1s ease;
+    }
+    .cmd-in-card-h .cmd-batch-btn b{
+      font-size:9.5px;font-weight:900;line-height:1;padding:1.5px 5px;border-radius:9999px;
+      background:rgba(15,23,42,.14);color:#0b3b46;
+    }
+    .cmd-in-card-h .cmd-batch-btn:hover{background:rgba(56,189,248,.34) !important;border-color:rgba(14,116,144,.68) !important;}
+    .cmd-in-card-h .cmd-batch-btn:active{transform:translateY(1px);}
+    .cmd-in-card-h .cmd-batch-btn:focus-visible{outline:2px solid rgba(14,116,144,.55);outline-offset:1px;}
+    .cmd-in-card-h .cmd-batch-btn .cb-batch-w1{font-style:normal;}
+    /* 자세히보기(#modalCmds)는 어두운 판이라 밝은 종이 카드와 색을 나눈다 — 연한 하늘 글씨·테두리 */
+    #modalCmds .cmd-in-card-h .cmd-batch-btn{
+      color:#e0f2fe !important; background:rgba(56,189,248,.22) !important;
+      border-color:rgba(125,211,252,.55) !important;
+      box-shadow:0 0 0 1px rgba(125,211,252,.40), 0 1px 0 rgba(255,255,255,.18) inset;
+    }
+    #modalCmds .cmd-in-card-h .cmd-batch-btn b{background:rgba(224,242,254,.22);color:#e0f2fe;}
+    #modalCmds .cmd-in-card-h .cmd-batch-btn:hover{background:rgba(56,189,248,.34) !important;border-color:rgba(186,230,253,.85) !important;}
     #modalCmds .cmd-item{margin-top:6px;}
     .cmd-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.35em;height:1.35em;padding:0 .3em;border-radius:9999px;background:#ef4444;color:#fff;font-size:.7em;font-weight:800;margin-left:.35em;line-height:1;}
 
@@ -4846,7 +4876,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612081935, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612082130, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6723,6 +6753,31 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     border:1px solid rgba(90,74,52,.20) !important; color:#1B1500 !important;
     box-shadow:0 1px 0 rgba(255,255,255,.70) inset, 0 4px 12px rgba(84,58,38,.18) !important;
   }
+  /* ── 선제 이상감지 알림의 액션 버튼 (.cb-fu-btn: 이월 처리해 줘 · 확인 공지 보내기 · 확인했어 · 나중에 · 현황 보기)
+     2026-12-08 수뽕 님 지시 [#41926] "나중에 텍스트가 너무 연해"
+     원인: 이 칩은 검정 유리 말풍선 시절 색(연두 #E8FFB8 / 연회색 #CBD5E1)을 그대로 쓰고 있었고,
+           말풍선이 크림 종이로 바뀐 뒤 이 색만 덮어쓰는 규칙이 없어 밝은 종이 위에서 거의 보이지 않았다.
+     → 종이 테마 색으로 바꿔 1920·412 어디서나 또렷하게 읽히게 한다(진한 청록 글자 + 흰 종이 칩). */
+  #chiefBubble .cb-fu-btn{
+    color:#0B3B34 !important;
+    background:rgba(15,118,110,.12) !important;
+    border:1px solid rgba(15,118,110,.42) !important;
+    font-weight:800; text-shadow:none;
+    /* 테두리 색을 전역으로 지우는 규칙(:is(#nb#nb#nb#nb,*))이 있어, 윤곽은 box-shadow 링으로 준다 */
+    box-shadow:0 0 0 1px rgba(15,118,110,.34), 0 1px 0 rgba(255,255,255,.9) inset, 0 1px 2px rgba(70,58,40,.07);
+  }
+  #chiefBubble .cb-fu-btn:hover{
+    background:rgba(15,118,110,.20) !important; border-color:rgba(15,118,110,.66) !important;
+    color:#075E54 !important;
+  }
+  #chiefBubble .cb-fu-btn.is-dismiss{
+    color:#3F4A56 !important; background:rgba(255,255,255,.92) !important;
+    border-color:rgba(30,36,43,.24) !important;
+    box-shadow:0 0 0 1px rgba(30,36,43,.20), 0 1px 0 rgba(255,255,255,.9) inset, 0 1px 2px rgba(70,58,40,.06);
+  }
+  #chiefBubble .cb-fu-btn.is-dismiss:hover{
+    background:#FFFFFF !important; border-color:rgba(30,36,43,.42) !important; color:#111827 !important;
+  }
 
   /* ── 입력창 · 전송 ────────────────────────────────────────────────── */
   #chiefBubble .cb-in-in{
@@ -6845,6 +6900,23 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   }
   @media (min-width: 3200px) {
     html { font-size: 20px; }
+  }
+  </style>
+  <!-- 2026-12-08 수뽕 님 지시 [#41914] 구역 일괄 확인 버튼 — 화면 폭 별 배치
+       · 412px 모바일: 헤더 한 줄 유지, 버튼만 조금 작게
+       · 404px 이하(360·340·320): 헤더 글자·건수 배지가 가로를 다 써서 버튼을 둘 자리가 없다
+         → 헤더를 두 줄로 접어(버튼이 둘째 줄) 겹침 없이 읽히게 한다. 높이는 내용에 맡긴다. -->
+  <style id="jisuBatchConfirmCss">
+  @media (max-width:768px){
+    .cmd-in-card-h .cmd-batch-btn{height:21px;padding:0 7px;margin-left:5px;font-size:10px;gap:3px;}
+    .cmd-in-card-h .cmd-batch-btn b{font-size:9px;padding:1px 4px;}
+  }
+  @media (max-width:404px){
+    body:not(#z1#z2#z3#z4#z5) .ob-cmd-wrap .cmd-in-card-h{
+      flex-wrap:wrap !important; height:auto !important; min-height:39px !important;
+      align-content:center !important; row-gap:3px !important;
+    }
+    .cmd-in-card-h .cmd-batch-btn{order:9;flex:0 0 auto;margin-left:0;height:20px;padding:0 8px;font-size:9.5px;}
   }
   </style>
 <script>document.documentElement.classList.add("pastel-ui");</script>
@@ -10400,7 +10472,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612081935" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612082130" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10512,7 +10584,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612081935" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612082130" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11769,6 +11841,95 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       return t===k||sub||(x.kind==='notice'&&t==='*');
     }
     window.jisuTargetHits=targetHits;
+    /* ── 앱 아이콘 배지 (2026-12-08 수뽕 님 지시 [#41889]) ────────────────────────
+       증상: 홈 화면 앱 아이콘에 빨간 배지 '1' 이 계속 떠 있었다.
+       원인: sw.js 가 푸시를 받을 때 setAppBadge 만 하고 clearAppBadge 를 부르는 곳이 없었다.
+       규칙: 앱이 화면에 보이는 동안은 배지를 항상 지운다 — 앱을 열거나 알림을 눌러 들어오면
+             홈 화면 배지가 즉시 사라진다. 백그라운드일 때만 미완료 작업 수를 보여 준다(기존 배지 기능 유지). */
+    function visState(){ try{ return document.visibilityState||'visible'; }catch(_){ return 'visible'; } }
+    function clearJisuAppBadge(){
+      try{
+        if(typeof navigator!=='undefined'&&navigator&&typeof navigator.clearAppBadge==='function'){
+          const p=navigator.clearAppBadge();
+          if(p&&typeof p.catch==='function') p.catch(()=>{});
+        }
+      }catch(_){}
+    }
+    function pendingWorkTotal(){
+      try{
+        const wz=new URLSearchParams(location.search).get('zone');
+        return load().filter(x=>x&&!x.closed&&x.kind!=='notice'&&!x.completed&&x.id!=='demo_dispatch_1'&&(!wz||targetHits(x,wz))).length;
+      }catch(_){ return 0; }
+    }
+    function syncAppBadge(){
+      if(visState()==='visible'){ clearJisuAppBadge(); return; }
+      const n=pendingWorkTotal();
+      try{
+        if(n>0&&typeof navigator!=='undefined'&&navigator&&typeof navigator.setAppBadge==='function'){
+          const p=navigator.setAppBadge(n); if(p&&typeof p.catch==='function') p.catch(()=>{});
+        }else{ clearJisuAppBadge(); }
+      }catch(_){}
+    }
+    window.jisuClearAppBadge=clearJisuAppBadge;
+    window.jisuSyncAppBadge=syncAppBadge;
+    window.jisuPendingWorkTotal=pendingWorkTotal;
+    try{ document.addEventListener('visibilitychange',syncAppBadge); }catch(_){}
+    try{ window.addEventListener('focus',syncAppBadge); }catch(_){}
+    try{ window.addEventListener('pageshow',syncAppBadge); }catch(_){}
+    try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',syncAppBadge,{once:true}); else setTimeout(syncAppBadge,0); }catch(_){}
+    clearJisuAppBadge();   /* 스크립트가 도는 순간(앱 진입) 바로 지운다 */
+    /* ── 구역 작업 목록 일괄 확인(작업완료) — 2026-12-08 수뽕 님 지시 [#41914] ─────────────
+       · 같은 구역의 미완료 금일작업이 2건 이상일 때만 '금일작업 · 공지' 헤더의 건수 배지 옆에 [일괄 확인 N] 을 둔다.
+       · 공지(kind==='notice')·이미 완료된 항목·예시 카드(demo_dispatch_1)는 건드리지 않는다.
+       · 단건 [작업완료] 와 같은 규칙(applyCmdComplete — 부족 완료 short·review 대기·doneBefore)을 쓴다.
+       · 저장은 한 번(save(all) → 로컬 1회 → RTDB 버전 가드 쓰기 1회)만 한다. */
+    function zonePendingWorks(zone){
+      if(!zone) return [];
+      return load().filter(x=>x&&!x.closed&&x.id!=='demo_dispatch_1'&&x.kind!=='notice'&&!x.completed&&targetHits(x,zone));
+    }
+    window.jisuZonePendingWorks=zonePendingWorks;
+    function batchBtnHtml(zone){
+      const n=zonePendingWorks(zone).length;
+      if(n<2) return '';
+      const nm=NAMES[zone]||zone||'';
+      return '<button type="button" class="cmd-batch-btn" data-cmd-batch="'+esc(zone)+'"'
+        +' title="'+esc(nm+' 미완료 작업 '+n+'건을 한 번에 확인(작업완료) 처리')+'"'
+        +' aria-label="'+esc(nm+' 미완료 작업 '+n+'건 일괄 확인')+'"><i class="cb-batch-w1">일괄 </i>확인<b>'+n+'</b></button>';
+    }
+    function batchToast(text){
+      try{
+        const old=document.getElementById('jisuBatchToast'); if(old) old.remove();
+        const el=document.createElement('div'); el.id='jisuBatchToast';
+        el.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;max-width:min(90vw,420px);padding:11px 15px;border-radius:14px;background:rgba(15,23,42,0.94);border:1px solid rgba(56,189,248,0.5);box-shadow:0 12px 32px rgba(0,0,0,0.45);color:#f8fafc;font-size:13px;font-weight:800;text-align:center;';
+        el.textContent=text; document.body.appendChild(el);
+        setTimeout(function(){ if(el.parentNode) el.remove(); },3600);
+      }catch(_){}
+    }
+    /* 구역 미완료 작업을 한 번에 확인(작업완료) 처리한다 — 확인 창을 거친 뒤에만 저장한다 */
+    function batchConfirmZone(zone){
+      const pend=zonePendingWorks(zone);
+      if(!pend.length) return 0;
+      const nm=NAMES[zone]||zone||'';
+      let ok=true;
+      try{ ok=window.confirm(nm+' 미완료 작업 '+pend.length+'건을 한 번에 확인(작업완료) 처리할까요?\n\n공지와 이미 완료된 항목은 바뀌지 않습니다.'); }catch(_){ ok=true; }
+      if(!ok) return 0;
+      const ids={}; pend.forEach(x=>{ ids[String(x.id)]=1; });
+      const all=load(); let by=''; try{ by=localStorage.getItem('jisu-user')||''; }catch(_){}
+      let n=0;
+      all.forEach(it=>{
+        if(!it||!ids[String(it.id)]||it.completed||it.kind==='notice') return;
+        applyCmdComplete(it,null);          /* 단건 [작업완료] 와 같은 규칙 한 곳 */
+        if(by&&!it.doneBy) it.doneBy=by;    /* 누가 확인했는지(정비완료·액셀과 같은 필드) */
+        n++;
+      });
+      if(!n) return 0;
+      save(all);                            /* 한 번에 저장 — RTDB 조건부 쓰기도 1회 */
+      render(); if(modalKey) fillModal(modalKey);
+      clearJisuAppBadge();                  /* 작업을 확인했으니 홈 화면 배지도 정리 */
+      batchToast(n+'건을 작업완료로 확인했습니다');
+      return n;
+    }
+    window.jisuZoneBatchConfirm=batchConfirmZone;
     function renderCards(){
       const all=load().filter(x=>!x.closed);
       if(knownCmdIds===null){
@@ -11796,7 +11957,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
         const isWorkerView = document.documentElement.classList.contains('worker-zone-only');
         const canAdminDelCompleted = !isWorkerView;
         const emptyCmdMsg = isWorkerView ? '등록된 금일작업·공지가 없습니다.' : '등록된 금일작업·공지가 없습니다. 왼쪽에서 등록하세요.';
-        box.innerHTML='<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span></div>'+ns.map(x=>{const nData=cmdImgOf(x);const nImg=nData?(window.JisuCore?window.JisuCore.safeImgSrc(nData):''):'';return '<div class="cmd-notice-banner'+(nImg?' has-img':'')+'"><b>공지</b><span>'+(x.text&&x.text!=='첨부 이미지'?esc(x.text):'')+(nImg?'<button type="button" class="cmd-card-img-btn" data-cmd-img-open="'+esc(x.id)+'"><img src="'+nImg+'" alt="공지 이미지"></button>':'')+'</span><time>'+esc(x.at)+'</time></div>';}).join('')+(items.length?ws.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'<div class="cmd-empty">'+emptyCmdMsg+'</div>');
+        box.innerHTML='<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span>'+batchBtnHtml(k)+'</div>'+ns.map(x=>{const nData=cmdImgOf(x);const nImg=nData?(window.JisuCore?window.JisuCore.safeImgSrc(nData):''):'';return '<div class="cmd-notice-banner'+(nImg?' has-img':'')+'"><b>공지</b><span>'+(x.text&&x.text!=='첨부 이미지'?esc(x.text):'')+(nImg?'<button type="button" class="cmd-card-img-btn" data-cmd-img-open="'+esc(x.id)+'"><img src="'+nImg+'" alt="공지 이미지"></button>':'')+'</span><time>'+esc(x.at)+'</time></div>';}).join('')+(items.length?ws.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'<div class="cmd-empty">'+emptyCmdMsg+'</div>');
       });
       document.querySelectorAll('[data-toggle-zone],[data-bldg]').forEach(b=>{
         const k=b.getAttribute('data-toggle-zone')||b.getAttribute('data-bldg');
@@ -11812,12 +11973,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
 
         document.querySelectorAll('[data-zone-btn="'+k+'"] .cmd-notice-count').forEach(z=>z.remove());
       });
-      try{
-        const wz=new URLSearchParams(location.search).get('zone');
-        const pending=all.filter(x=>x.kind!=='notice'&&!x.completed&&x.id!=='demo_dispatch_1'&&(!wz||x.target===wz||(wz==='outbound'&&x.target&&x.target.startsWith('outbound:'))||(wz==='inbound'&&x.target&&x.target.startsWith('inbound:')))).length;
-        if(pending>0 && typeof navigator.setAppBadge==='function') navigator.setAppBadge(pending).catch(()=>{});
-        else if(pending===0 && typeof navigator.clearAppBadge==='function') navigator.clearAppBadge().catch(()=>{});
-      }catch(_){}
+      /* 앱 아이콘 배지 — 보이는 동안은 0, 백그라운드만 미완료 수 (2026-12-08) */
+      try{ syncAppBadge(); }catch(_){}
       try{ if(window.jisuFitCmdTexts) window.jisuFitCmdTexts(); }catch(_){}
       /* 카드가 바뀌면 기둥 높이·완료 숫자도 같은 값으로 (2026-11-30) */
       try{ if(window.jisuPillarSync) window.jisuPillarSync(); }catch(_){}
@@ -11952,7 +12109,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const doneCnt=ws.filter(x=>x.completed).length;
       const badgeText=doneCnt>0?(doneCnt+'/'+ws.length):(ws.length+'건');
       const canAdminDelCompleted = !document.documentElement.classList.contains('worker-zone-only');
-      box.innerHTML=items.length?'<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span></div>'+items.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'';
+      box.innerHTML=items.length?'<div class="cmd-in-card-h">금일작업 · 공지 <span>'+badgeText+'</span>'+batchBtnHtml(k)+'</div>'+items.map(x=>itemHtml(x, canAdminDelCompleted && !!x.completed && x.id!=='demo_dispatch_1')).join(''):'';
       try{ if(window.jisuFitCmdTexts) window.jisuFitCmdTexts(); }catch(_){}
     }
     /* render() 을 카드 그리기(renderCards)와 나머지(지도 동선·잔량·구역 상태·사이드바)로 나눈다.
@@ -12017,9 +12174,12 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       try{ const cur=load().find(x=>x.id===id); if(cur&&cardEl) paintCmdCard(cardEl,applyCmdComplete(Object.assign({},cur),liveNum)); }catch(_){}
       update(id,fn,{deferRest:true});
     }
-    function onClick(e){const t=e.target.closest?e.target.closest('[data-cmd-del],[data-cmd-complete],[data-cmd-working],[data-cmd-progress],.work-ctrl'):null;
+    function onClick(e){const t=e.target.closest?e.target.closest('[data-cmd-del],[data-cmd-complete],[data-cmd-working],[data-cmd-progress],[data-cmd-batch],.work-ctrl'):null;
       if(!t){const tap=inboundCardTap(e);if(tap){e.stopPropagation();toggleCmdComplete(tap.id,tap.card);}return;}
       e.stopPropagation();
+      /* [일괄 확인] — 확인 창을 거쳐 그 구역 미완료 작업을 한 번에 완료 처리 (2026-12-08) */
+      const bid=t.getAttribute('data-cmd-batch');
+      if(bid!==null&&bid!==undefined&&bid!==''){ batchConfirmZone(bid); return; }
       const did=t.getAttribute('data-cmd-del');
       if(did){ if(window.jisuCmdDelete){ window.jisuCmdDelete(did); } else { save(load().filter(x=>x.id!==did)); render(); if(modalKey)fillModal(modalKey); } return; }
       const wid=t.getAttribute('data-cmd-working');
@@ -14583,7 +14743,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       m=t.match(/(\d{1,2})\s*일(?![간까~\d])/);
       if(m){
         const before=t.slice(0,m.index);
-        const wd=before.match(/(?:\(([월화수목금토])\)|([월화수목금토])요일)\s*$/);
+        const wd=before.match(/(?:\(([월화수목금토일])\)|([월화수목금토일])요일)\s*$/);
         const dow=wd?LOGI_DOW.indexOf(wd[1]||wd[2]):-1;
         return logiDayFromParts(0,0,+m[1],dow,base);
       }
@@ -14608,7 +14768,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(!hit) return null;
       const seg=t.slice(Math.max(0,hit.index-40), hit.index+hit[0].length);
       let date='', time=null, mm;
-      const dRe=/(?:(\d{4})\s*[년.\-\/]\s*)?(\d{1,2})\s*(?:월\s*(\d{1,2})\s*일?|\/\s*(\d{1,2}))\s*(?:\([월화수목금토]\))?/g;
+      const dRe=/(?:(\d{4})\s*[년.\-\/]\s*)?(\d{1,2})\s*(?:월\s*(\d{1,2})\s*일?|\/\s*(\d{1,2}))\s*(?:\([월화수목금토일]\))?/g;
       while((mm=dRe.exec(seg))){
         const d2=logiDayFromParts(mm[1]?+mm[1]:0,+mm[2],mm[3]?+mm[3]:+mm[4],-1,base);
         if(d2) date=d2;
@@ -14728,8 +14888,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const isBlockStop=s=>{
         const t=String(s==null?'':s).trim();
         if(!t) return false;
-        if(/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*$/.test(t)) return true;   /* 날짜만 적힌 줄 = 다음 일정 */
-        if(/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*[|:]/.test(t)) return true;
+        if(/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토일]\s*\))?\s*$/.test(t)) return true;   /* 날짜만 적힌 줄 = 다음 일정 */
+        if(/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토일]\s*\))?\s*[|:]/.test(t)) return true;
         if((t.match(/\|/g)||[]).length>=2) return true;
         return false;
       };
@@ -19889,8 +20049,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612081935"></script>
-<script src="./login-gate.js?v=202612081935"></script>
+<script src="./qr-gen.js?v=202612082130"></script>
+<script src="./login-gate.js?v=202612082130"></script>
 <script>
 (function(){
   'use strict';
@@ -21553,9 +21713,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612081935        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612081935   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612081935   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612082130        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612082130   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612082130   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -21570,7 +21730,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612081935', rain:'./assets/plant-map-rain.webp?v=202612081935', snow:'./assets/plant-map-snow.webp?v=202612081935' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612082130', rain:'./assets/plant-map-rain.webp?v=202612082130', snow:'./assets/plant-map-snow.webp?v=202612082130' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.

@@ -247,6 +247,7 @@ var JISU_MAIL_PARSER = (function () {
     if (!t) return true;
     if (/^[-=_*~━─═·•.]{3,}$/.test(t)) return true;
     if (/^-{3,}\s*\d{4}년.*-{3,}$/.test(t)) return true;
+    if (/^\[?[^\]\n]{1,24}\]?\s*\[(?:오전|오후)\s*\d{1,2}:\d{2}\]$/.test(t)) return true;
     if (/^(?:보낸\s*사람|받는\s*사람|참조|숨은\s*참조|제목|보낸날짜|발신|수신|from|to|cc|bcc|subject|sent|date|reply-?to|importance|첨부)\s*[:：]/i.test(t)) return true;
     if (/^(?:주소|수령\s*담당자|담당자|출입등록(?:\s*\/\s*담당자)?|연락처|전화번호|tel|hp|fax|mobile|e-?mail)\s*[:：]/i.test(t)) return true;
     if (/^(?:안녕하세요|안녕하십니까|수고\s*많으십니다|수고하세요|감사합니다|고생\s*많으십니다)/.test(t)) return true;
@@ -329,6 +330,90 @@ var JISU_MAIL_PARSER = (function () {
     }
     if (!dates.length) return null;
     return { dates: dates, rest: s.slice(i) };
+  }
+  /* 문장 안의 날짜 추출 — '2026-12-09' · '12월9일' · '12/10(목)' · '차주 화요일(8일)' · '8일' (2026-12-08) */
+  var DOW_KR = '일월화수목금토';
+  function dayFromParts(y, mo, d, dow, base) {
+    if (y && mo && d) return validYmd(y, mo, d) ? (y + '-' + p2(mo) + '-' + p2(d)) : '';
+    if (mo && d) return resolveDate({ y: 0, mo: mo, d: d }, base);
+    if (!d) return '';
+    var bp = String(base || '').split('-').map(Number);
+    if (bp.length < 3) return '';
+    function pick(useDow) {
+      var cands = [];
+      for (var k = -1; k <= 3; k++) {
+        var dt = new Date(Date.UTC(bp[0], bp[1] - 1 + k, d));
+        if (dt.getUTCDate() !== d) continue;
+        if (useDow && dow >= 0 && dt.getUTCDay() !== dow) continue;
+        cands.push(dt.getUTCFullYear() + '-' + p2(dt.getUTCMonth() + 1) + '-' + p2(dt.getUTCDate()));
+      }
+      if (!cands.length) return '';
+      var fut = cands.filter(function (x) { return x >= base; }).sort();
+      return fut.length ? fut[0] : cands.sort().pop();
+    }
+    return pick(true) || pick(false);
+  }
+  function dateInText(s, base) {
+    var t = String(s == null ? '' : s), m;
+    m = t.match(/(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})\s*일?/);
+    if (m) return dayFromParts(+m[1], +m[2], +m[3], -1, base);
+    m = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
+    if (m) return dayFromParts(0, +m[1], +m[2], -1, base);
+    m = t.match(/(?:^|[^0-9])(\d{1,2})\s*\/\s*(\d{1,2})(?![0-9])/);
+    if (m) return dayFromParts(0, +m[1], +m[2], -1, base);
+    m = t.match(/(\d{1,2})\s*일(?![간까~\d])/);
+    if (m) {
+      var before = t.slice(0, m.index);
+      var wd = before.match(/(?:\(([월화수목금토일])\)|([월화수목금토일])요일)\s*\(?\s*$/);
+      var dow = wd ? DOW_KR.indexOf(wd[1] || wd[2]) : -1;
+      return dayFromParts(0, 0, +m[1], dow, base);
+    }
+    /* '차주 화요일' / '다음주 수요일' (일 숫자 없이 요일만 적힌 경우) */
+    m = t.match(/(?:차주|다음\s*주)\s*([월화수목금토일])(?:요일)?/);
+    if (m) {
+      var targetDow = DOW_KR.indexOf(m[1]);
+      var bp = String(base || '').split('-').map(Number);
+      if (bp.length >= 3 && targetDow >= 0) {
+        var curDow = new Date(Date.UTC(bp[0], bp[1] - 1, bp[2])).getUTCDay();
+        var monOff = (curDow === 0 ? -6 : 1 - curDow);
+        var nextMon = addDays(base, monOff + 7);
+        var add = (targetDow === 0 ? 6 : targetDow - 1);
+        return addDays(nextMon, add);
+      }
+    }
+    return '';
+  }
+  /* 단위 정규화 + 파렛트 288 EA = 1대 환산 (index.html·jisu_apply_schedule.py 와 동일 규칙) */
+  function normUnitFor(text, target) {
+    var s = String(text == null ? '' : text);
+    if (!s) return s;
+    s = s.replace(/(\d+(?:[.,]\d+)?)\s*톤(?![가-힣])/g, '$1 TON')
+         .replace(/(\d+(?:[.,]\d+)?)\s*개(?![가-힣])/g, '$1 EA')
+         .replace(/(\d+(?:[.,]\d+)?)\s*(ton|ea|set|kg|bag|pcs|plt|ml|mm|cm|g|l)(?![A-Za-z0-9가-힣])/gi, function (_, n, u) {
+           return n + ' ' + u.toUpperCase();
+         });
+    var PER = 288;
+    var toDae = function (raw) {
+      var n = Number(String(raw).replace(/,/g, ''));
+      if (!isFinite(n) || n <= 0) return '';
+      var v = String(Math.round((n / PER) * 100) / 100);
+      return Number(v) > 0 ? v : '';
+    };
+    var palRe = /(파렛트|팔레트|파레트)([\s\]\)】:：]{0,4})(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:EA|PCS)(?![A-Za-z0-9가-힣])/gi;
+    var hit = false;
+    s = s.replace(palRe, function (m, w, gap, n) {
+      var d = toDae(n);
+      if (!d) return m;
+      hit = true;
+      return w + gap + d + '대';
+    });
+    if (!hit && /(?:파렛트|팔레트|파레트)/.test(String(target || ''))) {
+      s = s.replace(/(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)\s*(?:EA|PCS)(?![A-Za-z0-9가-힣])/i, function (m, n) {
+        var d = toDae(n);
+        return d ? (d + '대') : m;
+      });
+    }
+    return s;
   }
 
   function timeIn(s) {
@@ -471,7 +556,7 @@ var JISU_MAIL_PARSER = (function () {
     if (!pre && !requesty) return null;
     var time = timeIn(t);
     var dm = leadDates(t, base);
-    var date = (dm && dm.dates.length) ? dm.dates[0] : base;
+    var date = (dm && dm.dates.length) ? dm.dates[0] : (dateInText(t, base) || base);
     var move = /하차/.test(t) ? '하차' : (/상차/.test(t) ? '상차' : '');
     var text = (time ? time.label + ' ' : '') + m[1] + '공장 → ' + m[2] + '공장 이송' + (move ? ' ' + move : '');
     return { date: date, target: (m[1] === '2' ? 'outbound:2공장→1공장' : 'inbound:1공장→2공장'), text: text };
@@ -493,8 +578,8 @@ var JISU_MAIL_PARSER = (function () {
     function isBlockStop(s) {
       var t = String(s == null ? '' : s).trim();
       if (!t) return false;
-      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*$/.test(t)) return true;
-      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*[|:]/.test(t)) return true;
+      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토일]\s*\))?\s*$/.test(t)) return true;
+      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토일]\s*\))?\s*[|:]/.test(t)) return true;
       if ((t.match(/\|/g) || []).length >= 2) return true;
       return false;
     }
@@ -805,7 +890,7 @@ var JISU_MAIL_PARSER = (function () {
       var dm = leadDates(lead, base);
       if (dm) {
         var rest = dm.rest.replace(/^[\s\-–—·,|:：()\[\].]+/, '')
-          .replace(/^\((?:[월화수목금토])(?:요일)?\)\s*/, '').trim();
+          .replace(/^\((?:[월화수목금토일])(?:요일)?\)\s*/, '').trim();
         if (!rest || isTimeOnly(rest)) {
           curDate = dm.dates.length === 1 ? dm.dates[0] : null;
           curDates = dm.dates.length > 1 ? dm.dates : null;
@@ -814,6 +899,17 @@ var JISU_MAIL_PARSER = (function () {
         curDate = dm.dates[dm.dates.length - 1];
         curDates = null;
         for (var di = 0; di < dm.dates.length; di++) addItem(out.items, out.warnings, dm.dates[di], rest, curSection);
+        continue;
+      }
+
+      /* 1-1) 달력에 없는 날짜(12/32, 2/30 등) — 경고 남기고 뒤쪽 내용은 기준일로 등록 (2026-12-08) */
+      var badTok = dateToken(lead);
+      if (badTok && !resolveDate(badTok, base)) {
+        var badRest = lead.slice(badTok.len).replace(/^[\s\-–—·,|:：()\[\].]+/, '')
+          .replace(/^\((?:[월화수목금토일])(?:요일)?\)\s*/, '').trim();
+        out.warnings.push('없는 날짜 ' + badTok.mo + '/' + badTok.d + ' 건너뜀' + (badRest ? ' (내용은 기준일로 등록)' : ''));
+        curDate = base; curDates = null;
+        if (badRest && !isTimeOnly(badRest)) addItem(out.items, out.warnings, base, badRest, curSection);
         continue;
       }
 
@@ -828,6 +924,13 @@ var JISU_MAIL_PARSER = (function () {
         addItem(out.items, out.warnings, curDate || base, lead, curSection);
       }
     }
+
+    /* 단위 표기 통일 + 파렛트 288 EA = 1대 환산 (2026-12-08) */
+    out.items.forEach(function (it) {
+      if (it && it.text && it.kind !== 'memo' && it.kind !== 'notice') {
+        it.text = normUnitFor(it.text, it.target);
+      }
+    });
 
     /* 같은 날짜·구역·내용이 한 메일 안에 두 번 나오면 한 번만 */
     var seen = {}, kept = [];
