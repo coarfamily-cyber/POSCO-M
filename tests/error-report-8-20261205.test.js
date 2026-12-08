@@ -267,7 +267,7 @@ test('4 — "12월 5일, 6일" · "12/5, 6일" 다중 날짜를 두 날짜로 �
     assert.deepEqual(dates, ['2026-12-05', '2026-12-06'], line + ' → 날짜가 다르다: ' + JSON.stringify(dates));
     const items = p.data.flatMap(g => g.items);
     assert.equal(items.length, 2, line + ' → 작업이 두 날짜에 복제되지 않았다');
-    items.forEach(it => { assert.equal(it.target, 'outbound'); assert.doesNotMatch(it.text, /6일/); });
+    items.forEach(it => { assert.equal(it.target, 'outbound:RAS-2'); assert.doesNotMatch(it.text, /6일/); });   /* 빌드 2055 — RAS-2 출고 하위 버튼 */
   }
   const wrap = batchPreview(w, '2026/12/31, 1/1 출고 RAS-2 24톤');
   assert.deepEqual(wrap.data.map(g => g.date), ['2026-12-31', '2027-01-01'], '해 넘김 다중 날짜가 틀렸다');

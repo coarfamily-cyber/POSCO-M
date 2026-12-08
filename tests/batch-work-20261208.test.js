@@ -24,7 +24,7 @@ const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.
 const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612082130';
+const BUILD = '202612082300';
 const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 const opened = [];
@@ -121,7 +121,9 @@ test('BUG-02 오늘 날짜 일괄 저장은 단건 등록처럼 알림(ntfy)을 
     assert.equal(p.sent.length, 0, '저장 전 알림이 나갔다');
     w.jisuBatchApi.applyText(today + ' | 출고 RAS-2 20톤', 'outbound');
     assert.equal(p.sent.length, 1, '오늘 일괄 저장 알림 건수: ' + p.sent.length);
-    assert.match(String(p.sent[0].text || ''), /RAS-2 20 TON/, '알림 본문: ' + JSON.stringify(p.sent[0]));
+    /* 2026-12-08 빌드 2055 — RAS-2 는 출고 하위 버튼(outbound:RAS-2)으로 분배되고 글자는 '20 TON' 만 남는다 */
+    assert.equal(p.sent[0].target, 'outbound:RAS-2', '알림 구역: ' + JSON.stringify(p.sent[0]));
+    assert.match(String(p.sent[0].text || ''), /20 TON/, '알림 본문: ' + JSON.stringify(p.sent[0]));
     /* 미래 날짜만 저장할 때는 (아직 오늘 반영이 아니라) 알림이 없다 */
     const before = p.sent.length;
     w.jisuBatchApi.applyText('2026-12-20 | 출고 RAS-2 20톤', 'outbound');

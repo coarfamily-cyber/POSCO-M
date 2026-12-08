@@ -34,7 +34,8 @@ test('프롬프트 — 되묻기·후속 제안(followups) 규칙과 응답 JSON
   /* 응답 JSON 예시에 followups 배열이 있어야 후속 제안 칩이 그려진다 */
   const q = '"';
   assert.ok(html.includes(q + 'actions' + q + ':[], ' + q + 'followups' + q + ':[]}'), '응답 JSON 예시에 followups 가 없다');
-  assert.match(html, /maxOutputTokens:580/, '후속 제안까지 담을 출력 토큰(580)이 아니다');
+  /* 2026-12-08 빌드 2055 — 출력 토큰은 라우팅 티어(maxTokens)가 정한다(단순 1024 / 일괄 4096) */
+  assert.match(html, /maxOutputTokens: route\.maxTokens/, '후속 제안까지 담을 출력 토큰이 라우팅 값이 아니다');
 });
 
 test('동작 코드 — 후속 제안 렌더·클릭, 선제 질문 3종, 인수인계 1회', () => {

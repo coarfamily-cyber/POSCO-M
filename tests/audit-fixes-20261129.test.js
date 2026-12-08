@@ -404,7 +404,9 @@ test('감사⑨(추가 지시): 화면 문구에 Flash-Lite 모델명·하루 50
   assert.ok(!/무료 Flash-Lite 키/.test(html), '"무료 Flash-Lite 키" 안내가 남아 있다');
   /* 모델 ID(실제 API 이름)는 동작에 필요해 남는다 — 화면에 보이는 문구에서만 지운다 */
   const idLines = html.split('\n').filter(l => /flash-lite/i.test(l));
-  assert.equal(idLines.length, 3, '모델 ID 줄이 3개(일괄등록·비서실장·음성 TTS)가 아니다: ' + idLines.join(' | '));
-  idLines.forEach(l => assert.ok((/models\s*=\s*\[/i.test(l) && !/>/.test(l)) || /^\s*'gemini-[\w.-]*flash-lite[\w.-]*',?\s*$/.test(l),
+  /* 2026-12-08 빌드 2055 병합 — 비서실장 모델 풀이 FAST/SMART/PRO 로 나뉘어 모델 ID 줄이 4개가 됐다
+     (사진 일괄등록 · 비서실장 FAST · 비서실장 PRO · 음성 TTS). 화면 문구가 아니라 동작용 상수다. */
+  assert.equal(idLines.length, 4, '모델 ID 줄이 4개(사진 추출·비서실장 FAST·PRO·음성 TTS)가 아니다: ' + idLines.join(' | '));
+  idLines.forEach(l => assert.ok((/(?:models|MODELS_(?:FAST|SMART|PRO|ALL))\s*=\s*\[/i.test(l) && !/>/.test(l)) || /^\s*'gemini-[\w.-]*flash-lite[\w.-]*',?\s*$/.test(l),
     '모델 ID 외의 자리에 flash-lite 가 남아 있다: ' + l.trim().slice(0, 120)));
 });

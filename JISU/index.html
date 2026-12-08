@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612082130">
+  <meta name="jisu-build" content="202612082300">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -2797,6 +2797,33 @@
     .rv-oklist .rv-form{margin-top:6px;}
     .rv-oklist .rv-in{width:100%;flex-basis:100%;min-width:0;min-height:52px;line-height:1.35;resize:vertical;font-family:inherit;}
     .rv-oklist .rv-in.is-err{border-color:#f87171 !important;}
+    /* ── 이월 진행 중 [확인] · [전체 확인] (2026-12-08 수뽕 님 지시 [#42021]) ─────────────
+       "이월버튼 누르면 이렇게 나왔잖아 옆에 확인버튼 만들어서 이월작업 없앨수 잇게 해달라고"
+       · 카드: [수정] [삭제] 옆에 [확인] — 누르면 단건 [작업완료] 와 같은 규칙으로 완료 처리되어
+         이월 진행 중 목록과 [이월 N] 배지에서 즉시 내려간다(삭제가 아니라 정상 완료·마감).
+       · 헤더: '이월 진행 중' 옆 [전체 확인] — 확인 창을 거쳐 한 번에 정리. */
+    .rv-box .rv-colh.ok{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;row-gap:4px;}
+    .rv-box .rv-colh.ok>span{flex:1 1 auto;min-width:0;}
+    .rv-oklist .rv-b.ok-confirm{
+      background:rgba(16,185,129,.30) !important;border-color:rgba(110,231,183,.62) !important;
+      color:#ecfdf5 !important;font-weight:900;
+    }
+    .rv-oklist .rv-b.ok-confirm:hover{background:rgba(16,185,129,.46) !important;}
+    .rv-allok{
+      flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;
+      height:24px;padding:0 10px;border-radius:9999px;cursor:pointer;font-family:inherit;
+      font-size:11px;font-weight:900;letter-spacing:-.01em;line-height:1;
+      color:#0b3b46 !important;background:rgba(56,189,248,.24) !important;
+      border:1px solid rgba(14,116,144,.45) !important;
+      box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 2px 6px rgba(15,23,42,.10);
+      transition:background .15s ease,border-color .15s ease,transform .1s ease;
+    }
+    .rv-allok:hover{background:rgba(56,189,248,.36) !important;border-color:rgba(14,116,144,.68) !important;}
+    .rv-allok:active{transform:translateY(1px);}
+    .rv-allok:focus-visible{outline:2px solid rgba(14,116,144,.55);outline-offset:1px;}
+    @media (max-width:404px){
+      .rv-allok{height:22px;padding:0 8px;font-size:10.5px;}
+    }
     /* ===== 테두리 없음 (모든 요소) ===== */
     :is(#nb#nb#nb#nb,*),:is(#nb#nb#nb#nb,*)::before,:is(#nb#nb#nb#nb,*)::after{border-color:transparent !important;--tw-ring-color:transparent !important;--tw-ring-shadow:0 0 #0000 !important;--tw-ring-offset-shadow:0 0 #0000 !important;outline-color:transparent !important;}
     :is(#nb#nb#nb#nb,*):focus,:is(#nb#nb#nb#nb,*):focus-visible{outline:none !important;}
@@ -4876,7 +4903,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612082130, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612082300, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6858,6 +6885,38 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   #chiefBubble .cb-msg .cb-bub{color:#111827;}
   /* 오류만 예외로 빨간색 */
   #chiefBubble .cb-bub .cb-err{color:#B42318 !important; font-weight:700;}
+/* ── OpenUI Generative UI Components inside Chief of Staff (2026-12-08) ──
+   생성형 화면 카드·배너·KPI·표의 색은 크림 종이 말풍선(#jisuChiefCreamCss) 기준으로 맞췄다.
+   (2212 원본은 검정 유리 시절 색 = 흰 글씨·어두운 카드라 크림 위에서 읽히지 않는다.)
+   전역으로 테두리를 지우는 규칙이 있어 윤곽은 box-shadow 링으로 준다 — .cb-fu-btn 과 같은 방식. */
+#chiefBubble .cb-oui-wrap{margin-top:8px; display:flex; flex-direction:column; gap:7px;}
+#chiefBubble .cb-oui-banner{padding:7px 10px; border-radius:10px; font-size:11.5px; font-weight:800; line-height:1.4;
+  color:#0B3B34 !important; background:rgba(14,116,144,.10) !important;
+  box-shadow:0 0 0 1px rgba(14,116,144,.30), 0 1px 0 rgba(255,255,255,.9) inset;}
+#chiefBubble .cb-oui-banner.warn{color:#6B3A02 !important; background:rgba(245,158,11,.16) !important; box-shadow:0 0 0 1px rgba(180,120,10,.34), 0 1px 0 rgba(255,255,255,.9) inset;}
+#chiefBubble .cb-oui-banner.danger{color:#9F1239 !important; background:rgba(244,63,94,.13) !important; box-shadow:0 0 0 1px rgba(190,18,60,.32), 0 1px 0 rgba(255,255,255,.9) inset;}
+#chiefBubble .cb-oui-banner.ok{color:#065F46 !important; background:rgba(16,185,129,.14) !important; box-shadow:0 0 0 1px rgba(5,150,105,.34), 0 1px 0 rgba(255,255,255,.9) inset;}
+#chiefBubble .cb-oui-metrics{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;}
+#chiefBubble .cb-oui-metric{background:rgba(255,255,255,.92) !important; border-radius:10px; padding:7px 8px;
+  box-shadow:0 0 0 1px rgba(120,96,72,.18), 0 1px 2px rgba(84,58,38,.06);}
+#chiefBubble .cb-oui-metric .k{font-size:10px; color:#6B5E53 !important; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#chiefBubble .cb-oui-metric .v{font-size:13.5px; font-weight:900; color:#0F766E !important; margin-top:2px; line-height:1.2;}
+#chiefBubble .cb-oui-metric .s{font-size:10px; color:#5B5348 !important; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#chiefBubble .cb-oui-card{background:rgba(255,255,255,.92) !important; border-radius:11px; padding:8px 10px;
+  box-shadow:0 0 0 1px rgba(120,96,72,.18), 0 1px 3px rgba(84,58,38,.07);}
+#chiefBubble .cb-oui-card-hd{display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:11.5px; font-weight:900; color:#231B15 !important; margin-bottom:6px;}
+#chiefBubble .cb-oui-row{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; border-top:1px solid rgba(120,96,72,.16); font-size:11.5px;}
+#chiefBubble .cb-oui-row:first-of-type{border-top:none; padding-top:2px;}
+#chiefBubble .cb-oui-row .txt{flex:1; min-width:0; color:#231B15 !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+#chiefBubble .cb-oui-row .txt.is-done{text-decoration:line-through; color:#8A8074 !important;}
+#chiefBubble .cb-oui-row .tag{font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; background:rgba(14,116,144,.14) !important; color:#0B3B34 !important; flex-shrink:0;}
+#chiefBubble .cb-oui-row .tag.done{background:rgba(16,185,129,.18) !important; color:#065F46 !important;}
+#chiefBubble .cb-oui-row .tag.carry{background:rgba(244,63,94,.16) !important; color:#9F1239 !important;}
+#chiefBubble .cb-oui-btn{border:none; cursor:pointer; font-size:10.5px; font-weight:900; padding:3px 8px; border-radius:7px; background:#0F766E !important; color:#FFFFFF !important; flex-shrink:0; transition:opacity .15s;}
+#chiefBubble .cb-oui-btn:hover{opacity:.9;}
+#chiefBubble .cb-oui-btn:disabled{background:#D8CFC2 !important; color:#5B5348 !important; cursor:default;}
+#chiefBubble .cb-oui-badges{display:flex; flex-wrap:wrap; gap:5px;}
+#chiefBubble .cb-oui-badge{font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:8px; background:rgba(255,255,255,.9) !important; color:#0B3B34 !important; box-shadow:0 0 0 1px rgba(120,96,72,.20);}
   /* ── 긴 브리핑이 위에서 잘려 첫 줄을 못 보는 문제 수정 ─────────────────
      flex-end 정렬 + overflow 는 크롬에서 위쪽 내용을 스크롤할 수 없게 만든다.
      대화가 짧을 땐 첫 메시지의 margin-top:auto 가 아래에서부터 쌓이게 한다. */
@@ -10472,7 +10531,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612082130" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612082300" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10584,7 +10643,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612082130" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612082300" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11930,6 +11989,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       return n;
     }
     window.jisuZoneBatchConfirm=batchConfirmZone;
+    /* 이월 작업 창 등 다른 블록에서도 같은 완료 규칙을 쓰도록 노출한다 (2026-12-08) */
+    window.jisuApplyComplete=applyCmdComplete;
     function renderCards(){
       const all=load().filter(x=>!x.closed);
       if(knownCmdIds===null){
@@ -13509,7 +13570,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         return {target:mtgt,kind:'memo',text:(window.jisuNormUnitFor?window.jisuNormUnitFor(rest,mtgt||'memo'):rest),urgent:mUrgent};
       }
       /* 'L1 18t' 처럼 제품명+톤만 적힌 줄 — 출고 카드로 두고 글자를 그대로 쓴다 (차량 1대가 아니다, 2026-12-07 수뽕 님 지시) */
-      if(isProductTonLine(s)) return {target:'outbound',kind,text:s,urgent};
+      if(isProductTonLine(s)) return {target:(/^L\s*1\b/i.test(s)?'outbound:L1':'outbound'),kind,text:s,urgent};
       /* '똥백'·'똥백?' — 2동 포장 작업이다. 구역 낱말이 없어 기본 대상(입고)으로 떨어지지 않게 한다 (2026-12-07 수뽕 님 지시 "똥백은 포장으로") */
       if(/^똥백(?![가-힣])/.test(s)) return {target:'packaging',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(s,'packaging'):s),urgent};
       /* 포장1·포장2 — 달력에는 '포장' 구역 하나뿐이라 라인 번호를 '1라인'으로 살려 둔다 (2026-11-25)
@@ -13535,6 +13596,33 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(extIn){
         const core=s.replace(/^입고\s*[:：\/|\-]?\s*/,'').trim();
         return {target:'inbound',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,'inbound'):core),urgent};
+      }
+      /* 2공장 월간 출하 품목 4종 자동 분배 (2026-12-08):
+         C3B → outbound:C3B, CP3K → outbound:CP3K, PAS-L1/CP14G1(PAS-L1) → outbound:L1, CN19G1(2공장)/RAS-2 → outbound:RAS-2.
+         단, '1공장' 행(2공장 언급 없음)은 2공장 출고 버튼으로 분배하지 않는다.
+         그리고 앞머리에 다른 구역을 분명히 적은 줄("입고 CP3K 5 TON"·"포장 CP3K 2 LOT" 등)은 그 구역 그대로 둔다 —
+         품목 이름만 보고 출고 하위 버튼으로 가로채면 입고·포장 지시가 사라진다(병합 시 보완). */
+      const obOtherZone=/^(?:입고|포장|피치|환경|연구|소모품|분진\s*상차|내화물\s*상차|폐파레트)\s*[:：\/|\-·]?\s*/i;
+      /* 월간 출하표의 품목 행은 톤(TON) 수량이거나 앞에 출고가 붙어 있다 —
+         그 둘이 없는 줄("L1 1 LOT" 같은 포장·LOT 줄)은 품목만 보고 가로채지 않고 아래 기존 규칙으로 내린다. */
+      const obShipment=/^출고\s*[·•:\/\-|]?\s*/i.test(s) || /\d[0-9.,]*\s*(?:TON|톤|t)(?![A-Za-z가-힣])/i.test(s);
+      if(kind!=='notice' && obShipment && !obOtherZone.test(s) && !(/(?:^|[^0-9])1\s*공장/.test(s) && !/(?:^|[^0-9])2\s*공장/.test(s))){
+        const obStrip=s.replace(/^(?:출고\s*[·•:\/\-|]?\s*)/,'').trim();
+        let obSub='';
+        if(/^(?:C3B|LG\s*에너지\s*솔루션\s*C3B)(?![A-Za-z0-9])/i.test(obStrip) || /(?:^|\s)C3B(?![A-Za-z0-9])/i.test(obStrip)){
+          obSub='outbound:C3B';
+        } else if(/^(?:CP3K|SKON\s*CP3K)(?![A-Za-z0-9])/i.test(obStrip) || /(?:^|\s)CP3K(?![A-Za-z0-9])/i.test(obStrip)){
+          obSub='outbound:CP3K';
+        } else if(/(?:CP14G1\s*\(\s*PAS-?L1\s*\)|PAS-?L1)(?![A-Za-z0-9])/i.test(obStrip) || /^L1(?![A-Za-z0-9])/i.test(obStrip)){
+          obSub='outbound:L1';
+        } else if(/(?:RAS-?2|CN19G1)(?![A-Za-z0-9])/i.test(obStrip)){
+          obSub='outbound:RAS-2';
+        }
+        if(obSub){
+          const subTag=obSub.slice('outbound:'.length);
+          const cleaned=obStrip.toUpperCase().startsWith(subTag.toUpperCase())?(obStrip.slice(subTag.length).replace(/^[\s:：|·•-]+/,'').trim()||obStrip):obStrip;
+          return {target:obSub,kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(cleaned,obSub):cleaned),urgent};
+        }
       }
       /* 여러 동을 한 줄에(1, 2동 · 2~3동 · 1동, 2동) — 첫 동에 등록하고 글자는 그대로 남긴다(물량을 두 배로 만들지 않는다) */
       const mb=s.match(/^([1-4])\s*(?:[,·、~～\/]\s*[1-4]\s*|[1-4]?\s*)동\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/) || s.match(/^([1-4])\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/);
@@ -14193,6 +14281,16 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           'E-2) "일시:" 접두어가 붙은 줄도 날짜로 읽습니다. 출발지가 세종2공장이면 출발 일시 날짜로 출고, 도착지가 세종2공장이면 "* 12/10(목) 08시 도착 필요"처럼 적힌 도착 필요 날짜로 입고입니다(예: 2026-12-10 | 입고 08시 도착 필요 · 울주(세광) → 세종음극재2공장 · 인조흑연 약 5 TON (Pallet 5개)).',
           'E-3) 주소·담당자·전화번호·출입등록·○ 출발/○ 도착 줄은 출력하지 않습니다. 수량의 공파레트·톤백 같은 괄호 메모는 수량 뒤에 그대로 붙입니다.',
           '',
+          '■ F. 고객사별 월간 출하/생산 계획 매트릭스 표(위쪽 가로축에 11/2·12/1 등 날짜 열, 왼쪽 세로축에 고객사·거점·품목·공장 행이 교차하는 표)인 경우',
+          'F-1) 2공장 출하 품목 4종만 골라 해당 출고 하위 버튼 이름으로 한 줄씩 출력하고, 나머지 행은 모두 제외합니다:',
+          '  · LG에너지솔루션의 C3B(오창·남경·폴란드 등) → "YYYY-MM-DD | 출고 · C3B <거점> <수량> TON"',
+          '  · SKON의 CP3K(헝가리·미국·포스코인터내셔널 등) → "YYYY-MM-DD | 출고 · CP3K <거점> <수량> TON"',
+          '  · GS Yuasa 포스코인터 CP14G1(PAS-L1) 2공장 → "YYYY-MM-DD | 출고 · L1 PAS-L1 <수량> TON"',
+          '  · Panasonic PENA CN19G1 2공장 → "YYYY-MM-DD | 출고 · RAS-2 CN19G1 <수량> TON"',
+          '  · 제외 대상: 위 4종 외 모든 품목(CP6L·CP8L·CP1S·CP11C·CP6K 등), "1공장" 행(예: Panasonic PENA CN19G1 1공장), 고객사 소계 행, 최상단 합계 행, 맨 오른쪽 합계 열은 절대 출력하지 않습니다.',
+          'F-2) 빈 칸과 0은 출력하지 않습니다. 숫자가 적힌 날짜 칸만 출력하고, 노란색 배경으로 강조된 변경 셀은 줄 끝에 "(변경)"을 붙입니다. (예: 2026-12-24 | 출고 · C3B 오창 1.2 TON (변경))',
+          'F-3) 표 맨 위 날짜 열(11/2, 12/1 등)과 세로 줄을 정확히 맞춰 날짜를 읽습니다. 이미지 위쪽이 잘려 날짜 열이 보이지 않으면 날짜를 추측하지 말고 "※ 확인: 상단 날짜 열이 잘려 보이지 않아 날짜 행이 포함된 전체 표 이미지가 필요합니다." 한 줄만 출력합니다.',
+          '',
           '■ 공통: 날짜',
           '7) "금일/오늘"은 '+T+', "명일/내일"은 '+N1+', "모레"는 '+N2+'입니다. 이 기준일로 계산해 YYYY-MM-DD로 씁니다.',
           '8) "11/19(목)", "11월 19일" 같은 날짜는 그 날짜로 씁니다. 연도가 없으면 기준일과 가장 가까운 해로 정합니다.',
@@ -14257,13 +14355,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const b64=dataUrl.split(',')[1];
         const mime=(dataUrl.match(/^data:([^;]+);/)||[])[1]||'image/jpeg';
         const prompt=buildBatchPrompt();
-        const models=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+        const models=['gemini-3.5-flash','gemini-2.5-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
         let lastErr='';
         for(const md of models){
           let timer=null;
           try{
             const ctrl=typeof AbortController==='function'?new AbortController():null;
-            if(ctrl) timer=setTimeout(()=>ctrl.abort(),30000);
+            if(ctrl) timer=setTimeout(()=>ctrl.abort(),45000);
             const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+md+':generateContent?key='+encodeURIComponent(key),{
               method:'POST',
               headers:{'Content-Type':'application/json'},
@@ -14283,7 +14381,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             lastErr='빈 응답';
           }catch(e){
             if(e&&e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 다음 모델로 넘기지 않는다 */
-            lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(30초)':(e&&e.message||'요청 실패');
+            lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(45초)':(e&&e.message||'요청 실패');
           }
           finally{ if(timer) clearTimeout(timer); }
         }
@@ -14302,7 +14400,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(imgWrap) imgWrap.style.display='block';
         if(window.jisuResizeImageFile){
           try{
-            const resized=await window.jisuResizeImageFile(file,1400,0.84);
+            const resized=await window.jisuResizeImageFile(file,2048,0.88);
             if(mySeq!==ocrSeq) return;
             batchImgData=resized;
           }catch(_){ if(mySeq!==ocrSeq) return; batchImgData=null; }
@@ -15029,7 +15127,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 날짜 뒤에 붙은 톤수 칸("2026-12-07 | 52.5") — 그 날짜의 출고 카드로 등록한다 (2026-12-07 수뽕 님 지시) */
         if(isTonnageOnlyLine(clean) || isProductTonLine(clean)){
           const tc=isProductTonLine(clean)?clean:tonnageCardText(clean); tonOnlyCount++;
-          if(tc) groups.get(d).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          if(tc) groups.get(d).push({target:(/^L\s*1\b/i.test(tc)?'outbound:L1':'outbound'),kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
           else tonZeroCount++;
           return;
         }
@@ -15042,7 +15140,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const generalZoneTon=/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*\d[0-9.,]*\s*(?:톤|TON|t)$/i.test(String(clean).trim());
           const tc=isProductTonLine(noZoneT)?noZoneT:tonnageCardText(noZoneT);
           if(!generalZoneTon) tonOnlyCount++;
-          if(tc) groups.get(d).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
+          if(tc) groups.get(d).push({target:(/^L\s*1\b/i.test(tc)?'outbound:L1':'outbound'),kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
           else if(!generalZoneTon) tonZeroCount++;
           return;
         }
@@ -15153,9 +15251,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(!/\d+\s*(?:TON|톤|EA|개|BAG|kg|set|PLT|박스|파레트|팔레트|파렛트)/i.test(line) && ignoreRes.some(r=>r.test(line))) continue;
         /* 표 머리글 줄(날짜·구역·내용 / 상차일 차량번호 수량)은 작업이 아니다 (2026-12-06 표 복사) */
         if(isTableHeaderLine(line)) continue;
-        /* 배차표 1공장 행은 세종2공장 작업이 아니다 — 차량번호·수량이 있는 배차 줄만 뺐다 (2026-12-06) */
-        if(/(?:세종\s*)?1\s*공장/.test(line) && !/(?:세종\s*)?2\s*공장/.test(line) && extractCarPlate(line)
-           && /\d+\s*(?:KG|TON|톤|EA|PLT|P(?![A-Za-z가-힣]))/i.test(line)){
+        /* 배차표·월간 출하표의 1공장 단독 행은 세종2공장 작업이 아니다 — 차량 배차 줄 및 품목 출하 줄(CN19G1·CP14G1 등) 제외 */
+        if(/(?:세종\s*)?1\s*공장/.test(line) && !/(?:세종\s*)?2\s*공장/.test(line)
+           && (
+             (extractCarPlate(line) && /\d+\s*(?:KG|TON|톤|EA|PLT|P(?![A-Za-z가-힣]))/i.test(line))
+             || (/(?:CN19G1|CP14G1|PAS-?L1|PENA|Panasonic|GS\s*Yuasa)/i.test(line) && /\d+(?:\.\d+)?/.test(line))
+           )){
           skippedFactory1++;
           continue;
         }
@@ -15810,7 +15911,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const modal=document.createElement('div'); modal.className='cal-modal rv-modal'; modal.hidden=true;
     modal.innerHTML='<div class="cal-box rv-box" role="dialog" aria-label="이월 작업"><div class="cal-head"><h3>이월 작업</h3><span class="rv-count"></span><button type="button" class="cal-close" data-rv-close aria-label="닫기">✕</button></div>'
       +'<p class="rv-sub">자정에 넘어온 작업과 목표보다 적게 끝난 작업이에요. 판단 전에도 현장 작업은 계속할 수 있어요.</p>'
-      +'<div class="cal-body"><div class="rv-main"><div class="rv-colh">판단 필요</div><div class="rv-list"></div></div><div class="cal-side"><div class="rv-colh ok">이월 진행 중</div><div class="rv-oklist"></div><div class="rv-done"></div></div></div></div>';
+      +'<div class="cal-body"><div class="rv-main"><div class="rv-colh">판단 필요</div><div class="rv-list"></div></div><div class="cal-side"><div class="rv-colh ok"><span>이월 진행 중</span><button type="button" class="rv-allok" data-ok-all hidden>전체 확인</button></div><div class="rv-oklist"></div><div class="rv-done"></div></div></div></div>';
     document.body.appendChild(modal); const listEl=modal.querySelector('.rv-list'), okEl=modal.querySelector('.rv-oklist'), doneEl=modal.querySelector('.rv-done');
     let form=null, msg=null, okForm=null, okMsg=null;
     const canOkEdit=!document.documentElement.classList.contains('worker-zone-only');
@@ -15834,7 +15935,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function okRowHtml(x){ const nm=NAMES[x.target]||x.target, g=goalN(x.text), u=unitOf(x.text);
       const prog=x.completed?'완료':(x.working?'작업중':'대기'), pc=x.completed?'ok':(x.working?'run':'wait');
       const id=esc(x.id), editing=canOkEdit&&okForm&&okForm.id===x.id;
-      const acts=canOkEdit&&!editing?'<div class="rv-btns"><button type="button" class="rv-b" data-ok-edit="'+id+'">수정</button><button type="button" class="rv-b del" data-ok-del="'+id+'">삭제</button></div>':'';
+      const acts=canOkEdit&&!editing?'<div class="rv-btns"><button type="button" class="rv-b" data-ok-edit="'+id+'">수정</button><button type="button" class="rv-b del" data-ok-del="'+id+'">삭제</button><button type="button" class="rv-b ok-confirm" data-ok-done="'+id+'" title="이월 작업을 작업완료로 확인 처리해 이월 목록에서 내립니다">확인</button></div>':'';
       const f=editing?'<div class="rv-form"><textarea class="rv-in" rows="2" data-ok-edit-in="'+id+'" placeholder="작업 내용을 입력하세요" autocomplete="off">'+esc(okForm.draft!=null?okForm.draft:String(x.text||''))+'</textarea><button type="button" class="rv-b pri" data-ok-save="'+id+'">저장</button><button type="button" class="rv-b" data-ok-cancel="'+id+'">취소</button></div>':'';
       return '<div class="rv-row okrow" data-ok-id="'+id+'"><div class="rv-top"><b>'+esc(nm)+'</b><span class="rv-txt">'+esc(x.text)+'</span><span class="rv-st '+pc+'">'+prog+(g!=null?' '+fmt(Number(x.done)||0)+' / '+fmt(g)+(u?' '+u:''):'')+'</span></div>'
         +'<div class="rv-meta">'+metaOf(x).join(' · ')+(x.reviewNote?' · 판단: '+esc(x.reviewNote)+(x.reviewBy?' ('+esc(x.reviewBy)+')':''):'')+'</div>'+acts+f
@@ -15855,10 +15956,53 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       redraw(); refresh(); }
     /* 삭제: 사이드바 카드 삭제(data-cmd-del)와 같은 즉시 삭제 — 확인 단계 없음 */
     function okDel(id){ if(!load(CKEY).some(x=>x.id===id)){ refresh(); return; } okForm=null; okMsg=null; save(CKEY, load(CKEY).filter(x=>x.id!==id)); redraw(); refresh(); }
+    /* ── 이월 진행 중 [확인] (2026-12-08 수뽕 님 지시 [#42021]) ─────────────────────
+       "이월버튼 누르면 이렇게 나왔잖아 옆에 확인버튼 만들어서 이월작업 없앨수 잇게 해달라고"
+       · 실제 삭제가 아니라 정상 완료 처리다 — 단건 [작업완료] 와 같은 규칙(applyCmdComplete)을 쓴다
+         (completed·completedAt·done·부족 완료 short·doneBefore 규칙 한 곳 그대로).
+       · 완료된 작업은 그날 마감(closed)으로 내린다 — 18시 마감과 같은 상태라
+         이월 진행 중 목록·[이월 N] 배지에서는 즉시 사라지고, 그날 실적·엑셀에는 그대로 남는다.
+       · 판단 필요 목록으로 되돌아가지 않게 review 는 확인으로 마감한다(부족 완료 short 표시는 유지). */
+    function carryDoneOne(id, all){
+      const x=(all||load(CKEY)).find(r=>r.id===id);
+      if(!x||x.closed||x.kind==='notice') return false;
+      const by=me();
+      if(!x.completed){
+        if(typeof window.jisuApplyComplete==='function') window.jisuApplyComplete(x,null);   /* 완료 처리 규칙 — 단건 [작업완료] 와 동일 */
+        else{ x.completed=true; x.working=false; x.completedAt=x.completedAt||nowStr(); }
+      }
+      if(!x.completed){ x.completed=true; x.completedAt=x.completedAt||nowStr(); }
+      x.review='ok';                                       /* 확인은 판단을 마친 것 — 판단 필요로 다시 올리지 않는다 */
+      x.reviewNote='이월 확인 완료'; x.reviewBy=by; x.reviewAt=nowStr();
+      if(by&&!x.doneBy) x.doneBy=by;
+      x.working=false; x.closed=true;                      /* 이월 목록·배지에서 내린다(기록은 실적·엑셀 유지) */
+      return true;
+    }
+    function okConfirmOne(id){
+      const all=load(CKEY); okForm=null; okMsg=null;
+      if(!carryDoneOne(id,all)){ refresh(); return 0; }
+      save(CKEY, all);                                     /* 저장은 한 번 — RTDB 조건부 쓰기도 1회 */
+      redraw(); refresh(); return 1;
+    }
+    function okConfirmAll(){
+      const pend=openCarry(); if(!pend.length) return 0;
+      let ok=true;
+      try{ ok=window.confirm('이월 진행 중 '+pend.length+'건을 모두 확인(작업완료) 처리해 이월 목록에서 정리할까요?\n\n삭제가 아니라 작업완료 처리이며 그날 실적·엑셀에는 그대로 남습니다.'); }catch(_){ ok=true; }
+      if(!ok) return 0;
+      const all=load(CKEY); let n=0;
+      pend.forEach(x=>{ if(carryDoneOne(x.id,all)) n++; });
+      if(!n) return 0;
+      okForm=null; okMsg=null;
+      save(CKEY, all);                                     /* 한 번에 저장 — 다건이어도 쓰기는 1회 */
+      redraw(); refresh(); return n;
+    }
     const openCarry=()=>load(CKEY).filter(x=>!x.closed&&x.carryCount&&x.kind!=='notice'&&(x.review!=='pending'||(x.completed&&!x.short)));
     function drawModal(){
       const q=queue(), ok=openCarry(), keep=listEl.scrollTop;
       modal.querySelector('.rv-count').textContent='판단 필요 '+q.length+' · 진행 중 '+ok.length;
+      /* [전체 확인] — 진행 중 이월 작업이 있을 때만 (관리자 화면 전용, 모바일에서도 헤더 한 줄 유지) */
+      const allBtn=modal.querySelector('[data-ok-all]');
+      if(allBtn){ allBtn.hidden=!(canOkEdit&&ok.length>0); allBtn.title='이월 진행 중 '+ok.length+'건을 모두 확인(작업완료) 처리'; }
       listEl.innerHTML=q.length?q.map(rowHtml).join(''):'<div class="rv-empty">판단할 작업이 없어요.</div>';
       okEl.innerHTML=ok.length?ok.map(okRowHtml).join(''):'<div class="rv-empty">진행 중인 이월 작업이 없어요.</div>';
       const p=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit'}).formatToParts(new Date()), tp=p.find(v=>v.type==='month').value+'. '+p.find(v=>v.type==='day').value+'.';
@@ -15877,10 +16021,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     hb.addEventListener('click',e=>{ e.stopPropagation(); modal.hidden?openModal():closeModal(); });
     function go(){ const row=listEl.querySelector('[data-rv-id="'+form.id+'"]'), inp=row&&row.querySelector('.rv-in'); const id=form.id, err=act(id,form.type,inp?inp.value:''); if(err){ msg={id,t:err}; drawModal(); return; } form=null; msg=null; redraw(); refresh(); }
     modal.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===modal||e.target.closest('[data-rv-close]')){ closeModal(); return; }
+      /* 이월 진행 중 [전체 확인] — 확인 창을 거쳐 한 번에 정리 (2026-12-08) */
+      if(e.target.closest('[data-ok-all]')){ okConfirmAll(); return; }
       const okRow=e.target.closest('[data-ok-id]');
       if(okRow){ const oid=okRow.getAttribute('data-ok-id');
         if(e.target.closest('[data-ok-edit]')){ okEditStart(oid); return; }
         if(e.target.closest('[data-ok-del]')){ okDel(oid); return; }
+        if(e.target.closest('[data-ok-done]')){ okConfirmOne(oid); return; }
         if(e.target.closest('[data-ok-save]')){ okSave(); return; }
         if(e.target.closest('[data-ok-cancel]')){ okEditStop(); return; }
         return; }
@@ -20049,8 +20196,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612082130"></script>
-<script src="./login-gate.js?v=202612082130"></script>
+<script src="./qr-gen.js?v=202612082300"></script>
+<script src="./login-gate.js?v=202612082300"></script>
 <script>
 (function(){
   'use strict';
@@ -21713,9 +21860,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612082130        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612082130   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612082130   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612082300        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612082300   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612082300   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -21730,7 +21877,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612082130', rain:'./assets/plant-map-rain.webp?v=202612082130', snow:'./assets/plant-map-snow.webp?v=202612082130' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612082300', rain:'./assets/plant-map-rain.webp?v=202612082300', snow:'./assets/plant-map-snow.webp?v=202612082300' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -24311,28 +24458,35 @@ paint()})();</script>
   /* ── [패치 A] 모델 풀·질문 난이도 (2026-12-07 지수 비서실장 고도화) ─────────
      단순 조회는 지금처럼 lite 모델(580토큰·thinking 0)로 빠르게,
      일괄등록·복합 분석은 flash 까지 쓰고 토큰을 늘려 JSON 이 중간에 잘리지 않게 한다. */
-  var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-  var MODELS_FAST  = MODELS;                              /* 기존 코드·테스트 호환(기본 풀) */
-  var MODELS_SMART = ['gemini-3.5-flash', 'gemini-3.1-flash'].concat(MODELS);
-  var MODELS_ALL = MODELS_SMART.slice();                  /* 기기에 기억한 모델 검증용 */
+  var MODELS_FAST  = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  var MODELS       = MODELS_FAST;                         /* 기존 코드·테스트 호환(기본 풀) */
+  var MODELS_SMART = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.1-flash'].concat(MODELS_FAST);
+  var MODELS_PRO   = ['gemini-3.5-pro', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+  var MODELS_ALL   = Array.from(new Set(MODELS_PRO.concat(MODELS_SMART)));
 
   function classifyChiefQuery(text, hist){
     var q = String(text || '').trim();
     var lines = q.split(/\r?\n/).filter(function(l){ return l.trim(); }).length;
-    var isBatch = /일괄\s*(등록|처리)|배차표|일정표/.test(q) || lines >= 3;
-    var isComplex = /비교|분석|원인|추이|패턴|우선순위|정리해|요약해\s*줘.*(?:어제|이번\s*주|지난|최근)|중복|충돌/.test(q) || q.length >= 120;
-    if(isBatch)   return { tier:'smart', maxTokens:2048, thinkingBudget:512, reason:'batch' };
-    if(isComplex) return { tier:'smart', maxTokens:1200, thinkingBudget:512, reason:'complex' };
-    return { tier:'fast', maxTokens:580, thinkingBudget:0, reason:'simple' };
+    var isBatch = /일괄\s*(등록|처리)|배차표|일정표|출하\s*(계획|표)|자동\s*분배/.test(q) || lines >= 3;
+    var isDeep  = /검토|검증|버그|오류|왜|원인|비교|분석|전략|설계|추천|판단|우선순위|추이|패턴|충돌|중복|최적화|보고서|계획\s*세워|정리해|요약해\s*줘.*(?:어제|이번\s*주|지난|최근)/.test(q) || q.length >= 90;
+    if(isBatch) return { tier:'pro',   maxTokens:4096, thinkingBudget:2048, reason:'batch' };
+    if(isDeep)  return { tier:'pro',   maxTokens:3072, thinkingBudget:2048, reason:'deep' };
+    return            { tier:'smart', maxTokens:1024, thinkingBudget:256,  reason:'normal' };
   }
-  /* #34427 — 한 번 성공한 모델을 기억한다. 다음 질문부터는 그 모델을 1순위로 곧바로 부르고,
-     그 모델이 실패했을 때만 캐시를 비워 기본 순서로 돌아간다(될 때마다 없는 모델을 다시 기다리지 않는다). */
-  var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';
-  /* 성공한 채팅 모델을 localStorage 에 남긴다 — 새로고침 뒤 첫 질문에서 느린/없는 모델 재시도를 건너뛴다 (2026-12-01) */
-  var preferredChatModel = (function(){ try{ var v=localStorage.getItem(CHAT_MODEL_STORE); return v && MODELS_ALL.indexOf(v)>=0 ? v : null; }catch(_){ return null; } })();
-  function rememberChatModel(m){
-    preferredChatModel = m || null;
-    try{ if(m) localStorage.setItem(CHAT_MODEL_STORE, String(m)); else localStorage.removeItem(CHAT_MODEL_STORE); }catch(_){}
+  /* 티어별 성공 모델 독립 캐시 (2026-12-08) — 단순 질문의 lite/flash 캐시가 pro 티어를 오염시키지 않는다 */
+  var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v2';
+  var preferredByTier = (function(){
+    try{ var o = JSON.parse(localStorage.getItem(CHAT_MODEL_STORE) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+    catch(_){ return {}; }
+  })();
+  function getPreferredModel(tier, pool){
+    var v = preferredByTier[tier];
+    return (v && pool.indexOf(v) >= 0) ? v : null;
+  }
+  function rememberChatModel(tier, m){
+    if(m) preferredByTier[tier] = String(m);
+    else delete preferredByTier[tier];
+    try{ localStorage.setItem(CHAT_MODEL_STORE, JSON.stringify(preferredByTier)); }catch(_){}
   }
   function getKey(){
     var k = '';
@@ -24356,7 +24510,7 @@ paint()})();</script>
        · 자동 브리핑(07:40·17:40)도 model 턴으로 들어가 브리핑 꼬리 질문을 읽는다.
        · 헤더 아래 '새 대화' 버튼이 맥락을 비운다. */
   var HIST_KEY = 'jisu-chief-history-v1';
-  var HIST_MAX_MSGS = 16, HIST_MAX_TURNS = 10, HIST_MAX_CHARS = 8000, HIST_MAX_AGE = 24 * 3600 * 1000;
+  var HIST_MAX_MSGS = 30, HIST_MAX_TURNS = 20, HIST_MAX_CHARS = 24000, HIST_MAX_AGE = 48 * 3600 * 1000;
   var HIST_ACK = '{"reply":"알겠습니다. 최신 집계를 기준으로 답하겠습니다.","actions":[]}';
   var histMem = { v:1, at:0, msgs:[] };
 
@@ -24506,6 +24660,10 @@ paint()})();</script>
           required: ['type']
         }
       },
+      ui: {
+        type: 'ARRAY',
+        items: { type: 'STRING' }
+      },
       followups: {
         type: 'ARRAY',
         items: { type: 'STRING' }
@@ -24535,7 +24693,16 @@ paint()})();</script>
       '메일 연동 안내: 채팅에 말만 해서는 구글 보안상 지메일을 연결할 수 없습니다. "메일 연동 어떻게 해" 같은 방법 질문에는 PC 관리자 화면 맨 위 제목 옆 "!" → "📧 메일 자동 연동" 1~3단계를 직접 설정한 뒤 "메일 연동했어"라고 말해 달라고 안내하고, 완료 보고에는 POSCO-M-자동등록 라벨 메일이 오면 5분마다 자동 분배·등록·알림된다고 답하세요(actions 없음). 실제 메일 본문은 연동 질문이 아닙니다.',
       '애매한 지시는 actions를 빈 배열로 두고 reply에서 한 줄로 되물으며 followups에 선택지 2~3개를 넣으세요.',
       'followups는 최대 2개(각 18자 이내), 없으면 빈 배열 [].',
-      '응답은 아래 JSON 만 출력하세요(설명·코드블록 없이): {"reply":"…","actions":[],"followups":[]}',
+      '심층 추론 규칙: 단순 현황 나열에 그치지 말고 ① 목표량·완료량·이월·예약 수치를 스스로 교차 검증하고, ② 중복 등록·마감 임박·장기 이월(2회 이상)·1공장 혼입 같은 이상 징후를 먼저 짚어 주세요.',
+      '결론 우선: 핵심 결론·수치·판단을 첫 문장에 바로 말하고, 근거(구역·날짜·건수)를 짧게 붙인 뒤 실행 가능한 다음 조치 1~2개를 제안하세요.',
+      '월간 출하표 분배: 2공장 품목 4종(C3B→출고 · C3B, CP3K→출고 · CP3K, PAS-L1→출고 · L1, CN19G1 2공장→출고 · RAS-2)만 분배하고 나머지 품목과 1공장 행은 제외합니다.',
+      'OpenUI 생성형 화면(선택 필드 ui): 현황 비교·진행률·이월 점검·구역 요약 질문에는 ui 배열에 아래 한 줄 문법을 1~3개 넣어 텍스트 대신 카드로 보여 주세요(단순 인사·단건 확인은 빈 배열 []):',
+      '  · "MetricRow|라벨1:값1:보조1|라벨2:값2:보조2|라벨3:값3:보조3" (3열 KPI 카드)',
+      '  · "Banner|info|제목 문구" (tone: info·warn·danger·ok)',
+      '  · "ShipTable|outbound:RAS-2|outbound:L1|outbound:C3B|outbound:CP3K" (실시간 작업 표 + 즉시 완료 버튼)',
+      '  · "ZoneCard|outbound" 또는 "ZoneCard|inbound" (해당 구역 작업 카드)',
+      '  · "CarryList" (이월·지연 작업 목록 + 즉시 완료 버튼)',
+      '응답은 아래 JSON 만 출력하세요(설명·코드블록 없이): {"reply":"…","ui":[],"actions":[],"followups":[]}',
       memBlock
     ].filter(Boolean).join('\n');
   }
@@ -24613,30 +24780,31 @@ paint()})();</script>
     var contents = buildChiefContents(text, snap, hist);
     var sysInst = { parts: [{ text: chiefSystemRules() }] };
     function mkBody(withThinking){
-      var g = { temperature:0.2, maxOutputTokens:580, responseMimeType:'application/json' };
-      if(route.tier === 'smart'){ g.temperature = 0.15; g.maxOutputTokens = route.maxTokens; }
-      if(withThinking) g.thinkingConfig = { thinkingBudget:(route.tier === 'smart' ? route.thinkingBudget : 0) };
-      if(withSchema) g.responseJsonSchema = CHIEF_RESPONSE_SCHEMA;   /* [패치 A] 형식 강제 */
+      var g = {
+        temperature: (route.tier === 'pro' ? 0.15 : 0.2),
+        maxOutputTokens: route.maxTokens,
+        responseMimeType: 'application/json'
+      };
+      if(withThinking && route.thinkingBudget > 0){
+        g.thinkingConfig = { thinkingBudget: route.thinkingBudget };
+      }
+      if(withSchema) g.responseJsonSchema = CHIEF_RESPONSE_SCHEMA;
       return { systemInstruction:sysInst, contents:contents, generationConfig:g };
     }
     var withThinking = true, withSchema = true;
-    /* 지난번에 성공한 모델(기기에 저장됨)을 1순위로 — 실패 기록이 있으면 기본 순서 */
-    var order = preferredChatModel
-      ? [preferredChatModel].concat(MODELS.filter(function(m){ return m !== preferredChatModel; }))
-      : MODELS.slice();
-    /* 복합·일괄등록은 flash 까지 쓰는 smart 풀 — 기억한 모델도 그 풀 안에서만 우선한다 */
-    if(route.tier === 'smart'){
-      order = (preferredChatModel && MODELS_SMART.indexOf(preferredChatModel) >= 0)
-        ? [preferredChatModel].concat(MODELS_SMART.filter(function(m){ return m !== preferredChatModel; }))
-        : MODELS_SMART.slice();
-    }
+    var basePool = (route.tier === 'pro') ? MODELS_PRO : MODELS_SMART;
+    var pref = getPreferredModel(route.tier, basePool);
+    var order = pref
+      ? [pref].concat(basePool.filter(function(m){ return m !== pref; }))
+      : basePool.slice();
     var lastErr = '';
     var i = 0;
     function next(){
       if(i >= order.length) return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       var model = order[i++];
+      var timeoutMs = (route.tier === 'pro') ? 60000 : 35000;
       var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, route.tier === 'smart' ? 45000 : 30000) : null;
+      var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, timeoutMs) : null;
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
         method:'POST', headers:{ 'Content-Type':'application/json' },
         signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify(mkBody(withThinking))
@@ -24644,35 +24812,32 @@ paint()})();</script>
         return r.json().catch(function(){ return null; }).then(function(j){
           if(!r.ok){
             lastErr = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            /* thinkingConfig 를 모르는 API면 같은 모델을 thinkingConfig 없이 한 번 더 */
             if(r.status === 400 && withThinking && /thinking/i.test(String(lastErr))){
               withThinking = false; i = Math.max(0, i - 1); return next();
             }
-            /* responseJsonSchema 를 모르는 API면 스키마만 빼고 같은 모델로 다시 */
             if(r.status === 400 && withSchema && /schema|json.?schema|responseJsonSchema/i.test(String(lastErr))){
               withSchema = false; i = Math.max(0, i - 1); return next();
             }
-            if(preferredChatModel === model) rememberChatModel(null);   /* 이 모델은 이제 안 된다 — 다음 질문은 기본 순서로 */
-            /* 400·401·403(잘못된 키·권한·요청)은 다음 모델로 바꿔도 똑같이 실패한다 — 재요청하지 않고 바로 끝낸다 */
+            if(getPreferredModel(route.tier, basePool) === model) rememberChatModel(route.tier, null);
             if(r.status === 400 || r.status === 401 || r.status === 403){
               var fatalErr = new Error(lastErr); fatalErr.fatal = true; throw fatalErr;
             }
             return next();
           }
           var raw = ((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [])
-            .filter(function(p){ return p && !p.thought; })   /* 추론(thought) 조각은 본문이 아니다 (2026-12-01) */
+            .filter(function(p){ return p && !p.thought; })
             .map(function(p){ return p.text || ''; }).join('').trim();
           var parsed = parseJson(raw);
-          if(parsed){ rememberChatModel(model); return parsed; }   /* 성공한 모델을 기기에 저장 */
+          if(parsed){ rememberChatModel(route.tier, model); return parsed; }
           lastErr = '응답 형식을 읽지 못했습니다';
-          if(preferredChatModel === model) rememberChatModel(null);
+          if(getPreferredModel(route.tier, basePool) === model) rememberChatModel(route.tier, null);
           return next();
         });
       }).catch(function(e){
-        if(e && e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 아래 재시도로 넘기지 않는다 */
-        if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(' + (route.tier === 'smart' ? '45' : '30') + '초)';
+        if(e && e.fatal) throw e;
+        if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(' + Math.round(timeoutMs / 1000) + '초)';
         else lastErr = (e && e.message) || '요청 실패';
-        if(preferredChatModel === model) rememberChatModel(null);   /* 실패한 모델은 캐시에서 비운다 */
+        if(getPreferredModel(route.tier, basePool) === model) rememberChatModel(route.tier, null);
         return next();
       }).then(function(v){ if(timer) clearTimeout(timer); return v; }, function(e){ if(timer) clearTimeout(timer); throw e; });
     }
@@ -25517,7 +25682,17 @@ paint()})();</script>
   }
   function batchLocalLine(info){
     var span = info.from === info.to ? dayLabel(info.from) : (dayLabel(info.from) + '~' + dayLabel(info.to));
-    return span + ' 총 ' + info.count + '건의 일괄등록을 준비했습니다.';
+    var byBtn = {};
+    (Array.isArray(info && info.parsed) ? info.parsed : []).forEach(function(g){
+      (Array.isArray(g && g.items) ? g.items : []).forEach(function(it){
+        var k = String((it && it.target) || 'inbound');
+        var lbl = (window.JISU_SUB_LABELS && window.JISU_SUB_LABELS[k]) || zoneLabel(k) || k;
+        byBtn[lbl] = (byBtn[lbl] || 0) + 1;
+      });
+    });
+    var dist = Object.keys(byBtn).sort(function(a, b){ return byBtn[b] - byBtn[a]; })
+      .slice(0, 6).map(function(k){ return k + ' ' + byBtn[k] + '건'; }).join(' · ');
+    return span + ' 총 ' + info.count + '건의 일괄등록을 준비했습니다.' + (dist ? ' (' + dist + ')' : '');
   }
 
   /* ── 사진 첨부 → 글자 읽기 → 일괄등록 [적용 확인] 카드 (2026-12-07) ────────────
@@ -25622,7 +25797,7 @@ paint()})();</script>
     if(state.briefing) markBriefingSeen(state.briefing);
     var el = addMsg('me', '<span class="cb-shot"><span class="cb-shot-hint">사진 분석 중…</span></span>');
     var prep = (typeof window.jisuResizeImageFile === 'function')
-      ? window.jisuResizeImageFile(file, 1400, 0.84)
+      ? window.jisuResizeImageFile(file, 2048, 0.88)
       : Promise.reject(new Error('resize 없음'));
     return prep.catch(function(){ return fileToDataUrl(file); })   /* 리사이즈가 안 되면 원본으로 */
       .then(function(dataUrl){
@@ -25660,6 +25835,182 @@ paint()})();</script>
     var plainHead = txt.replace(/^[*_~`\s]+/, '');
     if(/^지수\s*비서실장입니다/.test(plainHead)) return txt;
     return '지수 비서실장입니다. ' + txt;
+  }
+
+  /* ── OpenUI 생성형 화면 렌더러 (2026-12-08) ────────────────────────────
+     AI가 반환한 ui 배열(또는 로컬 자동 판별)을 실제 DOM 카드·KPI·표·즉시 완료 버튼으로 조립한다.
+     숫자·상태·작업 ID는 항상 방금 계산한 snap 에서 직접 읽어 AI 환각을 막는다. */
+  function buildLocalOpenUi(query, snap){
+    var q = String(query || '');
+    var out = [];
+    if(/이월|지연|미완료|밀린|점검/.test(q)){
+      var carryCnt = 0;
+      /* snap 의 작업 항목은 status·carried 로 상태를 준다(carryCount 필드는 없다) — 2212 원본은 없는 필드를 봤다 */
+      (snap.work.zones || []).forEach(function(z){ (z.items || []).forEach(function(it){ if(ouiIsCarry(it)) carryCnt++; }); });
+      if(carryCnt > 0) out.push('Banner|danger|이월·지연 작업 ' + carryCnt + '건이 확인되었습니다. 아래에서 바로 완료 처리할 수 있습니다.');
+      out.push('CarryList');
+    }
+    if(/현황|비교|출고|입고|진행|요약|몇\s*건|얼마/.test(q)){
+      var w = snap.work || {};
+      var pct = w.goal > 0 ? Math.round((w.done / w.goal) * 100) : 0;
+      out.push('MetricRow|금일 완료율:' + pct + '%:' + (w.done || 0) + ' / ' + (w.goal || 0) + ' TON|금일 입고:' + ((snap.inbound && snap.inbound.tons) || 0) + ' TON:주간 집계|남은 작업:' + Math.max(0, (w.total || 0) - (w.completed || 0)) + '건:전체 ' + (w.total || 0) + '건 중');
+      if(/출고|RAS|L1|C3B|CP3K|비교|현황/.test(q)){
+        out.push('ShipTable|outbound:RAS-2|outbound:L1|outbound:C3B|outbound:CP3K|outbound');
+      } else if(/입고/.test(q)){
+        out.push('ZoneCard|inbound');
+      }
+    }
+    return out;
+  }
+
+  /* snap 작업 항목의 상태 판별 — 실제 스냅샷은 status('완료'·'작업중'·'이월'·'대기')·carried·urgent 를 준다.
+     (2212 원본은 it.completed / it.carryCount 를 봤지만 스냅샷에 그 필드가 없어 카드가 늘 '대기'였다.) */
+  function ouiIsDone(it){ return !!it && (it.completed === true || String(it.status || '') === '완료'); }
+  function ouiIsCarry(it){ return !!it && (it.carryCount != null || it.carried === true || String(it.status || '') === '이월'); }
+  function ouiIsWorking(it){ return !!it && (it.working === true || String(it.status || '') === '작업중'); }
+
+  function renderOpenUiBlocks(aiEl, uiLines, snap){
+    if(!aiEl) return;
+    var lines = (Array.isArray(uiLines) ? uiLines : []).map(function(x){ return String(x == null ? '' : x).trim(); }).filter(Boolean).slice(0, 4);
+    if(!lines.length) return;
+    /* 스냅샷 구역은 {zone:'outbound', label, items:[{target:'outbound:RAS-2', …}]} 이다.
+       ShipTable 의 'outbound:RAS-2' 같은 하위 키도 찾도록 구역 키(zone)와 항목 target 을 모두 색인한다. */
+    var zoneByKey = {};
+    ((snap && snap.work && snap.work.zones) || []).forEach(function(z){
+      zoneByKey[z.zone] = { label: z.label, items: z.items || [] };
+      (z.items || []).forEach(function(it){ if(it.target) zoneByKey[it.target] = { label: z.label, items: [it] }; });
+    });
+
+    var wrap = document.createElement('div');
+    wrap.className = 'cb-oui-wrap';
+
+    lines.forEach(function(line){
+      var parts = line.split('|');
+      var kind = String(parts[0] || '').trim();
+
+      if(kind === 'Banner'){
+        var tone = String(parts[1] || 'info').trim();
+        if(['info','warn','danger','ok'].indexOf(tone) < 0) tone = 'info';
+        var msg = parts.slice(2).join('|').trim();
+        if(!msg) return;
+        var b = document.createElement('div');
+        b.className = 'cb-oui-banner ' + tone;
+        b.textContent = msg;
+        wrap.appendChild(b);
+        return;
+      }
+
+      if(kind === 'MetricRow'){
+        var cols = parts.slice(1, 4).map(function(c){
+          var seg = c.split(':');
+          return { k: (seg[0] || '').trim(), v: (seg[1] || '').trim(), s: seg.slice(2).join(':').trim() };
+        }).filter(function(c){ return c.k || c.v; });
+        if(!cols.length) return;
+        var grid = document.createElement('div');
+        grid.className = 'cb-oui-metrics';
+        grid.innerHTML = cols.map(function(c){
+          return '<div class="cb-oui-metric"><div class="k">' + esc(c.k) + '</div><div class="v">' + esc(c.v) + '</div>' + (c.s ? '<div class="s">' + esc(c.s) + '</div>' : '') + '</div>';
+        }).join('');
+        wrap.appendChild(grid);
+        return;
+      }
+
+      if(kind === 'BadgeRow'){
+        var badges = parts.slice(1).map(function(c){
+          var seg = c.split(':');
+          return { k: (seg[0] || '').trim(), v: seg.slice(1).join(':').trim() };
+        }).filter(function(c){ return c.k; });
+        if(!badges.length) return;
+        var brow = document.createElement('div');
+        brow.className = 'cb-oui-badges';
+        brow.innerHTML = badges.map(function(b){
+          return '<span class="cb-oui-badge">' + esc(b.k) + (b.v ? ' <b>' + esc(b.v) + '</b>' : '') + '</span>';
+        }).join('');
+        wrap.appendChild(brow);
+        return;
+      }
+
+      if(kind === 'ShipTable' || kind === 'ZoneCard'){
+        var targets = parts.slice(1).map(function(t){ return t.trim(); }).filter(Boolean);
+        if(!targets.length) targets = ['outbound:RAS-2', 'outbound:L1', 'outbound:C3B', 'outbound:CP3K', 'outbound'];
+        var rows = [], seenIds = {};
+        targets.forEach(function(tk){
+          var z = zoneByKey[tk];
+          if(z && Array.isArray(z.items)){
+            z.items.forEach(function(it){
+              /* 'outbound:RAS-2' 같은 하위 키와 'outbound' 전체 키가 함께 오면 같은 작업이 두 번 들어간다 */
+              var key = String(it.id || (z.label + '|' + it.text));
+              if(seenIds[key]) return;
+              seenIds[key] = 1;
+              rows.push({ label: z.label, it: it });
+            });
+          }
+        });
+        if(!rows.length) return;
+        var card = document.createElement('div');
+        card.className = 'cb-oui-card';
+        var hdTitle = (kind === 'ZoneCard' && zoneByKey[targets[0]]) ? zoneByKey[targets[0]].label + ' 작업 현황' : '실시간 작업 현황 (바로 완료 가능)';
+        card.innerHTML = '<div class="cb-oui-card-hd"><span>' + esc(hdTitle) + '</span><span>' + rows.length + '건</span></div>' +
+          rows.slice(0, 6).map(function(r){
+            var it = r.it;
+            var isDone = ouiIsDone(it);
+            var tagCls = isDone ? 'done' : (ouiIsCarry(it) ? 'carry' : '');
+            var tagTxt = isDone ? '완료' : (ouiIsCarry(it) ? '이월' : (ouiIsWorking(it) ? '작업중' : '대기'));
+            return '<div class="cb-oui-row" data-oui-row="' + esc(it.id) + '">' +
+              '<span class="tag ' + tagCls + '">' + esc(tagTxt) + '</span>' +
+              '<span class="txt' + (isDone ? ' is-done' : '') + '" title="' + esc(r.label + ' · ' + it.text) + '"><b>' + esc(r.label) + '</b> ' + esc(it.text) + '</span>' +
+              '<button type="button" class="cb-oui-btn" data-oui-complete="' + esc(it.id) + '"' + (isDone ? ' disabled' : '') + '>' + (isDone ? '완료됨' : '완료') + '</button>' +
+              '</div>';
+          }).join('');
+        wrap.appendChild(card);
+        return;
+      }
+
+      if(kind === 'CarryList'){
+        var cRows = [];
+        ((snap && snap.work && snap.work.zones) || []).forEach(function(z){
+          (z.items || []).forEach(function(it){
+            if(!ouiIsDone(it) && (ouiIsCarry(it) || it.urgent)) cRows.push({ label: z.label, it: it });
+          });
+        });
+        if(!cRows.length) return;
+        var cCard = document.createElement('div');
+        cCard.className = 'cb-oui-card';
+        cCard.innerHTML = '<div class="cb-oui-card-hd"><span>이월·긴급 확인 필요</span><span>' + cRows.length + '건</span></div>' +
+          cRows.slice(0, 6).map(function(r){
+            var it = r.it;
+            return '<div class="cb-oui-row" data-oui-row="' + esc(it.id) + '">' +
+              '<span class="tag carry">' + (ouiIsCarry(it) ? '이월' : '긴급') + '</span>' +
+              '<span class="txt" title="' + esc(r.label + ' · ' + it.text) + '"><b>' + esc(r.label) + '</b> ' + esc(it.text) + '</span>' +
+              '<button type="button" class="cb-oui-btn" data-oui-complete="' + esc(it.id) + '">완료</button>' +
+              '</div>';
+          }).join('');
+        wrap.appendChild(cCard);
+      }
+    });
+
+    if(!wrap.children.length) return;
+
+    wrap.addEventListener('click', function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('[data-oui-complete]') : null;
+      if(!btn || btn.disabled) return;
+      var id = btn.getAttribute('data-oui-complete');
+      var b = bridge();
+      if(b && typeof b.complete === 'function' && b.complete(id)){
+        btn.disabled = true;
+        btn.textContent = '완료됨';
+        var row = btn.closest('.cb-oui-row');
+        if(row){
+          var tag = row.querySelector('.tag');
+          var txt = row.querySelector('.txt');
+          if(tag){ tag.className = 'tag done'; tag.textContent = '완료'; }
+          if(txt){ txt.classList.add('is-done'); }
+        }
+      }
+    });
+
+    aiEl.appendChild(wrap);
+    scrollEnd();
   }
 
   function ask(text){
@@ -25700,7 +26051,8 @@ paint()})();</script>
         return Promise.resolve(true);
       }
       var local = ensureChiefPrefix(localAnswer(snap, text));
-      addMsg('sys', local + '<br><span class="cb-keyhint">지금은 코드 집계로만 답합니다. 무료 키를 저장하면 자유로운 질문과 실행까지 됩니다.</span>');
+      var localEl = addMsg('sys', local + '<br><span class="cb-keyhint">지금은 코드 집계로만 답합니다. 무료 키를 저장하면 자유로운 질문과 실행까지 됩니다.</span>');
+      renderOpenUiBlocks(localEl, buildLocalOpenUi(text, snap), snap);
       histPush('m', plainOf(local));
       return Promise.resolve(false);
     }
@@ -25717,6 +26069,8 @@ paint()})();</script>
       if(!reply) reply = '답변을 만들지 못했습니다. 다시 한 번 말씀해 주세요.';
       reply = ensureChiefPrefix(reply);
       var aiEl = addMsg('ai', fmt(reply));
+      var uiBlocks = (Array.isArray(res && res.ui) && res.ui.length) ? res.ui : buildLocalOpenUi(text, snap);
+      renderOpenUiBlocks(aiEl, uiBlocks, snap);
       var fus = Array.isArray(res && res.followups)
         ? res.followups.map(function(x){ return String(x == null ? '' : x).trim().slice(0, 32); }).filter(Boolean).slice(0, 3)
         : [];

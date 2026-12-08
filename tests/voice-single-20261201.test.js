@@ -346,16 +346,16 @@ test('정적 — AI 호출은 성공 모델 캐시 + 580토큰이고, 첫 화면
   assert.equal(html.indexOf('new SpeechRecognition()'), -1, '1회성 음성인식 코드가 남아 있다');
   assert.equal(html.indexOf('voiceCommandBtn'), -1, '파란 마이크 버튼(#voiceCommandBtn)이 남아 있다');
   assert.equal(html.indexOf('voice-command-container'), -1, '마이크 줄(.voice-command-container)이 남아 있다');
-  /* AI 답변 생성 속도 (#34493 — localStorage 영구 캐시) */
-  assert.match(html, /var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';/, '채팅 모델 저장 키가 없다');
-  assert.match(html, /function rememberChatModel\(m\)\{/, '모델 기억 함수(rememberChatModel)가 없다');
-  assert.match(html, /if\(parsed\)\{ rememberChatModel\(model\); return parsed; \}/, '성공한 모델을 기억하지 않는다');
-  assert.match(html, /if\(preferredChatModel === model\) rememberChatModel\(null\);/, '실패한 모델을 캐시에서 비우지 않는다');
+  /* AI 답변 생성 속도 (#34493 — localStorage 영구 캐시) · 2026-12-08 빌드 2055 병합으로 티어별 캐시(v2) */
+  assert.match(html, /var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v2';/, '채팅 모델 저장 키가 없다');
+  assert.match(html, /function rememberChatModel\(tier, m\)\{/, '모델 기억 함수(rememberChatModel)가 없다');
+  assert.match(html, /if\(parsed\)\{ rememberChatModel\(route\.tier, model\); return parsed; \}/, '성공한 모델을 기억하지 않는다');
+  assert.match(html, /if\(getPreferredModel\(route\.tier, basePool\) === model\) rememberChatModel\(route\.tier, null\);/, '실패한 모델을 캐시에서 비우지 않는다');
   const gm = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
   assert.ok(gm.length > 500, 'callGemini 본문을 찾을 수 없다');
-  assert.match(gm, /var g = \{ temperature:0\.2, maxOutputTokens:580, responseMimeType:'application\/json' \};/, 'maxOutputTokens 가 580(후속 제안 포함 응답)이 아니다');
+  assert.match(gm, /maxOutputTokens: route\.maxTokens/, 'maxOutputTokens 가 라우팅 티어 값이 아니다');
   assert.equal(gm.indexOf('maxOutputTokens:900'), -1, 'maxOutputTokens 900 이 남아 있다');
-  assert.match(gm, /var order = preferredChatModel\s*\? \[preferredChatModel\]\.concat\(MODELS\.filter/, '캐시된 모델을 1순위로 두지 않는다');
+  assert.match(gm, /var order = pref\s*\? \[pref\]\.concat\(basePool\.filter/, '캐시된 모델을 1순위로 두지 않는다');
 });
 
 /* 가짜 Gemini — 채팅 호출만 세고, TTS 등 나머지는 조용히 실패시킨다(소리·네트워크 없음) */
@@ -388,37 +388,37 @@ function chatHooks(seen, opts) {
   };
 }
 
-test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델을 다음 질문 1순위로 바로 부른다(maxOutputTokens 580)', async () => {
+test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델을 다음 질문 1순위로 바로 부른다(maxOutputTokens 1024)', async () => {
   const seen = [];
-  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash': [1] } }));
   const w = p.w;
   try {
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     const ask = (t) => w.jisuChief.ask(t);
-    /* 1번째 질문: 3.5 실패 → 3.1 성공 */
+    /* 1번째 질문: smart 풀 1순위 3.5 실패 → 2.5 성공 (2026-12-08 빌드 2055 병합 풀) */
     assert.equal(await ask('오늘 출고 몇 건이야'), true, '첫 질문에 답하지 못했다');
     assert.equal(seen.length, 2, '첫 질문의 모델 시도 횟수가 다르다: ' + seen.map(x => x.model).join(' > '));
-    assert.equal(seen[0].model, 'gemini-3.5-flash-lite', '1순위 모델이 다르다');
-    assert.equal(seen[1].model, 'gemini-3.1-flash-lite', '실패 뒤 다음 모델로 넘어가지 않았다');
-    /* 2번째 질문: 성공했던 3.1 을 곧바로 1순위로 — 3.5 를 다시 기다리지 않는다 */
+    assert.equal(seen[0].model, 'gemini-3.5-flash', '1순위 모델이 다르다');
+    assert.equal(seen[1].model, 'gemini-2.5-flash', '실패 뒤 다음 모델로 넘어가지 않았다');
+    /* 2번째 질문: 성공했던 2.5 를 곧바로 1순위로 — 3.5 를 다시 기다리지 않는다 */
     assert.equal(await ask('이번엔 입고는?'), true, '두 번째 질문에 답하지 못했다');
     assert.equal(seen.length, 3, '성공 모델을 1순위로 부르지 않았다: ' + seen.map(x => x.model).join(' > '));
-    assert.equal(seen[2].model, 'gemini-3.1-flash-lite', '두 번째 질문이 캐시된 모델로 시작하지 않았다');
-    /* 3번째 질문: 캐시된 3.1 이 실패하면 캐시를 비우고 기본 순서(3.5)로 폴백 */
+    assert.equal(seen[2].model, 'gemini-2.5-flash', '두 번째 질문이 캐시된 모델로 시작하지 않았다');
+    /* 3번째 질문: 캐시된 2.5 가 실패하면 캐시를 비우고 기본 순서(3.5)로 폴백 */
     const seen2 = [];
-    const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen2, { fail: { 'gemini-3.5-flash-lite': [1], 'gemini-3.1-flash-lite': [4] } }));
+    const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen2, { fail: { 'gemini-3.5-flash': [1], 'gemini-2.5-flash': [4] } }));
     const w2 = p2.w;
     try {
       assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
       assert.equal(await w2.jisuChief.ask('첫 질문'), true);
-      assert.equal(await w2.jisuChief.ask('두 번째'), true);   /* 3.1 캐시 */
-      assert.equal(await w2.jisuChief.ask('세 번째'), true);   /* 3.1 실패 → 3.5 성공 */
+      assert.equal(await w2.jisuChief.ask('두 번째'), true);   /* 2.5 캐시 */
+      assert.equal(await w2.jisuChief.ask('세 번째'), true);   /* 2.5 실패 → 3.5 성공 */
       const models = seen2.map(x => x.model);
-      assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
-      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']), '캐시 모델이 실패하면 캐시를 비우고 기본 순서로 폴백하지 않는다: ' + models.join(' > '));
+      assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
+      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-2.5-flash', 'gemini-3.5-flash']), '캐시 모델이 실패하면 캐시를 비우고 기본 순서로 폴백하지 않는다: ' + models.join(' > '));
     } finally { softClose(w2); }
-    /* 모든 채팅 요청이 580 토큰(2026-12-03 능동형 비서실장 — 후속 제안 포함) */
-    seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 580, 'maxOutputTokens 가 580 이 아니다: ' + x.model + ' ' + x.maxOutputTokens));
+    /* 단순 조회는 smart 티어 토큰 1024 (2026-12-08 빌드 2055 — 이전 580) */
+    seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 1024, 'maxOutputTokens 가 1024 가 아니다: ' + x.model + ' ' + x.maxOutputTokens));
     /* 답변 문구 */
     const aiBubs = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.ai .cb-bub')).map(el => (el.textContent || '').trim());
     assert.ok(aiBubs.some(t => t.indexOf('테스트 답변입니다') > -1), 'AI 답변이 화면에 없다');
@@ -429,24 +429,25 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
 /* ══ ⑤ (#34493) 모델 영구 캐시 · thinkingConfig ══════════════════════════════════ */
 test('AI 답변 — 성공한 모델을 localStorage 에 남겨 새로고침 뒤 첫 질문도 그 모델로 바로 부른다', async () => {
   const seen = [];
-  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash-lite': [1] } }));
+  const p = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY' }, chatHooks(seen, { fail: { 'gemini-3.5-flash': [1] } }));
   const w = p.w;
   let saved = '';
   try {
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     assert.equal(await w.jisuChief.ask('오늘 출고 몇 건이야'), true);
-    saved = String(w.localStorage.getItem('jisu-chief-chat-model-v1') || '');
-    assert.equal(saved, 'gemini-3.1-flash-lite', '성공한 모델을 localStorage 에 저장하지 않았다: ' + saved);
+    /* 2026-12-08 빌드 2055 — 티어별 캐시(jisu-chief-chat-model-v2 · JSON) */
+    saved = String(w.localStorage.getItem('jisu-chief-chat-model-v2') || '');
+    assert.equal(JSON.parse(saved || '{}').smart, 'gemini-2.5-flash', '성공한 모델을 localStorage 에 저장하지 않았다: ' + saved);
   } finally { softClose(w); }
   /* 새로고침 뒤(같은 저장값) — 첫 질문부터 저장된 모델을 1순위로 부른다 */
   const seen2 = [];
-  const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY', 'jisu-chief-chat-model-v1': saved }, chatHooks(seen2));
+  const p2 = await loadPage({ 'jisu-chief-gemini-key': 'TEST_KEY', 'jisu-chief-chat-model-v2': saved }, chatHooks(seen2));
   const w2 = p2.w;
   try {
     assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
     assert.equal(await w2.jisuChief.ask('첫 질문'), true);
     assert.equal(seen2.length, 1, '첫 질문에서 모델을 여러 번 시도했다: ' + seen2.map(x => x.model).join(' > '));
-    assert.equal(seen2[0].model, 'gemini-3.1-flash-lite', '저장된 모델을 1순위로 부르지 않았다');
+    assert.equal(seen2[0].model, 'gemini-2.5-flash', '저장된 모델을 1순위로 부르지 않았다');
   } finally { softClose(w2); }
 });
 
@@ -474,7 +475,7 @@ test('AI 답변 — thinkingConfig(thinkingBudget 0)를 싣고, 400 으로 거�
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
     assert.equal(await w.jisuChief.ask('오늘 출고 몇 건이야'), true, 'thinkingConfig 거부 뒤 재시도가 실패했다');
     assert.equal(seen.length, 2, 'thinkingConfig 거부 뒤 한 번만 다시 부르지 않았다: ' + JSON.stringify(seen));
-    assert.deepEqual(seen[0].thinking, { thinkingBudget: 0 }, '첫 요청에 thinkingBudget 0 이 없다');
+    assert.deepEqual(seen[0].thinking, { thinkingBudget: 256 }, '첫 요청에 thinkingBudget 256(smart) 이 없다');
     assert.equal(seen[1].thinking, null, '재시도에 thinkingConfig 가 남아 있다');
     assert.equal(seen[0].model, seen[1].model, '재시도가 같은 모델이 아니다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

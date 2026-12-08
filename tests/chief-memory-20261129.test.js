@@ -192,32 +192,33 @@ test('07:40 브리핑이 뜬 직후 질문하면 브리핑 요지가 model 턴�
 });
 
 /* ───────── 3. 최대 턴/메시지 제한 ───────── */
-test('10턴·16메시지 제한: 넘치면 오래된 질문부터 정리된다', async () => {
+/* 2026-12-08 빌드 2055 병합 — 비서실장 대화 기억 한도가 20턴·30메시지·24,000자·48시간으로 늘었다 */
+test('20턴·30메시지 제한: 넘치면 오래된 질문부터 정리된다', async () => {
   const p = await loadPage(seedWork());
   try {
     const w = p.w;
     w.localStorage.setItem('jisu-chief-gemini-key', 'AIzaTESTKEY');
-    for (let i = 1; i <= 12; i++) {
+    for (let i = 1; i <= 20; i++) {
       w.__geminiReply = reply('답 ' + i);
       await w.jisuChief.ask('질문 ' + i);
       await sleep(20);
     }
     const h = plain(w.jisuChief.history());
     const users = h.filter(m => m.r === 'u');
-    assert.ok(h.length <= 16, '메시지가 16개를 넘었다: ' + h.length);
-    assert.equal(users.length, 8, '남은 질문 턴이 8이 아니다: ' + users.length);
+    assert.ok(h.length <= 30, '메시지가 30개를 넘었다: ' + h.length);
+    assert.equal(users.length, 15, '남은 질문 턴이 15가 아니다: ' + users.length);
     assert.ok(!h.some(m => /^질문 1$/.test(m.t)), '가장 오래된 질문이 남아 있다');
-    assert.ok(h.some(m => /^질문 12$/.test(m.t)), '최신 질문이 사라졌다');
-    assert.ok(h.filter(m => m.r === 'm').length <= 10, 'model 턴이 10개를 넘었다');
+    assert.ok(h.some(m => /^질문 20$/.test(m.t)), '최신 질문이 사라졌다');
+    assert.ok(h.filter(m => m.r === 'm').length <= 15, 'model 턴이 15개를 넘었다');
     /* 마지막 요청 본문에도 오래된 질문은 없다 */
     const t = texts(bodyAt(p, chat(p.gemini).length - 1));
     assert.ok(!t.some(x => /^\[사용자\]\n질문 1$/m.test(x)), '오래된 질문이 요청에 남았다');
-    assert.ok(/맥락 8턴/.test(w.document.getElementById('cbMem').textContent), '기억 표시: ' + w.document.getElementById('cbMem').textContent);
+    assert.ok(/맥락 15턴/.test(w.document.getElementById('cbMem').textContent), '기억 표시: ' + w.document.getElementById('cbMem').textContent);
   } finally { softClose(p.w); }
 });
 
-test('24시간 지난 대화는 자동으로 버리고, 최근 것만 남긴다', async () => {
-  const old = Date.now() - 25 * 3600 * 1000;
+test('48시간 지난 대화는 자동으로 버리고, 최근 것만 남긴다', async () => {
+  const old = Date.now() - 49 * 3600 * 1000;
   const seed = Object.assign(seedWork(), {
     [HIST]: JSON.stringify({ v: 1, at: old, msgs: [
       { r: 'u', t: '어제 물어본 질문', at: old },
@@ -230,7 +231,7 @@ test('24시간 지난 대화는 자동으로 버리고, 최근 것만 남긴다'
   try {
     const w = p.w;
     const h = plain(w.jisuChief.history());
-    assert.ok(!h.some(m => /어제 물어본 질문/.test(m.t)), '25시간 지난 대화가 남아 있다');
+    assert.ok(!h.some(m => /어제 물어본 질문/.test(m.t)), '49시간 지난 대화가 남아 있다');
     assert.ok(h.some(m => /방금 물어본 질문/.test(m.t)), '최근 대화가 사라졌다');
     assert.equal(h.length, 2);
     assert.ok(/맥락 1턴/.test(w.document.getElementById('cbMem').textContent));

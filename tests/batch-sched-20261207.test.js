@@ -21,7 +21,7 @@ const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(path.dirname(FILE), 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const BUILD = '202612082130';
+const BUILD = '202612082300';
 
 async function load(opts = {}) {
   const errors = [];
@@ -277,7 +277,8 @@ test('⑦ L1 은 제품명 — L1 18t 가 1대·18 TON 으로 바뀌지 않고, 
   try {
     const w = p.w, doc = w.document;
     let rows = rowsOf(preview(w, '2026-12-22 | L1 18t\n2026-12-23 | 포장 L1 1 LOT', 'inbound'));
-    assert.deepEqual([rows[0].target, rows[0].text], ['outbound', 'L1 18t'], 'L1 18t 가 L1 제품 표기로 남지 않았다: ' + JSON.stringify(rows[0]));
+    /* 2026-12-08 빌드 2055 병합 — L1 은 출고 하위 버튼 '출고 · L1' 로 분배된다 (글자는 그대로) */
+    assert.deepEqual([rows[0].target, rows[0].text], ['outbound:L1', 'L1 18t'], 'L1 18t 가 L1 제품 표기로 남지 않았다: ' + JSON.stringify(rows[0]));
     assert.equal(rows[0].tonText, 'L1 18t', '톤 배지가 1대·18 TON 으로 바뀌었다: ' + rows[0].tonText);
     assert.deepEqual([rows[1].target, rows[1].text], ['packaging', 'L1 1 LOT']);
     /* 저장 카드에도 L1 이 그대로 (톤 배지 포함) */
@@ -305,7 +306,7 @@ test('⑧ 일괄등록 입력칸은 자동 대문자 규칙에서 빠져 있다 
     assert.ok(list.includes("'czBatchText'"), '일괄등록 입력칸이 자동 대문자 규칙에 걸린다: ' + list);
     /* 이미 대문자로 붙여 넣은 'L1 18T' 도 1대로 오인하지 않는다 */
     let rows = rowsOf(preview(w, '2026-12-22 | L1 18T', 'inbound'));
-    assert.deepEqual([rows[0].target, rows[0].text], ['outbound', 'L1 18T']);
+    assert.deepEqual([rows[0].target, rows[0].text], ['outbound:L1', 'L1 18T']);   /* 빌드 2055 — 출고 하위 '출고 · L1' */
     assert.equal(rows[0].tonText, 'L1 18T');
     /* 소문자 lot 도 LOT 로 */
     rows = rowsOf(preview(w, '2026-12-09 | 포장 2 lot', 'inbound'));
