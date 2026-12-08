@@ -1,0 +1,1516 @@
+/**
+ * =====================================================================
+ *  POSCO-M 지수 대시보드 — 지메일 자동 등록 다리 (Google Apps Script)
+ * =====================================================================
+ *  지수 주임님 지메일로 자동 전달된 한비로(회사) 메일을 5분마다 읽어서
+ *    · 오늘 날짜 작업   → jisu/state/jisu-commands-v1 (금일작업 카드)
+ *    · 내일 이후 작업   → jisu/state/jisu-schedule-v1 (달력 예약)
+ *    · 특이사항 줄      → jisu/state/jisu-memos-v1   (특이사항)
+ *  에 등록하고, 등록 결과를 지수 주임님(master)에게 Web Push 로 알린다.
+ *
+ *  ※ 이 파일은 "붙여넣기만" 하면 동작하도록 만든 완성본입니다.
+ *    설치 순서는 같은 폴더의 posco-m-gmail-auto-guide.md 를 보세요.
+ *
+ *  ── 안전 장치 (실수로 광고·개인 메일이 등록되지 않게) ─────────────────
+ *   1) 전용 라벨(CFG.SRC_LABEL, 기본 'POSCO-M-자동등록')이 붙은 메일만 처리.
+ *      (라벨이 없으면 아무것도 하지 않고 로그만 남깁니다 — 안전)
+ *   2) 라벨이 없는 경우를 대비해 발신자·제목 키워드 검사 + 광고 문구 차단을
+ *      한 번 더 겁니다. (JISU_MAIL_PARSER.shouldProcess)
+ *   3) 한 번 처리한 메일은 Gmail 라벨 'POSCO-M-처리완료' + Message ID 기억으로
+ *      두 번 등록하지 않습니다. (DB에도 같은 날짜·구역·내용이 있으면 건너뜀)
+ *   4) 파싱 결과가 0건이면 아무것도 등록하지 않고 'POSCO-M-확인필요' 라벨만 붙입니다.
+ *   5) DB 쓰기는 X-Firebase-ETag / if-match 조건부 PUT — 대시보드가 동시에
+ *      저장해도 서로 덮어쓰지 않고, 412면 다시 읽어 재계산합니다.
+ *
+ *  ── 실제 저장 위치 (2026-12-08 확인) ──────────────────────────────────
+ *   DB      : https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app
+ *   경로    : jisu/state/jisu-commands-v1 · jisu/state/jisu-schedule-v1 ·
+ *             jisu/state/jisu-memos-v1
+ *   값 형식 : {"by":"...", "t":<ms>, "v":"<JSON 문자열>"}   ← 대시보드와 같은 형식
+ *   푸시    : POST https://posco-m.vercel.app/api/push
+ *             {"zone":"master","title":"...","body":"...","url":"...","tag":"...","badge":1}
+ *             (api/push.js 가 평면 형식과 {target,payload:{...}} 형식을 모두 받습니다)
+ *
+ *  ※ 운영 DB에는 이 스크립트를 "설치한 뒤"부터 씁니다. testParse*·testAll_ 은
+ *    Gmail·DB·푸시를 전혀 건드리지 않습니다.
+ *
+ *  ※ 설계 문서에 적힌 jisu-work-v1 / jisu-cal-v1 키는 실제 DB에 없습니다(2026-12-08 확인).
+ *    대시보드가 실제로 쓰는 키는 금일작업 jisu-commands-v1 · 달력 예약 jisu-schedule-v1 이라
+ *    이 스크립트도 그 키를 그대로 씁니다. (DB는 v1 'state' 방식 — jisu/config/syncMode 없음)
+ * =====================================================================
+ */
+
+/* ---------------------------------------------------------------------
+ *  1. 설정 — 여기 값만 바꾸면 됩니다.
+ * ------------------------------------------------------------------- */
+var CFG = {
+  /* ── Gmail ─────────────────────────────────────────────────────── */
+  SRC_LABEL: 'POSCO-M-자동등록',      // 이 라벨이 붙은 메일만 처리 (권장: Gmail 필터로 자동 부여)
+  DONE_LABEL: 'POSCO-M-처리완료',     // 처리한 메일에 자동으로 붙는 라벨
+  REVIEW_LABEL: 'POSCO-M-확인필요',   // 읽었지만 등록할 작업을 못 찾은 메일
+  MAX_AGE_DAYS: 3,                    // 최근 N일 메일만 검색 (newer_than)
+  MAX_THREADS: 30,                    // 한 번에 검사할 스레드 수
+  MAX_CARDS_PER_RUN: 40,              // 한 번에 등록할 최대 카드 수 (폭주 방지)
+  MARK_READ: true,                    // 처리한 메일을 읽음으로 표시
+
+  /* 라벨을 아직 만들지 않았을 때의 2차 안전망 (SRC_LABEL 이 없으면 이 검사를 씁니다) */
+  ALLOW_SENDERS: ['hansungpm', 'hanbiro'],   // 보낸사람 주소에 이 글자가 있으면 통과
+  SUBJECT_KEYWORDS: ['운송', '출고', '입고', '물류', '이송', '배차', '소모품', '일정표'],
+
+  /* ── Firebase Realtime DB ─────────────────────────────────────── */
+  DB_URL: 'https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app',
+  ROOT: 'jisu/state',
+  CKEY: 'jisu-commands-v1',     // 금일작업
+  SKEY: 'jisu-schedule-v1',     // 달력 예약
+  MKEY: 'jisu-memos-v1',        // 특이사항
+  WRITER: 'gmail-apps-script',  // 기록용 작성자 표기(by)
+
+  /* ── Web Push ─────────────────────────────────────────────────── */
+  PUSH_URL: 'https://posco-m.vercel.app/api/push',
+  PUSH_TOKEN: '',               // Vercel 에 PUSH_REQUIRE_AUTH 를 켠 경우에만 입력
+  PUSH_ZONE: 'master',          // 지수 주임님(관리자) 기기
+  PUSH_LINK: 'https://coarfamily-cyber.github.io/POSCO-M/JISU/',
+  PUSH_ON_REVIEW: true,         // 등록 0건(확인필요)일 때도 알림을 보낼지
+
+  /* ── 동작 모드 ────────────────────────────────────────────────── */
+  DRY_RUN: false                // true 면 DB·푸시·라벨을 전혀 건드리지 않고 로그만 남김
+};
+
+
+/* =====================================================================
+ *  2. 파싱·판별 (DB·Gmail 없이 단독 실행 가능)
+ *     아래 PARSER-BEGIN ~ PARSER-END 구간은 Node 검증 스크립트가 그대로
+ *     떼어다 실행합니다. Utilities/Logger/UrlFetchApp 을 쓰지 마세요.
+ * ===================================================================== */
+// ==== PARSER-BEGIN ====
+var JISU_MAIL_PARSER = (function () {
+  'use strict';
+
+  /* ---------------- 날짜 계산 (UTC 기준, 시간대 영향 없음) ------------- */
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtDate(d) { return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
+  function addDays(ymd, n) {
+    var p = String(ymd).split('-');
+    return fmtDate(new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + n)));
+  }
+  function validYmd(y, m, d) {
+    if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return false;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+  function dayDiff(a, b) {
+    return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  }
+
+  /* ---------------- 줄 정리 ------------------------------------------- */
+  function normLine(raw) {
+    var s = String(raw == null ? '' : raw);
+    /* 전각 문자 → 반각, 전각 공백 → 공백 (메일 본문에 섞여 오는 경우) */
+    s = s.replace(/[\uFF01-\uFF5E]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
+    s = s.replace(/\u3000/g, ' ').replace(/[ \t]+/g, ' ');
+    return s.replace(/\s+$/, '');
+  }
+  function normText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+
+  var BULLETS = /^[📅📆🗓📌✅✔🔹🔸▪▫■□▶▷►●○◆◇★☆•·※#*\-–—\/]+/;
+
+  /* 머리 기호·번호·요일 접두 정리 — "1. 12/9 입고 …" 의 '1.' 이 날짜를 깨지 않게 */
+  function stripLead(s, withBracket) {
+    var t = String(s == null ? '' : s).trim();
+    t = t.replace(/^(?:날짜|일자|일시|작업일|배차일|상차일)\s*[:：]?\s*(?=\d|오늘|금일|내일|명일|모레)/, '');
+    for (var i = 0; i < 5; i++) {
+      var before = t;
+      if (withBracket) t = t.replace(/^[\[【]+\s*/, '');
+      t = t.replace(BULLETS, '');
+      /* "11.26" 의 '11.' 은 번호가 아니라 날짜다 — 번호는 뒤에 공백이 있을 때만 */
+      var num = t.match(/^(\d{1,2})[.)](?=\s)/);
+      var dotDate = false;
+      if (num) {
+        var mo = parseInt(num[1], 10);
+        var tail = t.slice(num[0].length).replace(/^\s+/, '').match(/^(\d{1,2})(?=\s|$)/);
+        var da = tail ? parseInt(tail[1], 10) : 0;
+        dotDate = (mo >= 1 && mo <= 12 && da >= 1 && da <= 31);
+      }
+      if (!dotDate) t = t.replace(/^(?:\d{1,2}[.)](?=\s)|[①-⑳])\s*/, '');
+      t = t.replace(/^\([월화수목금토일](?:요일)?\)\s*/, '');
+      t = t.replace(/^[월화수목금토일]요일[\s,·:：\-]+/, '');
+      if (t === before) break;
+    }
+    return t.trim();
+  }
+
+  /* 문장 꼬리 정리 — "캡 640입니다." → "캡 640", "… 요청드립니다" → "" */
+  function stripSentenceTail(s) {
+    var raw = String(s == null ? '' : s).trim();
+    var t = raw;
+    for (var i = 0; i < 3; i++) {
+      var before = t;
+      t = t.replace(/\s*(?:입\s*니다|이에요|예요)\s*[.。!~]?\s*$/, '');
+      t = t.replace(/\s*임\s*[.。]\s*$/, '');
+      if (t === before) break;
+    }
+    t = t.trim();
+    return t || raw;
+  }
+  function stripRequestTail(s) {
+    var t = String(s == null ? '' : s).trim();
+    t = t.replace(/\s*(?:요청\s*드립니다|요청드립니다|요청\s*합니다|요청합니다|요청\s*드려요|요청드려요|부탁\s*드립니다|부탁드립니다|부탁\s*드려요|부탁해요|부탁\s*합니다|감사합니다|고맙습니다|수고하세요)\s*[.!~]*$/, '');
+    t = t.replace(/\s*(?:입니다|이상입니다)\s*[.!~]*$/, '');
+    return t.trim();
+  }
+
+  /* 앞쪽 비작업 안내 — "출고 없이 입고 20 TON" 의 앞 '출고'는 구역이 아니다 */
+  var NEG_LEAD = /^(?:입고|출고|반입|반출)(?:은|는|이|가)?\s*(?:예정\s*)?(?:없음|없이|없을\s*예정|없습니다|없다|안\s*함|안함|미진행|제외)\s*[,.:;\s·\-–—]*/;
+  var NEG_TAIL = /^(?:예정|예정입니다|예정임|입니다|습니다|임)?\s*[.!~]?$/;
+  function stripNonWorkLead(s) {
+    var t = String(s == null ? '' : s);
+    for (var i = 0; i < 3; i++) {
+      var m = t.match(NEG_LEAD);
+      if (!m) break;
+      t = t.slice(m[0].length);
+      if (!t) return '';
+    }
+    t = t.trim();
+    if (NEG_TAIL.test(t)) return '';
+    return t;
+  }
+
+  /* ---------------- 구역(버튼) 표 ------------------------------------ */
+  var ZONE_NAMES = [
+    ['생산A', 'production-a'], ['생산B', 'production-b'], ['생산C', 'production-c'], ['생산D', 'production-d'],
+    ['생산E', 'production-e'], ['생산F', 'production-f'], ['생산G', 'production-g'], ['생산H', 'production-h'],
+    ['포장(3동)', 'packaging-d'], ['3동포장', 'packaging-d'], ['3동 포장', 'packaging-d'],
+    ['D동포장', 'packaging-d'], ['포장D', 'packaging-d'], ['D포장', 'packaging-d'],
+    ['출하준비', 'outbound'], ['출하 준비', 'outbound'],
+    ['출고', 'outbound'], ['입고', 'inbound'], ['포장', 'packaging'], ['피치', 'pitch'],
+    ['환경', 'environment'], ['1동', '1'], ['2동', '2'], ['3동', '3'], ['4동', '4'], ['창고', 'W']
+  ].sort(function (a, b) { return b[0].length - a[0].length; });
+
+  var SINGLE_ZONE = { '출고': 1, '입고': 1, '포장': 1, '피치': 1, '환경': 1, '창고': 1, '생산': 1 };
+
+  function aliasExact(upperNoSpace) {
+    for (var i = 0; i < ZONE_NAMES.length; i++) {
+      if (ZONE_NAMES[i][0].replace(/\s+/g, '').toUpperCase() === upperNoSpace) return ZONE_NAMES[i][1];
+    }
+    return '';
+  }
+  function isBareZoneLine(s) {
+    var t = String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase();
+    if (!t) return true;
+    if (/^(?:전체|공지(?:사항)?|특이사항|긴급)$/.test(t)) return true;
+    return !!aliasExact(t);
+  }
+
+  /* 구역 제목 줄 — "금일 소모품 입고내역" 아래 품목은 그 구역 작업이다 */
+  var SECTION_TAIL = /(?:작업)?(?:내역|현황|목록|리스트|일정|계획)$/;
+  function sectionTarget(line) {
+    var t = String(line == null ? '' : line).trim();
+    if (!t) return '';
+    t = stripLead(stripSentenceTail(t), false);
+    t = t.replace(/[\s\-–—*•·|:：,\/]+$/, '').trim();
+    if (!t) return '';
+    t = t.replace(/\s+/g, ' ').trim();
+    if (!SECTION_TAIL.test(t)) return '';
+    var toks = t.split(' ');
+    if (toks.length > 6) return '';
+    if (/\d+\s*(?:TON|톤|EA|개|BAG|kg|KG|set|SET|PLT|박스|파레트|팔레트|파렛트|LOT|lot|대|[tT])(?![A-Za-z가-힣])/i.test(t)) return '';
+    if (/\d{1,2}\s*:\s*\d{2}/.test(t)) return '';
+    for (var i = 0; i < toks.length; i++) {
+      var tok = toks[i].replace(/^[\[\(【"'`]+|[\]\)】"'`.,!~]+$/g, '').trim();
+      if (!tok) continue;
+      var core = tok.replace(SECTION_TAIL, '').trim();
+      if (!core) continue;
+      if (toks.length === 1 && core === tok) continue;
+      var hit = aliasExact(core.replace(/\s+/g, '').toUpperCase());
+      if (hit) return hit;
+    }
+    return '';
+  }
+
+  var TABLE_HEAD = /^(?:날짜|일자|일시|상차일|배차일|작업일|구역|동|대상|내용|작업|품목|품명|수량|단위|중량|톤수|시간|차량번호|차번|비고|공장|하차지|상차지|출발|도착|번호|no)$/i;
+  function isTableHeaderLine(line) {
+    var s = String(line == null ? '' : line).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return false;
+    var w = s.split(' ');
+    if (w.length < 2 || w.length > 8) return false;
+    for (var i = 0; i < w.length; i++) if (!TABLE_HEAD.test(w[i])) return false;
+    return true;
+  }
+  function isWeekdayOnly(line) {
+    var s = String(line == null ? '' : line).trim();
+    return /^(?:\(?[월화수목금토일](?:요일)?\)?|[월화수목금토일]요일)(?:\s*[,·、\/]\s*\(?[월화수목금토일](?:요일)?\)?)*$/.test(s);
+  }
+
+  /* 작업과 무관한 줄 — 인사·서명·주소·표 머리글·인용 등 */
+  function isNoiseLine(line) {
+    var t = String(line == null ? '' : line).trim();
+    if (!t) return true;
+    if (/^[-=_*~━─═·•.]{3,}$/.test(t)) return true;
+    if (/^-{3,}\s*\d{4}년.*-{3,}$/.test(t)) return true;
+    if (/^(?:보낸\s*사람|받는\s*사람|참조|숨은\s*참조|제목|보낸날짜|발신|수신|from|to|cc|bcc|subject|sent|date|reply-?to|importance|첨부)\s*[:：]/i.test(t)) return true;
+    if (/^(?:주소|수령\s*담당자|담당자|출입등록(?:\s*\/\s*담당자)?|연락처|전화번호|tel|hp|fax|mobile|e-?mail)\s*[:：]/i.test(t)) return true;
+    if (/^(?:안녕하세요|안녕하십니까|수고\s*많으십니다|수고하세요|감사합니다|고생\s*많으십니다)/.test(t)) return true;
+    if (/^(?:공유\s*드립니다|공유\s*합니다|공지\s*드립니다|전달\s*드립니다|안내\s*드립니다)[.!~]?$/.test(t)) return true;
+    if (/^(?:[가-힣A-Za-z0-9()\s]{1,20}\s)?(?:드림|올림|배상)[.!]?$/.test(t)) return true;
+    if (/^(?:이상입니다\.?\s*)?(?:확인|참고|협조)?\s*부탁\s*드립니다[.!~]?$/.test(t)) return true;
+    if (/^(?:입니다|이상입니다)[.!]?$/.test(t)) return true;
+    if (/^(?:이\s*메일은|본\s*메일은|본\s*메시지는|본\s*메일의)/.test(t)) return true;
+    if (/^(?:아래와?\s*같이|아래\s*내용|다음과?\s*같이|첨부와?\s*같이|상기와?\s*같이)/.test(t)) return true;
+    if (/^(?:주임님|반장님|기장님|팀장님|과장님|차장님|부장님|상무님|책임님|프로님|수석님)[,\s]/.test(t) && !/\d/.test(t)) return true;
+    if (isTableHeaderLine(t)) return true;
+    if (isWeekdayOnly(t)) return true;
+    return false;
+  }
+
+  /* ---------------- 날짜·시각 ---------------------------------------- */
+  function dateToken(s) {
+    var m;
+    m = s.match(/^(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})\s*일?/);
+    if (m) return { y: +m[1], mo: +m[2], d: +m[3], len: m[0].length };
+    m = s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (m) return { y: 0, mo: +m[1], d: +m[2], len: m[0].length };
+    m = s.match(/^(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/);
+    if (m) return { y: 0, mo: +m[1], d: +m[2], len: m[0].length };
+    m = s.match(/^(\d{1,2})\s*\.\s*(\d{1,2})(?!\d)/);
+    if (m) return { y: 0, mo: +m[1], d: +m[2], len: m[0].length };
+    return null;
+  }
+  function resolveDate(tok, base) {
+    var by = +base.slice(0, 4);
+    var y = tok.y || by;
+    if (!validYmd(y, tok.mo, tok.d)) return '';
+    var ymd = y + '-' + p2(tok.mo) + '-' + p2(tok.d);
+    /* 연말·연초: 기준일보다 200일 넘게 과거면 다음 해로 본다 ("1/5" 를 12월에 받았을 때) */
+    if (!tok.y && dayDiff(base, ymd) < -200) ymd = (y + 1) + '-' + p2(tok.mo) + '-' + p2(tok.d);
+    return ymd;
+  }
+  /* 줄 앞머리의 날짜(들) — "12/9" · "12월 9일(수)" · "2026-12-09" · "12/9~12/11" · "12/9, 12/10" */
+  function leadDates(line, base) {
+    var s = String(line == null ? '' : line).replace(/^\s+/, '');
+    var i = 0, dates = [], prev = null;
+    while (true) {
+      var tok = dateToken(s.slice(i));
+      if (!tok) break;
+      i += tok.len;
+      var dot = s.slice(i).match(/^\.\s*/);
+      if (dot) i += dot[0].length;
+      var wd = s.slice(i).match(/^\s*\((?:[월화수목금토일])(?:요일)?\)/);
+      if (wd) i += wd[0].length;
+      var ymd = resolveDate(tok, base);
+      if (!ymd) return null;
+      dates.push(ymd);
+      prev = ymd;
+      /* 기간: 12/9~12/11 · 12/9 부터 12/11 까지 */
+      var rangeM = s.slice(i).match(/^\s*(?:부터|~|～|-|–|—|에서)\s*/);
+      if (rangeM) {
+        var j = i + rangeM[0].length;
+        var tok2 = dateToken(s.slice(j));
+        if (tok2) {
+          i = j + tok2.len;
+          var wd2 = s.slice(i).match(/^\s*\((?:[월화수목금토일])(?:요일)?\)/);
+          if (wd2) i += wd2[0].length;
+          var end = resolveDate(tok2, base);
+          if (end && end >= prev) {
+            var cur = prev, n = 0;
+            while (cur < end && n < 31) { cur = addDays(cur, 1); dates.push(cur); n++; }
+            prev = cur;
+          }
+          var kr = s.slice(i).match(/^\s*까지/);
+          if (kr) i += kr[0].length;
+        }
+      }
+      var sep = s.slice(i).match(/^\s*(?:,|·|、|\/|\|)\s*/);
+      if (sep) {
+        var j2 = i + sep[0].length;
+        var tok3 = dateToken(s.slice(j2));
+        if (tok3 && resolveDate(tok3, base)) { i = j2; continue; }
+      }
+      break;
+    }
+    if (!dates.length) return null;
+    return { dates: dates, rest: s.slice(i) };
+  }
+
+  function timeIn(s) {
+    var t = String(s == null ? '' : s), m;
+    m = t.match(/(오전|오후)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/);
+    if (m) return { label: m[1] + ' ' + m[2] + '시' + (m[3] ? ' ' + m[3] + '분' : ''), h: +m[2] };
+    m = t.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/);
+    if (m) return { label: (String(m[1]).length < 2 ? '0' + m[1] : m[1]) + '시' + (m[2] ? ' ' + m[2] + '분' : ''), h: +m[1] };
+    m = t.match(/(\d{1,2})\s*:\s*(\d{2})/);
+    if (m) return { label: m[1] + ':' + m[2], h: +m[1] };
+    return null;
+  }
+  function isTimeOnly(s) {
+    var t = String(s == null ? '' : s).replace(/[\s.~()\[\]:：]/g, '');
+    return /^(?:(?:오전|오후)?\d{1,2}(?:시|분|\d{1,2}분)?)+$/.test(t) || /^\d{1,2}:\d{2}$/.test(String(s == null ? '' : s).trim());
+  }
+
+  /* '* 12/10(목) 08시 도착 필요' — '도착 필요' 앞 40자에서 가장 마지막 날짜·시각 */
+  function arrivalNeed(text, base) {
+    var t = String(text == null ? '' : text);
+    var hit = t.match(/도착\s*필요/);
+    if (!hit) return null;
+    var seg = t.slice(Math.max(0, hit.index - 40), hit.index + hit[0].length);
+    var date = '', time = null, mm;
+    var dRe = /(?:(\d{4})\s*[년.\-\/]\s*)?(\d{1,2})\s*(?:월\s*(\d{1,2})\s*일?|\/\s*(\d{1,2}))/g;
+    while ((mm = dRe.exec(seg))) {
+      var d2 = resolveDate({ y: mm[1] ? +mm[1] : 0, mo: +mm[2], d: mm[3] ? +mm[3] : +mm[4] }, base);
+      if (d2) date = d2;
+    }
+    var tRe = /(?:오전|오후)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?|\d{1,2}\s*:\s*\d{2}/g;
+    while ((mm = tRe.exec(seg))) { var o = timeIn(mm[0]); if (o) time = o; }
+    return { date: date, time: time };
+  }
+
+  /* ---------------- 표(Bag·원료) 줄 판별 ------------------------------ */
+  function isTableLine(s) {
+    var t = String(s == null ? '' : s).trim();
+    if (!t) return false;
+    if (/\bBL\s*\d{6,}/i.test(t)) return true;
+    if (/RPB\s*\d{6,}\s*-\s*\d{3}/i.test(t)) return true;
+    if (/(?:저장\s*CELL|Bag\s*번호|원료재료번호|원료\s*진행|원료\s*진도|단중|바코드)/i.test(t)) return true;
+    if (/^(?:NO\.?|번호)(?:\s|$)/.test(t) && /저장창고|원료|단위/.test(t)) return true;
+    if (/^[\d,.\s]+$/.test(t) && t.replace(/[^0-9]/g, '').length >= 3) return true;
+    if (/^(?:합계|총계|소계)(?:\s|$|[:：\d])/.test(t)) return true;
+    return false;
+  }
+  function tableFacts(lines) {
+    var bags = 0, bagKg = 0, mats = 0, matKg = 0, rows = false;
+    (lines || []).forEach(function (l) {
+      var s = String(l == null ? '' : l).trim();
+      if (!s) return;
+      var nums = s.match(/\d[\d,]*(?:\.\d+)?/g) || [];
+      var last = nums.length ? parseFloat(nums[nums.length - 1].replace(/,/g, '')) : 0;
+      if (/\bBL\s*\d{6,}/i.test(s)) { bags++; rows = true; if (last > 0 && last < 100000) bagKg += last; }
+      if (/RPB\s*\d{6,}\s*-\s*\d{3}/i.test(s)) { mats++; rows = true; if (last > 0 && last < 100000) matKg += last; }
+    });
+    return { bags: bags, bagKg: bagKg, mats: mats, matKg: matKg, rows: rows };
+  }
+  function numText(n) {
+    var s = String(Math.round(n * 100) / 100);
+    var p = s.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return p.join('.');
+  }
+
+  /* ---------------- 외부 운송 메일 블록 ------------------------------ */
+  function isSejong2(s) { return /세종\s*(?:음극재\s*)?2\s*공장/.test(String(s || '')); }
+  function logiDir(from, to) {
+    var a = isSejong2(from), b = isSejong2(to);
+    if (a && !b) return 'out';
+    if (!a && b) return 'in';
+    return '';
+  }
+  var ARROW_RE = /→|⇒|->|=>|⟶|➔|➜/;
+  var EP_RE = /^([^→⇒\n]{1,60}?)\s*(?:→|⇒|->|=>|⟶|➔|➜)\s*([^→⇒\n]{1,60})$/;
+
+  function blockCard(block, base) {
+    var head = String((block && block[0]) || '');
+    var ep = head.match(EP_RE);
+    if (!ep) return null;
+    var from = ep[1].replace(/^(?:[①-⑳]|\d{1,2}\s*[.)])\s*/, '').replace(/^(?:출고|입고)\s*[:：\-\/|]?\s*/, '').trim();
+    var to = ep[2].trim(), note = '';
+    var st = to.match(/^(.*?)\s*\*\s*(.*)$/);
+    if (st) { to = st[1].trim(); note = st[2].trim(); }
+    var dir = logiDir(from, to);
+    if (!dir) return null;
+    var depLine = '', goods = '', qty = '', i, raw;
+    for (i = 1; i < block.length; i++) {
+      raw = String(block[i] == null ? '' : block[i]).replace(/^[\s\-–—•·○●◦*※]+/, '').trim();
+      if (!raw) continue;
+      if (/^일시\s*[:：]/.test(raw)) { if (!depLine) depLine = raw; continue; }
+      if (/^물품\s*[:：]/.test(raw)) { if (!goods) goods = raw.replace(/^물품\s*[:：]\s*/, ''); continue; }
+      if (/^수량\s*[:：]/.test(raw)) { if (!qty) qty = raw.replace(/^수량\s*[:：]\s*/, ''); }
+    }
+    if (!depLine) {
+      /* 일시 줄이 없으면 머리줄에 붙은 날짜·시각을 쓴다 ("12/9 08시 세종2공장 → 포항 …") */
+      depLine = head;
+    }
+    var depClean = stripLead(depLine, false);      /* "일시:" 이름표를 떼고 날짜로 읽는다 */
+    var depDate = '', dm = leadDates(depClean, base);
+    if (dm && dm.dates.length) depDate = dm.dates[0];
+    var depTime = timeIn(depClean);
+    var arr = arrivalNeed(block.join('\n'), base);
+    var date = (dir === 'in') ? ((arr && arr.date) || depDate || base) : (depDate || base);
+    var qtyMain = String(qty || '').replace(/\s+/g, ' ').trim(), qtyNote = '';
+    var qm = qtyMain.match(/^(.*?)\s*\*\s*(.*)$/);
+    if (qm) { qtyMain = qm[1].trim(); qtyNote = qm[2].trim(); }
+    var goodsTxt = [String(goods || '').replace(/\s+/g, ' ').trim(), qtyMain].filter(Boolean).join(' ');
+    var bits = [];
+    if (dir === 'in') {
+      if (arr && arr.time) bits.push(arr.time.label + ' 도착 필요');
+      else if (depTime) bits.push(depTime.label + ' 출발');
+    } else {
+      if (depTime) bits.push(depTime.label + ' 출발');
+      if (arr && arr.time) bits.push(arr.time.label + ' 도착');
+    }
+    bits.push(from + ' → ' + to);
+    if (goodsTxt) bits.push(goodsTxt + (qtyNote ? ' (' + qtyNote + ')' : ''));
+    if (note && !goodsTxt) bits.push(note);
+    if (dir === 'in' && depDate && date && depDate !== date) {
+      var sp = depDate.split('-');
+      bits.push('출발 ' + (+sp[1]) + '/' + (+sp[2]) + (depTime ? ' ' + depTime.label : ''));
+    }
+    var internal = /[12]\s*공장/.test(from) && /[12]\s*공장/.test(to) && !/세종/.test(from + to);
+    var target = internal ? (dir === 'out' ? 'outbound:2공장→1공장' : 'inbound:1공장→2공장')
+      : (dir === 'out' ? 'outbound' : 'inbound');
+    return { date: date, target: target, text: bits.join(' · ') };
+  }
+
+  /* 공장간 이송 요청 문장 — "차주 화요일(8일) 오전 10시 배차로 … 2공장 → 1공장 이송예정이오니" */
+  function transferCard(line, base) {
+    var t = String(line == null ? '' : line);
+    var m = t.match(/([12])\s*공장\s*(?:→|⇒|->|=>|⟶|➔|➜)\s*([12])\s*공장/);
+    if (!m || m[1] === m[2]) return null;
+    if (/공지/.test(t)) return null;
+    var pre = t.slice(0, m.index).replace(/^[\s\-–—•·○●◦*※]+/, '').trim();
+    var hasTime = /(?:오전|오후)\s*\d{1,2}\s*시|\d{1,2}\s*시|\d{1,2}\s*:\s*\d{2}/.test(t);
+    var requesty = /이송예정|이송\s*예정|배차로|부탁|이오니|하기\s*백/.test(t);
+    if (!hasTime && !requesty) return null;
+    if (!pre && !requesty) return null;
+    var time = timeIn(t);
+    var dm = leadDates(t, base);
+    var date = (dm && dm.dates.length) ? dm.dates[0] : base;
+    var move = /하차/.test(t) ? '하차' : (/상차/.test(t) ? '상차' : '');
+    var text = (time ? time.label + ' ' : '') + m[1] + '공장 → ' + m[2] + '공장 이송' + (move ? ' ' + move : '');
+    return { date: date, target: (m[1] === '2' ? 'outbound:2공장→1공장' : 'inbound:1공장→2공장'), text: text };
+  }
+
+  /* 문서 한 벌에서 운송 블록·이송 요약을 뽑고, 그 줄들은 일반 파싱에서 건너뛴다 */
+  function scanLogistics(lines, base) {
+    var res = { cards: [], skip: {}, warnings: [] };
+    var L = (lines || []).map(function (x) { return String(x == null ? '' : x); });
+
+    function isBlockHead(s) {
+      var t = String(s == null ? '' : s).trim();
+      if (!ARROW_RE.test(t)) return false;
+      if (!/^(?:[①-⑳]|\d{1,2}\s*[.)])/.test(t)) return false;
+      var ep = t.match(EP_RE);
+      if (!ep) return false;
+      return /공장|음극재|울주|포항|세광|창원|여천/.test(ep[1] + ep[2]);
+    }
+    function isBlockStop(s) {
+      var t = String(s == null ? '' : s).trim();
+      if (!t) return false;
+      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*$/.test(t)) return true;
+      if (/^(?:\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?(?:\s*\(\s*[월화수목금토]\s*\))?\s*[|:]/.test(t)) return true;
+      if ((t.match(/\|/g) || []).length >= 2) return true;
+      return false;
+    }
+
+    var i, j;
+    for (i = 0; i < L.length; i++) {
+      if (!isBlockHead(L[i])) continue;
+      j = i + 1;
+      while (j < L.length && !isBlockHead(L[j]) && !isBlockStop(L[j])) j++;
+      var card = blockCard(L.slice(i, j), base);
+      if (card) {
+        res.cards.push(card);
+        for (var k = i; k < j; k++) res.skip[k] = 1;
+        i = j - 1;
+      }
+    }
+    if (res.cards.length) return res;
+
+    /* ② 공장간 이송 요청 + 상세 표 → 요약 1건 */
+    var at = -1, tc = null;
+    for (i = 0; i < L.length; i++) {
+      var c = transferCard(L[i], base);
+      if (c) { at = i; tc = c; break; }
+    }
+    var facts = tableFacts(L);
+    if (at >= 0) {
+      var bits = [];
+      if (facts.bags) bits.push('백 ' + facts.bags + '개' + (facts.bagKg ? ' ' + numText(facts.bagKg) + 'kg' : ''));
+      if (facts.mats) bits.push('원료 ' + facts.mats + '건' + (facts.matKg ? ' ' + numText(facts.matKg) + 'kg' : ''));
+      if (bits.length) tc.text += ' (' + bits.join(' · ') + ')';
+      res.cards.push(tc);
+      res.skip[at] = 1;
+      for (i = 0; i < L.length; i++) if (isTableLine(L[i])) res.skip[i] = 1;
+      return res;
+    }
+    if (facts.rows) {
+      for (i = 0; i < L.length; i++) if (isTableLine(L[i])) res.skip[i] = 1;
+      res.warnings.push('이송 상세 표만 있어 방향을 알 수 없습니다 — "2공장 → 1공장"처럼 출발·도착을 함께 적어 주세요.');
+      return res;
+    }
+
+    /* ③ 한 줄로 요약된 운송 요청 — "세종음극재2공장 → 포항인조음극재 12월9일(수) 08시 인조흑연 1톤" */
+    for (i = 0; i < L.length; i++) {
+      var s = L[i].trim();
+      if (!ARROW_RE.test(s)) continue;
+      if (!/공장|음극재|울주|포항|세광/.test(s)) continue;
+      var ep = s.match(/^(\S[^→⇒]{0,40}?)\s*(?:→|⇒|->|=>|⟶|➔|➜)\s*(\S[^→⇒]{0,60})$/);
+      if (!ep) continue;
+      var dir = logiDir(ep[1], ep[2]);
+      if (!dir) continue;
+      if (!/(?:오전|오후)\s*\d{1,2}\s*시|\d{1,2}\s*시|\d{1,2}\s*월|\d{1,2}\s*\/\s*\d{1,2}|\d{1,2}\s*일/.test(s)) continue;
+      var di = ep[2].search(/\d/);
+      var toName = (di < 0 ? ep[2] : ep[2].slice(0, di)).trim();
+      var tail = (di < 0 ? '' : ep[2].slice(di));
+      var rest = tail
+        .replace(/(\d{4}\s*[년.\-\/]\s*)?\d{1,2}\s*(?:월\s*\d{1,2}\s*일?|\/\s*\d{1,2})\s*(?:\([월화수목금토]\))?/, '')
+        .replace(/(?:오전|오후)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분)?/, '')
+        .replace(/^[\s·,\-]+/, '').trim();
+      var time = timeIn(s);
+      var dm2 = leadDates(s, base);
+      var date2 = (dm2 && dm2.dates.length) ? dm2.dates[0] : base;
+      var bits2 = [];
+      if (time) bits2.push(time.label + ' 출발');
+      bits2.push(ep[1].trim() + ' → ' + toName);
+      if (rest) bits2.push(rest);
+      res.cards.push({
+        date: date2,
+        target: (dir === 'out' ? 'outbound' : 'inbound'),
+        text: bits2.join(' · ')
+      });
+      res.skip[i] = 1;
+      break;
+    }
+    return res;
+  }
+
+  /* ---------------- 한 줄 파싱 --------------------------------------- */
+  var BATCH_TIME_LEAD = /^(?:(?:오전|오후)\s*\d{1,2}\s*(?:시(?:\s*\d{1,2}\s*분|\s*반)?|:\s*\d{2})?|\d{1,2}\s*:\s*\d{2}|\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?)(?=\s)/;
+
+  function parseLine(line) {
+    var s = String(line == null ? '' : line).trim();
+    if (!s) return null;
+    var kind = 'instruction', urgent = false, m, pass, changed;
+    for (pass = 0; pass < 3; pass++) {
+      changed = false;
+      if (/^[!！]/.test(s)) { urgent = true; s = s.replace(/^[!！]+\s*/, ''); changed = true; }
+      if (/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급(?=[\s:：\/\-]))/.test(s)) { urgent = true; s = s.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급)\s*[:：\/\-]?\s*/, ''); changed = true; }
+      if (/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?(?=[\s:：\/\-]|$))/.test(s)) { kind = 'notice'; s = s.replace(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?)\s*[:：\/\-]?\s*/, ''); changed = true; }
+      if (!changed) break;
+    }
+    if (!s) return null;
+
+    /* [출고] 내용 → "출고 내용" */
+    m = s.match(/^[\[\(【]([^\]\)】]{1,16})[\]\)】]\s*(.*)$/);
+    if (m) {
+      var inner = m[1].trim(), after = (m[2] || '').trim();
+      if (inner.replace(/\s+/g, '').toUpperCase() === '전체' || aliasExact(inner.replace(/\s+/g, '').toUpperCase())) {
+        s = inner + (after ? ' ' + after : '');
+      }
+    }
+    if (!s) return null;
+    if (kind !== 'notice') { s = stripNonWorkLead(s); if (!s) return null; }
+
+    /* 특이사항 */
+    m = s.match(/^(?:\[\s*특이\s*사항\s*\]|\(\s*특이\s*사항\s*\)|【\s*특이\s*사항\s*】|특이\s*사항)(?=[\s:：\/\-]|$)\s*[:：\/\-]?\s*(.*)$/);
+    if (m) {
+      var rest = (m[1] || '').trim(), mUrgent = urgent, mtgt = '', k;
+      for (k = 0; k < 4; k++) {
+        var did = false;
+        if (/^(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급(?=[\s:：\/\-]))/.test(rest)) {
+          mUrgent = true; rest = rest.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급)\s*[:：\/\-]?/, '').trim(); did = true;
+        }
+        if (/^전체(?=[\s:：\/\-]|$)/.test(rest)) { mtgt = '*'; rest = rest.replace(/^전체\s*[:：\/\-]?\s*/, '').trim(); did = true; }
+        if (!did) break;
+      }
+      if (!rest) return null;
+      if (!mtgt) {
+        var comp = rest.replace(/\s+/g, '').toUpperCase();
+        for (k = 0; k < ZONE_NAMES.length; k++) {
+          var ac = ZONE_NAMES[k][0].replace(/\s+/g, '').toUpperCase();
+          if (comp.indexOf(ac) !== 0) continue;
+          var si = 0, ai = 0;
+          while (si < rest.length && ai < ac.length) { if (/\s/.test(rest.charAt(si))) { si++; continue; } si++; ai++; }
+          var nx = rest.slice(si, si + 1);
+          if (SINGLE_ZONE[ac] && nx && /[가-힣]/.test(nx)) continue;
+          var nx2 = rest.slice(si).trim().replace(/^[:：\-\/|]\s*/, '');
+          if (nx2) { mtgt = ZONE_NAMES[k][1]; rest = nx2; }
+          break;
+        }
+      }
+      return { target: mtgt, kind: 'memo', text: stripSentenceTail(rest), urgent: mUrgent };
+    }
+
+    /* 제품 톤수("L1 18t")·똥백 */
+    if (/^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(s)) return { target: 'outbound', kind: kind, text: s, urgent: urgent };
+    if (/^똥백(?![가-힣])/.test(s)) return { target: 'packaging', kind: kind, text: s, urgent: urgent };
+
+    /* 공장간 이송 2공장 ↔ 1공장 */
+    var tr = s.match(/^(?:([출입]고)\s*)?([12])\s*공장\s*(?:→|->|⇒|=>|⟶|➔|➜)\s*([12])\s*공장(?=\s|$|[^\s])(.*)$/);
+    if (tr && tr[2] !== tr[3]) {
+      var core = s.slice(tr[1] ? tr[1].length : 0).trim();
+      var tgt = tr[2] === '2' ? 'outbound:2공장→1공장' : 'inbound:1공장→2공장';
+      return { target: tgt, kind: kind, text: core, urgent: urgent };
+    }
+    /* 외부 이송 — 세종2공장에서 나가면 출고, 들어오면 입고 */
+    if (/^(?:출고\s*[:：\/|\-]?\s*)?(?:세종\s*(?:음극재\s*)?2\s*공장)\s*(?:→|⇒|->|=>|⟶|➔|➜)\s*\S/.test(s)) {
+      return { target: 'outbound', kind: kind, text: s.replace(/^출고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent };
+    }
+    if (/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:[\s:]|$))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>|⟶|➔|➜)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/.test(s)) {
+      return { target: 'inbound', kind: kind, text: s.replace(/^입고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent };
+    }
+
+    /* 여러 동 (1, 2동) — 첫 동으로 */
+    var mb = s.match(/^([1-4])\s*(?:[,·、~～\/]\s*[1-4]\s*|[1-4]?\s*)동\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/) ||
+      s.match(/^([1-4])\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/);
+    if (mb) return { target: mb[1], kind: kind, text: s, urgent: urgent };
+
+    if (/^출하\s*준비$/.test(s)) return { target: 'outbound', kind: kind, text: '출하준비', urgent: urgent };
+
+    if (/^전체(?=[\s:：\/\-]|$)/.test(s)) {
+      var r2 = s.replace(/^전체\s*[:：\/\-]?\s*/, '').replace(/^공지(?:사항)?\s*[:：\/\-]?\s*/, '');
+      if (/^[!！]/.test(r2)) { urgent = true; r2 = r2.replace(/^[!！]+\s*/, ''); }
+      if (!r2) return null;
+      return { target: '*', kind: 'notice', text: r2, urgent: urgent };
+    }
+
+    /* 구역 접두사 */
+    var compact = s.replace(/\s+/g, '').toUpperCase();
+    for (var zi = 0; zi < ZONE_NAMES.length; zi++) {
+      var name = ZONE_NAMES[zi][0], key = ZONE_NAMES[zi][1];
+      var nc = name.replace(/\s+/g, '').toUpperCase();
+      if (compact.indexOf(nc) !== 0) continue;
+      var si2 = 0, ai2 = 0;
+      while (si2 < s.length && ai2 < nc.length) { if (/\s/.test(s.charAt(si2))) { si2++; continue; } si2++; ai2++; }
+      var nx3 = s.slice(si2, si2 + 1);
+      if (SINGLE_ZONE[nc] && nx3 && /[가-힣]/.test(nx3) && s.slice(si2).indexOf('공지') !== 0) continue;
+      var restT = s.slice(si2).trim().replace(/^[:：\-\/|]\s*/, '');
+      var kd = kind;
+      if (/^공지(?:사항)?(?=[\s:：\/\-]|$)/.test(restT)) { kd = 'notice'; restT = restT.replace(/^공지(?:사항)?\s*[:：\/\-]?\s*/, ''); }
+      for (var u2 = 0; u2 < 3; u2++) {
+        if (!/^(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급(?=[\s:：\/\-]))/.test(restT)) break;
+        urgent = true; restT = restT.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급)\s*[:：\/\-]?/, '').trim();
+      }
+      if (!restT) return null;
+      return { target: key, kind: kd, text: restT, urgent: urgent };
+    }
+
+    if (kind === 'notice') {
+      var rn = s.trim().replace(/^[:：\-\/]\s*/, '');
+      if (rn) return { target: '*', kind: 'notice', text: rn, urgent: urgent };
+      return null;
+    }
+    return { err: s };
+  }
+
+  /* 톤수만 적힌 줄 (일정표 5열) — 날짜 표기는 제외 */
+  function isTonnageOnly(line) {
+    var t = String(line == null ? '' : line).trim();
+    if (!t || !/[0-9]/.test(t)) return false;
+    if (/^\d{4}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*\d{1,2}$/.test(t)) return false;
+    if (/^(?:[1-9]|1[0-2])\s*[.\/-]\s*(?:[1-9]|[12]\d|3[01])$/.test(t)) return false;
+    if (/^[0-9][0-9.,]*(?:\s*\/\s*[A-Za-z]\s*[0-9]*\s*[0-9.,]*\s*(?:t|TON|톤)?)?$/.test(t)) return true;
+    return /^[0-9][0-9.,]*\s*(?:t|TON|톤)$/i.test(t);
+  }
+  function tonnageText(line) {
+    var t = String(line == null ? '' : line).trim();
+    var m = t.match(/^([0-9][0-9.,]*)\s*(?:TON|톤|t)?\s*(.*)$/i);
+    if (!m) return '';
+    var num = parseFloat(m[1].replace(/,/g, ''));
+    if (!(num > 0)) return '';
+    var rest = String(m[2] || '').trim();
+    return m[1] + ' TON' + (rest ? ' ' + rest : '');
+  }
+
+  /* ---------------- 문서 → 카드 목록 -------------------------------- */
+  function addItem(items, warnings, date, rawLine, section) {
+    var t = stripRequestTail(stripSentenceTail(stripLead(String(rawLine == null ? '' : rawLine), false)));
+    t = t.replace(/^[\s\-–—*•·|▶◀▷◁►◄●○■□◆◇★☆※#~～]+$/, '');
+    if (!t) return;
+    if (!/[0-9A-Za-z\uAC00-\uD7A3]/.test(t)) return;
+    if (isBareZoneLine(t)) return;
+    if (isOnlyVerbTail(t)) return;
+
+    /* 표의 톤수 칸 — 구역 제목 아래에서는 품목 수량이라 카드로 만들지 않는다.
+       단 'L1 18t' 처럼 제품명이 붙은 줄은 품목이므로 그 구역 작업으로 남긴다. */
+    var isProductTon = /^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(t);
+    if (isTonnageOnly(t) || isProductTon) {
+      if (section && !isProductTon) return;
+      if (section && isProductTon) {
+        items.push({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
+        return;
+      }
+      var tc = isProductTon ? t : tonnageText(t);
+      if (!tc) return;
+      items.push({ date: date, target: 'outbound', kind: 'instruction', text: tc, urgent: false, tonText: tc });
+      return;
+    }
+    /* "출고 | 18" · "출고 52.5" — 구역 낱말 뒤가 톤수면 그대로 톤수 카드 (파싱 전에 처리) */
+    var noZoneT = t.replace(/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*/, '');
+    if (noZoneT !== t && isTonnageOnly(noZoneT)) {
+      var tc2 = tonnageText(noZoneT);
+      if (tc2) { items.push({ date: date, target: 'outbound', kind: 'instruction', text: tc2, urgent: false, tonText: tc2 }); return; }
+    }
+
+    var timeLead = '';
+    var p = parseLine(t);
+    if (!p || p.err) {
+      var tm = t.match(BATCH_TIME_LEAD);
+      if (tm) {
+        var rest = t.slice(tm[0].length).trim();
+        if (rest) {
+          var p2r = parseLine(rest);
+          if (p2r && !p2r.err) { p = p2r; timeLead = tm[0].trim() + ' '; }
+        }
+      }
+    }
+    if (p && !p.err) {
+      var tg = p.target;
+      if (!tg) tg = section || '';
+      if (!tg) { warnings.push('구역을 알 수 없어 건너뜀: ' + t); return; }
+      items.push({
+        date: date, target: tg, kind: p.kind || 'instruction',
+        text: timeLead + (p.text || ''), urgent: !!p.urgent, tonText: ''
+      });
+      return;
+    }
+    if (section) {
+      items.push({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
+      return;
+    }
+    warnings.push('구역 없음(검토 필요): ' + t);
+  }
+  function isOnlyVerbTail(t) {
+    return /^(?:요청|요청드림|요청사항|회신|회신\s*바람|확인|참고|안내|전달|공유|이상)\s*[.!~]*$/.test(String(t || '').trim());
+  }
+
+  /* 메일 본문 전체 → {items:[{date,target,kind,text,urgent,tonText}], warnings:[]} */
+  function parseMail(text, baseYmd) {
+    var base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseYmd || '')) ? baseYmd : fmtDate(new Date());
+    var lines = String(text == null ? '' : text).split(/\r?\n/).map(normLine);
+    var out = { items: [], warnings: [], base: base };
+    var lg = scanLogistics(lines, base);
+    lg.cards.forEach(function (c) {
+      out.items.push({ date: c.date, target: c.target, kind: 'instruction', text: c.text, urgent: false, tonText: '' });
+    });
+    out.warnings = out.warnings.concat(lg.warnings);
+
+    var curDate = null, curDates = null, curSection = '';
+
+    for (var i = 0; i < lines.length; i++) {
+      if (lg.skip[i]) continue;
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (/^>/.test(line)) continue;                       /* 인용된 답장 */
+      if (/^[※＊]/.test(line)) {                           /* AI/사람이 남긴 확인 메모 */
+        var note = line.replace(/^[※＊]\s*/, '').trim();
+        if (note) out.warnings.push(/^확인\s*[:：]/.test(note) ? note : '확인: ' + note);
+        continue;
+      }
+      if (/^\|/.test(line)) line = line.replace(/\|/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      if (!line) continue;
+      if (!/[0-9A-Za-z\uAC00-\uD7A3]/.test(line)) continue;
+      var lead = stripLead(line, false);
+      if (!lead) continue;
+      if (isNoiseLine(lead)) continue;
+
+      /* 1) 앞머리 날짜 — 날짜만 있으면 이후 줄의 기준일, 날짜+내용이면 그 날짜 작업 */
+      var dm = leadDates(lead, base);
+      if (dm) {
+        var rest = dm.rest.replace(/^[\s\-–—·,|:：()\[\].]+/, '')
+          .replace(/^\((?:[월화수목금토])(?:요일)?\)\s*/, '').trim();
+        if (!rest || isTimeOnly(rest)) {
+          curDate = dm.dates.length === 1 ? dm.dates[0] : null;
+          curDates = dm.dates.length > 1 ? dm.dates : null;
+          continue;
+        }
+        curDate = dm.dates[dm.dates.length - 1];
+        curDates = null;
+        for (var di = 0; di < dm.dates.length; di++) addItem(out.items, out.warnings, dm.dates[di], rest, curSection);
+        continue;
+      }
+
+      /* 2) 구역 제목 줄 — 이후 줄의 기본 구역 */
+      var sec = sectionTarget(lead);
+      if (sec) { curSection = sec; continue; }
+
+      /* 3) 일반 작업 줄 */
+      if (curDates && curDates.length) {
+        for (var ci = 0; ci < curDates.length; ci++) addItem(out.items, out.warnings, curDates[ci], lead, curSection);
+      } else {
+        addItem(out.items, out.warnings, curDate || base, lead, curSection);
+      }
+    }
+
+    /* 같은 날짜·구역·내용이 한 메일 안에 두 번 나오면 한 번만 */
+    var seen = {}, kept = [];
+    out.items.forEach(function (it) {
+      var k = sigOf(it);
+      if (seen[k]) return;
+      seen[k] = 1;
+      kept.push(it);
+    });
+    out.items = kept;
+    return out;
+  }
+
+  function sigOf(it) {
+    return [String(it && it.date || ''), String(it && it.target || ''), String(it && it.kind || ''), normText(it && it.text || '')].join('|');
+  }
+
+  /* ---------------- 등록용 레코드 만들기 ----------------------------- */
+  /* 오늘 → 금일작업(commands), 내일 이후 → 달력 예약(schedules), 지난 날짜 → 마감 기록(closed) */
+  function build(cards, today, nowLabel, idFn) {
+    var out = { commands: [], schedules: [], memos: [], warnings: [] };
+    var mk = idFn || (function () {
+      var n = 0;
+      return function () { n++; return 'g' + Date.now().toString(36) + n.toString(36) + Math.random().toString(36).slice(2, 5); };
+    })();
+    (cards || []).forEach(function (c) {
+      var date = String(c && c.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = today;
+      var text = normText(c && c.text || '');
+      if (!text) return;
+      var target = String(c.target || '') || (c.kind === 'memo' ? '*' : '');
+      if (!target) { out.warnings.push('대상 없음(건너뜀): ' + text); return; }
+      var kind = c.kind || 'instruction';
+
+      if (kind === 'memo') {
+        if (date > today) {
+          /* 미래 특이사항은 달력 예약(kind:'memo')으로 — 08시 스크립트·대시보드가 그날 jisu-memos-v1 로 옮긴다 */
+          out.schedules.push({
+            date: date, target: target, kind: 'memo', text: text,
+            created: nowLabel, createdDay: today, urgent: !!c.urgent,
+            by: '지수-메일자동등록'
+          });
+          return;
+        }
+        out.memos.push({
+          target: target, tag: 'issue', text: text,
+          at: (date < today ? '' : nowLabel), day: date,
+          urgent: !!c.urgent, closed: date < today
+        });
+        return;
+      }
+      if (date > today) {
+        out.schedules.push({
+          date: date, target: target, kind: kind, text: text,
+          created: nowLabel, createdDay: today, urgent: !!c.urgent,
+          by: '지수-메일자동등록'
+        });
+        return;
+      }
+      var rec = {
+        target: target, kind: kind, text: text,
+        at: (date < today ? '' : nowLabel),
+        day: date, sched: date, origDay: date
+      };
+      if (date < today) rec.closed = true;
+      if (c.urgent) rec.urgent = true;
+      if (c.tonText) rec.tonText = String(c.tonText);
+      out.commands.push(rec);
+    });
+    /* 마감 기록의 at 은 'MM. DD. 00:00' 형식으로 채운다 (대시보드 apply 와 같음) */
+    out.commands.forEach(function (r) {
+      if (!r.at) {
+        if (r.day < today) {
+          var p = r.day.split('-');
+          r.at = p[1] + '. ' + p[2] + '. 00:00';
+        } else r.at = nowLabel;
+      }
+    });
+    out.memos.forEach(function (m) {
+      if (!m.at) {
+        var p2 = m.day.split('-');
+        m.at = p2[1] + '. ' + p2[2] + '. 00:00';
+      }
+      if (!m.closed) delete m.closed;
+    });
+    return out;
+  }
+  /* id 는 저장 직전에 붙인다 (DB 쓰기 재시도 때 새 id 를 쓰지 않도록 한 번만) */
+  function withIds(items, prefix, idFn) {
+    var mk = idFn || (function () {
+      var n = 0;
+      return function () {
+        n++;
+        return (prefix || 'g') + Date.now().toString(36) + n.toString(36) + Math.random().toString(36).slice(2, 5);
+      };
+    })();
+    (items || []).forEach(function (x) { if (!x.id) x.id = mk(); });
+    return items;
+  }
+
+  /* 기존 목록에 이미 있는 (날짜·구역·종류·내용)은 빼고 돌려준다 */
+  function dedupe(existing, incoming, kind) {
+    var have = {};
+    (existing || []).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var d = String(x.day || x.date || x.sched || '');
+      have[d + '|' + String(x.target || '') + '|' + String(x.kind || '') + '|' + normText(x.text || '')] = 1;
+    });
+    var kept = [], dup = 0, seen = {};
+    (incoming || []).forEach(function (c) {
+      var d = String(c.day || c.date || '');
+      var k = d + '|' + String(c.target || '') + '|' + String(c.kind || '') + '|' + normText(c.text || '');
+      if (have[k] || seen[k]) { dup++; return; }
+      seen[k] = 1;
+      kept.push(c);
+    });
+    return { kept: kept, dup: dup };
+  }
+
+  /* ---------------- 처리 대상 판별 (광고·개인 메일 차단) ------------- */
+  var AD_RE = /(?:수신\s*거부|수신거부|unsubscribe|광고|프로모션|promotion|이벤트|쿠폰|coupon|뉴스레터|newsletter|배송\s*조회|청구|영수증|결제\s*안내|할인|세일|sale|구독|설문|마케팅|웰컴|추천\s*상품)/i;
+  var WORK_RE = /(?:출고|입고|포장|운송|이송|배차|피치|소모품|상차|하차|물류|→|⇒|->)/;
+
+  function shouldProcess(m, cfg) {
+    m = m || {};
+    cfg = cfg || {};
+    var from = String(m.from || ''), subject = String(m.subject || ''), body = String(m.body || '');
+    var senders = cfg.allowSenders || [];
+    var keywords = cfg.subjectKeywords || [];
+    if (m.hasSrcLabel) {
+      /* 전용 라벨은 사용자가 필터로 직접 붙인 표시 — 다만 제목이 노골적인 광고면 막는다 */
+      if (AD_RE.test(subject) && !WORK_RE.test(subject + '\n' + body)) return false;
+      return true;
+    }
+    var fromOk = false;
+    for (var i = 0; i < senders.length; i++) {
+      if (senders[i] && from.toLowerCase().indexOf(String(senders[i]).toLowerCase()) >= 0) { fromOk = true; break; }
+    }
+    var subjOk = false;
+    for (var j = 0; j < keywords.length; j++) {
+      if (keywords[j] && subject.indexOf(keywords[j]) >= 0) { subjOk = true; break; }
+    }
+    if (!fromOk && !subjOk) return false;
+    if (AD_RE.test(subject) && !WORK_RE.test(subject + '\n' + body)) return false;
+    if (!WORK_RE.test(subject + '\n' + body)) return false;
+    return true;
+  }
+
+  return {
+    parse: parseMail,
+    build: build,
+    withIds: withIds,
+    dedupe: dedupe,
+    shouldProcess: shouldProcess,
+    sectionTarget: sectionTarget,
+    parseLine: parseLine,
+    leadDates: leadDates,
+    sigOf: sigOf,
+    normLine: normLine,
+    addDays: addDays,
+    zones: ZONE_NAMES
+  };
+})();
+// ==== PARSER-END ====
+
+
+/* =====================================================================
+ *  3. Gmail · Firebase · Web Push
+ * ===================================================================== */
+
+/* KST 기준 오늘/현재 표기 (UTC+9 고정 — 서버 시간대와 무관) */
+var TZ = 'Asia/Seoul';
+function kstToday_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function kstLabel_() { return Utilities.formatDate(new Date(), TZ, 'MM. dd. HH:mm'); }
+
+function log_(msg) {
+  try { console.log(msg); } catch (e) { Logger.log(msg); }
+}
+
+/* ------------- Gmail 라벨 ------------- */
+function getLabel_(name) {
+  var it = GmailApp.getUserLabelByName(name);
+  return it || null;
+}
+function ensureLabel_(name) {
+  var it = getLabel_(name);
+  if (it) return it;
+  if (CFG.DRY_RUN) return null;      /* 드라이런은 라벨도 만들지 않는다 */
+  try { return GmailApp.createLabel(name); } catch (e) { log_('[warn] 라벨 생성 실패: ' + name + ' / ' + e); return null; }
+}
+
+/* ------------- 처리한 메일 기억 (PropertiesService) ------------- */
+var SEEN_PROP = 'POSCO_M_SEEN_IDS';
+function loadSeen_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(SEEN_PROP) || '[]') || []; }
+  catch (e) { return []; }
+}
+function saveSeen_(ids) {
+  var cut = ids.slice(-300);   /* 최근 300건만 */
+  PropertiesService.getScriptProperties().setProperty(SEEN_PROP, JSON.stringify(cut));
+}
+function isSeen_(id) {
+  var list = loadSeen_();
+  return list.indexOf(String(id)) >= 0;
+}
+function markSeen_(id) {
+  var list = loadSeen_();
+  if (list.indexOf(String(id)) >= 0) return;
+  list.push(String(id));
+  saveSeen_(list);
+}
+
+/* ------------- Firebase Realtime DB (조건부 쓰기) ------------- */
+function dbUrl_(key) { return CFG.DB_URL + '/' + CFG.ROOT + '/' + key + '.json'; }
+
+function dbGet_(key) {
+  var lastErr = null;
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    try {
+      var res = UrlFetchApp.fetch(dbUrl_(key), {
+        method: 'get',
+        headers: { 'X-Firebase-ETag': 'true' },
+        muteHttpExceptions: true
+      });
+      var code = res.getResponseCode();
+      if (code >= 300) throw new Error('HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
+      var txt = res.getContentText() || 'null';
+      var etag = '';
+      var h = res.getAllHeaders() || {};
+      for (var k in h) {
+        if (String(k).toLowerCase() === 'etag') etag = String(h[k]).trim();
+      }
+      var val = null;
+      try { val = JSON.parse(txt); } catch (e) { val = null; }
+      var arr = [];
+      if (val && typeof val.v === 'string') {
+        try { arr = JSON.parse(val.v); } catch (e2) { arr = []; }
+      }
+      if (!Array.isArray(arr)) arr = [];
+      return { arr: arr, etag: etag, raw: txt };
+    } catch (e) {
+      lastErr = e;
+      Utilities.sleep(800 * attempt);
+    }
+  }
+  throw new Error('DB 읽기 실패(' + key + '): ' + lastErr);
+}
+
+/* 성공 true / 충돌(412)은 {conflict:true} / 그 밖의 오류는 throw
+   ETag 표기(따옴표 포함/미포함)가 서버·문서마다 달라 두 가지를 순서대로 시도한다.
+   412는 쓰기가 일어나지 않았다는 뜻이므로 다른 표기로 다시 보내도 안전하다. */
+function dbPut_(key, arr, etag) {
+  var payload = { by: CFG.WRITER, t: Date.now(), v: JSON.stringify(arr) };
+  var forms = [''];
+  if (etag) {
+    var raw = String(etag).trim();
+    var bare = raw.replace(/^W\//, '').replace(/^"/, '').replace(/"$/, '');
+    forms = [raw, '"' + bare + '"', bare];
+    var uniq = [];
+    forms.forEach(function (f) { if (uniq.indexOf(f) < 0) uniq.push(f); });
+    forms = uniq;
+  }
+  var last = { ok: false, conflict: true, code: 412 };
+  for (var fi = 0; fi < forms.length; fi++) {
+    var headers = { 'Content-Type': 'application/json; charset=utf-8' };
+    if (forms[fi]) headers['if-match'] = forms[fi];
+    var res = UrlFetchApp.fetch(dbUrl_(key), {
+      method: 'put',
+      payload: JSON.stringify(payload),
+      headers: headers,
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    if (code < 300) return { ok: true, code: code };
+    if (code !== 412) throw new Error('DB 쓰기 실패(' + key + ') HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
+    last = { ok: false, conflict: true, code: code };
+  }
+  return last;
+}
+
+/* ------------- Web Push ------------- */
+function sendPush_(title, body, tag) {
+  if (!CFG.PUSH_URL) return { ok: false, error: 'PUSH_URL 없음' };
+  var payload = {
+    zone: CFG.PUSH_ZONE,
+    title: String(title).slice(0, 120),
+    body: String(body).slice(0, 400),
+    url: CFG.PUSH_LINK,
+    tag: String(tag || 'jisu-gmail').slice(0, 80),
+    badge: 1
+  };
+  var headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  if (CFG.PUSH_TOKEN) headers['Authorization'] = 'Bearer ' + CFG.PUSH_TOKEN;
+  try {
+    var res = UrlFetchApp.fetch(CFG.PUSH_URL, {
+      method: 'post', payload: JSON.stringify(payload), headers: headers, muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    log_('[push] HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 160));
+    return { ok: code < 300, code: code };
+  } catch (e) {
+    log_('[warn] 푸시 실패(무시): ' + e);
+    return { ok: false, error: String(e) };
+  }
+}
+
+/* ------------- 카드 → DB 등록 ------------- */
+function registerCards_(cards) {
+  var today = kstToday_(), nowLabel = kstLabel_();
+  var P = JISU_MAIL_PARSER;
+  var built = P.build(cards, today, nowLabel);
+  var result = { ok: true, commands: 0, schedules: 0, memos: 0, dup: 0, warnings: built.warnings.slice(), errors: [] };
+
+  function writeKey(key, incoming, prefix, extra, alsoExisting) {
+    if (!incoming.length) return { added: 0, dup: 0, records: [] };
+    var stale = (alsoExisting || []).slice();   /* 다른 키(예: 달력 예약)에 이미 있는 같은 작업도 중복으로 본다 */
+    for (var attempt = 1; attempt <= 4; attempt++) {
+      var got = dbGet_(key);
+      var d = P.dedupe(got.arr.concat(stale), incoming, '');
+      if (!d.kept.length) return { added: 0, dup: d.dup, records: [] };
+      var recs = P.withIds(d.kept.slice(), prefix).map(function (r) {
+        var o = {};
+        for (var kk in r) o[kk] = r[kk];
+        if (extra) extra(o);
+        return o;
+      });
+      var w;
+      try {
+        w = dbPut_(key, got.arr.concat(recs), got.etag);
+      } catch (e) {
+        result.errors.push(String(e));
+        return { added: 0, dup: d.dup, records: [], error: String(e) };
+      }
+      if (w.ok) return { added: recs.length, dup: d.dup, records: recs };
+      log_('[retry] ' + key + ' ETag 충돌(412) — 다시 읽어 재계산 (' + attempt + '/4)');
+      Utilities.sleep(500 * attempt);
+    }
+    result.errors.push(key + ': 4회 재시도에도 저장하지 못했습니다');
+    return { added: 0, dup: 0, records: [], error: 'conflict' };
+  }
+
+  if (CFG.DRY_RUN) {
+    log_('[dry-run] 금일작업 ' + built.commands.length + '건 / 예약 ' + built.schedules.length + '건 / 특이사항 ' + built.memos.length + '건 (DB 쓰기 없음)');
+    log_(JSON.stringify(built, null, 2));
+    return result;
+  }
+
+  /* 이미 있는 달력 예약을 먼저 읽어 둔다 — 같은 메일을 다음 날 다시 읽어도
+     '어제 예약한 작업'을 오늘 금일작업으로 또 만들지 않는다. */
+  var schSnap = [];
+  try { schSnap = dbGet_(CFG.SKEY).arr; }
+  catch (e) { result.warnings.push('예약 목록을 미리 읽지 못했습니다(중복 검사가 약해짐)'); }
+
+  var c = writeKey(CFG.CKEY, built.commands, 'g', function (o) { o.by = o.by || '지수-메일자동등록'; }, schSnap);
+  result.commands = c.added || 0; result.dup += c.dup || 0;
+
+  var s = writeKey(CFG.SKEY, built.schedules, 'g', null, c.records || []);
+  result.schedules = s.added || 0; result.dup += s.dup || 0;
+
+  var m = writeKey(CFG.MKEY, built.memos, 'gm', function (o) { o.by = o.by || '지수-메일자동등록'; });
+  result.memos = m.added || 0; result.dup += m.dup || 0;
+
+  result.ok = !result.errors.length;
+  return result;
+}
+
+/* ------------- 메일 한 통 처리 ------------- */
+function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
+  var id = msg.getId();
+  if (isSeen_(id)) return { skipped: true, reason: 'seen' };
+
+  var from = '';
+  try { from = msg.getFrom() || ''; } catch (e) {}
+  var subject = '';
+  try { subject = msg.getSubject() || ''; } catch (e) {}
+  var body = '';
+  try { body = msg.getPlainBody() || ''; } catch (e) { body = msg.getBody() || ''; }
+  if (body.length > 30000) body = body.slice(0, 30000);
+
+  var okToProcess = JISU_MAIL_PARSER.shouldProcess(
+    { from: from, subject: subject, body: body, hasSrcLabel: hasSrcLabel },
+    { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }
+  );
+  if (!okToProcess) {
+    /* 라벨은 붙이지 않고 기억도 하지 않는다 — 나중에 필터를 고쳐 이 메일이 다시 대상이 되면 그때 읽힌다.
+       (검색은 라벨 기준이라 매 5분 다시 보는 메일 수는 몇 통 안 된다) */
+    log_('[skip] 광고·개인 메일로 보여 건너뜀: ' + subject);
+    return { skipped: true, reason: 'irrelevant' };
+  }
+
+  var parsed = JISU_MAIL_PARSER.parse(body, kstToday_());
+  var cards = parsed.items.slice(0, CFG.MAX_CARDS_PER_RUN);
+  if (parsed.items.length > CFG.MAX_CARDS_PER_RUN) {
+    parsed.warnings.push('카드가 ' + parsed.items.length + '건이라 앞 ' + CFG.MAX_CARDS_PER_RUN + '건만 등록했습니다.');
+  }
+  log_('[mail] ' + subject + ' → 카드 ' + cards.length + '건' + (parsed.warnings.length ? ' / 경고 ' + parsed.warnings.length : ''));
+  cards.forEach(function (c) { log_('   · ' + c.date + ' [' + c.target + '] ' + c.text); });
+  parsed.warnings.forEach(function (w) { log_('   ! ' + w); });
+
+  if (!cards.length) {
+    if (!CFG.DRY_RUN) {
+      try { if (reviewLabel) msg.getThread().addLabel(reviewLabel); } catch (e) {}
+      try { if (doneLabel) msg.getThread().addLabel(doneLabel); } catch (e) {}
+      if (CFG.MARK_READ) { try { msg.markRead(); } catch (e) {} }
+      /* 여기서는 ID 기억을 남기지 않는다 — 사용자가 라벨을 지우면 다시 읽혀 재시도된다. */
+    }
+    if (CFG.PUSH_ON_REVIEW && !CFG.DRY_RUN) {
+      sendPush_('📧 메일 확인 필요', '「' + subject.slice(0, 60) + '」에서 등록할 작업을 찾지 못했습니다.', 'jisu-gmail-review-' + id);
+    }
+    return { skipped: false, registered: 0, review: true };
+  }
+
+  var out = registerCards_(cards);
+  if (!out.ok) {
+    /* DB 오류 — 라벨을 붙이지 않아 다음 5분에 다시 시도한다 */
+    log_('[error] 등록 실패: ' + out.errors.join(' / '));
+    return { skipped: false, registered: 0, error: out.errors.join(' / ') };
+  }
+
+  if (!CFG.DRY_RUN) {
+    try { if (doneLabel) msg.getThread().addLabel(doneLabel); } catch (e) {}
+    if (CFG.MARK_READ) { try { msg.markRead(); } catch (e) {} }
+    markSeen_(id);
+  }
+
+  var added = out.commands + out.schedules + out.memos;
+  if (added > 0 && !CFG.DRY_RUN) {
+    var parts = [];
+    if (out.commands) parts.push('금일 ' + out.commands + '건');
+    if (out.schedules) parts.push('예약 ' + out.schedules + '건');
+    if (out.memos) parts.push('특이사항 ' + out.memos + '건');
+    var head = cards.slice(0, 2).map(function (c) { return c.text; }).join(' / ');
+    var body2 = parts.join(' · ') + (head ? ' — ' + head : '');
+    if (cards.length > 2) body2 += ' 외 ' + (cards.length - 2) + '건';
+    sendPush_('📧 메일 자동등록 ' + added + '건', body2, 'jisu-gmail-' + id);
+  }
+  return { skipped: false, registered: added, detail: out };
+}
+
+/* ------------- 5분 트리거가 부르는 함수 ------------- */
+function checkMail5Min() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) { log_('[lock] 이전 실행이 아직 돌고 있어 건너뜀'); return; }
+  try {
+    runOnce_();
+  } catch (e) {
+    log_('[error] ' + (e && e.stack ? e.stack : e));
+  } finally {
+    try { lock.releaseLock(); } catch (e2) {}
+  }
+}
+
+function buildQuery_(srcLabel) {
+  var q = [];
+  if (srcLabel) q.push('label:"' + CFG.SRC_LABEL + '"');
+  q.push('-label:"' + CFG.DONE_LABEL + '"');
+  q.push('-label:"' + CFG.REVIEW_LABEL + '"');
+  if (CFG.MAX_AGE_DAYS > 0) q.push('newer_than:' + CFG.MAX_AGE_DAYS + 'd');
+  return q.join(' ');
+}
+
+function runOnce_() {
+  var srcLabel = CFG.SRC_LABEL ? getLabel_(CFG.SRC_LABEL) : null;
+  if (CFG.SRC_LABEL && !srcLabel) {
+    log_('[설정] Gmail 라벨 "' + CFG.SRC_LABEL + '" 이(가) 없습니다. ' +
+      '안내서 2단계(지메일 필터)를 먼저 하거나, CFG.SRC_LABEL 을 비우면 발신자·제목 검사로 동작합니다. 지금은 아무것도 하지 않습니다.');
+    return;
+  }
+  var doneLabel = ensureLabel_(CFG.DONE_LABEL);
+  var reviewLabel = ensureLabel_(CFG.REVIEW_LABEL);
+
+  /* 검색 두 갈래
+     ① 아직 처리 안 한 메일 (라벨 기준)
+     ② 이미 처리한 스레드에 "새로 온" 메일 — 라벨이 스레드 단위라서, 회신으로 온 수정 요청을 놓치지 않게
+        (이미 읽은 메일은 Message ID 기억으로 걸러진다) */
+  var queries = [buildQuery_(srcLabel)];
+  if (srcLabel) {
+    queries.push('label:"' + CFG.SRC_LABEL + '" label:"' + CFG.DONE_LABEL + '"' +
+      (CFG.MAX_AGE_DAYS > 0 ? ' newer_than:' + CFG.MAX_AGE_DAYS + 'd' : ''));
+  }
+
+  var threads = [], seenThread = {};
+  queries.forEach(function (q) {
+    log_('[검색] ' + q);
+    try {
+      (GmailApp.search(q, 0, CFG.MAX_THREADS) || []).forEach(function (th) {
+        var tid = '';
+        try { tid = th.getId(); } catch (e) { tid = String(threads.length); }
+        if (seenThread[tid]) return;
+        seenThread[tid] = 1;
+        threads.push(th);
+      });
+    } catch (e) { log_('[error] Gmail 검색 실패: ' + e); }
+  });
+
+  var total = 0, registered = 0, failed = 0;
+  for (var i = 0; i < threads.length; i++) {
+    var msgs = [];
+    try { msgs = threads[i].getMessages() || []; } catch (e) { continue; }
+    for (var j = 0; j < msgs.length; j++) {
+      total++;
+      var r;
+      try {
+        r = processMessage_(msgs[j], doneLabel, reviewLabel, !!srcLabel, CFG.SRC_LABEL);
+      } catch (e2) {
+        log_('[error] 메일 처리 실패: ' + e2);
+        failed++;
+        continue;
+      }
+      if (r && r.registered) registered += r.registered;
+      if (r && r.error) failed++;
+    }
+  }
+  log_('[완료] 검사 ' + total + '건 · 등록 ' + registered + '건 · 실패 ' + failed + '건');
+}
+
+/* ------------- 트리거 설치 / 제거 ------------- */
+function installTrigger5Min() {
+  removeTriggers_();
+  ScriptApp.newTrigger('checkMail5Min').timeBased().everyMinutes(5).create();
+  log_('✅ 5분 자동 실행 트리거를 설치했습니다. (checkMail5Min) — Google 계정당 시간당 실행 한도가 있어 실제로는 5~10분 간격으로 돌 수 있습니다.');
+}
+
+function removeTriggers_() {
+  var all = ScriptApp.getProjectTriggers();
+  var n = 0;
+  all.forEach(function (t) {
+    if (t.getHandlerFunction() === 'checkMail5Min') { ScriptApp.deleteTrigger(t); n++; }
+  });
+  log_('기존 트리거 ' + n + '개를 정리했습니다.');
+}
+
+function showStatus() {
+  var trig = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'checkMail5Min'; });
+  log_('트리거: ' + trig.length + '개');
+  trig.forEach(function (t) { log_('  · ' + t.getHandlerFunction() + ' / ' + t.getEventType()); });
+  var src = CFG.SRC_LABEL ? getLabel_(CFG.SRC_LABEL) : null;
+  log_('라벨 "' + CFG.SRC_LABEL + '": ' + (src ? '있음' : '없음'));
+  log_('처리완료 라벨: ' + (getLabel_(CFG.DONE_LABEL) ? '있음' : '없음') + ' / 확인필요: ' + (getLabel_(CFG.REVIEW_LABEL) ? '있음' : '없음'));
+  log_('기억한 메일 ID: ' + loadSeen_().length + '건');
+  log_('DB: ' + CFG.DB_URL + ' / ' + CFG.ROOT);
+}
+
+
+/* =====================================================================
+ *  4. 테스트 — DB·푸시·Gmail 을 건드리지 않습니다. (실행 → 보기 → 로그)
+ * ===================================================================== */
+
+function testParseSample_() {
+  var mail = [
+    '안녕하세요. 지수 주임님.',
+    '아래와 같이 운송 요청드립니다.',
+    '',
+    '1. 세종음극재2공장 → 포항인조음극재',
+    '○ 출발',
+    '- 일시: 12월9일(수) 08시 * 12시 도착 필요',
+    '- 주소: 경상북도 포항시 남구 …',
+    '- 담당자: 홍길동 (010-0000-0000)',
+    '- 물품: 인조흑연',
+    '- 수량: 약 1톤 (톤백 2개)',
+    '○ 도착',
+    '- 일시: 12월9일(수) 12시',
+    '',
+    '2. 세종음극재2공장 → 울주(세광)',
+    '○ 출발',
+    '- 일시: 12월9일(수) 08시 * 12시 도착 필요',
+    '- 물품: 인조흑연',
+    '- 수량: 약 5톤 (Pallet 5개) (공파레트 6개, 톤백 5개 포함)',
+    '',
+    '3. 울주(세광) → 세종음극재2공장',
+    '○ 출발',
+    '- 일시: 12월9일(수) 18시',
+    '- 물품: 인조흑연',
+    '- 수량: 약 5톤 (Pallet 5개)',
+    '○ 도착',
+    '- 일시: 12월10일(목) 08시 도착 필요',
+    '',
+    '4. 포항음극재 → 세종음극재2공장',
+    '○ 출발',
+    '- 일시: 12월10일(목) 18시',
+    '- 물품: 인조흑연',
+    '- 수량: 약 5톤 (Pallet 5개)',
+    '○ 도착',
+    '- 일시: 12월11일(금) 08시 도착 필요',
+    '',
+    '감사합니다.'
+  ].join('\n');
+
+  var r = JISU_MAIL_PARSER.parse(mail, '2026-12-08');
+  Logger.log('카드 ' + r.items.length + '건');
+  r.items.forEach(function (c) { Logger.log(c.date + ' | ' + c.target + ' | ' + c.text); });
+  r.warnings.forEach(function (w) { Logger.log('경고: ' + w); });
+  return r;
+}
+
+function testParseConsumables_() {
+  var mail = '금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다.';
+  var r = JISU_MAIL_PARSER.parse(mail, '2026-12-08');
+  Logger.log('카드 ' + r.items.length + '건');
+  r.items.forEach(function (c) { Logger.log(c.date + ' | ' + c.target + ' | ' + c.text); });
+  return r;
+}
+
+function testParseGeneral_() {
+  var mail = [
+    '12/9',
+    '출고 20 TON 상차',
+    '포장 2 LOT',
+    '입고 16kg 파렛트 576 EA',
+    '2공장 → 1공장 20 TON',
+    '피치 4 PLT',
+    '[긴급] 출고 5 TON',
+    '공지 안전 교육 14시'
+  ].join('\n');
+  var r = JISU_MAIL_PARSER.parse(mail, '2026-12-08');
+  Logger.log('카드 ' + r.items.length + '건');
+  r.items.forEach(function (c) { Logger.log(c.date + ' | ' + c.target + ' | ' + c.text); });
+  r.warnings.forEach(function (w) { Logger.log('경고: ' + w); });
+  return r;
+}
+
+/* 한 번에 모두 돌려 PASS/FAIL 확인 (Apps Script 편집기에서 실행) */
+function testAll_() {
+  var cases = [], fails = 0;
+  function t(name, cond, got) { cases.push((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : ' → ' + got)); if (!cond) fails++; }
+
+  var r1 = testParseSample_();
+  t('운송 메일 4건', r1.items.length === 4, r1.items.length + '건');
+  t('12/9 출고 2건', r1.items.filter(function (c) { return c.date === '2026-12-09' && c.target === 'outbound'; }).length === 2, JSON.stringify(r1.items));
+  t('12/10 입고 1건', r1.items.filter(function (c) { return c.date === '2026-12-10' && c.target === 'inbound'; }).length === 1, JSON.stringify(r1.items));
+  t('12/11 입고 1건', r1.items.filter(function (c) { return c.date === '2026-12-11' && c.target === 'inbound'; }).length === 1, JSON.stringify(r1.items));
+
+  var r2 = testParseConsumables_();
+  t('소모품 2건 입고', r2.items.length === 2 && r2.items.every(function (c) { return c.target === 'inbound'; }), JSON.stringify(r2.items));
+
+  var r3 = testParseGeneral_();
+  t('일반 작업 7건', r3.items.length === 7, r3.items.length + '건');
+  t('포장→packaging', r3.items.some(function (c) { return c.target === 'packaging'; }), '');
+  t('피치→pitch', r3.items.some(function (c) { return c.target === 'pitch'; }), '');
+  t('2공장→1공장 이송', r3.items.some(function (c) { return c.target === 'outbound:2공장→1공장'; }), '');
+
+  var built = JISU_MAIL_PARSER.build(r1.items, '2026-12-08', '12. 08. 17:30');
+  t('오늘 0건·예약 4건', built.commands.length === 0 && built.schedules.length === 4, JSON.stringify(built).slice(0, 200));
+  t('예약 날짜', built.schedules.map(function (s) { return s.date; }).join(',') === '2026-12-09,2026-12-09,2026-12-10,2026-12-11', built.schedules.map(function (s) { return s.date; }).join(','));
+
+  var d = JISU_MAIL_PARSER.dedupe(built.schedules, built.schedules, '');
+  t('중복 0건 추가', d.kept.length === 0 && d.dup === 4, d.kept.length + '/' + d.dup);
+
+  t('광고 메일 차단', JISU_MAIL_PARSER.shouldProcess({ from: 'promo@shop.com', subject: '[광고] 연말 할인 최대 70%', body: '지금 구매하세요 수신거부' }, {}) === false, '');
+  t('한비로 메일 통과', JISU_MAIL_PARSER.shouldProcess({ from: 'coar1004@hansungpm.com', subject: '운송 요청', body: '세종음극재2공장 → 포항인조음극재' }, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === true, '');
+
+  Logger.log('\n===== 테스트 결과 =====');
+  cases.forEach(function (c) { Logger.log(c); });
+  Logger.log(fails ? ('실패 ' + fails + '건') : '전체 통과 (' + cases.length + '건)');
+  return fails;
+}
+
+/* DB·푸시 없이 "최근 메일을 어떻게 읽는지"만 확인하고 싶을 때 */
+function dryRunLast5_() {
+  var old = CFG.DRY_RUN;
+  CFG.DRY_RUN = true;
+  try {
+    var src = CFG.SRC_LABEL ? getLabel_(CFG.SRC_LABEL) : null;
+    var q = src ? ('label:"' + CFG.SRC_LABEL + '"') : 'in:anywhere newer_than:1d';
+    var th = GmailApp.search(q, 0, 5) || [];
+    th.forEach(function (t) {
+      (t.getMessages() || []).forEach(function (m) {
+        var body = m.getPlainBody() || '';
+        var r = JISU_MAIL_PARSER.parse(body, kstToday_());
+        Logger.log('── ' + m.getSubject() + ' / 카드 ' + r.items.length + '건');
+        r.items.forEach(function (c) { Logger.log('   ' + c.date + ' [' + c.target + '] ' + c.text); });
+        r.warnings.forEach(function (w) { Logger.log('   ! ' + w); });
+      });
+    });
+  } finally {
+    CFG.DRY_RUN = old;
+  }
+}
+
+/* =====================================================================
+ *  5. 사용 순서 (처음 한 번만)
+ *     ① testAll_()  → 로그에 '전체 통과' 확인 (DB·푸시 전혀 안 건드림)
+ *     ② dryRunLast5_() → 실제 메일이 어떻게 읽히는지 확인 (선택)
+ *     ③ installTrigger5Min() → 5분 자동 실행 시작
+ *     ④ showStatus() → 트리거·라벨 상태 확인
+ * ===================================================================== */

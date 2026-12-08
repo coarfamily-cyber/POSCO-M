@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612081340">
+  <meta name="jisu-build" content="202612081840">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -219,7 +219,9 @@
     const PER=288;                                   /* 파렛트 1대 = 288 EA */
     const PAL=/(?:파렛트|팔레트)/;
     const numOf=s=>{ s=String(s); if(window.jisuParseNum) return window.jisuParseNum(s); if(/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s)) return Number(s.replace(/,/g,'')); return Number(s.replace(',','.')); };
-    const toDae=n=>{ const v=String(Math.round(n/PER*100)/100); return Number(v)>0?v:''; };   /* 2 · 1.5 · 1.33 (끝 0 없이) */
+    /* 0.5대(144개) 미만 소량은 대수로 환산하지 않는다 — '파렛트 5개'가 '0.02대'로 보이면 현장에서 수량을 오인한다 (2026-12-08)
+       파렛트 288개 = 1대 · 432개 = 1.5대처럼 반 대 이상만 '대'로 적고, 그 아래는 EA 그대로 둔다. */
+    const toDae=n=>{ if(!(Number(n)>=PER/2)) return ''; const v=String(Math.round(n/PER*100)/100); return Number(v)>0?v:''; };   /* 2 · 1.5 · 1.33 (끝 0 없이) */
     /* 품목명과 수량이 한 문구에 있을 때: "16 KG 파렛트 576 EA" → "16 KG 파렛트 2대" */
     function palInline(t){
       let cnt=0;
@@ -254,6 +256,8 @@
     const norm=t=>conv(t,'').text;
     window.jisuNormUnit=norm;
     window.jisuNormUnitFor=(t,ctx)=>conv(t,ctx).text;
+    /* 대문자 통일에서 URL(https?://…) 구간은 뺀다 — YouTube·드라이브·단축 링크는 대소문자를 구분해 대문자로 바꾸면 깨진다 (2026-12-08) */
+    window.jisuUpperExceptUrl=function(s){ return String(s==null?'':s).replace(/(https?:\/\/[^\s]+)|([a-z]+)/gi,(m,url)=>url?url:m.toUpperCase()); };
     ['jisu-commands-v1','jisu-schedule-v1'].forEach(k=>{ try{ const a=JSON.parse(localStorage.getItem(k)||'null'); if(!Array.isArray(a)) return; let ch=false; a.forEach(x=>{ if(!x||typeof x.text!=='string') return; const r=conv(x.text,x.target); if(r.cnt>0){ ['done','doneBefore','origGoal','prevGoal','prevDone','carriedQty'].forEach(f=>{ if(x[f]==null||x[f]==='') return; const v=Number(x[f]); if(isFinite(v)) x[f]=Math.round(v/PER*100)/100; }); } if(r.text!==x.text){ x.text=r.text; ch=true; } }); if(ch) localStorage.setItem(k,JSON.stringify(a)); }catch(e){} });
   })();
   </script>
@@ -4842,7 +4846,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612081340, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612081840, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10353,7 +10357,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </div>
     <div class="hdr-tools flex items-center gap-1.5 sm:gap-2 flex-shrink-0"><div id="liveClock" class="hdr-clock" role="button" tabindex="0" title="눌러서 작업 스케줄 달력 열기"></div><button type="button" id="loginBtn" class="login-btn" title="작업자 로그인"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="loginLabel">로그인</span></button><button type="button" id="xlsxDoneBtn" class="xlsx-btn" title="오늘 작업완료한 금일작업을 엑셀 파일로 받기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>액셀</button><button type="button" id="perfBtn" class="xlsx-btn perf-btn" title="주간·월간 실적 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>실적</button></div>
   </header>
-  <div id="jisuSysInfoPop" hidden style="position:fixed;top:56px;left:16px;z-index:9999;width:min(320px,calc(100vw - 32px));padding:12px 14px;border-radius:14px;background:rgba(15,23,42,0.96);border:1px solid rgba(255,255,255,0.2);box-shadow:0 18px 40px rgba(0,0,0,0.55);color:#f1f5f9;font-size:12px;line-height:1.55;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);">
+  <div id="jisuSysInfoPop" hidden style="position:fixed;top:56px;left:16px;z-index:9999;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border-radius:14px;background:rgba(15,23,42,0.96);border:1px solid rgba(255,255,255,0.2);box-shadow:0 18px 40px rgba(0,0,0,0.55);color:#f1f5f9;font-size:12px;line-height:1.55;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);">
     <div style="font-weight:800;font-size:12.5px;color:#7dd3fc;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
       <span>시스템 자동 운영 안내</span>
       <button type="button" id="jisuSysInfoClose" style="background:none;border:none;color:#94a3b8;font-size:13px;cursor:pointer;padding:0 2px;">✕</button>
@@ -10362,6 +10366,18 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     <div style="margin-bottom:4px;">• <b>매일 08:00 · 18:00 최종 확정 및 초기화</b>: 마감 전엔 언제든 수정·취소 가능하며, 정각에 최종 완료 내역을 DB 확정 → 주간·월간 실적 및 자동 엑셀 반영 → 화면 초기화</div>
     <div style="margin-bottom:4px;">• <b>매일 08:00 달력 스케줄 자동 적용</b>: 예약된 오늘 작업·공지를 각 구역 버튼에 자동 반영</div>
     <div>• <b>특이사항 · 사진 정리</b>: 특이사항은 <code>확인</code> 시 숨김 처리(실적·엑셀 유지), 사진은 18:00 정각에 이전 사진 자동 정리</div>
+    <!-- 2026-12-08 수뽕 님 지시: 한비로 → 지메일 자동 연동 방법을 운영 안내에 함께 둔다 -->
+    <div id="jisuSysInfoMail" style="margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,0.14);">
+      <div style="font-weight:800;font-size:12px;color:#a7f3d0;margin-bottom:5px;">📧 메일 자동 연동 (한비로 → 지메일)</div>
+      <div style="margin-bottom:4px;">• <b>1단계</b>: 한비로 웹메일(<code>hansungpm.hanbiro.net</code>) <b>환경설정 → 메일 전달</b>에 지수 주임님 지메일 주소를 넣습니다. 전달 메뉴가 막혀 있으면 지메일 <b>설정 → 계정 및 가져오기 → 다른 계정에서 메일 확인(POP3)</b>으로 대신합니다.</div>
+      <div style="margin-bottom:4px;">• <b>2단계</b>: 지메일 <b>필터</b>에서 라벨 <code>POSCO-M-자동등록</code>을 자동 지정합니다. (제목: <code>운송 OR 출고 OR 입고 OR 물류 OR 이송 OR 배차 OR 소모품</code>)</div>
+      <div style="margin-bottom:6px;">• <b>3단계</b>: <code>script.google.com</code> → <b>새 프로젝트</b> → 아래 <b>[📋 연동 스크립트 복사]</b>를 붙여넣기 → 권한 <b>허용</b> → 함수 <code>installTrigger5Min</code> 한 번 실행 (이후 5분마다 자동 등록·알림)</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="jisuSysInfoCopyBridge" style="border:1px solid rgba(167,243,208,0.45);background:rgba(167,243,208,0.14);color:#d1fae5;font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 10px;cursor:pointer;">📋 연동 스크립트 복사</button>
+        <span id="jisuSysInfoCopyMsg" role="status" aria-live="polite" style="font-size:11px;color:#94a3b8;"></span>
+      </div>
+      <div style="margin-top:4px;font-size:11px;color:#94a3b8;">복사한 스크립트는 <code>script.google.com</code> 새 프로젝트의 <code>Code.gs</code>에 그대로 붙여넣습니다. 비밀번호는 어디에도 저장하지 않습니다.</div>
+    </div>
   </div>
   <div id="hdrSearchPanel" class="hdr-search-panel" hidden role="listbox" aria-label="대시보드 검색 결과"></div>
   <script>(function(){var e=document.getElementById('liveClock');if(!e)return;var d=new Date(),p=function(n){return String(n).padStart(2,'0');};e.textContent=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());})();</script>
@@ -10381,7 +10397,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612081340" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612081840" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10493,7 +10509,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612081340" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612081840" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -12200,7 +12216,9 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       if(!el||e.isComposing) return;
       if(el.tagName!=='TEXTAREA' && !(el.tagName==='INPUT' && (!el.type||el.type==='text'||el.type==='search'))) return;
       if(SKIP_UPPER_IDS.has(el.id)) return;
-      const up=el.value.replace(/[a-z]/g,c=>c.toUpperCase());
+      /* 카드 수정칸(금일작업·이월)은 입력 중에는 건드리지 않는다 — 저장할 때 URL 을 지키며 대문자로 통일한다 (2026-12-08) */
+      if(el.hasAttribute('data-cmd-edit-in')||el.hasAttribute('data-ok-edit-in')) return;
+      const up=window.jisuUpperExceptUrl?window.jisuUpperExceptUrl(el.value):el.value.replace(/[a-z]/g,c=>c.toUpperCase());
       if(up!==el.value){const s=el.selectionStart,en=el.selectionEnd;el.value=up;try{el.setSelectionRange(s,en);}catch(_){}}
     });
     let pendingCmdImg=null;
@@ -12254,6 +12272,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
        입력 검사·정규화·오전/오후 분리·첨부 사진 톤수 읽기·알림·저장은 앱의 기존 규칙 그대로다.
        사이드바 입력칸(#cmdTarget·#cmdText)과 첨부 대기 사진(pendingCmdImg)은 여기서 건드리지 않는다
        — 비서실장이 등록해도 지수가 쓰던 글이나 대기 사진이 지워지지 않는다. */
+    /* 글자 대문자 통일 — URL 은 원문 그대로 둔다 (2026-12-08) */
+    const upperCmd=s=>window.jisuUpperExceptUrl?window.jisuUpperExceptUrl(s):String(s==null?'':s).replace(/[a-z]/g,c=>c.toUpperCase());
+    /* 같은 등록이 3초 안에 또 들어오면 한 번만 쓴다 — 연타·비서실장 재시도·두 탭 경합으로 같은 카드가 두 장 생기던 문제 (2026-12-08) */
+    let lastCmdKey='', lastCmdAt=0;
     function commitCommand(opt){
       opt = opt || {};
       const target = String(opt.target == null ? '' : opt.target);
@@ -12263,9 +12285,16 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const urg = !!opt.urgent || /^[!！]/.test(v);   /* 비서실장 다리는 urgent 를 따로 넘긴다(글에 ! 를 붙이지 않는다) */
       if(urg) v = v.replace(/^[!！]+\s*/, '');
       if(!v && !img) return null;
-      v = v.replace(/[a-z]/g, c => c.toUpperCase());
+      /* 구역 없는 금일작업(target 이 비었거나 전체 '*')은 등록하지 않는다 — 사이드바는 이미 막고 있었고 비서실장 다리(addCommand)만 뚫려 있었다 (2026-12-08) */
+      if(kindV==='instruction' && (!target || target==='*')) return null;
+      if(v.length>500) v = v.slice(0,500);   /* #cmdText maxlength=500 과 같은 상한 — 다리로 들어온 긴 글도 자른다 (2026-12-08) */
+      v = upperCmd(v);
       const all = load();
-      const norm = v ? (window.jisuNormUnitFor ? window.jisuNormUnitFor(v, target) : (window.jisuNormUnit ? window.jisuNormUnit(v) : v)).replace(/[a-z]/g, c => c.toUpperCase()) : '첨부 이미지';
+      const norm = v ? upperCmd(window.jisuNormUnitFor ? window.jisuNormUnitFor(v, target) : (window.jisuNormUnit ? window.jisuNormUnit(v) : v)) : '첨부 이미지';
+      const _dupKey = target + '\u0001' + kindV + '\u0001' + norm;
+      const _nowMs = Date.now();
+      if(!img && _nowMs - lastCmdAt < 3000 && _dupKey === lastCmdKey) return null;
+      lastCmdKey = _dupKey; lastCmdAt = _nowMs;
       const rec = { id:Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), target:target || '*', kind:kindV, text:norm, at:nowStr(), day:window.jisuKstYmd(new Date()) };
       if(img){ rec.img = img; const autoTon = v && window.jisuCalcFactory2Tons ? window.jisuCalcFactory2Tons(v) : ''; if(autoTon) rec.tonText = autoTon; }
       if(urg) rec.urgent = true;
@@ -12310,7 +12339,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const fr=document.getElementById('cmdFrom'), to=document.getElementById('cmdTo');
       const rec=commitCommand({ text:text.value, target:t, kind:kind, img:pendingCmdImg,
         from:(fr&&fr.value)||'', to:(to&&to.value)||'' });
-      if(!rec){ if(!text.value.trim()&&!pendingCmdImg) sel.focus(); else text.focus(); return; }
+      /* 빈 내용으로 제출하면 언제나 내용 칸으로 돌아간다 — 구역 미선택은 바로 위에서 이미 걸렀다 (2026-12-08 BUG-08) */
+      if(!rec){ text.focus(); return; }
       text.value='';
       if(fr)fr.value=''; if(to)to.value='';
       pendingCmdImg=null;
@@ -12369,12 +12399,12 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const ta=list.querySelector('[data-cmd-edit-in="'+id+'"]');
       let raw=String((ta?ta.value:editCmdDraft)||'').replace(/\s+/g,' ').trim();
       if(!raw){ if(ta){ ta.classList.add('is-err'); ta.focus(); } return; }
-      raw=raw.replace(/[a-z]/g,c=>c.toUpperCase());
+      raw=upperCmd(raw);
       const all=load(), it=all.find(x=>x.id===id);
       editCmdId=null; editCmdDraft=null;
       if(it){   /* id·target·done·working·completed·urgent·day 등은 그대로 두고 글자만 바꾸되, 완료된 작업의 목표량이 바뀌면 부족완료 여부를 다시 맞춘다 */
         const oldG=isMoveWork(it)?goalOf(it.text):null;
-        const norm=(window.jisuNormUnitFor?window.jisuNormUnitFor(raw,it.target):(window.jisuNormUnit?window.jisuNormUnit(raw):raw)).replace(/[a-z]/g,c=>c.toUpperCase());
+        const norm=upperCmd(window.jisuNormUnitFor?window.jisuNormUnitFor(raw,it.target):(window.jisuNormUnit?window.jisuNormUnit(raw):raw));
         it.text=norm; it.editedAt=nowStr(); try{ const u=localStorage.getItem('jisu-user'); if(u) it.editedBy=u; }catch(_){}
         if(it.completed && isMoveWork(it)){
           const newG=goalOf(it.text);
@@ -12396,7 +12426,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const sv=e.target.closest&&e.target.closest('[data-cmd-edit-save]'); if(sv){ e.stopPropagation(); cmdEditSave(); return; }
       const cc=e.target.closest&&e.target.closest('[data-cmd-edit-cancel]'); if(cc){ e.stopPropagation(); cmdEditStop(); return; }
     });
-    list.addEventListener('input',e=>{ const ta=e.target.closest&&e.target.closest('[data-cmd-edit-in]'); if(!ta) return; editCmdDraft=ta.value.replace(/[a-z]/g,c=>c.toUpperCase()); });
+    list.addEventListener('input',e=>{ const ta=e.target.closest&&e.target.closest('[data-cmd-edit-in]'); if(!ta) return; editCmdDraft=upperCmd(ta.value); });
     list.addEventListener('keydown',e=>{ const ta=e.target.closest&&e.target.closest('[data-cmd-edit-in]'); if(!ta) return; e.stopPropagation();
       if(e.key==='Escape'){ e.preventDefault(); cmdEditStop(); return; }
       if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey){ e.preventDefault(); cmdEditSave(); } });
@@ -13331,13 +13361,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       /* 외부 공장·협력사 이송(세종음극재2공장 ↔ 포항·울주 등): 출발지가 세종2공장이면 출고, 도착지가 세종2공장이면 입고 (2026-12-07)
          화살표는 → · ⇒ · -> · => 만 인정한다 — '>' 한 글자는 비교 문장(수량 > 세종2공장 확인)을 이송으로 잘못 읽는다 (2026-12-08 보완) */
-      const extOut=s.match(/^(?:출고\s*[:：\/|\-]?\s*)?(?:세종\s*(?:음극재\s*)?2\s*공장)\s*(?:→|⇒|->|=>)\s*\S/);
+      /* 도착지가 다시 세종2공장인 동일 공장 이송(세종2 → 세종2 내부이동)은 출고가 아니다 (2026-12-08 BUG-07) */
+      const extOut=s.match(/^(?:출고\s*[:：\/|\-]?\s*)?(?:세종\s*(?:음극재\s*)?2\s*공장)\s*(?:→|⇒|->|=>)\s*(?!세종\s*(?:음극재\s*)?2\s*공장)\S/);
       if(extOut){
         const core=s.replace(/^출고\s*[:：\/|\-]?\s*/,'').trim();
         return {target:'outbound',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,'outbound'):core),urgent};
       }
       /* 입고 판정의 '출고' 제외는 한글 뒤 \b 가 동작하지 않아 '출고 포항 → 세종2공장' 모순 줄을 입고로 읽었다 → (?!출고(?:\s|:|$)) (2026-12-08 보완) */
-      const extIn=s.match(/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:\s|:|$))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/);
+      const extIn=s.match(/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:\s|:|$))(?!세종\s*(?:음극재\s*)?2\s*공장\s*(?:→|⇒|->|=>))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/);
       if(extIn){
         const core=s.replace(/^입고\s*[:：\/|\-]?\s*/,'').trim();
         return {target:'inbound',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,'inbound'):core),urgent};
@@ -14818,6 +14849,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(!clean) return;
         /* 줄 끝의 문장 어미("캡 640입니다.")를 먼저 정리한다 (2026-12-08) */
         clean=stripBatchSentenceTail(clean);
+        /* 화살표가 2개 이상인 경유지 문장은 한 구역으로 단정하지 않고 사람이 확인하게 한다 (2026-12-08 BUG-07) */
+        if((clean.match(/→|⇒|->|=>/g)||[]).length>=2){
+          const w1='경유지가 2곳 이상인 문장입니다 — 구역을 확인해 주세요: '+clean;
+          if(batchWarnings.indexOf(w1)<0) batchWarnings.push(w1);
+        } else if(/^세종\s*(?:음극재\s*)?2\s*공장\s*(?:→|⇒|->|=>)\s*세종\s*(?:음극재\s*)?2\s*공장/.test(clean)){
+          const w2='같은 공장 안 이동(세종2 → 세종2)은 출고로 잡지 않았습니다 — 구역을 확인해 주세요: '+clean;
+          if(batchWarnings.indexOf(w2)<0) batchWarnings.push(w2);
+        }
         /* 구역 제목 줄은 카드가 아니라 뒤 줄들의 기본 구역을 바꾸는 표지다 (2026-12-08) */
         if(!memoMode){
           const secTgt=batchSectionTarget(clean);
@@ -14835,9 +14874,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
            parseLine 의 단위 정규화를 거치면 '18 TON'·'1대' 로 바뀌어 원문 톤수가 달라진다 (2026-12-07) */
         const noZoneT=clean.replace(/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*/,'');
         if(noZoneT!==clean && (isTonnageOnlyLine(noZoneT)||isProductTonLine(noZoneT))){
-          const tc=isProductTonLine(noZoneT)?noZoneT:tonnageCardText(noZoneT); tonOnlyCount++;
+          /* '출고 10톤'처럼 구역명+톤수만 있는 일반 입력은 일정표 5열 톤수가 아니다 — 톤수 경고 집계에서 뺀다 (2026-12-08 BUG-09)
+             표에서 온 '출고 | 52.5' · '출고 52.5 / L1 18t' 는 지금처럼 5열 톤수로 센다. */
+          const generalZoneTon=/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*\d[0-9.,]*\s*(?:톤|TON|t)$/i.test(String(clean).trim());
+          const tc=isProductTonLine(noZoneT)?noZoneT:tonnageCardText(noZoneT);
+          if(!generalZoneTon) tonOnlyCount++;
           if(tc) groups.get(d).push({target:'outbound',kind:'instruction',text:tc,urgent:false,tonText:tc});   /* 톤수 배지가 '1대 · 52.5 TON' 으로 대수를 세지 않게 */
-          else tonZeroCount++;
+          else if(!generalZoneTon) tonZeroCount++;
           return;
         }
         /* "12월9일 비입고" 같이 비입고·비출고만 적은 줄은 안내 문구다 — 날짜 뒤에 붙어도 작업으로 등록하지 않는다 */
@@ -14923,6 +14966,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(isWeekdayOnlyLine(line)){
           const wlOnly=isWeekdayListHeader(line);
           if(wlOnly && wlOnly.dates.length){
+            curSectionTarget=null;   /* 요일 목록 헤더도 새 날짜 묶음이다 (2026-12-08 BUG-04) */
             curDate=null; curDates=wlOnly.dates;
             curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
           }
@@ -14954,6 +14998,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         const md=isMultiDateHeader(line);
         if(md && md.dates.length){
+          curSectionTarget=null;   /* 새 날짜부터는 앞 날짜의 구역 제목을 이어받지 않는다 (2026-12-08 BUG-04) */
           curDate=null; curDates=md.dates;
           curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
           if(md.trailing) curDates.forEach(d=>addLineItem(d,md.trailing));
@@ -14962,6 +15007,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const rg=isDateRangeHeader(line);
         if(rg && rg.dates.length){
           /* 범위 헤더: 시작일~종료일 사이 날짜마다 같은 작업을 등록한다 */
+          curSectionTarget=null;   /* 날짜 범위 헤더도 구역 제목을 끊는다 (2026-12-08 BUG-04) */
           curDate=null; curDates=rg.dates;
           curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
           if(rg.truncated) batchWarnings.push('기간이 '+RANGE_MAX_DAYS+'일을 넘어 '+rg.dates[0].slice(5).replace('-','/')+'부터 '+rg.dates[rg.dates.length-1].slice(5).replace('-','/')+'까지만 등록합니다.');
@@ -14970,6 +15016,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         const dh=isDateHeader(line);
         if(dh && isValidYmd(dh.y,dh.m,dh.d)){
+          curSectionTarget=null;   /* 날짜가 바뀌면 앞 날짜의 구역 제목을 버린다 (2026-12-08 BUG-04) */
           curDate=fmtYmd(dh.y,dh.m,dh.d); curDates=null;
           if(!groups.has(curDate)) groups.set(curDate,[]);
           if(dh.trailing) addLineItem(curDate,dh.trailing);
@@ -14978,6 +15025,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 요일 목록 헤더("월·수", "화/목") — 앞으로 오는 그 요일마다 같은 작업 */
         const wl=isWeekdayListHeader(line);
         if(wl && wl.dates.length){
+          curSectionTarget=null;   /* 요일 목록 헤더도 새 날짜 묶음이다 (2026-12-08 BUG-04) */
           curDate=null; curDates=wl.dates;
           curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
           if(wl.trailing) curDates.forEach(d=>addLineItem(d,wl.trailing));
@@ -14990,6 +15038,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
              (앞의 기간이 살아 있을 때 그 기간 날짜 수만큼 복사되면 안 된다) */
           const rest=stripDateTailMeta(bad.trailing);
           batchWarnings.push('없는 날짜 '+(bad.mo)+'/'+(bad.d)+' 는 건너뛰고'+(rest?' 그 내용은 오늘 날짜로 등록합니다.':' 넘어갑니다.'));
+          curSectionTarget=null;   /* 없는 날짜 행도 구역 제목을 끊는다 (2026-12-08 BUG-04) */
           curDates=null; curDate=fallbackDate;
           if(!groups.has(curDate)) groups.set(curDate,[]);
           if(rest) addLineItem(curDate,rest);
@@ -15207,12 +15256,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
         const sch=load(SKEY);
+        /* 중복 판정 키 — 글자 대소문자·공백 차이는 같은 작업으로 본다 */
+        const dupKeyOf=(date,target,kind,text)=>[date,target,kind,String(text==null?'':text).replace(/\s+/g,' ').trim().toUpperCase()].join('\u0001');
         let addedCount=0, dupCount=0;
         /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있으면 두 번 저장하지 않는다.
            단 같은 붙여넣기 안의 반복작업(같은 글자가 여러 번)은 서로 다른 작업이므로 그대로 모두 저장한다
            — 일정표의 매일 반복되는 포장·출하준비가 합쳐지면 안 된다 (2026-12-07 수뽕 님 지시). */
-        const seen=new Set(sch.filter(x=>x&&!x.applied).map(x=>[x.date,x.target,x.kind,x.text].join('\u0001')));
-        const isDup=(rec)=>seen.has([rec.date,rec.target,rec.kind,rec.text].join('\u0001'));
+        const seen=new Set(sch.filter(x=>x&&!x.applied).map(x=>dupKeyOf(x.date,x.target,x.kind,x.text)));
+        /* 오늘 날짜에 이미 금일작업(jisu-commands-v1)에 반영된 미마감 항목도 중복 기준에 넣는다 —
+           오늘 항목은 save 직후 apply()가 곧바로 applied=true 로 바꿔 예약 목록에서 빠지므로,
+           예약만 보면 같은 일괄등록이 두 번 들어갔다 (2026-12-08 BUG-01) */
+        load(CKEY).filter(x=>x&&x.day===today&&!x.closed).forEach(x=>seen.add(dupKeyOf(today,x.target,x.kind,x.text)));
+        const isDup=(rec)=>seen.has(dupKeyOf(rec.date,rec.target,rec.kind,rec.text));
         /* 사진은 팝업의 [사진 첨부] 체크 또는 비서실장 🖼️ 사진(원본이 넘어옴) 둘 다 — 첫 카드에 붙인다 (2026-12-08) */
         const incImg=(opts&&typeof opts.img==='string'&&opts.img.indexOf('data:image/')===0)?opts.img:($('czBatchIncludeImg')&&$('czBatchIncludeImg').checked&&batchImgData);
         const incImgSrc=(opts&&typeof opts.img==='string'&&opts.img.indexOf('data:image/')===0)?opts.img:batchImgData;
@@ -15260,7 +15315,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if($('czBatchImgThumb')) $('czBatchImgThumb').src='';
         if($('czBatchOcrStatus')){ $('czBatchOcrStatus').textContent='입력창에서 Ctrl+V로 이미지 바로 붙여넣기 가능'; $('czBatchOcrStatus').style.color='#94a3b8'; }
         renderBatchPreview();
-        apply(null,{immediateToday:true});
+        /* 오늘 날짜로 바로 반영된 일괄등록도 등록 알림을 보낸다 — 단건 등록과 같은 규칙 (2026-12-08 BUG-02) */
+        apply(null,{immediateToday:true, notify:true});
         draw();
         drawZoom();
         setBatchView(false);
@@ -15627,10 +15683,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function okSave(){ if(!okForm) return; const id=okForm.id, ta=okEl.querySelector('[data-ok-edit-in="'+id+'"]');
       let raw=String((ta?ta.value:okForm.draft)||'').replace(/\s+/g,' ').trim();
       if(!raw){ if(ta){ ta.classList.add('is-err'); ta.focus(); } okMsg={id,t:'내용을 입력해 주세요'}; drawModal(); return; }
-      raw=raw.replace(/[a-z]/g,c=>c.toUpperCase());
+      raw=window.jisuUpperExceptUrl?window.jisuUpperExceptUrl(raw):raw.replace(/[a-z]/g,c=>c.toUpperCase());
       const all=load(CKEY), it=all.find(x=>x.id===id); okForm=null; okMsg=null;
       if(it){   /* id·target·done·working·completed·day 등은 그대로 두고 글자만 바꾼다 (사이드바 카드 수정과 동일) */
-        const norm=(window.jisuNormUnitFor?window.jisuNormUnitFor(raw,it.target):(window.jisuNormUnit?window.jisuNormUnit(raw):raw)).replace(/[a-z]/g,c=>c.toUpperCase());
+        const norm=(window.jisuUpperExceptUrl?window.jisuUpperExceptUrl(window.jisuNormUnitFor?window.jisuNormUnitFor(raw,it.target):(window.jisuNormUnit?window.jisuNormUnit(raw):raw)):(window.jisuNormUnitFor?window.jisuNormUnitFor(raw,it.target):(window.jisuNormUnit?window.jisuNormUnit(raw):raw)).replace(/[a-z]/g,c=>c.toUpperCase()));
         it.text=norm; it.editedAt=nowStr(); const u=me(); if(u) it.editedBy=u; save(CKEY,all);
       }
       redraw(); refresh(); }
@@ -19830,8 +19886,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612081340"></script>
-<script src="./login-gate.js?v=202612081340"></script>
+<script src="./qr-gen.js?v=202612081840"></script>
+<script src="./login-gate.js?v=202612081840"></script>
 <script>
 (function(){
   'use strict';
@@ -19869,6 +19925,7 @@ paint()})();</script>
         pop.style.top=(Math.round(r.bottom)+8)+'px';
         pop.style.left=Math.max(12,Math.min(Math.round(r.left)-12, window.innerWidth-Math.min(320,window.innerWidth-32)-12))+'px';
         pop.removeAttribute('hidden'); btn.setAttribute('aria-expanded','true');
+        loadBridge();   /* 메일 연동 스크립트를 미리 받아 둔다 (버튼 클릭 때 바로 복사) */
       }else{
         pop.setAttribute('hidden',''); btn.setAttribute('aria-expanded','false');
       }
@@ -19878,6 +19935,59 @@ paint()})();</script>
     pop.addEventListener('click',function(e){ e.stopPropagation(); });
     document.addEventListener('click',function(){ setOpen(false); });
     document.addEventListener('keydown',function(e){ if(e.key==='Escape') setOpen(false); });
+    /* 📋 메일 연동 스크립트 복사 (2026-12-08) — gmail-bridge.txt 를 미리 받아 두고 버튼에서 바로 복사한다.
+       (미리 받아 두면 클릭 순간의 사용자 동작이 살아 있어 클립보드·새 탭 폴백이 막히지 않는다.)
+       클립보드가 막힌 브라우저·앱에서는 예전 방식(execCommand) → 새 탭 열기 순으로 폴백한다. */
+    var copyBtn=document.getElementById('jisuSysInfoCopyBridge'), copyMsg=document.getElementById('jisuSysInfoCopyMsg');
+    var bridgeText='', bridgeLoading=false;
+    function copyMsgSet(t,ok){ if(copyMsg){ copyMsg.textContent=t; copyMsg.style.color=ok?'#6ee7b7':'#fbbf24'; } }
+    function bridgeUrl(){
+      var meta=document.querySelector('meta[name="jisu-build"]');
+      return './gmail-bridge.txt?v='+encodeURIComponent((meta&&meta.content)||Date.now());
+    }
+    function loadBridge(){
+      if(bridgeText||bridgeLoading) return;
+      bridgeLoading=true;
+      try{
+        fetch(bridgeUrl(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.text(); })
+          .then(function(t){ if(t&&t.length>100) bridgeText=t; }).catch(function(){ })
+          .then(function(){ bridgeLoading=false; });
+      }catch(_){ bridgeLoading=false; }
+    }
+    function copyFallback(text){
+      try{
+        var ta=document.createElement('textarea'); ta.value=text; ta.setAttribute('readonly','');
+        ta.style.position='fixed'; ta.style.top='-2000px'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select(); try{ ta.setSelectionRange(0,ta.value.length); }catch(_){ }
+        var ok=document.execCommand && document.execCommand('copy');
+        document.body.removeChild(ta);
+        return !!ok;
+      }catch(_){ return false; }
+    }
+    function copyDone(){ copyMsgSet('복사됨 — script.google.com 새 프로젝트 Code.gs 에 붙여넣으세요',true); }
+    function copyOpenTab(){
+      var win=null; try{ win=window.open(bridgeUrl(),'_blank'); }catch(_){ win=null; }
+      if(win) copyMsgSet('새 탭에서 전체 선택(Ctrl+A) 후 복사하세요',false);
+      else copyMsgSet('자동 복사가 막혔습니다 — 폰에서는 길게 눌러 복사해 주세요',false);
+    }
+    function copyTry(text){
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        return navigator.clipboard.writeText(text).then(copyDone).catch(function(){ if(copyFallback(text)) copyDone(); else copyOpenTab(); });
+      }
+      if(copyFallback(text)) copyDone(); else copyOpenTab();
+    }
+    if(copyBtn){
+      copyBtn.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(bridgeText){ copyTry(bridgeText); return; }
+        copyMsgSet('스크립트 불러오는 중…',true);
+        try{
+          fetch(bridgeUrl(),{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.text(); })
+            .then(function(t){ if(!t||t.length<100) throw new Error('empty'); bridgeText=t; copyTry(t); })
+            .catch(function(){ copyOpenTab(); });
+        }catch(_){ copyOpenTab(); }
+      });
+    }
   })();
   if(!CFG||!CFG.databaseURL||typeof window.firebase==='undefined'||!window.firebase.initializeApp){
     paint('none'); console.warn('[jisu-db] Firebase SDK 또는 설정이 없어 로컬 저장 모드로 동작합니다.'); return;
@@ -21440,9 +21550,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612081340        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612081340   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612081340   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612081840        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612081840   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612081840   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -21457,7 +21567,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612081340', rain:'./assets/plant-map-rain.webp?v=202612081340', snow:'./assets/plant-map-snow.webp?v=202612081340' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612081840', rain:'./assets/plant-map-rain.webp?v=202612081840', snow:'./assets/plant-map-snow.webp?v=202612081840' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.

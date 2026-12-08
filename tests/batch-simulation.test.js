@@ -368,10 +368,11 @@ test('E. 저장·즉시 반영·중복 방지·사진 1장·모달 초기화', a
     const flashed = [...doc.querySelectorAll('#mapStage [data-toggle-zone].st-flash-green')].map(e => e.getAttribute('data-toggle-zone'));
     assert.deepEqual(flashed, [], '작업지시 저장에는 깜빡이지 않아야 한다(특이사항·사진만): ' + flashed.join(','));
 
-    // 오늘 같은 작업을 다시 등록하는 것은 허용 (이미 적용된 카드는 중복으로 보지 않는다)
+    // 오늘 같은 작업을 다시 등록하면 중복으로 건너뛴다 (2026-12-08 BUG-01 — 오늘 반영된 카드도 중복 기준에 넣는다)
     const before = s.cmds.length;
     s = saveBatch(w, `오늘\n입고 사각박스 100EA`);
-    assert.equal(s.cmds.length, before + 1);
+    assert.equal(s.cmds.length, before, '오늘 같은 내용이 또 등록됐다');
+    assert.match(doc.getElementById('czMsg').textContent, /이미 예약된 1건/);
 
     // 오늘 특이사항 → jisu-memos-v1 (특이사항은 새 항목이 생긴 것이므로 그 구역이 깜빡인다)
     s = saveBatch(w, `오늘\n특이사항 도색 냄새`);
