@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612071545">
+  <meta name="jisu-build" content="202612080820">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4842,7 +4842,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612071545, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612080820, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6426,6 +6426,11 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     filter:drop-shadow(0 3px 6px rgba(0,0,0,.32));
   }
   #jisuChiefBtn .jcb-angry-img{display:none !important;}
+  /* [2026-12-08] 이상감지(mascot-detect) — 이월(is-angry)이 있을 때는 이월이 항상 우선한다 */
+  #jisuChiefBtn .jcb-detect-img{display:none !important;}
+  #jisuChiefBtn.is-detect:not(.is-angry) .jcb-normal-img{display:none !important;}
+  #jisuChiefBtn.is-detect:not(.is-angry) .jcb-detect-img{display:block !important; filter:none;}
+  #jisuChiefBtn.is-detect:not(.is-angry) .jcb-glow{background:radial-gradient(circle, rgba(96,165,250,.48) 0%, rgba(251,191,36,.18) 45%, rgba(56,189,248,0) 72%) !important; opacity:.92 !important;}
   /* 2026-12-06: 화난 캐릭터의 양쪽 귀 김 구름이 캔버스 좌우에 닿아 직선으로 잘리던 것을 막으려고
      좌우 34px·상단 5px 투명 패딩을 넣은 373×220 판으로 바꿨다. 패딩 때문에 몸이 작아지지 않도록
      기본 157×129 칸에서만 폭을 373/305 만큼(192px) 넓히고 좌우로 같은 만큼(-17px) 걸쳐 둔다.
@@ -10376,6 +10381,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612080820" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10487,7 +10493,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612071545" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612080820" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -13274,6 +13280,19 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const tgt=tr[2]==='2'?'outbound:2공장→1공장':'inbound:1공장→2공장';
         return {target:tgt,kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,tgt):core),urgent};
       }
+      /* 외부 공장·협력사 이송(세종음극재2공장 ↔ 포항·울주 등): 출발지가 세종2공장이면 출고, 도착지가 세종2공장이면 입고 (2026-12-07)
+         화살표는 → · ⇒ · -> · => 만 인정한다 — '>' 한 글자는 비교 문장(수량 > 세종2공장 확인)을 이송으로 잘못 읽는다 (2026-12-08 보완) */
+      const extOut=s.match(/^(?:출고\s*[:：\/|\-]?\s*)?(?:세종\s*(?:음극재\s*)?2\s*공장)\s*(?:→|⇒|->|=>)\s*\S/);
+      if(extOut){
+        const core=s.replace(/^출고\s*[:：\/|\-]?\s*/,'').trim();
+        return {target:'outbound',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,'outbound'):core),urgent};
+      }
+      /* 입고 판정의 '출고' 제외는 한글 뒤 \b 가 동작하지 않아 '출고 포항 → 세종2공장' 모순 줄을 입고로 읽었다 → (?!출고(?:\s|:|$)) (2026-12-08 보완) */
+      const extIn=s.match(/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:\s|:|$))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/);
+      if(extIn){
+        const core=s.replace(/^입고\s*[:：\/|\-]?\s*/,'').trim();
+        return {target:'inbound',kind,text:(window.jisuNormUnitFor?window.jisuNormUnitFor(core,'inbound'):core),urgent};
+      }
       /* 여러 동을 한 줄에(1, 2동 · 2~3동 · 1동, 2동) — 첫 동에 등록하고 글자는 그대로 남긴다(물량을 두 배로 만들지 않는다) */
       const mb=s.match(/^([1-4])\s*(?:[,·、~～\/]\s*[1-4]\s*|[1-4]?\s*)동\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/) || s.match(/^([1-4])\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/);
       if(mb){
@@ -13906,12 +13925,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           '■ B. 카톡·안내 공지나 일반 표인 경우',
           '3) 표·문단이 여러 개면 각각 따로 한 줄씩 "YYYY-MM-DD | 요약내용"으로 출력합니다. 표를 통째로 건너뛰지 마세요. (일정표 — 왼쪽 날짜 행과 칸마다 날짜·작업이 적힌 표 — 는 ■ C 규칙대로 칸마다 한 줄씩 출력합니다.)',
           '4) 요약에는 작업자가 알아야 할 조건을 모두 넣습니다: 배차 시간(오전 10시~), 차량 톤수·대수(14톤 차량, 차량 2대), 출발→도착(2공장 → 1공장), 수량·중량과 단위(EA, PLT, TON, KG), 품목명(피치 등), 주요 LOT·원료번호, 창고·납품처.',
+          '4-1) 구간(출발 → 도착)에 "세종음극재2공장"·"세종2공장"이 있으면 구역과 날짜를 다음 규칙으로 맞춥니다: ① 세종2공장 → 외부(포항·울주 등)는 "출고"를 붙이고 출발 일시를 날짜로 씁니다. ② 외부 → 세종2공장은 "입고"를 붙이고 "도착 필요" 날짜가 따로 적혀 있으면 출발일이 아니라 도착 필요 날짜를 씁니다(예: 출발 12/9 18시, 12/10 08시 도착 필요 → 2026-12-10 | 입고 울주(세광) → 세종음극재2공장 · 08시 도착 필요 · 인조흑연 약 5 TON (Pallet 5개)). 주소·담당자 연락처는 요약에서 빼고 구간·시간·품목·수량(공파레트·톤백 포함)만 적습니다.',
           '5) 배차 시간·차량 조건은 그 작업 줄에 함께 적고, 조건만 따로 한 줄로 만들지 않습니다.',
           '6) 표 안의 행이 같은 조건(구간·중량·품목)이면 한 줄로 묶습니다. 연속된 번호는 첫 행부터 마지막 행까지 "시작~끝"으로 쓰고 앞자리 0을 지우지 않습니다. (예: 원료 RPB20250908-015~018 4건) 묶더라도 합계는 반드시 넣습니다. (예: 총 18,000 KG · 30 EA, 합계 4,748 KG)',
           '6-1) 단, LOT NO. 열의 번호가 서로 떨어져 있으면 "~"로 묶어 끝 번호를 추측하지 말고 첫 번호와 건수만 씁니다. (예: LOT NO. ET00126100029B09 외 5건) 원료번호(RPB…)는 6) 규칙대로 "시작~끝"으로 씁니다.',
           '',
           '■ C. 일정표(왼쪽에 날짜 행이 있고, 칸마다 "12. 9 포장 2 LOT"처럼 날짜·작업이 적힌 표)인 경우',
-          'C-1) 카드 날짜는 행의 날짜가 아니라 칸 안에 적힌 날짜입니다. 칸 하나에 항목이 여러 개면 항목마다 따로 한 줄로 "YYYY-MM-DD | 구역 작업내용"을 출력합니다. 예: 칸이 "12. 23 포장 2 LOT / L1 1 LOT"이면 → 2026-12-23 | 포장 2 LOT · 2026-12-23 | 포장 L1 1 LOT 두 줄',
+          'C-1) 카드 날짜는 행의 날짜가 아니라 칸 안에 적힌 날짜입니다. 단, 칸 안에 날짜가 따로 적혀 있지 않으면("12월 19일" 행의 "똥백?" 등) 그 행의 왼쪽 날짜를 씁니다. 칸 하나에 항목이 여러 개면 항목마다 따로 한 줄로 "YYYY-MM-DD | 구역 작업내용"을 출력합니다. 예: 칸이 "12. 23 포장 2 LOT / L1 1 LOT"이면 → 2026-12-23 | 포장 2 LOT · 2026-12-23 | 포장 L1 1 LOT 두 줄',
           'C-2) "12. 9"처럼 점으로 쓴 날짜도 그대로 날짜입니다(12월 9일). 연도가 없으면 기준일과 가장 가까운 해로 씁니다.',
           'C-3) 작업 글자에 "포장"이 있으면 구역 낱말 "포장"을, "출하준비"·"출하"가 있으면 "출고"를 줄 맨 앞에 붙입니다. (예: "12. 15 출하준비" → 2026-12-15 | 출고 출하준비, "12. 9 포장 8 LOT" → 2026-12-09 | 포장 8 LOT)',
           'C-4) "포장 2 LOT"·"포장 8 LOT"·"포장 0.5 LOT"의 숫자는 포장 라인 번호가 아니라 LOT 수량입니다. "포장 2라인"으로 바꾸지 말고 "포장 2 LOT" 그대로 씁니다. (1~9 LOT 모두)',
@@ -14840,7 +14860,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               target:it.target,
               kind:it.kind,
               text:it.text,
-              created:nowStr()
+              created:nowStr(),
+              createdDay:today
             };
             const imgCard=incImg && !imgPlaced;
             if(imgCard){ rec.img=batchImgData; }
@@ -15609,7 +15630,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         { let um=b.querySelector('.urgent-mark'); if(urg&&!um){ um=document.createElement('span'); um.className='urgent-mark'; um.textContent='!'; um.title='긴급 작업'; b.appendChild(um); } else if(!urg&&um) um.remove(); }
         if(b.classList.contains('hotspot-pill')) b.classList.toggle('st-warn',!!warn[k]); });
       try{ if(window.jisuMaintPaint) window.jisuMaintPaint(); }catch(e){} }
-    window.jisuStateRefresh=refresh; refresh();
+    window.jisuStateRefresh=function(){ refresh(); try{ if(typeof window.jisuChiefMoodSync==='function') window.jisuChiefMoodSync(); }catch(_){} }; refresh();
     /* 화면을 켜 둔 채로도 예약된 정비 시작·종료 시각이 되면 저절로 켜지고 꺼지게 30초마다 다시 계산 */
     setInterval(function(){ try{ refresh(); }catch(e){} },30000);
     window.addEventListener('storage',e=>{ if(e.key===KEY||e.key==='jisu-memos-v1'||e.key==='jisu-schedule-v1'||e.key==='jisu-schedules-v1'||e.key==='jisu-maint-log-v1'||e.key==='jisu-pitch-records-v1'||e.key==='jisu-inbound-records-v1') refresh(); });
@@ -19428,8 +19449,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612071545"></script>
-<script src="./login-gate.js?v=202612071545"></script>
+<script src="./qr-gen.js?v=202612080820"></script>
+<script src="./login-gate.js?v=202612080820"></script>
 <script>
 (function(){
   'use strict';
@@ -21038,9 +21059,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612071545        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612071545   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612071545   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612080820        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612080820   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612080820   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -21055,7 +21076,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612071545', rain:'./assets/plant-map-rain.webp?v=202612071545', snow:'./assets/plant-map-snow.webp?v=202612071545' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612080820', rain:'./assets/plant-map-rain.webp?v=202612080820', snow:'./assets/plant-map-snow.webp?v=202612080820' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -23260,19 +23281,55 @@ paint()})();</script>
       envUnits.push({ unit:'메인통로', equips:aisle, days:envLastDays('메인통로'), ackToday:envAck['메인통로'] === day });
     })();
 
-    /* 달력 예약 (오늘·내일) */
+    /* 달력 예약 (오늘·내일 + 향후 31일 전체 + 오늘 등록 건수) — 일괄등록한 미래 날짜도 비서실장이 바로 인지 (2026-12-07) */
     var tomorrow = addDays(day, 1);
+    var horizon = addDays(day, 31);
     var sch = arr('jisu-schedule-v1').concat(arr('jisu-schedules-v1'));
-    var seenSch = {};
-    var plansToday = [], plansTomorrow = [];
+    var seenSch = {}, seenAdded = {};
+    var plansToday = [], plansTomorrow = [], plansUpcoming = [], upcomingMap = {};
+    var addedToday = 0, addedTodayDays = {};
+    var dayM = parseInt(day.slice(5, 7), 10), dayD = parseInt(day.slice(8, 10), 10);
+    function isCreatedOnDay(s){
+      if(s.createdDay) return String(s.createdDay) === day;    /* 새 기록(2026-12-07~): 만든 날짜 그대로 */
+      var c = String(s.created || '').trim();
+      if(!c) return false;
+      if(c.indexOf(day) === 0) return true;                    /* '2026-12-08 …' (연도 포함 표기) */
+      var p2 = function(n){ n = parseInt(n, 10); return (n < 10 ? '0' : '') + n; };
+      /* 연도가 적힌 기록은 연도까지 같아야 한다 — 작년 같은 월·일을 '오늘 등록'으로 세지 않는다 */
+      var m4 = c.match(/(\d{4})\s*[.\/-]\s*(\d{1,2})\s*[.\/-]\s*(\d{1,2})/);
+      if(m4) return (m4[1] + '-' + p2(m4[2]) + '-' + p2(m4[3])) === day;
+      /* 연도 없는 '12. 08. 07:47' — 월·일만으로는 작년 기록과 구분되지 않는다.
+         지난 날짜 예약(작년 것)을 오늘 등록으로 부풀리지 않도록, 예약 날짜가 오늘 이후일 때만 인정한다. */
+      var m = c.match(/^(\d{1,2})\s*[.\/-]\s*(\d{1,2})(?:\s|$|[.\/-])/);
+      if(!m || parseInt(m[1], 10) !== dayM || parseInt(m[2], 10) !== dayD) return false;
+      var sd = String(s.date || '');
+      return !sd || sd >= day;
+    }
     sch.forEach(function(s){
-      if(!s || s.applied) return;
-      var key = String(s.id != null ? s.id : (s.date + '|' + s.text));
+      if(!s) return;
+      var key = String(s.id != null ? s.id : (s.date + '|' + s.target + '|' + s.text));
+      if(isCreatedOnDay(s) && !seenAdded[key]){
+        seenAdded[key] = 1;
+        addedToday++;
+        if(s.date) addedTodayDays[String(s.date)] = (addedTodayDays[String(s.date)] || 0) + 1;
+      }
+      if(s.applied) return;
       if(seenSch[key]) return; seenSch[key] = 1;
       var item = { target:itemLabel(s.target), text:String(s.text || ''), date:String(s.date || ''), urgent:!!s.urgent };
       if(item.date === day) plansToday.push(item);
       else if(item.date === tomorrow) plansTomorrow.push(item);
+      if(item.date && item.date >= day && item.date <= horizon){
+        plansUpcoming.push(item);
+        if(!upcomingMap[item.date]) upcomingMap[item.date] = [];
+        upcomingMap[item.date].push(item);
+      }
     });
+    plansUpcoming.sort(function(a, b){ return a.date.localeCompare(b.date); });
+    var upcomingDays = Object.keys(upcomingMap).sort().map(function(d){
+      var list = upcomingMap[d];
+      return { date:d, count:list.length, items:list.slice(0, 6) };
+    });
+    var addedTodayDates = Object.keys(addedTodayDays).sort().map(function(d){ return { date:d, count:addedTodayDays[d] }; });
 
     /* 날씨 (대시보드가 지금 화면에 쓰는 값) */
     var weather = '확인 중';
@@ -23313,7 +23370,7 @@ paint()})();</script>
       memos:{ total:memos.length, unacked:memos.filter(function(m){ return !m.ack; }).length, list:memos },
       notices:notices,
       env:{ units:envUnits, done:envDone, total:envTotal },
-      plans:{ today:plansToday, tomorrow:plansTomorrow },
+      plans:{ today:plansToday, tomorrow:plansTomorrow, upcomingCount:plansUpcoming.length, upcomingDays:upcomingDays, addedToday:addedToday, addedTodayDates:addedTodayDates },
       weather:weather,
       history:{ last30:hist30, month:histMonth }
     };
@@ -23342,7 +23399,7 @@ paint()})();</script>
     var wantMemos = /(특이|메모|미확인|확인|이슈|문제|보고|공지)/.test(low);
     var wantNotices = /(공지|알림|전달|게시|특이)/.test(low);
     var wantEnv = /(환경|호기|설비|집진|소각|보일러)/.test(low);
-    var wantPlans = /(달력|예약|예정|내일|스케줄|일정|계획)/.test(low);
+    var wantPlans = /(달력|예약|예정|내일|모레|스케줄|일정|계획|일괄|등록|배차|다음\s*주|이번\s*주|\d+\s*월|\d+\s*일)/.test(low);
     var wantHistory = /(실적|30일|이번\s*달|월간|월별|누적|지난|과거|통계|추이|비교)/.test(low);
 
     /* 특정 구역 감지 (예: 출고, 입고, 포장, 피치, 환경, 생산A~H) */
@@ -23428,31 +23485,101 @@ paint()})();</script>
       var work = u.equips.filter(function(e){ return e.status === '작업중'; }).map(function(e){ return e.equip; });
       L.push('  - ' + u.unit + ': 완료 ' + done + '/' + u.equips.length + (work.length ? ' (작업중 ' + work.join('·') + ')' : '') + envDaysText(u));
     });
-    L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건');
+    L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건, 향후 31일 총 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? ' (오늘 새로 등록 ' + s.plans.addedToday + '건)' : ''));
     s.plans.today.slice(0, 6).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text); });
     s.plans.tomorrow.slice(0, 6).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text); });
+    (s.plans.upcomingDays || []).filter(function(g){ return g.date > addDays(s.day, 1); }).slice(0, 14).forEach(function(g){
+      L.push('  - ' + g.date + ' (' + g.count + '건): ' + g.items.slice(0, 4).map(function(p){ return '[' + p.target + '] ' + p.text; }).join(' / '));
+    });
     var h1 = s.history.last30, h2 = s.history.month;
     L.push('■ 최근 30일 실적(' + h1.from + '~' + h1.to + '): 작업 ' + h1.work + '건 · 완료 ' + h1.done + ' · 이월 ' + h1.carry + ' · 입고 ' + h1.inboundTons + ' TON(' + h1.inboundDays + '일분)');
     L.push('■ 이번 달 실적(' + h2.from + '~' + h2.to + '): 작업 ' + h2.work + '건 · 완료 ' + h2.done + ' · 이월 ' + h2.carry + ' · 입고 ' + h2.inboundTons + ' TON(' + h2.inboundDays + '일분)');
     return L.join('\n');
   }
 
+  /* ══ 과거 기간 상세 (2026-12-07 패치 B) ══════════════════════════════════
+     질문에 '어제·전일·이번 주·최근 7일·지난 주·주간·반복·추이' 또는 날짜(2026-12-01)가
+     있을 때만 7일(또는 그 날짜)의 작업·완료·이월 항목을 덧붙인다. 순수 로컬 집계(API 추가 호출 0). */
+  function buildPeriodDetail(query, today){
+    var q = String(query || '');
+    var wantYesterday = /어제|전일/.test(q);
+    var wantWeek = /이번\s*주|최근\s*7일|지난\s*주|주간|반복|추이/.test(q);
+    var dateMatch = q.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+    if(!wantYesterday && !wantWeek && !dateMatch) return '';
+
+    var from = today, to = today, label = '';
+    if(dateMatch){
+      var mm = ('0' + dateMatch[2]).slice(-2);
+      var dd = ('0' + dateMatch[3]).slice(-2);
+      from = to = dateMatch[1] + '-' + mm + '-' + dd;
+      label = from + ' 상세';
+    } else if(wantYesterday){
+      from = to = addDays(today, -1);
+      label = '어제(' + from + ') 상세';
+    } else {
+      from = addDays(today, -6);
+      to = today;
+      label = '최근 7일(' + from + '~' + to + ') 상세';
+    }
+
+    var cmds = arr('jisu-commands-v1').filter(function(x){
+      if(!isWorkItem(x)) return false;
+      var d = dayOf(x);
+      return d && d >= from && d <= to;
+    });
+
+    var byDay = {};
+    cmds.forEach(function(x){
+      var d = dayOf(x);
+      if(!byDay[d]) byDay[d] = { total:0, done:0, carry:0, carryItems:[] };
+      byDay[d].total++;
+      if(x.completed) byDay[d].done++;
+      if(isCarry(x)){
+        byDay[d].carry++;
+        byDay[d].carryItems.push('[' + itemLabel(x.target) + '] ' + String(x.text || '').slice(0, 40));
+      }
+    });
+
+    var days = Object.keys(byDay).sort().reverse();
+    if(!days.length) return '■ ' + label + ': 해당 기간 작업 기록 없음';
+
+    var out = ['■ ' + label + ' (총 ' + cmds.length + '건)'];
+    days.slice(0, 7).forEach(function(d){
+      var g = byDay[d];
+      out.push('  - ' + d + ': 전체 ' + g.total + ' · 완료 ' + g.done + ' · 이월 ' + g.carry);
+      g.carryItems.slice(0, 4).forEach(function(ci){
+        out.push('     · 이월: ' + ci);
+      });
+    });
+    return out.join('\n');
+  }
+
   function snapshotBrief(s, query, hist){
     var fullText = snapshotBriefFull(s);
+    /* [패치 B] 질문이 과거 기간을 가리키면 전체·선별 모드 모두에 기간 상세를 덧붙인다 */
+    var periodExtra = '';
+    try{ periodExtra = buildPeriodDetail(query, s.day); }catch(_){ periodExtra = ''; }
+    var withPeriod = function(t){
+      if(!periodExtra) return t;
+      if(String(t).indexOf(periodExtra) >= 0) return t;
+      return t + '\n' + periodExtra;
+    };
     if(query == null || !String(query).trim()){
-      lastCtxStats = { mode:'full', sections:['work','inbound','memos','notices','env','plans','history'], zones:[], fullChars:fullText.length, sentChars:fullText.length, savedPct:0 };
-      return fullText;
+      var fullOut = withPeriod(fullText);
+      lastCtxStats = { mode:'full', sections:['work','inbound','memos','notices','env','plans','history'], zones:[], fullChars:fullText.length, sentChars:fullOut.length, savedPct:0 };
+      return fullOut;
     }
     var plan = selectSmartContext(query, s, hist);
     if(plan.mode === 'full'){
-      lastCtxStats = { mode:'full', sections:plan.sections, zones:[], fullChars:fullText.length, sentChars:fullText.length, savedPct:0 };
-      return fullText;
+      var fullOut2 = withPeriod(fullText);
+      lastCtxStats = { mode:'full', sections:plan.sections, zones:[], fullChars:fullText.length, sentChars:fullOut2.length, savedPct:0 };
+      return fullOut2;
     }
     var has = function(k){ return plan.sections.indexOf(k) >= 0; };
     var L = [];
     L.push('■ 기준: ' + s.day + '(' + s.weekday + ') ' + s.time + ' KST · ' + s.shift + ' · 세종2공장 날씨 ' + s.weather);
     /* 항상 1줄 전체 요약은 유지(다른 영역 숫자 오답 방지) */
-    L.push('■ 전체 한눈에: 작업 ' + s.work.total + '(완료 ' + s.work.done + '·잔여 ' + s.work.remaining + '·이월 ' + s.work.carried + ') | 입고 ' + s.inbound.tons + ' TON | 특이 ' + s.memos.total + '(미확인 ' + s.memos.unacked + ') | 공지 ' + s.notices.length + ' | 환경 ' + s.env.done + '/' + s.env.total + ' | 예약 오늘 ' + s.plans.today.length + '·내일 ' + s.plans.tomorrow.length);
+    L.push('■ 전체 한눈에: 작업 ' + s.work.total + '(완료 ' + s.work.done + '·잔여 ' + s.work.remaining + '·이월 ' + s.work.carried + ') | 입고 ' + s.inbound.tons + ' TON | 특이 ' + s.memos.total + '(미확인 ' + s.memos.unacked + ') | 공지 ' + s.notices.length + ' | 환경 ' + s.env.done + '/' + s.env.total + ' | 예약 오늘 ' + s.plans.today.length + '·내일 ' + s.plans.tomorrow.length + '·향후 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? '(오늘 등록 ' + s.plans.addedToday + '건)' : ''));
 
     if(has('work')){
       L.push('■ 금일작업 상세' + (plan.zones.length ? ' (질문 구역: ' + plan.zones.join(', ') + ')' : (plan.carryOnly ? ' (이월 집중)' : '')) + ': 전체 ' + s.work.total + '건 / 완료 ' + s.work.done + ' / 잔여 ' + s.work.remaining + ' (작업중 ' + s.work.working + ', 대기 ' + s.work.pending + ') / 이월 ' + s.work.carried);
@@ -23504,9 +23631,12 @@ paint()})();</script>
     }
 
     if(has('plans')){
-      L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건');
+      L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건, 향후 31일 총 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? ' (오늘 새로 등록 ' + s.plans.addedToday + '건)' : ''));
       s.plans.today.slice(0, 10).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text); });
       s.plans.tomorrow.slice(0, 10).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text); });
+      (s.plans.upcomingDays || []).filter(function(g){ return g.date > addDays(s.day, 1); }).slice(0, 18).forEach(function(g){
+        L.push('  - ' + g.date + ' (' + g.count + '건): ' + g.items.slice(0, 5).map(function(p){ return '[' + p.target + '] ' + p.text; }).join(' / '));
+      });
     }
 
     if(has('history')){
@@ -23515,7 +23645,7 @@ paint()})();</script>
       L.push('■ 이번 달 실적(' + h2.from + '~' + h2.to + '): 작업 ' + h2.work + '건 · 완료 ' + h2.done + ' · 이월 ' + h2.carry + ' · 입고 ' + h2.inboundTons + ' TON(' + h2.inboundDays + '일분)');
     }
 
-    var outText = L.join('\n');
+    var outText = withPeriod(L.join('\n'));
     var savedPct = fullText.length > 0 ? Math.max(0, Math.round((1 - outText.length / fullText.length) * 100)) : 0;
     lastCtxStats = { mode:'smart', sections:plan.sections, zones:plan.zones, fullChars:fullText.length, sentChars:outText.length, savedPct:savedPct };
     return outText;
@@ -23524,12 +23654,28 @@ paint()})();</script>
   /* ══ ② AI 호출 (Gemini API) ══════════════════════════════════════════ */
   var KEY_CHIEF = 'jisu-chief-gemini-key';
   var KEY_FALLBACK = 'jisu-gemini-key';
+  /* ── [패치 A] 모델 풀·질문 난이도 (2026-12-07 지수 비서실장 고도화) ─────────
+     단순 조회는 지금처럼 lite 모델(580토큰·thinking 0)로 빠르게,
+     일괄등록·복합 분석은 flash 까지 쓰고 토큰을 늘려 JSON 이 중간에 잘리지 않게 한다. */
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  var MODELS_FAST  = MODELS;                              /* 기존 코드·테스트 호환(기본 풀) */
+  var MODELS_SMART = ['gemini-3.5-flash', 'gemini-3.1-flash'].concat(MODELS);
+  var MODELS_ALL = MODELS_SMART.slice();                  /* 기기에 기억한 모델 검증용 */
+
+  function classifyChiefQuery(text, hist){
+    var q = String(text || '').trim();
+    var lines = q.split(/\r?\n/).filter(function(l){ return l.trim(); }).length;
+    var isBatch = /일괄\s*(등록|처리)|배차표|일정표/.test(q) || lines >= 3;
+    var isComplex = /비교|분석|원인|추이|패턴|우선순위|정리해|요약해\s*줘.*(?:어제|이번\s*주|지난|최근)|중복|충돌/.test(q) || q.length >= 120;
+    if(isBatch)   return { tier:'smart', maxTokens:2048, thinkingBudget:512, reason:'batch' };
+    if(isComplex) return { tier:'smart', maxTokens:1200, thinkingBudget:512, reason:'complex' };
+    return { tier:'fast', maxTokens:580, thinkingBudget:0, reason:'simple' };
+  }
   /* #34427 — 한 번 성공한 모델을 기억한다. 다음 질문부터는 그 모델을 1순위로 곧바로 부르고,
      그 모델이 실패했을 때만 캐시를 비워 기본 순서로 돌아간다(될 때마다 없는 모델을 다시 기다리지 않는다). */
   var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v1';
   /* 성공한 채팅 모델을 localStorage 에 남긴다 — 새로고침 뒤 첫 질문에서 느린/없는 모델 재시도를 건너뛴다 (2026-12-01) */
-  var preferredChatModel = (function(){ try{ var v=localStorage.getItem(CHAT_MODEL_STORE); return v && MODELS.indexOf(v)>=0 ? v : null; }catch(_){ return null; } })();
+  var preferredChatModel = (function(){ try{ var v=localStorage.getItem(CHAT_MODEL_STORE); return v && MODELS_ALL.indexOf(v)>=0 ? v : null; }catch(_){ return null; } })();
   function rememberChatModel(m){
     preferredChatModel = m || null;
     try{ if(m) localStorage.setItem(CHAT_MODEL_STORE, String(m)); else localStorage.removeItem(CHAT_MODEL_STORE); }catch(_){}
@@ -23652,6 +23798,91 @@ paint()})();</script>
     });
     return out;
   }
+  /* ── [패치 C] 현장 전용 장기 메모리 (2026-12-07) ────────────────────────────
+     24시간 대화 기억(jisu-chief-history-v1)과 달리 지우지 않고 남긴다(최대 20개).
+     '앞으로 똥백은 포장으로 기억해' 같은 현장 규칙을 다음 날·새로고침 뒤에도 지킨다.
+     저장은 [적용 확인]을 누른 뒤 runAction('save_memory') 에서만 이루어진다. */
+  var CHIEF_MEM_KEY = 'jisu-chief-memory-v1';
+  var CHIEF_MEM_MAX = 20;
+  function loadChiefMemory() {
+    try {
+      var list = JSON.parse(localStorage.getItem(CHIEF_MEM_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(function(x){ return x && x.text; }) : [];
+    } catch (_) { return []; }
+  }
+  function addChiefMemory(text) {
+    var clean = String(text || '').trim().slice(0, 120);
+    if (!clean) return false;
+    var list = loadChiefMemory();
+    if (list.some(function(x){ return x.text === clean; })) return true;
+    list.push({ id: 'mem_' + Date.now(), text: clean, at: kstDay() });
+    if (list.length > CHIEF_MEM_MAX) list = list.slice(list.length - CHIEF_MEM_MAX);
+    try { localStorage.setItem(CHIEF_MEM_KEY, JSON.stringify(list)); } catch (_) {}
+    return true;
+  }
+  function buildChiefMemoryPrompt() {
+    var list = loadChiefMemory();
+    if (!list.length) return '';
+    return '[현장 영구 기억]\n' + list.map(function(m, idx){
+      return (idx + 1) + '. ' + m.text;
+    }).join('\n');
+  }
+
+  /* ── [패치 A-2] 응답 JSON 스키마 — 턴이 길어져도 형식이 흔들리지 않게 강제한다 ── */
+  var CHIEF_RESPONSE_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      reply: { type: 'STRING' },
+      actions: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            type: {
+              type: 'STRING',
+              enum: ['complete', 'carry', 'add_work', 'add_notice', 'add_memo', 'env_ack', 'batch_schedule', 'open_batch', 'save_memory']
+            },
+            id:      { type: 'STRING' },
+            target:  { type: 'STRING' },
+            text:    { type: 'STRING' },
+            urgent:  { type: 'BOOLEAN' },
+            summary: { type: 'STRING' },
+            units:   { type: 'ARRAY', items: { type: 'STRING' } }
+          },
+          required: ['type']
+        }
+      },
+      followups: {
+        type: 'ARRAY',
+        items: { type: 'STRING' }
+      }
+    },
+    required: ['reply', 'actions', 'followups']
+  };
+
+  /* ── [패치 A-3] systemInstruction — 고정 규칙만 따로 보낸다 ──────────────────
+     첫 user 턴의 systemPrompt(규칙+[집계])는 기존 화면·테스트 호환을 위해 그대로 두고,
+     실행 액션 목록·스키마·현장 기억처럼 턴마다 변하지 않는 규칙을 여기에 모은다. */
+  function chiefSystemRules() {
+    var memBlock = (typeof buildChiefMemoryPrompt === 'function') ? buildChiefMemoryPrompt() : '';
+    return [
+      '당신은 POSCO-M 지수 통합 관제 대시보드의 사내 비서실장입니다.',
+      '숫자는 반드시 사용자 메시지의 [집계]에 있는 실제 값만 쓰고, 없는 값은 추측하지 말고 "기록에 없습니다"라고 답하세요.',
+      '공장 규칙: 구역은 출고·입고·포장·피치·환경·생산A~H, 하루 두 교대(08시·18시), 파렛트는 288 EA = 1대, HH·SH 는 입고 품목 코드입니다.',
+      '말투: 모든 답변(reply)은 반드시 "지수 비서실장입니다."로 시작하고, 현장에서 바로 알아듣는 짧은 한국어 1~2문장(최대 80자 내외, 복합 분석 시 최대 3문장)으로 이어 가세요. 핵심 숫자는 **굵게** 표시.',
+      '- 날씨 언급 시 동파·배관 동결 안내는 하지 말 것.',
+      '- 강풍이나 작업 언급 시 사다리·사다리차 등 안전 안내는 하지 말 것.',
+      '실행 지시는 절대 먼저 처리했다고 말하지 말고 reply에 예정 작업만 적고 actions에 넣으세요. 사용자가 [적용 확인]을 누를 때 반영됩니다.',
+      '지원 actions: complete(id), carry(id), add_work(target,text), add_notice(target,text,urgent), add_memo(target,text,urgent), env_ack(units: ["1,2"|"3,4"|"5,6"|"7,8"|"9,10"|"11,12"|"13,14"|"메인통로"]), batch_schedule(text,summary), open_batch, save_memory(text).',
+      '일괄등록: 여러 날짜 작업이나 일정표·배차표는 add_work를 여러 개 만들지 말고 batch_schedule 1개로 묶으세요. 똥백은 포장으로 적고 L1은 유지, 0 톤은 제외합니다.',
+      '현장 규칙 저장: "앞으로 ~는 ~로 기억해" 같은 지시는 save_memory(text) 1개로 제안하세요. 저장된 규칙은 [현장 영구 기억]에 있고 항상 지킵니다.',
+      '애매한 지시는 actions를 빈 배열로 두고 reply에서 한 줄로 되물으며 followups에 선택지 2~3개를 넣으세요.',
+      'followups는 최대 2개(각 18자 이내), 없으면 빈 배열 [].',
+      '응답은 아래 JSON 만 출력하세요(설명·코드블록 없이): {"reply":"…","actions":[],"followups":[]}',
+      memBlock
+    ].filter(Boolean).join('\n');
+  }
+
   /* 요청 본문: [규칙+집계](user) → 준비 답(model) → 이전 대화(user/model 교대) → 이번 질문(user)
      · 대화가 없으면 예전과 똑같이 한 덩어리(user)로 합쳐진다(altMerge).
      · 이전 대화의 숫자보다 방금 계산한 [집계]가 우선한다는 한 줄을 질문 끝에 붙인다. */
@@ -23688,6 +23919,8 @@ paint()})();</script>
       '{"type":"add_memo","target":"* 또는 구역","text":"내용","urgent":false}',
       '{"type":"batch_schedule","text":"일괄등록 원문 텍스트(한 줄에 날짜와 내용)","summary":"요약(예: 12/9~12/23 포장·출고 70건)"}  — 여러 날짜 일괄등록',
       '{"type":"open_batch"}                                                — 일괄등록 화면 열기',
+      '{"type":"env_ack","units":["3,4"]}                                   — 환경 청소 알림 끄기 (1,2|3,4|5,6|7,8|9,10|11,12|13,14|메인통로)',
+      '{"type":"save_memory","text":"앞으로 지킬 현장 규칙"}                    — 현장 규칙·용어 기억',
       '읽기·요약 질문이면 actions 를 빈 배열로 두세요. 한 번에 최대 5개까지만(일괄등록 batch_schedule 은 1개로 셉니다).',
       '일괄등록 규칙: 사용자가 여러 날짜의 작업 등록을 지시하거나 일정표·배차표를 붙여넣거나 "일괄등록·일괄처리"라고 하면 add_work 를 여러 개 만들지 말고 batch_schedule 1개로 묶으세요.',
       'batch_schedule 의 text 에는 붙여넣은 표를 한 줄에 날짜와 내용으로 정리해 넣습니다(예: "2026-12-09 | 포장 2 LOT"). 표의 5열 톤수는 "2026-12-22 | 출고 | 52.5 TON" 처럼 출고 줄로 넣고 0 은 넣지 마세요. 똥백 은 포장으로 적고, L1 은 제품명이니 그대로 두세요.',
@@ -23713,26 +23946,37 @@ paint()})();</script>
   }
 
   function callGemini(key, text, snap, hist){
-    /* thinkingConfig(thinkingBudget:0) — 짧은 답에 불필요한 추론 지연을 없앤다.
-       API가 400으로 거부하면 그 요청만 thinkingConfig 를 빼고 곧바로 다시 보낸다(안전 폴백). */
+    /* thinkingConfig — 짧은 답에 불필요한 추론 지연을 없애고, 복합·일괄등록은 조금 써서 정확도를 높인다.
+       API가 400으로 거부하면 그 요청만 해당 옵션을 빼고 곧바로 다시 보낸다(안전 폴백). */
+    /* [패치 A] 질문 난이도에 따라 모델·토큰을 고른다 — 단순 조회는 예전 그대로(580·thinking 0) */
+    var route = classifyChiefQuery(text, hist);
     var contents = buildChiefContents(text, snap, hist);
+    var sysInst = { parts: [{ text: chiefSystemRules() }] };
     function mkBody(withThinking){
       var g = { temperature:0.2, maxOutputTokens:580, responseMimeType:'application/json' };
-      if(withThinking) g.thinkingConfig = { thinkingBudget:0 };
-      return { contents:contents, generationConfig:g };
+      if(route.tier === 'smart'){ g.temperature = 0.15; g.maxOutputTokens = route.maxTokens; }
+      if(withThinking) g.thinkingConfig = { thinkingBudget:(route.tier === 'smart' ? route.thinkingBudget : 0) };
+      if(withSchema) g.responseJsonSchema = CHIEF_RESPONSE_SCHEMA;   /* [패치 A] 형식 강제 */
+      return { systemInstruction:sysInst, contents:contents, generationConfig:g };
     }
-    var withThinking = true;
+    var withThinking = true, withSchema = true;
     /* 지난번에 성공한 모델(기기에 저장됨)을 1순위로 — 실패 기록이 있으면 기본 순서 */
     var order = preferredChatModel
       ? [preferredChatModel].concat(MODELS.filter(function(m){ return m !== preferredChatModel; }))
       : MODELS.slice();
+    /* 복합·일괄등록은 flash 까지 쓰는 smart 풀 — 기억한 모델도 그 풀 안에서만 우선한다 */
+    if(route.tier === 'smart'){
+      order = (preferredChatModel && MODELS_SMART.indexOf(preferredChatModel) >= 0)
+        ? [preferredChatModel].concat(MODELS_SMART.filter(function(m){ return m !== preferredChatModel; }))
+        : MODELS_SMART.slice();
+    }
     var lastErr = '';
     var i = 0;
     function next(){
       if(i >= order.length) return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       var model = order[i++];
       var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, 30000) : null;
+      var timer = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(_){} }, route.tier === 'smart' ? 45000 : 30000) : null;
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
         method:'POST', headers:{ 'Content-Type':'application/json' },
         signal: ctrl ? ctrl.signal : undefined, body: JSON.stringify(mkBody(withThinking))
@@ -23743,6 +23987,10 @@ paint()})();</script>
             /* thinkingConfig 를 모르는 API면 같은 모델을 thinkingConfig 없이 한 번 더 */
             if(r.status === 400 && withThinking && /thinking/i.test(String(lastErr))){
               withThinking = false; i = Math.max(0, i - 1); return next();
+            }
+            /* responseJsonSchema 를 모르는 API면 스키마만 빼고 같은 모델로 다시 */
+            if(r.status === 400 && withSchema && /schema|json.?schema|responseJsonSchema/i.test(String(lastErr))){
+              withSchema = false; i = Math.max(0, i - 1); return next();
             }
             if(preferredChatModel === model) rememberChatModel(null);   /* 이 모델은 이제 안 된다 — 다음 질문은 기본 순서로 */
             /* 400·401·403(잘못된 키·권한·요청)은 다음 모델로 바꿔도 똑같이 실패한다 — 재요청하지 않고 바로 끝낸다 */
@@ -23762,7 +24010,7 @@ paint()})();</script>
         });
       }).catch(function(e){
         if(e && e.fatal) throw e;   /* 400·401·403 은 이미 끝난 실패 — 아래 재시도로 넘기지 않는다 */
-        if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(30초)';
+        if(e && e.name === 'AbortError') lastErr = '응답 시간 초과(' + (route.tier === 'smart' ? '45' : '30') + '초)';
         else lastErr = (e && e.message) || '요청 실패';
         if(preferredChatModel === model) rememberChatModel(null);   /* 실패한 모델은 캐시에서 비운다 */
         return next();
@@ -23772,7 +24020,7 @@ paint()})();</script>
   }
 
   /* ══ ③ 실행 계획: [적용 확인] 전에는 아무것도 쓰지 않는다 ═══════════ */
-  var ACTION_LABEL = { complete:'작업 완료 처리', carry:'이월 표시', add_work:'금일작업 등록', add_notice:'공지 등록', add_memo:'특이사항 등록', env_ack:'환경 청소 알림 끄기', batch_schedule:'일괄등록', open_batch:'일괄등록 화면' };
+  var ACTION_LABEL = { complete:'작업 완료 처리', carry:'이월 표시', add_work:'금일작업 등록', add_notice:'공지 등록', add_memo:'특이사항 등록', env_ack:'환경 청소 알림 끄기', batch_schedule:'일괄등록', open_batch:'일괄등록 화면', save_memory:'현장 규칙 기억' };
   /* 환경 청소 알림을 끌 수 있는 단위 — 앱의 사이드바 HOME 알림(jisuEnvAck)과 같은 키를 쓴다 */
   var ENV_ACK_UNITS = ['1,2','3,4','5,6','7,8','9,10','11,12','13,14','메인통로'];
   function envUnitsLabel(units){
@@ -23893,6 +24141,14 @@ paint()})();</script>
         out.push({ type:'open_batch' });
         return;
       }
+      /* [패치 C] 현장 규칙 기억 — [적용 확인] 뒤 runAction 이 localStorage 에 남긴다 */
+      if(type === 'save_memory'){
+        var mText = String(a.text == null ? '' : a.text).trim().slice(0, 120);
+        if(!mText || seen['mem:' + mText]) return;
+        seen['mem:' + mText] = 1;
+        out.push({ type:'save_memory', text:mText });
+        return;
+      }
       /* 환경 청소 알림 끄기 — 호기 키('3,4') 목록. 2026-12-05 통화 알림 [적용 확인] */
       if(type === 'env_ack'){
         var units = (Array.isArray(a.units) ? a.units : [a.unit])
@@ -23913,6 +24169,7 @@ paint()})();</script>
       return '일괄등록 — ' + (a.summary || ((rng ? rng + ' · ' : '') + (a.count ? a.count + '건' : '작업') + ' 등록'));
     }
     if(a.type === 'open_batch') return '일괄등록 화면 열기';
+    if(a.type === 'save_memory') return head + ' — ' + a.text;
     if(a.type === 'env_ack') return head + ' — ' + '환경 ' + envUnitsLabel(a.units) + ' 알림을 오늘 알림에서 끕니다 (청소 기록은 그대로)';
     if(a.type === 'complete' || a.type === 'carry') return head + ' — ' + a.label + ' · ' + a.text;
     return head + ' — ' + (a.target === '*' ? '전체' : a.label) + ' · ' + a.text + (a.urgent ? ' [긴급]' : '');
@@ -23946,6 +24203,10 @@ paint()})();</script>
         if(typeof window.jisuSetBatchView === 'function') window.jisuSetBatchView(true);
         return true;
       }catch(_){ return false; }
+    }
+    /* [패치 C] 현장 규칙 기억 — 지우지 않고 남긴다(최대 20개) */
+    if(a.type === 'save_memory'){
+      return addChiefMemory(a.text);
     }
     if(a.type === 'complete'){
       if(b && typeof b.complete === 'function') return !!b.complete(a.id);
@@ -24035,13 +24296,49 @@ paint()})();</script>
   window.addEventListener('scroll', syncChiefOnScroll, { passive:true });
   /* ── 2026-12-05 수뽕 님: 이월 작업이 생겨 기존 '이월' 버튼에 불이 들어오면(has-pending)
      지수도 화난 얼굴로 바뀐다. 이월 버튼의 스타일·클래스·알림 로직은 건드리지 않고
-     그 상태(클래스)를 읽어서 #jisuChiefBtn 에 is-angry 만 붙인다(읽기 전용 감시). */
+     그 상태(클래스)를 읽어서 #jisuChiefBtn 에 is-angry 만 붙인다(읽기 전용 감시).
+     ── 2026-12-07 이상감지(mascot-detect): 이월이 없을 때 미확인 긴급 특이사항·
+        18시 마감 임박 잔여·환경 7일+ 미청소 중 하나라도 걸리면 is-detect 를 켠다.
+        우선순위는 이월(is-angry) > 이상감지(is-detect) > 평소(calm). */
+  function detectChiefAnomaly(){
+    try{
+      if(typeof buildChiefContextSnapshot !== 'function') return '';
+      var snap = buildChiefContextSnapshot();
+      if(!snap) return '';
+      /* 1) 미확인 긴급 특이사항 */
+      var urgentUnacked = (snap.memos && Array.isArray(snap.memos.list))
+        ? snap.memos.list.filter(function(m){ return m && m.urgent && !m.ack; }).length
+        : 0;
+      if(urgentUnacked > 0) return '미확인 긴급 특이사항 ' + urgentUnacked + '건';
+      /* 2) 18시 마감 임박(16:30~17:55) 잔여 작업 3건 이상 */
+      var hm = String(snap.time || '');
+      if(hm >= '16:30' && hm <= '17:55' && snap.work && snap.work.remaining >= 3){
+        return '18시 마감 임박 잔여 ' + snap.work.remaining + '건';
+      }
+      /* 3) 환경 호기 7일 이상 장기 미청소(오늘 미확인) */
+      var overdueEnv = (snap.env && Array.isArray(snap.env.units))
+        ? snap.env.units.filter(function(u){ return typeof u.days === 'number' && u.days >= 7 && !u.ackToday; })
+        : [];
+      if(overdueEnv.length > 0){
+        return '환경 청소 7일+ 경과(' + overdueEnv.map(function(u){ return u.unit; }).join(', ') + ')';
+      }
+    }catch(_){}
+    return '';
+  }
+  /* 이상감지 사유(없으면 '') — 테스트·진단용으로도 쓴다 */
+  function chiefDetectReason(){ return detectChiefAnomaly(); }
   function syncChiefMood(){
     try{
       var hb = document.querySelector('#sideToolsRow .carry-tool-btn');
       var angry = !!(hb && hb.classList.contains('has-pending'));
+      var detectReason = angry ? '' : detectChiefAnomaly();
+      var detect = !angry && !!detectReason;
       btn.classList.toggle('is-angry', angry);
-      btn.setAttribute('data-mood', angry ? 'angry' : 'calm');
+      btn.classList.toggle('is-detect', detect);
+      btn.setAttribute('data-mood', angry ? 'angry' : (detect ? 'detect' : 'calm'));
+      btn.title = angry
+        ? '지수 비서실장 — 이월 작업 확인 필요'
+        : (detect ? ('지수 비서실장 — 이상감지: ' + detectReason) : '지수 비서실장');
     }catch(_){}
   }
   window.jisuChiefMoodSync = syncChiefMood;
@@ -24792,6 +25089,7 @@ paint()})();</script>
         else scrollEnd();
       }
       var inp = $('cbInput'); if(inp && window.innerWidth > 900){ try{ inp.focus({ preventScroll:true }); }catch(_){} }
+      try{ appendChiefAlertCards(true); }catch(_){}   /* [패치 D] 열 때 안 본 경고 카드를 먼저 보여 준다 */
       refitSoon();      /* 인사·이전 대화·키 안내가 붙은 뒤 종이 높이를 다시 맞춘다 (2026-12-05) */
     }
   }
@@ -25287,6 +25585,67 @@ paint()})();</script>
       return utcMs;
     }catch(_){ return 0; }
   }
+  /* ══ [패치 D] 선제적 이상 감지 (2026-12-07) — 추가 API 호출 0, 순수 로컬 계산
+     이월·18시 마감 임박·환경 7일+ 미청소를 사용자가 묻기 전에 먼저 짚는다. */
+  function buildChiefProactiveAlerts(snap){
+    var alerts = [];
+    if(!snap) return alerts;
+    /* 1) 이월 건수 */
+    if(snap.work && snap.work.carried > 0){
+      alerts.push({
+        key:'carry', level:'alert',
+        title:'이월 작업 ' + snap.work.carried + '건 확인 필요',
+        text:'이월 작업이 **' + snap.work.carried + '건** 있습니다. 우선순위를 정리해 드릴까요?',
+        prompt:'오늘 이월된 작업 목록과 우선순위를 알려줘'
+      });
+    }
+    /* 2) 18시 교대 마감 임박(16:30~17:55) 잔여 작업 */
+    var hm = String(snap.time || '');
+    if(hm >= '16:30' && hm <= '17:55' && snap.work && snap.work.remaining >= 3){
+      alerts.push({
+        key:'deadline', level:'briefing',
+        title:'18시 마감 임박 · 잔여 ' + snap.work.remaining + '건',
+        text:'18시 마감까지 **' + snap.work.remaining + '건** 남았습니다. 꼭 끝내야 할 작업부터 정리할까요?',
+        prompt:'18시 마감 전에 꼭 끝내야 할 잔여 작업 정리해줘'
+      });
+    }
+    /* 3) 환경 호기 7일+ 미청소(오늘 미확인) */
+    if(snap.env && Array.isArray(snap.env.units)){
+      var overdueEnv = snap.env.units.filter(function(u){
+        return typeof u.days === 'number' && u.days >= 7 && !u.ackToday;
+      });
+      if(overdueEnv.length){
+        alerts.push({
+          key:'env', level:'alert',
+          title:'환경 청소 7일+ 경과: ' + overdueEnv.map(function(u){ return u.unit; }).join(', '),
+          text:'**' + overdueEnv.map(function(u){ return u.unit; }).join(', ') + '** 청소가 7일 넘게 밀렸습니다. 현황을 볼까요?',
+          prompt:'장기 미청소 환경 호기 현황 알려줘'
+        });
+      }
+    }
+    return alerts;
+  }
+  /* 말풍선이 열려 있을 때(또는 열리는 순간) 아직 안 본 경고를 카드로 붙인다 — 레이아웃은 기존 대화 카드 그대로 */
+  function appendChiefAlertCards(force){
+    try{
+      if(state.busy || !msgs) return false;
+      if(!force && !bubble.classList.contains('is-open')) return false;
+      var snap = buildChiefContextSnapshot();
+      var alerts = buildChiefProactiveAlerts(snap);
+      var added = 0;
+      alerts.slice(0, 2).forEach(function(al){
+        var aid = 'detect:' + al.key;
+        if(proactiveWasSeen(aid)) return;
+        markProactiveSeen(aid);
+        renderProactiveCard(al.title, al.text, [
+          { label:'정리해 줘', ask:al.prompt },
+          { label:'확인했어', dismiss:true }
+        ]);
+        added++;
+      });
+      return added > 0;
+    }catch(_){ return false; }
+  }
   function checkProactiveAlerts(){
     try{
       if(!isAdminScreen() || state.busy || briefBlocked()) return false;
@@ -25366,6 +25725,8 @@ paint()})();</script>
           }
         }
       }
+      /* (D) 선제 이상 감지 — 말풍선이 열려 있을 때만 카드로 먼저 집어 준다 (2026-12-07 패치 D) */
+      if(appendChiefAlertCards(false)) return true;
       return false;
     }catch(e){
       try{ if(window.jisuLogError) window.jisuLogError('chief-proactive', e); }catch(_){}
@@ -25561,6 +25922,12 @@ paint()})();</script>
     geometry:geometry, normalizeActions:normalizeActions, baseTarget:baseTarget, describeAction:describeAction,
     localAnswer:localAnswer, kstDay:kstDay, isWorkItem:isWorkItem, isCarry:isCarry, zoneOf:zoneOf,
     checkProactiveAlerts:checkProactiveAlerts, parseAtToMs:parseAtToMs, validTarget:validTarget,
+    /* 2026-12-07 고도화 — 테스트·진단용 */
+    buildChiefProactiveAlerts:buildChiefProactiveAlerts, appendChiefAlertCards:appendChiefAlertCards,
+    classifyChiefQuery:classifyChiefQuery, buildPeriodDetail:buildPeriodDetail,
+    chiefSystemRules:chiefSystemRules, responseSchema:CHIEF_RESPONSE_SCHEMA,
+    loadChiefMemory:loadChiefMemory, addChiefMemory:addChiefMemory, buildChiefMemoryPrompt:buildChiefMemoryPrompt,
+    detectReason:chiefDetectReason,
     outerLeftTop:outerLeftTop, outerTop:outerTop, leftTail:LEFT_TAIL, buildPaths:buildPaths,
     chiefBubbleHeight:chiefBubbleHeight, bottomAnchorTop:bottomAnchorTop, pillGap:function(){ return CB_PILL_GAP; },
     bubbleGap:function(){ return CB_GAP; }, moodSync:function(){ try{ syncChiefMood(); }catch(_){} },
@@ -27299,6 +27666,7 @@ paint()})();</script>
       '당신은 POSCO-M 지수 통합 관제 대시보드의 사내 비서실장 "지수"입니다.',
       '모든 답은 "지수 비서실장입니다."로 시작하고, 현장에서 듣기 좋게 짧은 한국어 1~2문장(최대 80자)으로 말합니다.',
       '숫자는 반드시 get_dashboard_summary 도구의 결과만 쓰고, 없는 값은 "기록에 없습니다"라고 말합니다.',
+      '달력 예약·일괄등록 질문은 get_dashboard_summary 의 plans(today·tomorrow·upcomingCount·upcomingDays·addedToday)와 work(금일 적용된 작업)를 함께 보고 답합니다.',
       '공장 규칙: 구역은 출고·입고·포장·피치·환경·생산A~H, 하루 두 교대(08시·18시), 파렛트 288 EA = 1대, HH·SH 는 입고 품목 코드입니다.',
       '실행(완료·이월·등록·공지)은 propose_* 도구로만 제안합니다. 실제 반영은 사용자가 화면의 [적용 확인]을 눌렀을 때만 일어나므로, 반영됐다고 먼저 말하지 마세요.',
       '환경 청소 알림을 끄자는 지시("3·4호기 알림 꺼줘")는 propose_env_ack 도구로 제안합니다. units 는 ["3,4"] 처럼 호기 키를 쓰고, 여러 호기는 ["7,8","9,10"] 처럼 나눠 넣습니다. [적용 확인] 전에는 꺼졌다고 말하지 마세요.',
@@ -27387,7 +27755,16 @@ paint()})();</script>
       memos: { total: snap.memos.total, unacked: snap.memos.unacked, list: (snap.memos.list || []).slice(0, 5) },
       notices: (snap.notices || []).slice(0, 5),
       env: { done: snap.env.done, total: snap.env.total },
-      plans: snap.plans
+      plans: snap.plans ? {
+        today: (snap.plans.today || []).slice(0, 8).map(function (p) { return { target: p.target, text: cut(p.text, 44) }; }),
+        tomorrow: (snap.plans.tomorrow || []).slice(0, 8).map(function (p) { return { target: p.target, text: cut(p.text, 44) }; }),
+        upcomingCount: snap.plans.upcomingCount || 0,
+        upcomingDays: (snap.plans.upcomingDays || []).slice(0, 14).map(function (g) {
+          return { date: g.date, count: g.count, items: (g.items || []).slice(0, 4).map(function (p) { return '[' + p.target + '] ' + cut(p.text, 32); }) };
+        }),
+        addedToday: snap.plans.addedToday || 0,
+        addedTodayDates: (snap.plans.addedTodayDates || []).slice(0, 14)
+      } : { today: [], tomorrow: [], upcomingCount: 0, upcomingDays: [], addedToday: 0, addedTodayDates: [] }
     };
   }
   function allItems(snap) {

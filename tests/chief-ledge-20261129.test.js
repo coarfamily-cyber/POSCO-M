@@ -120,8 +120,9 @@ test('투명 WebP 두 장과 157×129px 공통 배치를 사용하며 버튼은 
     assert.ok(btn, '비서실장 버튼이 없다');
     assert.equal(btn.parentElement.classList.contains('jisu-chief-wrap'), true, '버튼이 기존 제목줄 래퍼를 벗어났다');
     assert.ok(btn.closest('.side-title-row'), '제목줄 안에 없다');
-    assert.equal(btn.querySelectorAll('img').length, 2, '일반·화난 WebP 두 장이 아니다');
+    assert.equal(btn.querySelectorAll('img').length, 3, '일반·이상감지·화난 WebP 세 장이 아니다');
     assert.match(btn.querySelector('.jcb-normal-img').getAttribute('src'), /mascot-normal\.webp\?v=\d{12}/);
+    assert.match(btn.querySelector('.jcb-detect-img').getAttribute('src'), /mascot-detect\.webp\?v=\d{12}/);
     assert.match(btn.querySelector('.jcb-angry-img').getAttribute('src'), /mascot-angry\.webp\?v=\d{12}/);
     assert.equal(btn.querySelector('video'), null, 'MP4 요소가 남아 있다');
     assert.match(webpCss, /#jisuChiefBtn\{[\s\S]*?width:157px !important; height:129px !important/);

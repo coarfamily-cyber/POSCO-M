@@ -7,12 +7,13 @@ const css = (html.match(/<style id="jisu-chief-3d-style">([\s\S]*?)<\/style>/) |
 const webpCss = css.slice(css.indexOf('/* === 배경 투명 WebP'));
 const button = (html.match(/<button[^>]*id="jisuChiefBtn"[\s\S]*?<\/button>/) || [''])[0];
 
-test('모바일·데스크톱은 같은 투명 WebP 캐릭터 두 장을 사용한다', () => {
+test('모바일·데스크톱은 같은 투명 WebP 캐릭터 세 장(평소·이상감지·이월)을 사용한다', () => {
   assert.ok(button, '캐릭터 버튼이 없다');
   assert.match(button, /jcb-normal-img[^>]*mascot-normal\.webp/);
+  assert.match(button, /jcb-detect-img[^>]*mascot-detect\.webp/);
   assert.match(button, /jcb-angry-img[^>]*mascot-angry\.webp/);
   assert.doesNotMatch(button, /<video\b|jisu-carry-over\.mp4/);
-  assert.equal((button.match(/<img\b/g) || []).length, 2);
+  assert.equal((button.match(/<img\b/g) || []).length, 3);
 });
 
 test('모든 화면 크기에서 버튼·스테이지·이미지가 157×129px로 고정된다', () => {
