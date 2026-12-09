@@ -171,3 +171,52 @@ test('브리핑을 표시하면 메시지 영역이 브리핑 첫 줄에 맞춰�
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
+
+/* ── ⑤ 2026-12-09 [#42698] "비서실장 말풍선이 모바일에서 스크롤 따라안되고 고정되있는거같아"
+      모바일(≤900px)은 말풍선이 fixed 라도 열려 있으면 스크롤 때마다 캐릭터 버튼 아래로 다시 붙는다.
+      · geometry() 는 모바일에서 top 을 Math.max(12,…) 로 고정하지 않고 btnBottom + 28 을 그대로 쓴다(위로 밀려 올라감).
+      · window scroll(capture) 로 내부 스크롤 컨테이너까지 잡고, 말풍선 안쪽(.cb-msgs) 스크롤은 무시한다. */
+test('[#42698] 모바일 스크롤 — 말풍선이 캐릭터 아래로 따라 내려가고, 말풍선 안쪽 스크롤은 무시한다', async () => {
+  const src = fs.readFileSync(FILE, 'utf8');
+  /* ① 배선: capture 스크롤 리스너 + rAF 스로틀 + 말풍선 안쪽 무시 */
+  assert.match(src, /window\.addEventListener\('scroll', syncChiefOnScroll, \{ passive:true, capture:true \}\);/, 'window capture 스크롤 리스너가 없다');
+  assert.match(src, /function syncChiefOnScroll\(e\)\{[\s\S]*?window\.innerWidth <= 900[\s\S]*?bubble\.contains\(e\.target\)[\s\S]*?requestAnimationFrame\(syncChiefFollow\)/, '모바일 스크롤 따라가기(안쪽 무시·rAF) 배선이 없다');
+  /* ② 모바일 geometry — 버튼이 화면 위로 올라가면 말풍선도 함께 올라간다(12px 클램프 없음) */
+  const p = await loadPage({});
+  try {
+    const w = p.w, doc = w.document;
+    const G = o => w.jisuChiefTest.geometry(o);
+    const low = G({ vw: 412, vh: 915, sideRight: 400, btnTop: 79, btnBottom: 209, btnRight: 376, btnCenterX: 340, bubbleW: 380, bubbleH: 430 });
+    assert.equal(low.top, 237, '모바일 말풍선 top 이 캐릭터 아래(btnBottom+28)가 아니다: ' + low.top);
+    const up = G({ vw: 412, vh: 915, sideRight: 400, btnTop: -220, btnBottom: -90, btnRight: 376, btnCenterX: 340, bubbleW: 380, bubbleH: 430 });
+    assert.equal(up.top, -62, '스크롤로 캐릭터가 올라가면 말풍선도 같이 올라가야 한다(화면에 고정되면 안 된다): ' + up.top);
+    /* ③ 실제 place(): 열린 말풍선이 스크롤에 따라 btnBottom 을 따라간다 */
+    const btn = doc.getElementById('jisuChiefBtn'), bubble = doc.getElementById('chiefBubble');
+    const sideEl = doc.getElementById('cmdSide');
+    const rect = (t, b, l, r, ww, hh) => ({ top: t, bottom: b, left: l, right: r, width: ww, height: hh, x: l, y: t });
+    w.innerWidth = 412; w.innerHeight = 915;
+    let btnBottom = 209;
+    btn.getBoundingClientRect = () => rect(btnBottom - 130, btnBottom, 300, 376, 76, 130);
+    sideEl.getBoundingClientRect = () => rect(65, 800, 0, 412, 412, 735);
+    bubble.classList.add('is-open');
+    w.jisuChiefTest.place();
+    assert.equal(bubble.style.top, '237px', '처음 자리: ' + bubble.style.top);
+    /* 스크롤 — 캐릭터가 위로 200px 올라감 */
+    btnBottom = 9;
+    w.dispatchEvent(new w.Event('scroll'));
+    await sleep(150);
+    assert.equal(bubble.style.top, '37px', '스크롤을 따라오지 않았다(고정): ' + bubble.style.top);
+    /* 말풍선 안쪽(.cb-msgs) 스크롤은 무시 — 자리가 바뀌지 않는다 */
+    btnBottom = -300;
+    const inner = doc.getElementById('cbMsgs') || bubble;
+    inner.dispatchEvent(new w.Event('scroll', { bubbles: true }));
+    await sleep(150);
+    assert.equal(bubble.style.top, '37px', '말풍선 안쪽 스크롤에도 말풍선이 움직였다: ' + bubble.style.top);
+    /* 창 스크롤은 다시 따라간다 */
+    w.dispatchEvent(new w.Event('scroll'));
+    await sleep(150);
+    assert.equal(bubble.style.top, '-272px', '다시 스크롤했을 때 따라오지 않았다: ' + bubble.style.top);
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    bubble.classList.remove('is-open');
+  } finally { softClose(p.w); }
+});

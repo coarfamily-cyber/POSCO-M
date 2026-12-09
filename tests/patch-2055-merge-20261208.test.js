@@ -349,7 +349,7 @@ test('⑨ 회귀: 앱 배지 자동 해제 · 구역 일괄 확인 · `!` 메일
   assert.match(html, /function syncAppBadge\(\)/);
   assert.match(html, /document\.addEventListener\('visibilitychange',syncAppBadge\)/);
   assert.match(html, /function batchConfirmZone\(zone\)/);
-  assert.match(html, /function batchBtnHtml\(zone\)/);
+  assert.match(html, /function batchBtnHtml\(zone(?:,zoneWorks)?\)/);
   assert.match(html, /data-cmd-batch/);
   assert.match(html, /id="jisuSysInfoMailStep4"/, '! 메일 4단계 안내가 없다');
   assert.match(html, /id="jisuSysInfoCopyBridge"/, '! 연동 스크립트 복사 버튼이 없다');

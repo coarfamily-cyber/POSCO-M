@@ -81,7 +81,7 @@ async function load(opt) {
   vc.on('jsdomError', e => { const m = String(e.message || e); if (!envOnly(m)) errors.push('jsdom: ' + m.slice(0, 200)); });
   vc.on('error', (...a) => { const m = a.map(String).join(' '); if (!envOnly(m)) errors.push('error: ' + m.slice(0, 200)); });
   const fake = makeFakeFirebase();
-  const seed = Object.assign({ [KEY]: JSON.stringify(opt.items || seedItems()), 'jisu-memos-v1': '[]' }, seedEnv());
+  const seed = Object.assign({ [KEY]: JSON.stringify(opt.items || seedItems()), 'jisu-memos-v1': '[]' }, seedEnv(), opt.seed || {});
   const dom = new JSDOM(html, {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
@@ -153,23 +153,40 @@ test('② homeSummary = homeWork + homeZones + homeMemos (homeEnv 제외) · hom
   assert.doesNotMatch(html, /function homeSummary\(\)\{ return homeWork\(\)\+homeEnv\(\)/, 'homeSummary 가 아직 homeEnv 를 부른다');
   assert.match(html, /function homeEnv\(\)/, 'homeEnv() 함수가 사라졌다 — 다른 곳에서 쓰므로 남겨야 한다');
   assert.match(html, /window\.jisuEnvAck=ackAlert;/, '환경 청소 알림 [확인](jisuEnvAck) 연결이 사라졌다');
-  assert.match(html, /function getZoneAlertInfo\(zoneKey\)/, 'getZoneAlertInfo 훅이 없다');
-  assert.match(html, /function homeZones\(\)/, 'homeZones() 가 없다');
-  assert.match(html, /level:'idle', badge:'대기', text:'추후 경고 문구 표시 예정 · 대기 중'/, 'getZoneAlertInfo 기본값이 다르다');
-  /* 그라데이션 id 유일성 장치 — 랜더링마다 uid 를 붙인다 */
+  assert.match(html, /function getZoneAlertInfo\(zoneKey,snap\)/, 'getZoneAlertInfo(zoneKey,snap) 가 없다');
+  assert.match(html, /function buildZoneAlertSnapshot\(\)/, 'buildZoneAlertSnapshot() 이 없다 — 실시간 구역별 알림 계산');
+  assert.match(html, /function normZoneRowKey\(target\)/, 'normZoneRowKey() 가 없다 — 하위품목·생산 A~H 를 7구역으로 집계');
+  assert.match(html, /level:'idle', badge:'대기', text:'등록된 작업 없음 · 대기 중'/, 'getZoneAlertInfo 빈 상태 기본값이 다르다');
+  /* 그라데이션 id — 기본은 고정 id(gz-<shape>) + 문자열 캐시, uid 를 넘기면 gz-<shape>-<uid> */
   assert.match(html, /function zoneCharSvg\(shape,uid\)/, 'zoneCharSvg(shape,uid) 가 없다');
-  assert.match(html, /const gid='gz-'\+shape\+'-'\+uid/, '그라데이션 id 에 uid 가 붙지 않는다');
+  assert.match(html, /const ZONE_CHAR_SVG_CACHE=Object\.create\(null\);/, 'ZONE_CHAR_SVG_CACHE 가 없다');
+  assert.match(html, /const gid=\(uid==null\|\|uid===''\)\?\(\'gz-\'\+key\):\(\'gz-\'\+key\+\'-\'\+uid\);/, '그라데이션 id 규칙(gz-<shape> / gz-<shape>-<uid>)이 다르다');
+  /* 성능 최적화 — JSON 1회 파싱 캐시 · 같은 HTML 재쓰기 생략 · 레이아웃 격리 */
+  assert.match(html, /const readJsonCached=\(k,def\)=>\{/, 'readJsonCached 가 없다');
+  assert.match(html, /const setHtmlIfChanged=\(el,htmlStr\)=>\{/, 'setHtmlIfChanged 가 없다');
+  assert.match(html, /\.home-zones\{[^}]*contain:layout style;/, 'home-zones 에 contain:layout style 이 없다');
+  assert.match(html, /\.hz-row\{[^}]*contain:layout style;/, 'hz-row 에 contain:layout style 이 없다');
 });
 
-/* ───────── 3. HOME 렌더 — 7줄·순서·배지·문구, 환경 청소 알림 없음 ───────── */
-test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, 배지 7 · 각 줄 SVG 캐릭터 + 대기 문구, ⚠ 환경 청소 알림은 없다', async () => {
+/* ───────── 3. HOME 렌더 — 7줄·순서·배지·실시간 문구, 환경 청소 알림 없음 ───────── */
+/* base 시드(출고 1건·입고 1건·생산 A 1건+ C 완료 1건, 11-01 청소 기록)의 실시간 계산값 */
+const BASE_EXPECT = {
+  outbound: ['late', '미완료 1', '오늘 작업 1건 중 0건 완료 · 시작 대기 1건'],
+  inbound: ['late', '미완료 1', '오늘 작업 1건 중 0건 완료 · 시작 대기 1건'],
+  production: ['late', '미완료 1', '오늘 작업 2건 중 1건 완료 · 시작 대기 1건'],
+  packaging: ['idle', '대기', '등록된 작업 없음 · 대기 중'],
+  'packaging-d': ['idle', '대기', '등록된 작업 없음 · 대기 중'],
+  pitch: ['idle', '대기', '등록된 작업 없음 · 대기 중'],
+  environment: ['danger', '청소지연 1', null]
+};
+test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, 위험/경고 1/7 배지 · 각 줄 실시간 상태 문구, ⚠ 환경 청소 알림은 없다', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
     const card = w.document.querySelector('#cmdList .home-zones');
     assert.ok(card, 'HOME 에 구역별 알림 · 상태 카드가 없다');
-    assert.match(txt(card.querySelector('.hs-h')), /^구역별 알림 · 상태 7$/, '카드 제목/개수 배지가 다르다: ' + txt(card.querySelector('.hs-h')));
+    assert.match(txt(card.querySelector('.hs-h')), /^구역별 알림 · 상태 1\/7$/, '카드 제목/배지(위험·경고 수)가 다르다: ' + txt(card.querySelector('.hs-h')));
     const list = rows(w);
     assert.equal(list.length, 7, '구역 행이 7개가 아니다: ' + list.length);
     assert.deepEqual(list.map(r => r.getAttribute('data-zone-goto')), ZONES.map(z => z.key), '구역 순서가 다르다');
@@ -184,16 +201,19 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       assert.equal(svg.getAttribute('viewBox'), '-3 -3 46 46', z.key + ' SVG 좌표계가 다르다');
       assert.equal(svg.getAttribute('aria-hidden'), 'true', z.key + ' 캐릭터는 장식이라 aria-hidden 이어야 한다');
       assert.equal(r.querySelector('img'), null, z.key + ' 행에 아직 <img> 가 있다');
-      /* 몸통 도형의 채움은 그라데이션 — id 는 gz-<shape>-<uid> 이고 문서 안에서 유일하다 */
+      /* 몸통 도형의 채움은 그라데이션 — 기본 호출은 고정 id gz-<shape> 이고 7개가 서로 다르다 */
       const gid = (svg.innerHTML.match(/linearGradient id="([^"]+)"/) || [])[1];
       assert.ok(gid, z.key + ' 그라데이션이 없다');
-      assert.ok(gid.indexOf('gz-' + z.shape + '-') === 0, z.key + ' 그라데이션 id 접두사가 다르다: ' + gid);
+      assert.equal(gid, 'gz-' + z.shape, z.key + ' 그라데이션 id 가 gz-' + z.shape + ' 가 아니다: ' + gid);
       assert.ok(svg.innerHTML.indexOf('fill="url(#' + gid + ')"') >= 0, z.key + ' 몸통이 그라데이션을 채우지 않는다');
       assert.ok(svg.innerHTML.indexOf('stop-color="' + z.c1 + '"') >= 0, z.key + ' 시작 색이 시안과 다르다');
       gids.push(gid);
       assert.equal(txt(r.querySelector('.hz-name')), z.name, z.key + ' 구역명이 다르다: ' + txt(r.querySelector('.hz-name')));
-      assert.equal(txt(r.querySelector('.hz-badge')), '대기', z.key + ' 상태 배지가 다르다');
-      assert.equal(txt(r.querySelector('.hz-text')), '추후 경고 문구 표시 예정 · 대기 중', z.key + ' 경고 문구 자리가 다르다');
+      const ex = BASE_EXPECT[z.key];
+      assert.ok(r.classList.contains('is-' + ex[0]), z.key + ' 행 level 클래스가 is-' + ex[0] + ' 가 아니다: ' + r.className);
+      assert.equal(txt(r.querySelector('.hz-badge')), ex[1], z.key + ' 상태 배지가 다르다');
+      if (ex[2] == null) assert.match(txt(r.querySelector('.hz-text')), /^5일\+ 미청소 1곳 \(최대 \d+일\)$/, z.key + ' 문구가 다르다: ' + txt(r.querySelector('.hz-text')));
+      else assert.equal(txt(r.querySelector('.hz-text')), ex[2], z.key + ' 문구가 다르다');
       assert.match(r.getAttribute('title'), /누르면 .* 목록으로 이동/, z.key + ' 행 title 안내가 없다');
       /* 눈 두 개 — 다른 6종과 같은 스타일(ellipse 2개) */
       /* 눈은 .zc-eye 로 구분한다 — 액세서리(이어컵·안경 렌즈)도 ellipse 라 전체 개수로는 셀 수 없다 */
@@ -201,7 +221,7 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       /* 몸통·눈은 matrix(1.15 …) 그룹 안 — 46칸 좌표계에서도 44px 크기가 예전과 같다 */
       assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', z.key + ' 몸통 그룹 변환이 다르다');
     });
-    assert.equal(new Set(gids).size, 7, '한 화면 안에서 그라데이션 id 가 겹친다: ' + gids.join(', '));
+    assert.deepEqual(gids, ZONES.map(z => 'gz-' + z.shape), '한 화면 안 7개 그라데이션 id 가 gz-ob…gz-ev 가 아니거나 겹친다: ' + gids.join(', '));
     /* 환경 청소 알림 카드·[확인] 버튼은 HOME 에서 사라진다 (10일 지난 호기 기록을 심었는데도) */
     assert.equal(w.document.querySelector('#cmdList .home-env'), null, 'HOME 에 ⚠ 환경 청소 알림 카드가 남아 있다');
     assert.equal(txt(w.document.getElementById('cmdList')).indexOf('환경 청소 알림'), -1, 'HOME 글자에 환경 청소 알림이 남아 있다');
@@ -215,19 +235,32 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
   } finally { softClose(w); }
 });
 
-/* ───────── 4. getZoneAlertInfo 훅 ───────── */
-test('④ getZoneAlertInfo(7구역) 가 모두 { level:idle, badge:대기, text:추후… } 를 돌려준다', async () => {
+/* ───────── 4. getZoneAlertInfo — 빈 상태 기본값 + 시드 데이터 실시간 계산 ───────── */
+test('④ getZoneAlertInfo — 작업 없는 구역은 idle(등록된 작업 없음 · 대기 중), 시드 데이터는 late/danger 로 실시간 계산', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.equal(typeof w.jisuGetZoneAlertInfo, 'function', 'window.jisuGetZoneAlertInfo 노출이 없다');
-    ZONES.forEach(z => {
-      const info = w.jisuGetZoneAlertInfo(z.key);
-      assert.equal(info.level, 'idle', z.key + ' level');
-      assert.equal(info.badge, '대기', z.key + ' badge');
-      assert.equal(info.text, '추후 경고 문구 표시 예정 · 대기 중', z.key + ' text');
-      assert.equal(info.zone, z.key, z.key + ' zone');
+    /* 작업·특이사항이 없는 구역 — 빈 상태 기본값 */
+    ['packaging', 'packaging-d', 'pitch'].forEach(k => {
+      const info = w.jisuGetZoneAlertInfo(k);
+      assert.equal(info.level, 'idle', k + ' level');
+      assert.equal(info.badge, '대기', k + ' badge');
+      assert.equal(info.text, '등록된 작업 없음 · 대기 중', k + ' text');
+      assert.equal(info.zone, k, k + ' zone');
     });
+    /* 미완료 작업이 남은 구역 — late(시작 대기) */
+    [['outbound', 1, 0], ['inbound', 1, 0], ['production', 2, 1]].forEach(([k, total, done]) => {
+      const info = w.jisuGetZoneAlertInfo(k);
+      assert.equal(info.level, 'late', k + ' level');
+      assert.equal(info.badge, '미완료 1', k + ' badge');
+      assert.equal(info.text, '오늘 작업 ' + total + '건 중 ' + done + '건 완료 · 시작 대기 1건', k + ' text');
+    });
+    /* 3일+ 미청소 환경 — danger */
+    const env = w.jisuGetZoneAlertInfo('environment');
+    assert.equal(env.level, 'danger', 'environment level');
+    assert.match(env.badge, /^청소지연 1$/, 'environment badge');
+    assert.match(env.text, /^5일\+ 미청소 1곳 \(최대 \d+일\)$/, 'environment text');
     assert.equal(Array.from(w.jisuZoneRows).map(r => r.key).join(','), ZONES.map(z => z.key).join(','), 'window.jisuZoneRows 순서가 다르다');
   } finally { softClose(w); }
 });
@@ -267,13 +300,14 @@ test('⑥ 생산 행 클릭 → 생산 A~H 통합 목록(구역별 머리말) ·
     assert.match(body, /생산C/, '생산C 머리말이 없다');
     assert.match(body, /생산C 소성 12 TON/, '생산C 완료 작업이 없다');
     assert.doesNotMatch(body, /출고 RAS-2/, '생산 통합에 다른 구역 작업이 섞였다');
-    /* HOME 버튼 → 원래 HOME 화면(구역 7줄 + 오늘 전체 현황) · 다시 그려도 그라데이션 id 가 겹치지 않는다 */
+    /* HOME 버튼 → 원래 HOME 화면(구역 7줄 + 오늘 전체 현황) · 다시 그려도 그라데이션 id 는 그대로(문자열 캐시) 이고 문서 안에서 중복되지 않는다 */
     click(w, w.document.querySelector('#cmdList [data-zone-home]'));
     await sleep(120);
     assert.equal(w.document.querySelector('#cmdList .zone-group-h'), null, 'HOME 으로 돌아오지 않았다');
     assert.equal(rows(w).length, 7, 'HOME 구역 7줄이 돌아오지 않았다');
     const after = (rowOf(w, 'production').querySelector('linearGradient') || {}).id;
-    assert.ok(before && after && before !== after, '다시 그렸는데 그라데이션 id 가 같다(' + before + ') — 화면에 두 벌이 겹치면 색이 엇갈린다');
+    assert.equal(after, before, 'ZONE_CHAR_SVG_CACHE 로 캐시되는데 다시 그린 뒤 id 가 바뀌었다(' + before + ' → ' + after + ')');
+    assert.equal(after, 'gz-pr', '생산 그라데이션 id 가 gz-pr 이 아니다: ' + after);
     const allIds = [...w.document.querySelectorAll('#cmdList linearGradient')].map(g => g.id);
     assert.equal(new Set(allIds).size, allIds.length, '문서 안 그라데이션 id 가 중복된다: ' + allIds.join(', '));
     assert.match(txt(w.document.getElementById('cmdList')), /오늘 전체 현황/);
@@ -455,5 +489,86 @@ test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 
       const g = rowOf(w, k).querySelector('.zc-acc');
       assert.ok(g, k + ' 액세서리가 함께 사라졌다(유지해야 한다)');
     });
+  } finally { softClose(w); }
+});
+
+/* ───────── 10. 그라데이션 id — 고정 id 7개 + uid 하위호환 + 문자열 캐시 ───────── */
+test('⑩ zoneCharSvg — 기본 호출은 gz-<shape> 고정 id(7개 고유·캐시), uid 를 넘기면 gz-<shape>-<uid>', async () => {
+  const p = await load();
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    assert.equal(typeof w.jisuZoneCharSvg, 'function', 'window.jisuZoneCharSvg 노출이 없다');
+    /* 기본 호출 — 고정 id + 문자열 캐시(같은 문자열이 그대로 돌아온다) */
+    const ob1 = w.jisuZoneCharSvg('ob');
+    const ob2 = w.jisuZoneCharSvg('ob');
+    assert.ok(ob1.indexOf('linearGradient id="gz-ob"') >= 0, '기본 호출 id 가 gz-ob 가 아니다');
+    assert.equal(ob1, ob2, '기본 호출이 캐시되지 않는다(ZONE_CHAR_SVG_CACHE)');
+    /* uid 를 넘기면 gz-<shape>-<uid> — 캐시하지 않는다 */
+    const ob7 = w.jisuZoneCharSvg('ob', '7');
+    assert.ok(ob7.indexOf('linearGradient id="gz-ob-7"') >= 0, 'uid 호출 id 가 gz-ob-7 이 아니다');
+    assert.ok(ob7.indexOf('fill="url(#gz-ob-7)"') >= 0, 'uid 호출 몸통이 그 id 를 채우지 않는다');
+    assert.notEqual(ob7, ob1, 'uid 호출이 기본 캐시를 돌려준다');
+    /* 알 수 없는 shape 은 환경(ev) 도형으로 폴백하되 id 는 gz-ev */
+    const unknown = w.jisuZoneCharSvg('zzz', '9');
+    assert.ok(unknown.indexOf('linearGradient id="gz-ev-9"') >= 0, '알 수 없는 구역 폴백 id 규칙이 다르다');
+    /* HOME 화면 7줄 — id 7개가 gz-ob · gz-ib · gz-pr · gz-p2 · gz-p3 · gz-pt · gz-ev 로 서로 다르다 */
+    const ids = [...w.document.querySelectorAll('#cmdList .hz-row linearGradient')].map(g => g.id);
+    assert.deepEqual(ids, ZONES.map(z => 'gz-' + z.shape), 'HOME 7줄 그라데이션 id 가 다르다: ' + ids.join(', '));
+    assert.equal(new Set(ids).size, 7, 'HOME 그라데이션 id 가 겹친다: ' + ids.join(', '));
+  } finally { softClose(w); }
+});
+
+/* ───────── 11. 실시간 레벨 계산 — danger · warn · ok · late · idle ───────── */
+test('⑪ getZoneAlertInfo — 긴급 danger · 이월/판단대기 warn · 작업중 ok · 미완료 late · 빈 구역 idle', async () => {
+  const p = await load({
+    seed: { 'jisu-env-log-v1': '[]' },           /* 환경 기록 없음 — 환경 구역은 idle */
+    items: [
+      { id: 'u', target: 'outbound', kind: 'instruction', text: '출고 긴급 5 TON', at: NOW, day: today, urgent: true },
+      { id: 'c', target: 'inbound', kind: 'instruction', text: '입고 SH 8 TON', at: NOW, day: today, carryCount: 1, origDay: '2026-12-05' },
+      { id: 'h', target: 'production-a', kind: 'instruction', text: '생산A 30 TON', at: NOW, day: today, carryCount: 3, origDay: '2026-12-01' },
+      { id: 's', target: 'packaging', kind: 'instruction', text: '포장 10 TON', at: NOW, day: today, completed: true, completedAt: NOW, short: true, review: 'pending' },
+      { id: 'w', target: 'packaging-d', kind: 'instruction', text: '포장3 20 TON', at: NOW, day: today, working: true },
+      { id: 'q', target: 'pitch', kind: 'instruction', text: '피치 4PLT', at: NOW, day: today }
+    ]
+  });
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    const info = k => w.jisuGetZoneAlertInfo(k);
+    /* danger — 긴급 */
+    assert.equal(info('outbound').level, 'danger', '긴급 구역 level');
+    assert.equal(info('outbound').badge, '긴급 1', '긴급 구역 badge');
+    assert.equal(info('outbound').text, '긴급 1건 · 미완료 1건', '긴급 구역 text');
+    /* warn — 이월 (3회 미만) */
+    assert.equal(info('inbound').level, 'warn', '이월 구역 level');
+    assert.equal(info('inbound').badge, '이월 1', '이월 구역 badge');
+    /* danger — 장기 이월(3회+)이 이월보다 먼저 */
+    assert.equal(info('production').level, 'danger', '장기이월 구역 level');
+    assert.equal(info('production').badge, '장기이월 1', '장기이월 구역 badge');
+    /* warn — 부족 완료 판단 대기 */
+    assert.equal(info('packaging').level, 'warn', '판단대기 구역 level');
+    assert.equal(info('packaging').badge, '판단대기 1', '판단대기 구역 badge');
+    /* ok — 작업중 */
+    assert.equal(info('packaging-d').level, 'ok', '작업중 구역 level');
+    assert.equal(info('packaging-d').badge, '작업중 1', '작업중 구역 badge');
+    assert.equal(info('packaging-d').text, '작업중 1건 · 완료 0/1건', '작업중 구역 text');
+    /* late — 미완료(시작 대기) */
+    assert.equal(info('pitch').level, 'late', '미완료 구역 level');
+    assert.equal(info('pitch').badge, '미완료 1', '미완료 구역 badge');
+    assert.equal(info('pitch').text, '오늘 작업 1건 중 0건 완료 · 시작 대기 1건', '미완료 구역 text');
+    /* idle — 등록된 작업 없음 */
+    assert.equal(info('environment').level, 'idle', '빈 구역 level');
+    assert.equal(info('environment').badge, '대기', '빈 구역 badge');
+    assert.equal(info('environment').text, '등록된 작업 없음 · 대기 중', '빈 구역 text');
+    /* 카드 배지 = 위험(danger)·경고(warn) 구역 수 / 전체 7 — 여기서는 긴급·이월·장기이월·판단대기 4개 */
+    const head = txt(w.document.querySelector('#cmdList .home-zones .hs-h'));
+    assert.match(head, /^구역별 알림 · 상태 4\/7$/, '카드 배지(위험·경고 수/전체)가 다르다: ' + head);
+    /* 행 클래스도 level 과 같다 */
+    ['outbound:danger', 'inbound:warn', 'production:danger', 'packaging:warn', 'packaging-d:ok', 'pitch:late', 'environment:idle']
+      .forEach(pair => {
+        const [k, lv] = pair.split(':');
+        assert.ok(rowOf(w, k).classList.contains('is-' + lv), k + ' 행 클래스가 is-' + lv + ' 가 아니다: ' + rowOf(w, k).className);
+      });
   } finally { softClose(w); }
 });

@@ -45,7 +45,7 @@ function boot(opts = {}) {
       w.__fetches = [];
       w.fetch = opts.fetch || (() => Promise.resolve({ ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve('') }));
       w.alert = () => {}; w.confirm = () => true;
-      w.matchMedia = q => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+      w.matchMedia = q => ({ matches: opts.mobile ? /max-width:\s*720px/.test(String(q)) : false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.scrollTo = () => {};
@@ -445,4 +445,53 @@ test('서비스워커 동작 — 알림을 누르면 열린 관리자 창에 팝
   const fb = await run(false);
   assert.equal(fb.navigate.length, 1, '예전 화면(응답 없음)에서 ?chiefCall=1 로 열지 않는다');
   assert.match(fb.navigate[0], /chiefCall=1/, '이동 주소에 chiefCall 이 없다');
+});
+
+/* ══ 2026-12-09 수뽕 님 지시 [#42662] "지수 비서실장이 알림 주잖아 모바일에서는 알림주면 창안뜨게 해줘" ══
+   모바일(≤720px)에서는 checkBriefing() 이 창(수신 팝업 #chiefCallModal · 말풍선 #chiefBubble)을
+   저절로 열지 않고, 보고 내용만 말풍선 안(.cb-msgs)에 조용히 남기고 확인(seen) 처리한다.
+   사용자가 지수 캐릭터 버튼(#jisuChiefBtn)을 직접 누르면 그대로 열려 내용이 보인다. */
+const BRIEF = {
+  id: '2026-12-09-0700', slot: 'am', kind: 'brief', title: '🌅 07:00 아침 브리핑',
+  text: '12. 09. 07:00 기준 · 12. 09.(수) 오전\n📋 금일작업 **4건** — 완료 **1** · 남음 **3**',
+  createdAt: Date.now(), expiresAt: Date.now() + 3600e3, photos: [], photoIds: []
+};
+
+test('[#42662] 모바일 — 전화형 통화 알림이 와도 수신 팝업을 스스로 띄우지 않고, 보고만 말풍선 안에 조용히 남긴다', async () => {
+  const dom = boot({ call: CALL, mobile: true });
+  await wait(1600);
+  const w = dom.window, d = w.document;
+  assert.equal(w.jisuChief.callDebug().open, false, '모바일인데 수신 팝업이 저절로 열렸다');
+  assert.equal(d.getElementById('chiefCallModal').hidden, true, '모바일인데 #chiefCallModal 이 열려 있다');
+  assert.equal(d.getElementById('chiefBubble').classList.contains('is-open'), false, '모바일인데 말풍선이 저절로 열렸다');
+  /* 보고는 말풍선 안에 남아 있고, 버튼 배지 알림으로만 알린다 */
+  const msg = d.querySelector('#cbMsgs [data-cb-briefing="' + CALL.id + '"]');
+  assert.ok(msg, '모바일에서도 보고 메시지가 말풍선 안에 남아 있어야 한다');
+  assert.match(msg.textContent, /07:00 통화 보고/, '보고 제목이 말풍선 안에 없다');
+  assert.equal(w.localStorage.getItem('jisu-chief-call-seen'), CALL.id, '통화 알림 확인 처리가 안 됐다');
+  assert.equal(w.localStorage.getItem('jisu-chief-briefing-seen'), CALL.id, '브리핑 확인 처리가 안 됐다');
+  /* 사용자가 직접 열면 그대로 보인다 */
+  d.getElementById('jisuChiefBtn').click();
+  await wait(350);
+  assert.equal(d.getElementById('chiefBubble').classList.contains('is-open'), true, '직접 눌러도 말풍선이 열리지 않는다');
+  assert.ok(d.querySelector('#cbMsgs [data-cb-briefing="' + CALL.id + '"]'), '열었을 때 보고가 보이지 않는다');
+  dom.window.close();
+});
+
+test('[#42662] 모바일 — 일반 브리핑도 말풍선 창을 스스로 열지 않고 안에만 넣어 두며, PC(>720px)에서는 예전처럼 팝업이 뜬다', async () => {
+  const mob = boot({ call: BRIEF, mobile: true });
+  await wait(1600);
+  const mw = mob.window, md = mw.document;
+  assert.equal(md.getElementById('chiefBubble').classList.contains('is-open'), false, '모바일인데 브리핑이 말풍선을 저절로 열었다');
+  assert.equal(md.getElementById('chiefCallModal').hidden, true, '모바일 일반 브리핑에 통화 팝업이 떴다');
+  assert.ok(md.querySelector('#cbMsgs [data-cb-briefing="' + BRIEF.id + '"]'), '모바일에서도 브리핑 본문이 말풍선 안에 남아 있어야 한다');
+  assert.equal(mw.localStorage.getItem('jisu-chief-briefing-seen'), BRIEF.id, '브리핑 확인 처리가 안 됐다');
+  mob.window.close();
+
+  /* 같은 브리핑이라도 PC 폭에서는 창이 열린다 (기존 동작 그대로) */
+  const pc = boot({ call: BRIEF });
+  await wait(1600);
+  const pd = pc.window.document;
+  assert.equal(pd.getElementById('chiefBubble').classList.contains('is-open'), true, 'PC 에서는 브리핑이 말풍선을 열어야 한다');
+  pc.window.close();
 });
