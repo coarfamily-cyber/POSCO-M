@@ -302,17 +302,22 @@ test('⑦ .hz-name · .hz-text 가 한 줄 말줄임(nowrap + ellipsis + min-wid
   assert.match(css, /\.home-zones\{margin:0 0 10px[^}]*border-radius:14px[^}]*rgba\(255,255,255,\.04\)/, '카드 톤(다크 글래스)이 기존 사이드바와 다르다');
 });
 
-/* ───────── 8. 액세서리 — 출고 헤드셋 · 입고 뿔테 안경 · 포장2 안전모 · 포장3 붐 마이크 헤드셋 ───────── */
+/* ───────── 8. 액세서리 — 출고 헤드셋 · 입고 뿔테 안경 · 포장3 붐 마이크 헤드셋 (포장2 는 제거) ───────── */
 /* 2026-12-09 수뽕 님 [레퍼런스: 그록봇 캐릭터 사진] — "출고·입고·포장2·포장3 네 개에 귀여운 액세서리를 붙여라".
-   나머지 생산(별)·피치·환경은 그대로. 액세서리는 넓힌 좌표계(-3 -3 46 46) 안에서 그려 44px 에서 잘리지 않는다. */
+   2026-12-09 수뽕 님 재지시 — "포장 2동 안전모 빼라" → 포장2(p2)는 액세서리 없이 오렌지 구름 그대로,
+   출고·입고·포장3 세 구역만 액세서리를 유지한다. 생산(별)·피치·환경도 그대로.
+   액세서리는 넓힌 좌표계(-3 -3 46 46) 안에서 그려 44px 에서 잘리지 않는다. */
 const ACC = {
   ob: { band: 'M10.6 14.6C10.6 2.3 13.7-0.7 20-0.7C26.3-0.7 29.4 2.3 29.4 14.6', cup: [10.6, 29.4] },
   ib: { frame: ['9.8', '20.6'], temple: 'M9.9 15.8 5.2 14.4M30.1 15.8 34.8 14.4' },
-  p2: { dome: '#f8fafc', brim: '#c7d2de' },
   p3: { band: 'M5.3 15.9V7C5.3 3.2 11.9 0.3 20 0.3C28.1 0.3 34.7 3.2 34.7 7V15.9', cup: [5.4, 34.6], boom: 'M5.6 21.2C5.9 25.2 8.4 27.1 11.9 27.2' }
 };
 
-test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 안경 · 포장2 안전모 · 포장3 붐 마이크 헤드셋 / 나머지 3구역은 없음', async () => {
+/* 포장2 안전모는 뺐다 — 보호모/챙 path 와 회색 챙 색이 소스에 다시 들어오면 실패.
+   (#f8fafc 는 앱 전역 글자색으로도 쓰이므로 목록에 넣지 않고, ZONE_CHAR.p2 블록 안에서만 따로 본다) */
+const P2_ACC_GONE = ['#c7d2de', 'M5.9 15.1C5.9 8.9 11.3 4.9', 'M3.9 14.9h27.4', 'h27.4a1.55']; 
+
+test('⑧ 액세서리 3개 — 출고 헤드셋(앰버 링) · 입고 뿔테 안경 · 포장3 붐 마이크 헤드셋 / 나머지 4구역은 없음', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -322,7 +327,7 @@ test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
       return { svg: svg, g: svg.querySelector('.zc-acc') };
     };
     /* 몸통·눈이 먼저, 액세서리가 그 위(마지막 자식) — 눈을 가리거나 밴드가 뒤로 가면 안 된다 */
-    ['outbound', 'inbound', 'packaging', 'packaging-d'].forEach(k => {
+    ['outbound', 'inbound', 'packaging-d'].forEach(k => {
       const { svg, g } = accOf(k);
       assert.ok(g, k + ' 액세서리 그룹(.zc-acc)이 없다');
       assert.equal(svg.lastElementChild, g, k + ' 액세서리가 마지막에 그려지지 않는다(몸통에 가린다)');
@@ -376,18 +381,9 @@ test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
         assert.ok(fy + 1.1 <= ey - ery && ey + ery <= fy + fh - 1.1, '입고 눈(세로)이 안경알 밖으로 나간다');
       });
     }
-    /* ── 포장2(p2): 흰 안전모 — 둥근 보호모 + 챙. 선글라스는 눈 간격 8칸 탓에 44px 에서 뭉개져 안전모를 골랐다 ── */
+    /* ── 포장2(p2): 액세서리 없음 (2026-12-09 수뽕 님 "포장 2동 안전모 빼라") — ⑨ 에서 따로 검증 ── */
     {
-      const g = accOf('packaging').g;
-      assert.ok(g.classList.contains('zc-acc-p2'), '포장2 액세서리 클래스가 다르다');
-      const fills = [...g.querySelectorAll('path')].map(e => e.getAttribute('fill'));
-      assert.ok(fills.includes(ACC.p2.dome), '포장2 안전모 보호모(흰색)가 없다');
-      assert.ok(fills.includes(ACC.p2.brim), '포장2 안전모 챙이 없다');
-      const brim = [...g.querySelectorAll('path')].filter(e => e.getAttribute('fill') === ACC.p2.brim)[0];
-      assert.ok(/h27\.4/.test(brim.getAttribute('d')), '포장2 챙이 구름 폭만큼 넓지 않다');
-      /* 눈은 안전모 챙 아래에 그대로 보인다 — 챙 아래끝(14.9+3.1=18.0)이 눈 위끝(1.15*21-3-1.15*2.6=18.16)보다 위 */
-      const eyeTop = 1.15 * 21 - 3 - 1.15 * 2.6;
-      assert.ok(14.9 + 3.1 <= eyeTop, '포장2 챙이 눈을 덮는다');
+      assert.equal(accOf('packaging').g, null, '포장2 에 액세서리가 붙었다(빼야 한다)');
     }
     /* ── 포장3(p3): 헤드밴드 + 양쪽 이어컵 + 입 쪽 얇은 붐 마이크 ── */
     {
@@ -405,14 +401,14 @@ test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
       assert.match(mic[0].getAttribute('transform'), /^rotate\(-14 13\.4 27\.2\)$/, '포장3 마이크 캡슐 각도가 다르다');
       assert.equal(g.querySelectorAll('ellipse[stroke="#f59e0b"]').length, 0, '포장3 에 앰버 장식이 섞였다');
     }
-    /* ── 나머지 3구역(생산·피치·환경)은 액세서리 없음 — 도형 그대로 ── */
-    ['production', 'pitch', 'environment'].forEach(k => {
+    /* ── 나머지 4구역(생산·포장2·피치·환경)은 액세서리 없음 — 도형 그대로 ── */
+    ['production', 'packaging', 'pitch', 'environment'].forEach(k => {
       const svg = rowOf(w, k).querySelector('.hz-char svg');
       assert.equal(svg.querySelector('.zc-acc'), null, k + ' 에 액세서리가 붙었다(그대로 유지해야 한다)');
       assert.equal(svg.children.length, 2, k + ' SVG 자식(defs + 몸통) 구성이 바뀌었다');
     });
     /* 액세서리 좌표는 넓힌 좌표계(-3~43) 안 — 44px 밖으로 잘리지 않는다 */
-    ['outbound', 'inbound', 'packaging', 'packaging-d'].forEach(k => {
+    ['outbound', 'inbound', 'packaging-d'].forEach(k => {
       const g = rowOf(w, k).querySelector('.zc-acc');
       [...g.children].forEach(el => {
         ['x', 'y', 'cx', 'cy'].forEach(a => {
@@ -424,6 +420,40 @@ test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
           if (v != null) assert.ok(Number(v) > 0 && Number(v) <= 46, k + ' 액세서리 ' + a + '=' + v + ' 가 좌표계 밖이다');
         });
       });
+    });
+  } finally { softClose(w); }
+});
+
+/**
+ * 포장2(p2) 액세서리 제거 검증 — 소스·DOM 양쪽
+ */
+test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 그대로 — 나머지 구역 액세서리는 유지', async () => {
+  /* ① 소스: ZONE_CHAR.p2 블록에 acc 가 없고, 안전모 조각이 html 어디에도 남지 않는다 */
+  assert.doesNotMatch(html, /ZONE_CHAR\.p2=\{[^}]*acc:/, 'ZONE_CHAR.p2 에 아직 acc 가 붙어 있다');
+  P2_ACC_GONE.forEach(s => assert.equal(html.indexOf(s), -1, '포장2 안전모 조각(' + s + ')이 소스에 남아 있다'));
+  /* 블록 끝은 `]] };` — 문장 끝(};)까지만 잘라낸다 (다음 구역까지 끌고 오지 않게) */
+  const p2block = (html.match(/ZONE_CHAR\.p2=\{[\s\S]*?\};/) || [''])[0];
+  assert.ok(p2block, 'ZONE_CHAR.p2 블록을 찾지 못했다');
+  assert.equal(p2block.indexOf('#f8fafc'), -1, 'ZONE_CHAR.p2 에 안전모 흰색(#f8fafc)이 남아 있다');
+  assert.equal(p2block.indexOf('stroke-linejoin'), -1, 'ZONE_CHAR.p2 에 안전모 path 가 남아 있다');
+  /* ② DOM: 포장2 는 액세서리 그룹 없이 defs + 몸통 2자식, 눈 2개, 구름 path 그대로 */
+  const p = await load();
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    const svg = rowOf(w, 'packaging').querySelector('.hz-char svg');
+    assert.ok(svg, '포장2 행에 SVG 캐릭터가 없다');
+    assert.equal(svg.querySelector('.zc-acc'), null, '포장2 에 액세서리 그룹(.zc-acc)이 남아 있다');
+    assert.equal(svg.children.length, 2, '포장2 SVG 자식(defs + 몸통) 구성이 바뀌었다');
+    assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', '포장2 그라데이션 defs 가 첫 자식이 아니다');
+    assert.equal(svg.querySelectorAll('ellipse.zc-eye').length, 2, '포장2 눈이 두 개가 아니다');
+    assert.ok(svg.innerHTML.indexOf('M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9') >= 0, '포장2 구름 도형이 사라졌다');
+    assert.ok(svg.innerHTML.indexOf('stop-color="#fb923c"') >= 0 && svg.innerHTML.indexOf('stop-color="#ea580c"') >= 0, '포장2 그라데이션 색이 바뀌었다');
+    assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', '포장2 몸통 그룹 변환이 다르다');
+    /* ③ 나머지 3곳은 그대로 */
+    ['outbound', 'inbound', 'packaging-d'].forEach(k => {
+      const g = rowOf(w, k).querySelector('.zc-acc');
+      assert.ok(g, k + ' 액세서리가 함께 사라졌다(유지해야 한다)');
     });
   } finally { softClose(w); }
 });
