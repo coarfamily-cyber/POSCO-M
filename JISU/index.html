@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612092115">
+  <meta name="jisu-build" content="202612092310">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4960,7 +4960,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612092115, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612092310, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10588,7 +10588,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612092115" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612092310" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10700,7 +10700,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612092115" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612092310" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -15653,16 +15653,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 맨 앞 시각("09:00 입고 20 TON", "오전 10시 피치 4 PLT")은 구역이 아니다 —
            시각을 떼고 구역을 찾은 뒤 글자 앞에 그대로 다시 붙인다 (2026-12-04) */
         let timeLead='';
-        if((!p||p.err) && !memoDefault){ const tm=clean.match(BATCH_TIME_LEAD);
-          if(tm){ const rest2=clean.slice(tm[0].length).trim(); if(rest2){ const p2=parseLine(rest2);
-            if(p2&&!p2.err&&!(p2.kind==='memo'&&!p2.target)){ p=p2; timeLead=tm[0].trim()+' '; } } } }
-        /* 시각 없이 붙은 교대 표기 "오전 출고 20 TON" · "오후 입고 5 TON" —
-           오전/오후는 작업 조건이지 구역이 아니다. 떼고 구역을 찾은 뒤 앞에 다시 붙인다.
-           (예전에는 앞머리 때문에 구역을 못 읽어 '오전 출고 10 TON' 이 입고로 떨어졌다, 2026-12-09) */
         if((!p||p.err) && !memoDefault){
-          const pm=clean.match(/^(오전|오후)(?=\s|[A-Za-z0-9])\s*/u);
-          if(pm){ const rest3=clean.slice(pm[0].length).trim(); if(rest3){ const p3=parseLine(rest3);
-            if(p3&&!p3.err&&!(p3.kind==='memo'&&!p3.target)){ p=p3; timeLead=pm[1]+' '; } } }
+          /* 앞의 긴급 표식([긴급]·!·긴급)은 parseLine 안에서 걷힌다 — 교대·시각을 찾을 때도 같은 앞머리를 걷고 본다.
+             (예: "[긴급] 오전 출고 20 TON" 이 입고로 떨어지던 것, 2026-12-09) */
+          const um=clean.match(/^(?:(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급(?=[\s:：/\-]))\s*[:：/\-]?\s*)+/);
+          const leadFree=um?clean.slice(um[0].length).trim():clean;
+          const keepUrgent=(x)=>{ if(x&&!x.err&&um) x.urgent=true; return x; };
+          const tm=leadFree.match(BATCH_TIME_LEAD);
+          if(tm){ const rest2=leadFree.slice(tm[0].length).trim(); if(rest2){ const p2=parseLine(rest2);
+            if(p2&&!p2.err&&!(p2.kind==='memo'&&!p2.target)){ p=keepUrgent(p2); timeLead=tm[0].trim()+' '; } } }
+          /* 시각 없이 붙은 교대 표기 "오전 출고 20 TON" · "오후 입고 5 TON" */
+          if(!p||p.err){
+            const pm=leadFree.match(/^(오전|오후)(?=\s|[A-Za-z0-9])\s*/u);
+            if(pm){ const rest3=leadFree.slice(pm[0].length).trim(); if(rest3){ const p3=parseLine(rest3);
+              if(p3&&!p3.err&&!(p3.kind==='memo'&&!p3.target)){ p=keepUrgent(p3); timeLead=pm[1]+' '; } } }
+          }
         }
         if(p&&!p.err){
           const isMemo=(p.kind==='memo');
@@ -20718,8 +20723,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612092115"></script>
-<script src="./login-gate.js?v=202612092115"></script>
+<script src="./qr-gen.js?v=202612092310"></script>
+<script src="./login-gate.js?v=202612092310"></script>
 <script>
 (function(){
   'use strict';
@@ -22382,9 +22387,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612092115        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612092115   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612092115   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612092310        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612092310   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612092310   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -22399,7 +22404,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612092115', rain:'./assets/plant-map-rain.webp?v=202612092115', snow:'./assets/plant-map-snow.webp?v=202612092115' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612092310', rain:'./assets/plant-map-rain.webp?v=202612092310', snow:'./assets/plant-map-snow.webp?v=202612092310' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.

@@ -309,15 +309,51 @@ test('⑨ 오늘 날짜 일괄 저장은 등록 알림을 보내고(2건까지�
   await sleep(40); quietWindow.stop(w);
 });
 
-/* ───────── ⑩ 빌드 동기화 ───────── */
-test('⑩ 빌드 태그 — index.html meta · sw.js 머리말 · 캐시 버스팅이 같은 빌드다', async () => {
+/* ───────── ⑪ 일괄처리 퍼징 — 무작위 현장 입력 300건 ───────── */
+test('⑩ 퍼징 300건 — 예외 0 · 날짜/구역/글자 불변식이 깨지지 않는다', async () => {
+  const p = await load(); const w = p.w;
+  let seed = 20261209;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const ZONE = ['출고', '입고', '포장', '피치', '환경', '생산 A', '생산 B', '생산 H', '창고', '1동', '2동', '3동', '전체', '공지', '[출고]', '(입고)', '특이사항', '똥백', '출하준비'];
+  const QTY = ['20 TON', '5 t', '2 LOT', '3 PLT', '960 EA', '640개', '1대', '576 EA', '파렛트 5개', '52.5', '0', '10톤', '12,000 KG', ''];
+  const DATE = ['', '12/9 ', '12/10 ', '2026-12-11 ', '오늘 ', '내일 ', '월·수 ', '12월 12일 ', '1/1 ', '13/45 '];
+  const SUP = ['', '상차 ', '하차 ', '부탁드립니다.', '입니다.', '요청드립니다.', '!', '[긴급] ', '※ 참고', '###', '김주임] [오후 2:10] '];
+  const PLACE = ['', '2공장 → 1공장 ', '세종2공장 → 포항 ', '포항 → 세종2공장 ', 'C3B ', 'CP3K ', 'PAS-L1 ', 'CN19G1 ', '1, 2동 ', '09:00 ', '오전 ', '오후 '];
+  const VALID = /^(?:\*|W|[1-4]|outbound|inbound|packaging|packaging-d|pitch|environment|production-[a-h]|(?:outbound|inbound):.+)$/;
+  const bad = [];
+  for (let i = 0; i < 300; i++) {
+    const lines = [];
+    const n = 1 + Math.floor(rnd() * 4);
+    for (let j = 0; j < n; j++) lines.push((j === 0 ? pick(DATE) : '') + pick(SUP) + pick(PLACE) + pick(ZONE) + ' ' + pick(QTY));
+    const text = lines.join('\n');
+    let gs = [];
+    try { gs = plain(w.jisuBatchApi.parse(text, 'inbound') || []); }
+    catch (e) { bad.push({ kind: 'THROW', text, err: String(e && e.message) }); continue; }
+    gs.forEach(g => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(g.date)) bad.push({ kind: 'DATE', text, date: g.date });
+      (g.items || []).forEach(it => {
+        if (!VALID.test(String(it.target))) bad.push({ kind: 'TARGET', text, target: it.target });
+        if (!it.text || String(it.text).length > 400) bad.push({ kind: 'TEXT', text, it: it.text });
+      });
+    });
+  }
+  assert.deepEqual(bad.slice(0, 5), [], '퍼징 불변식 위반 ' + bad.length + '건');
+  await sleep(40); quietWindow.stop(w);
+});
+
+/* ───────── ⑪ 빌드 동기화 ───────── */
+test('⑪ 빌드 태그 — index.html meta · sw.js 머리말 · 캐시 버스팅이 같은 빌드다', async () => {
   const build = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
   assert.ok(build, 'jisu-build meta 가 없다');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
   assert.ok(sw.indexOf('jisu-sw ' + build) >= 0, 'sw.js 머리말이 ' + build + ' 이 아니다');
   ['./qr-gen.js?v=' + build, './login-gate.js?v=' + build, 'plant-map.webp?v=' + build, 'plant-map-rain.webp?v=' + build, 'plant-map-snow.webp?v=' + build]
     .forEach(s => assert.ok(html.indexOf(s) >= 0, '캐시 버스팅이 이번 빌드가 아니다: ' + s));
-  const stale = html.match(/202612091950/g) || [];
-  assert.equal(stale.length, 0, '옛 빌드 표기가 남아 있다');
+  /* 다른 자산(mascot·지도 등)의 ?v= 는 그 자산의 버전이라 건드리지 않는다 — 빌드 표식만 본다 */
+  const metas = Array.from(html.matchAll(/name="jisu-build" content="(\d{12})"/g)).map(m => m[1]);
+  assert.deepEqual(metas, [build], 'jisu-build meta 가 여러 개거나 다르다: ' + metas.join(','));
+  const swBuilds = Array.from(sw.matchAll(/jisu-sw (\d{12})/g)).map(m => m[1]);
+  assert.deepEqual(swBuilds, [build], 'sw.js 머리말 빌드 표식: ' + swBuilds.join(','));
   assert.ok(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf(build) >= 0, 'tests/README.md 에 이번 빌드가 없다');
 });
