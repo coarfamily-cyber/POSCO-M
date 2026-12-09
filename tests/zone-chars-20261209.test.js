@@ -34,13 +34,13 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: '
 
 /* 7구역 — 순서까지 고정한다 (출고 · 입고 · 생산 · 포장2 · 포장3 · 피치 · 환경) */
 const ZONES = [
-  { key: 'outbound', name: '출고 (OUTBOUND)', shape: 'ob', c1: '#38bdf8' },
-  { key: 'inbound', name: '입고 (INBOUND)', shape: 'ib', c1: '#34d399' },
-  { key: 'production', name: '생산 (PRODUCTION)', shape: 'pr', c1: '#ffffff' },
-  { key: 'packaging', name: '포장 2동 (PACKAGING · 2)', shape: 'p2', c1: '#fb923c' },
-  { key: 'packaging-d', name: '포장 3동 (PACKAGING · 3)', shape: 'p3', c1: '#f472b6' },
-  { key: 'pitch', name: '피치 (PITCH)', shape: 'pt', c1: '#a78bfa' },
-  { key: 'environment', name: '환경 (ENVIRONMENT)', shape: 'ev', c1: '#fde047' }
+  { key: 'outbound', name: '출고 (OUTBOUND)', shape: 'ob', c1: '#38bdf8', eye: '#0f172a', eyeType: 'sparkle' },
+  { key: 'inbound', name: '입고 (INBOUND)', shape: 'ib', c1: '#34d399', eye: '#064e3b', eyeType: 'happy' },
+  { key: 'production', name: '생산 (PRODUCTION)', shape: 'pr', c1: '#ffffff', eye: '#0f172a', eyeType: 'wink' },
+  { key: 'packaging', name: '포장 2동 (PACKAGING · 2)', shape: 'p2', c1: '#fb923c', eye: '#431407', eyeType: 'happy' },
+  { key: 'packaging-d', name: '포장 3동 (PACKAGING · 3)', shape: 'p3', c1: '#f472b6', eye: '#500724', eyeType: 'sparkle' },
+  { key: 'pitch', name: '피치 (PITCH)', shape: 'pt', c1: '#a78bfa', eye: '#2e1065', eyeType: 'cool' },
+  { key: 'environment', name: '환경 (ENVIRONMENT)', shape: 'ev', c1: '#fde047', eye: '#422006', eyeType: 'round_blush' }
 ];
 
 const opened = [];
@@ -56,10 +56,13 @@ if (typeof test.after === 'function') test.after(async () => {
 });
 
 const NOW = today.slice(5, 7) + '. ' + today.slice(8, 10) + '. 09:00';
+/* 완료 시각은 18:00 이후로 두다 — 18시·08시 마감(rollover)이 완료 카드를 closed 로 숨기지 않아야
+   어떤 시각에 돌려도 테스트가 같은 결과가 된다(18시가 지난 뒤 돌리면 09:00 완료분은 마감됐다). */
+const DONE_AT = today.slice(5, 7) + '. ' + today.slice(8, 10) + '. 19:00';
 function seedItems() {
   return [
     { id: 'pa', target: 'production-a', kind: 'instruction', text: '생산A 성형 20 TON', at: NOW, day: today },
-    { id: 'pc', target: 'production-c', kind: 'instruction', text: '생산C 소성 12 TON', at: NOW, day: today, completed: true, completedAt: NOW },
+    { id: 'pc', target: 'production-c', kind: 'instruction', text: '생산C 소성 12 TON', at: NOW, day: today, completed: true, completedAt: DONE_AT },
     { id: 'ob', target: 'outbound', kind: 'instruction', text: '출고 RAS-2 10 TON', at: NOW, day: today },
     { id: 'ib', target: 'inbound', kind: 'instruction', text: '입고 SH 8 TON', at: NOW, day: today }
   ];
@@ -139,7 +142,7 @@ test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산�
   assert.match(html, /ZONE_CHAR\.pr=\{[^}]*eye:'#0f172a'/, '생산 별 눈 색이 #0f172a 가 아니다 — 흰 별 위에서 눈이 보여야 한다');
   assert.doesNotMatch(html, /ZONE_CHAR\.pr=\{[^}]*#fb7185/, '생산 별에 옛 코랄레드(#fb7185)가 남아 있다');
   assert.match(html, /ZONE_CHAR\.pr=\{[^}]*round:true/, '생산 별이 둥근 모서리(round)가 아니다');
-  const star = (html.match(/ZONE_CHAR\.pr=\{[\s\S]*?eyes:\[\[[^\]]*\],\[[^\]]*\]\] \};/) || [''])[0];
+  const star = (html.match(/ZONE_CHAR\.pr=\{[\s\S]*?eyeType:'wink' \};/) || [''])[0];
   const nums = (star.match(/--|-?\d+\.?\d*/g) || []).length;
   assert.ok(nums > 8, '생산 별 path 좌표가 없다');
   /* 빌드 표기 */
@@ -156,11 +159,11 @@ test('② homeSummary = homeWork + homeZones + homeMemos (homeEnv 제외) · hom
   assert.match(html, /function getZoneAlertInfo\(zoneKey,snap\)/, 'getZoneAlertInfo(zoneKey,snap) 가 없다');
   assert.match(html, /function buildZoneAlertSnapshot\(\)/, 'buildZoneAlertSnapshot() 이 없다 — 실시간 구역별 알림 계산');
   assert.match(html, /function normZoneRowKey\(target\)/, 'normZoneRowKey() 가 없다 — 하위품목·생산 A~H 를 7구역으로 집계');
-  assert.match(html, /level:'idle', badge:'대기', text:'등록된 작업 없음 · 대기 중'/, 'getZoneAlertInfo 빈 상태 기본값이 다르다');
+  assert.match(html, /level:'idle', mood:'calm', badge:'대기', text:'등록된 작업 없음 · 대기 중'/, 'getZoneAlertInfo 빈 상태 기본값이 다르다');
   /* 그라데이션 id — 기본은 고정 id(gz-<shape>) + 문자열 캐시, uid 를 넘기면 gz-<shape>-<uid> */
-  assert.match(html, /function zoneCharSvg\(shape,uid\)/, 'zoneCharSvg(shape,uid) 가 없다');
+  assert.match(html, /function zoneCharSvg\(shape,uid,mood\)/, 'zoneCharSvg(shape,uid,mood) 가 없다');
   assert.match(html, /const ZONE_CHAR_SVG_CACHE=Object\.create\(null\);/, 'ZONE_CHAR_SVG_CACHE 가 없다');
-  assert.match(html, /const gid=\(uid==null\|\|uid===''\)\?\(\'gz-\'\+key\):\(\'gz-\'\+key\+\'-\'\+uid\);/, '그라데이션 id 규칙(gz-<shape> / gz-<shape>-<uid>)이 다르다');
+  assert.match(html, /const gid=\(uid==null\|\|uid===''\)\?\(\'gz-\'\+key\+\'-\'\+m\):\(\'gz-\'\+key\+\'-\'\+uid\);/, '그라데이션 id 규칙(gz-<shape>-<mood> / gz-<shape>-<uid>)이 다르다');
   /* 성능 최적화 — JSON 1회 파싱 캐시 · 같은 HTML 재쓰기 생략 · 레이아웃 격리 */
   assert.match(html, /const readJsonCached=\(k,def\)=>\{/, 'readJsonCached 가 없다');
   assert.match(html, /const setHtmlIfChanged=\(el,htmlStr\)=>\{/, 'setHtmlIfChanged 가 없다');
@@ -170,6 +173,8 @@ test('② homeSummary = homeWork + homeZones + homeMemos (homeEnv 제외) · hom
 
 /* ───────── 3. HOME 렌더 — 7줄·순서·배지·실시간 문구, 환경 청소 알림 없음 ───────── */
 /* base 시드(출고 1건·입고 1건·생산 A 1건+ C 완료 1건, 11-01 청소 기록)의 실시간 계산값 */
+/* base 시드(출고 1·입고 1·생산 A 1 + C 완료, 11-01 청소 기록)의 mood — getZoneAlertInfo 반환값 */
+const BASE_MOOD = { outbound: 'late', inbound: 'late', production: 'late', packaging: 'calm', 'packaging-d': 'calm', pitch: 'calm', environment: 'detect' };
 const BASE_EXPECT = {
   outbound: ['late', '미완료 1', '오늘 작업 1건 중 0건 완료 · 시작 대기 1건'],
   inbound: ['late', '미완료 1', '오늘 작업 1건 중 0건 완료 · 시작 대기 1건'],
@@ -190,9 +195,11 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
     const list = rows(w);
     assert.equal(list.length, 7, '구역 행이 7개가 아니다: ' + list.length);
     assert.deepEqual(list.map(r => r.getAttribute('data-zone-goto')), ZONES.map(z => z.key), '구역 순서가 다르다');
-    const gids = [];
+    const gids = [], moods = [];
     list.forEach((r, i) => {
       const z = ZONES[i];
+      const mood = w.jisuGetZoneAlertInfo(z.key).mood;
+      moods.push(mood);
       assert.equal(r.tagName, 'BUTTON', z.key + ' 행이 button 이 아니다');
       assert.equal(r.getAttribute('type'), 'button', z.key + ' 행 type 이 button 이 아니다');
       const svg = r.querySelector('.hz-char svg');
@@ -201,10 +208,10 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       assert.equal(svg.getAttribute('viewBox'), '-3 -3 46 46', z.key + ' SVG 좌표계가 다르다');
       assert.equal(svg.getAttribute('aria-hidden'), 'true', z.key + ' 캐릭터는 장식이라 aria-hidden 이어야 한다');
       assert.equal(r.querySelector('img'), null, z.key + ' 행에 아직 <img> 가 있다');
-      /* 몸통 도형의 채움은 그라데이션 — 기본 호출은 고정 id gz-<shape> 이고 7개가 서로 다르다 */
+      /* 몸통 도형의 채움은 그라데이션 — 기본 호출 id 는 gz-<shape>-<mood> 이고 7개가 서로 다르다 */
       const gid = (svg.innerHTML.match(/linearGradient id="([^"]+)"/) || [])[1];
       assert.ok(gid, z.key + ' 그라데이션이 없다');
-      assert.equal(gid, 'gz-' + z.shape, z.key + ' 그라데이션 id 가 gz-' + z.shape + ' 가 아니다: ' + gid);
+      assert.equal(gid, 'gz-' + z.shape + '-' + mood, z.key + ' 그라데이션 id 가 gz-' + z.shape + '-' + mood + ' 가 아니다: ' + gid);
       assert.ok(svg.innerHTML.indexOf('fill="url(#' + gid + ')"') >= 0, z.key + ' 몸통이 그라데이션을 채우지 않는다');
       assert.ok(svg.innerHTML.indexOf('stop-color="' + z.c1 + '"') >= 0, z.key + ' 시작 색이 시안과 다르다');
       gids.push(gid);
@@ -215,13 +222,23 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       if (ex[2] == null) assert.match(txt(r.querySelector('.hz-text')), /^5일\+ 미청소 1곳 \(최대 \d+일\)$/, z.key + ' 문구가 다르다: ' + txt(r.querySelector('.hz-text')));
       else assert.equal(txt(r.querySelector('.hz-text')), ex[2], z.key + ' 문구가 다르다');
       assert.match(r.getAttribute('title'), /누르면 .* 목록으로 이동/, z.key + ' 행 title 안내가 없다');
-      /* 눈 두 개 — 다른 6종과 같은 스타일(ellipse 2개) */
-      /* 눈은 .zc-eye 로 구분한다 — 액세서리(이어컵·안경 렌즈)도 ellipse 라 전체 개수로는 셀 수 없다 */
-      assert.equal(svg.querySelectorAll('ellipse.zc-eye').length, 2, z.key + ' 눈(ellipse)이 두 개가 아니다');
+      /* 표정 — 2026-12-09 1935 패치 mood(calm|ok|late|angry|detect) 가 svg 클래스로 들어간다.
+         calm(대기)일 때만 2안 '밝고 귀여운 표정 믹스' 눈(zc-eyes[data-eye]) 이 나온다. */
+      assert.equal(svg.getAttribute('class'), 'zc-svg mood-' + mood, z.key + ' 캐릭터 mood 클래스가 다르다: ' + svg.getAttribute('class'));
+      const eyeG = svg.querySelector('g.zc-eyes');
+      if (mood === 'calm') {
+        assert.ok(eyeG, z.key + ' calm 인데 2안 눈 그룹(g.zc-eyes)이 없다');
+        assert.equal(eyeG.getAttribute('data-eye'), z.eyeType, z.key + ' calm 눈 표정이 ' + z.eyeType + ' 가 아니다: ' + eyeG.getAttribute('data-eye'));
+        assert.ok(svg.querySelector('g.zc-core').contains(eyeG), z.key + ' 눈이 몸통 그룹(zc-core) 밖에 있다');
+      } else {
+        assert.equal(eyeG, null, z.key + ' 감정 표정(' + mood + ')인데 2안 눈 그룹이 남아 있다');
+        assert.ok(svg.querySelectorAll('g.zc-core ellipse.zc-eye').length >= 2, z.key + ' 감정 표정 눈이 없다');
+      }
       /* 몸통·눈은 matrix(1.15 …) 그룹 안 — 46칸 좌표계에서도 44px 크기가 예전과 같다 */
       assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', z.key + ' 몸통 그룹 변환이 다르다');
     });
-    assert.deepEqual(gids, ZONES.map(z => 'gz-' + z.shape), '한 화면 안 7개 그라데이션 id 가 gz-ob…gz-ev 가 아니거나 겹친다: ' + gids.join(', '));
+    assert.deepEqual(gids, ZONES.map((z, i) => 'gz-' + z.shape + '-' + moods[i]), '한 화면 안 7개 그라데이션 id 가 gz-<shape>-<mood> 가 아니거나 겹친다: ' + gids.join(', '));
+    assert.deepEqual(moods, Object.values(BASE_MOOD), '시드 데이터의 mood 계산이 다르다: ' + moods.join(','));
     /* 환경 청소 알림 카드·[확인] 버튼은 HOME 에서 사라진다 (10일 지난 호기 기록을 심었는데도) */
     assert.equal(w.document.querySelector('#cmdList .home-env'), null, 'HOME 에 ⚠ 환경 청소 알림 카드가 남아 있다');
     assert.equal(txt(w.document.getElementById('cmdList')).indexOf('환경 청소 알림'), -1, 'HOME 글자에 환경 청소 알림이 남아 있다');
@@ -307,7 +324,7 @@ test('⑥ 생산 행 클릭 → 생산 A~H 통합 목록(구역별 머리말) ·
     assert.equal(rows(w).length, 7, 'HOME 구역 7줄이 돌아오지 않았다');
     const after = (rowOf(w, 'production').querySelector('linearGradient') || {}).id;
     assert.equal(after, before, 'ZONE_CHAR_SVG_CACHE 로 캐시되는데 다시 그린 뒤 id 가 바뀌었다(' + before + ' → ' + after + ')');
-    assert.equal(after, 'gz-pr', '생산 그라데이션 id 가 gz-pr 이 아니다: ' + after);
+    assert.equal(after, 'gz-pr-' + w.jisuGetZoneAlertInfo('production').mood, '생산 그라데이션 id 가 gz-pr-<mood> 가 아니다: ' + after);
     const allIds = [...w.document.querySelectorAll('#cmdList linearGradient')].map(g => g.id);
     assert.equal(new Set(allIds).size, allIds.length, '문서 안 그라데이션 id 가 중복된다: ' + allIds.join(', '));
     assert.match(txt(w.document.getElementById('cmdList')), /오늘 전체 현황/);
@@ -331,7 +348,7 @@ test('⑦ .hz-name · .hz-text 가 한 줄 말줄임(nowrap + ellipsis + min-wid
   assert.match(css, /\.hz-text\{[^}]*white-space:nowrap[^}]*overflow:hidden[^}]*text-overflow:ellipsis/, '경고 문구 말줄임 규칙이 없다');
   assert.match(css, /\.hz-main\{[^}]*min-width:0/, 'hz-main 에 min-width:0 이 없으면 말줄임이 동작하지 않는다');
   assert.match(css, /\.hz-row\{[^}]*width:100%[^}]*box-sizing:border-box/, '행이 사이드바 폭을 넘을 수 있다');
-  assert.match(css, /\.hz-char svg\{display:block;width:44px;height:44px;\}/, '캐릭터 SVG 크기(44px) 규칙이 없다');
+  assert.match(css, /\.hz-char svg\{display:block;width:44px;height:44px;overflow:visible;\}/, '캐릭터 SVG 크기(44px)·overflow:visible 규칙이 없다');
   assert.match(css, /@media \(max-width:400px\)\{ \.hz-char\{width:40px;height:40px;\} \.hz-char svg\{width:40px;height:40px;\}/, '모바일(≤400px) 캐릭터 크기 규칙이 없다');
   assert.match(css, /\.home-zones\{margin:0 0 10px[^}]*border-radius:14px[^}]*rgba\(255,255,255,\.04\)/, '카드 톤(다크 글래스)이 기존 사이드바와 다르다');
 });
@@ -364,9 +381,9 @@ test('⑧ 액세서리 3개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
     ['outbound', 'inbound', 'packaging-d'].forEach(k => {
       const { svg, g } = accOf(k);
       assert.ok(g, k + ' 액세서리 그룹(.zc-acc)이 없다');
-      assert.equal(svg.lastElementChild, g, k + ' 액세서리가 마지막에 그려지지 않는다(몸통에 가린다)');
+      assert.equal(svg.querySelector('g.zc-rig').lastElementChild, g, k + ' 액세서리가 리그(g.zc-rig) 마지막에 그려지지 않는다(몸통에 가린다)');
       assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', k + ' 그라데이션 defs 가 첫 자식이 아니다');
-      assert.ok(svg.querySelector('g.zc-core'), k + ' 몸통 그룹(.zc-core)이 없다');
+      assert.ok(svg.querySelector('g.zc-rig g.zc-core'), k + ' 몸통 그룹(.zc-core)이 .zc-rig 안에 없다');
     });
     /* ── 출고(ob): 다크 슬레이트 밴드 + 양쪽 이어컵 + 은은한 앰버 링 ── */
     {
@@ -401,18 +418,19 @@ test('⑧ 액세서리 3개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
       assert.ok(paths.some(d => d === 'M19.4 16.1h1.2'), '입고 안경 브릿지가 없다');
       assert.ok(paths.includes(ACC.ib.temple), '입고 안경다리(양쪽)가 없다');
       assert.equal(g.querySelectorAll('ellipse[stroke="#f59e0b"]').length, 0, '입고에 앰버 장식이 섞였다');
-      /* 눈이 안경알 안에 들어온다 — 프레임 안쪽(테 두께 1.1)이 눈 범위를 감싼다 */
-      const eyes = [...accOf('inbound').svg.querySelectorAll('ellipse.zc-eye')].map(e => ({
-        x: Number(e.getAttribute('cx')), y: Number(e.getAttribute('cy')), rx: Number(e.getAttribute('rx')), ry: Number(e.getAttribute('ry'))
-      }));
-      eyes.forEach((e, i) => {
-        /* frame 좌표는 넓힌 좌표계, 눈 좌표는 40칸 좌표계 → matrix(1.15,-3) 로 변환해 비교 */
-        const ex = 1.15 * e.x - 3, ey = 1.15 * e.y - 3, erx = 1.15 * e.rx, ery = 1.15 * e.ry;
+      /* 눈웃음(^ ^)이 안경알 안에 들어온다 — calm(2안) 렌더의 호 좌우 끝·꼭대기를 40칸 → 넓힌 좌표계(1.15x-3)로 옮겨 프레임 안쪽(테 1.1)과 비교 */
+      const calmBox = w.document.createElement('div');
+      calmBox.innerHTML = w.jisuZoneCharSvg('ib', '', 'calm');
+      const arcs = [...calmBox.querySelectorAll('g.zc-eyes path.zc-eye')];
+      assert.equal(arcs.length, 2, '입고 눈웃음(호)이 두 개가 아니다');
+      arcs.forEach((a, i) => {
+        const nums = (a.getAttribute('d').match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        assert.equal(nums.length, 6, '입고 눈웃음 path 구성이 M·Q 가 아니다: ' + a.getAttribute('d'));
         const f = frames[i];
         const fx = Number(f.getAttribute('x')), fy = Number(f.getAttribute('y'));
         const fw = Number(f.getAttribute('width')), fh = Number(f.getAttribute('height'));
-        assert.ok(fx + 1.1 <= ex - erx && ex + erx <= fx + fw - 1.1, '입고 눈(가로)이 안경알 밖으로 나간다');
-        assert.ok(fy + 1.1 <= ey - ery && ey + ery <= fy + fh - 1.1, '입고 눈(세로)이 안경알 밖으로 나간다');
+        [nums[0], nums[2], nums[4]].forEach(v => { const wx = 1.15 * v - 3; assert.ok(fx + 1.1 <= wx && wx <= fx + fw - 1.1, '입고 눈웃음(가로)이 안경알 밖으로 나간다'); });
+        [nums[1], nums[3], nums[5]].forEach(v => { const wy = 1.15 * v - 3; assert.ok(fy + 1.1 <= wy && wy <= fy + fh - 1.1, '입고 눈웃음(세로)이 안경알 밖으로 나간다'); });
       });
     }
     /* ── 포장2(p2): 액세서리 없음 (2026-12-09 수뽕 님 "포장 2동 안전모 빼라") — ⑨ 에서 따로 검증 ── */
@@ -439,7 +457,9 @@ test('⑧ 액세서리 3개 — 출고 헤드셋(앰버 링) · 입고 뿔테 �
     ['production', 'packaging', 'pitch', 'environment'].forEach(k => {
       const svg = rowOf(w, k).querySelector('.hz-char svg');
       assert.equal(svg.querySelector('.zc-acc'), null, k + ' 에 액세서리가 붙었다(그대로 유지해야 한다)');
-      assert.equal(svg.children.length, 2, k + ' SVG 자식(defs + 몸통) 구성이 바뀌었다');
+      assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', k + ' 그라데이션 defs 가 첫 자식이 아니다');
+      assert.ok(svg.querySelector('g.zc-rig > g.zc-core'), k + ' 몸통 그룹(.zc-core)이 .zc-rig 안에 없다');
+      assert.equal(svg.querySelectorAll('.zc-acc').length, 0, k + ' 에 액세서리가 붙었다');
     });
     /* 액세서리 좌표는 넓힌 좌표계(-3~43) 안 — 44px 밖으로 잘리지 않는다 */
     ['outbound', 'inbound', 'packaging-d'].forEach(k => {
@@ -478,9 +498,14 @@ test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 
     const svg = rowOf(w, 'packaging').querySelector('.hz-char svg');
     assert.ok(svg, '포장2 행에 SVG 캐릭터가 없다');
     assert.equal(svg.querySelector('.zc-acc'), null, '포장2 에 액세서리 그룹(.zc-acc)이 남아 있다');
-    assert.equal(svg.children.length, 2, '포장2 SVG 자식(defs + 몸통) 구성이 바뀌었다');
     assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', '포장2 그라데이션 defs 가 첫 자식이 아니다');
-    assert.equal(svg.querySelectorAll('ellipse.zc-eye').length, 2, '포장2 눈이 두 개가 아니다');
+    assert.ok(svg.querySelector('g.zc-rig > g.zc-core'), '포장2 몸통 그룹이 .zc-rig 안에 없다');
+    /* 포장2 는 base 시드에서 calm — 2안 눈웃음(^ ^) */
+    const p2mood = w.jisuGetZoneAlertInfo('packaging').mood;
+    assert.equal(p2mood, 'calm', '포장2 가 calm 이 아니다: ' + p2mood);
+    const p2eyes = svg.querySelector('g.zc-eyes');
+    assert.equal(p2eyes.getAttribute('data-eye'), 'happy', '포장2 눈 표정이 눈웃음(happy)이 아니다');
+    assert.equal(p2eyes.querySelectorAll('path.zc-eye').length, 2, '포장2 눈웃음(호)이 두 개가 아니다');
     assert.ok(svg.innerHTML.indexOf('M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9') >= 0, '포장2 구름 도형이 사라졌다');
     assert.ok(svg.innerHTML.indexOf('stop-color="#fb923c"') >= 0 && svg.innerHTML.indexOf('stop-color="#ea580c"') >= 0, '포장2 그라데이션 색이 바뀌었다');
     assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', '포장2 몸통 그룹 변환이 다르다');
@@ -493,7 +518,7 @@ test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 
 });
 
 /* ───────── 10. 그라데이션 id — 고정 id 7개 + uid 하위호환 + 문자열 캐시 ───────── */
-test('⑩ zoneCharSvg — 기본 호출은 gz-<shape> 고정 id(7개 고유·캐시), uid 를 넘기면 gz-<shape>-<uid>', async () => {
+test('⑩ zoneCharSvg — 기본 호출은 gz-<shape>-<mood>(7개 고유·mood별 캐시), uid 를 넘기면 gz-<shape>-<uid>', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -502,8 +527,14 @@ test('⑩ zoneCharSvg — 기본 호출은 gz-<shape> 고정 id(7개 고유·캐
     /* 기본 호출 — 고정 id + 문자열 캐시(같은 문자열이 그대로 돌아온다) */
     const ob1 = w.jisuZoneCharSvg('ob');
     const ob2 = w.jisuZoneCharSvg('ob');
-    assert.ok(ob1.indexOf('linearGradient id="gz-ob"') >= 0, '기본 호출 id 가 gz-ob 가 아니다');
+    assert.ok(ob1.indexOf('linearGradient id="gz-ob-calm"') >= 0, '기본 호출(mood 없음=calm) id 가 gz-ob-calm 이 아니다');
     assert.equal(ob1, ob2, '기본 호출이 캐시되지 않는다(ZONE_CHAR_SVG_CACHE)');
+    /* mood 를 넘기면 그 mood 로 — 캐시 키가 (도형:상태)라 calm 과 angry 가 서로 다른 문자열 */
+    const obAngry = w.jisuZoneCharSvg('ob', '', 'angry');
+    assert.ok(obAngry.indexOf('linearGradient id="gz-ob-angry"') >= 0, 'mood 호출 id 가 gz-ob-angry 가 아니다');
+    assert.ok(obAngry.indexOf('zc-svg mood-angry') >= 0, 'mood 호출 svg 클래스가 다르다');
+    assert.notEqual(obAngry, ob1, 'mood 가 달라도 같은 캐시를 돌려준다');
+    assert.equal(w.jisuZoneCharSvg('ob', '', 'zzz'), w.jisuZoneCharSvg('ob'), '모르는 mood 가 calm 으로 떨어지지 않는다');
     /* uid 를 넘기면 gz-<shape>-<uid> — 캐시하지 않는다 */
     const ob7 = w.jisuZoneCharSvg('ob', '7');
     assert.ok(ob7.indexOf('linearGradient id="gz-ob-7"') >= 0, 'uid 호출 id 가 gz-ob-7 이 아니다');
@@ -512,9 +543,9 @@ test('⑩ zoneCharSvg — 기본 호출은 gz-<shape> 고정 id(7개 고유·캐
     /* 알 수 없는 shape 은 환경(ev) 도형으로 폴백하되 id 는 gz-ev */
     const unknown = w.jisuZoneCharSvg('zzz', '9');
     assert.ok(unknown.indexOf('linearGradient id="gz-ev-9"') >= 0, '알 수 없는 구역 폴백 id 규칙이 다르다');
-    /* HOME 화면 7줄 — id 7개가 gz-ob · gz-ib · gz-pr · gz-p2 · gz-p3 · gz-pt · gz-ev 로 서로 다르다 */
+    /* HOME 화면 7줄 — id 7개가 gz-<shape>-<mood> 로 서로 다르다 */
     const ids = [...w.document.querySelectorAll('#cmdList .hz-row linearGradient')].map(g => g.id);
-    assert.deepEqual(ids, ZONES.map(z => 'gz-' + z.shape), 'HOME 7줄 그라데이션 id 가 다르다: ' + ids.join(', '));
+    assert.deepEqual(ids, ZONES.map(z => 'gz-' + z.shape + '-' + w.jisuGetZoneAlertInfo(z.key).mood), 'HOME 7줄 그라데이션 id 가 다르다: ' + ids.join(', '));
     assert.equal(new Set(ids).size, 7, 'HOME 그라데이션 id 가 겹친다: ' + ids.join(', '));
   } finally { softClose(w); }
 });
@@ -570,5 +601,213 @@ test('⑪ getZoneAlertInfo — 긴급 danger · 이월/판단대기 warn · 작�
         const [k, lv] = pair.split(':');
         assert.ok(rowOf(w, k).classList.contains('is-' + lv), k + ' 행 클래스가 is-' + lv + ' 가 아니다: ' + rowOf(w, k).className);
       });
+  } finally { softClose(w); }
+});
+
+/* ───────── 12. 눈 표정 2안(밝고 귀여운 표정 믹스) — 시안 work/zone-eyes-preview.html 의 drawEyes 와 같은 도형·좌표 ───────── */
+/* 2026-12-09 수뽕 님 확정("[#42909] 2안으로 해줘"):
+   출고 sparkle · 입고 happy · 생산 wink · 포장2 happy · 포장3 sparkle · 피치 cool · 환경 round_blush.
+   눈은 40칸 좌표계(zc-core 안)에서 그린다 — 넓힌 액세서리 좌표계와 섞이지 않는다. */
+const EYE_STYLES = {
+  sparkle: { zone: 'outbound' },
+  happy: { zone: 'inbound' },
+  wink: { zone: 'production' },
+  cool: { zone: 'pitch' },
+  round_blush: { zone: 'environment' }
+};
+
+test('⑫ 눈 표정 2안 — 7구역 5종 눈(sparkle·happy·wink·cool·round_blush) 도형·좌표·색', async () => {
+  assert.match(html, /function zoneEyes\(d\)\{/, 'zoneEyes(d) 가 없다');
+  assert.match(html, /window\.jisuZoneEyes=zoneEyes;/, 'window.jisuZoneEyes 노출이 없다');
+  /* ZONE_CHAR 는 eyes 배열 대신 ex/ey/eyeType 을 쓴다 */
+  assert.doesNotMatch(html, /ZONE_CHAR\.\w+=\{[^}]*eyes:\[/, 'ZONE_CHAR 에 옛 eyes 배열이 남아 있다');
+  const TYPES = { ob: 'sparkle', ib: 'happy', pr: 'wink', p2: 'happy', p3: 'sparkle', pt: 'cool', ev: 'round_blush' };
+  Object.entries(TYPES).forEach(([k, t]) => {
+    const block = (html.match(new RegExp('ZONE_CHAR\\.' + k + '=\\{[\\s\\S]*?\\};')) || ['0'])[0];
+    assert.ok(block.indexOf("eyeType:'" + t + "'") >= 0, 'ZONE_CHAR.' + k + ' 의 eyeType 이 ' + t + ' 가 아니다');
+    assert.match(block, /ex:\[\d+(?:\.\d+)?,\d+(?:\.\d+)?\], ey:\d+(?:\.\d+)?/, 'ZONE_CHAR.' + k + ' 의 눈 좌표(ex/ey)가 없다');
+  });
+  const p = await load();
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    /* calm(대기)일 때의 기본 눈 — HOME 줄의 현재 mood 와 무관하게 zoneCharSvg(shape,'','calm') 로 직접 그려 확인한다 */
+    const box = w.document.createElement('div');
+    box.id = 'calmProbe';
+    w.document.body.appendChild(box);
+    const calmSvg = k => {
+      box.innerHTML = w.jisuZoneCharSvg(ZONES.find(z => z.key === k).shape, '', 'calm');
+      const svg = box.querySelector('svg');
+      assert.ok(svg && /zc-svg mood-calm/.test(svg.getAttribute('class')), k + ' calm 캐릭터가 그려지지 않는다');
+      return svg;
+    };
+    const eyeG = k => {
+      const svg = calmSvg(k);
+      /* 2안 눈에도 .zc-eye 가 붙어 mood-calm 의 zcBlink(깜빡임)가 그대로 걸린다 */
+      assert.ok(svg.querySelectorAll('.zc-eye').length >= 2, k + ' calm 눈에 .zc-eye 클래스가 없다(깜빡임이 걸리지 않는다)');
+      const g = svg.querySelector('g.zc-eyes');
+      assert.ok(g, k + ' 눈 그룹이 없다');
+      return g;
+    };
+    /* ── sparkle(출고·포장3): 큰 타원 2개 + 흰 하이라이트 2 + 작은 하이라이트 2 ── */
+    ['outbound', 'packaging-d'].forEach(k => {
+      const g = eyeG(k);
+      assert.equal(g.getAttribute('data-eye'), 'sparkle', k + ' 눈이 반짝 눈이 아니다');
+      const el = [...g.querySelectorAll('ellipse.zc-eye')];
+      assert.equal(el.length, 2, k + ' 반짝 눈 타원이 두 개가 아니다');
+      el.forEach(e => {
+        assert.equal(e.getAttribute('rx'), '2.1', k + ' 반짝 눈 rx 가 2.1 이 아니다');
+        assert.equal(e.getAttribute('ry'), '2.7', k + ' 반짝 눈 ry 가 2.7 이 아니다');
+        assert.equal(e.getAttribute('fill'), ZONES.find(z => z.key === k).eye, k + ' 눈 색이 다르다');
+      });
+      const gl = [...g.querySelectorAll('circle.zc-eye-gl')];
+      assert.equal(gl.length, 4, k + ' 반짝 눈 하이라이트가 4개가 아니다');
+      assert.equal(gl.filter(c => c.getAttribute('r') === '0.85').length, 2, k + ' 큰 하이라이트가 두 개가 아니다');
+      assert.equal(gl.filter(c => c.getAttribute('r') === '0.4' && c.getAttribute('opacity') === '.8').length, 2, k + ' 작은 하이라이트가 두 개가 아니다');
+    });
+    /* ── happy(입고·포장2): ^ ^ 호 두 개 (Q, stroke-width 1.9) ── */
+    ['inbound', 'packaging'].forEach(k => {
+      const g = eyeG(k);
+      assert.equal(g.getAttribute('data-eye'), 'happy', k + ' 눈이 눈웃음이 아니다');
+      const paths = [...g.querySelectorAll('path.zc-eye')];
+      assert.equal(paths.length, 2, k + ' 눈웃음 호가 두 개가 아니다');
+      paths.forEach(pa => {
+        assert.equal(pa.getAttribute('fill'), 'none', k + ' 눈웃음이 면으로 채워졌다');
+        assert.equal(pa.getAttribute('stroke'), ZONES.find(z => z.key === k).eye, k + ' 눈웃음 색이 다르다');
+        assert.equal(pa.getAttribute('stroke-width'), '1.9', k + ' 눈웃음 선 두께가 1.9 가 아니다');
+        assert.match(pa.getAttribute('d'), /^M[\d.]+ [\d.]+ Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/, k + ' 눈웃음 path 구성이 다르다: ' + pa.getAttribute('d'));
+      });
+      /* 두 호가 같은 높이(y)에서 좌우 대칭 */
+      const nums = paths.map(pa => (pa.getAttribute('d').match(/-?\d+(?:\.\d+)?/g) || []).map(Number));
+      assert.equal(nums[0][1], nums[1][1], k + ' 좌우 눈웃음 높이가 다르다');
+      assert.equal(nums[0][3], nums[1][3], k + ' 좌우 눈웃음 꼭대기가 다르다');
+    });
+    /* ── wink(생산): 왼쪽 반짝 타원 + 오른쪽 꺾쇠(>) ── */
+    {
+      const g = eyeG('production');
+      assert.equal(g.getAttribute('data-eye'), 'wink', '생산 눈이 윙크가 아니다');
+      const el = [...g.querySelectorAll('ellipse.zc-eye')];
+      assert.equal(el.length, 1, '생산 윙크의 반짝 눈이 하나가 아니다');
+      assert.equal(el[0].getAttribute('rx'), '2', '생산 반짝 눈 rx 가 2 가 아니다');
+      assert.equal(el[0].getAttribute('ry'), '2.6', '생산 반짝 눈 ry 가 2.6 이 아니다');
+      const pth = [...g.querySelectorAll('path.zc-eye')];
+      assert.equal(pth.length, 1, '생산 윙크 꺾쇠가 하나가 아니다');
+      assert.match(pth[0].getAttribute('d'), /^M[\d.]+ [\d.]+ L[\d.]+ [\d.]+ L[\d.]+ [\d.]+$/, '생산 윙크 꺾쇠 path 가 다르다');
+      assert.equal(pth[0].getAttribute('stroke-width'), '1.8', '생산 윙크 선 두께가 1.8 이 아니다');
+      assert.equal(g.querySelectorAll('circle.zc-eye-gl').length, 1, '생산 윙크 하이라이트가 하나가 아니다');
+    }
+    /* ── cool(피치): 윗부분 일자 반달 + 흰 점 ── */
+    {
+      const g = eyeG('pitch');
+      assert.equal(g.getAttribute('data-eye'), 'cool', '피치 눈이 반달 눈이 아니다');
+      const paths = [...g.querySelectorAll('path.zc-eye')];
+      assert.equal(paths.length, 2, '피치 반달 눈이 두 개가 아니다');
+      paths.forEach(pa => {
+        assert.match(pa.getAttribute('d'), /^M[\d.]+ [\d.]+ h4\.4 a2\.2 2\.4 0 0 1 -4\.4 0z$/, '피치 반달 모양이 다르다: ' + pa.getAttribute('d'));
+        assert.equal(pa.getAttribute('fill'), '#2e1065', '피치 눈 색이 다르다');
+      });
+      const gl = [...g.querySelectorAll('circle.zc-eye-gl')];
+      assert.equal(gl.length, 2, '피치 하이라이트가 두 개가 아니다');
+      gl.forEach(c => { assert.equal(c.getAttribute('r'), '0.55'); assert.equal(c.getAttribute('opacity'), '.75'); });
+    }
+    /* ── round_blush(환경): 볼터치 2 + 동그란 눈 2 + 하이라이트 2 ── */
+    {
+      const g = eyeG('environment');
+      assert.equal(g.getAttribute('data-eye'), 'round_blush', '환경 눈이 동글+볼터치가 아니다');
+      const bl = [...g.querySelectorAll('ellipse.zc-blush')];
+      assert.equal(bl.length, 2, '환경 볼터치가 두 개가 아니다');
+      bl.forEach(e => {
+        assert.equal(e.getAttribute('fill'), '#fb7185', '볼터치 색이 다르다');
+        assert.equal(e.getAttribute('opacity'), '.55', '볼터치 투명도가 다르다');
+      });
+      const eye = [...g.querySelectorAll('circle.zc-eye')];
+      assert.equal(eye.length, 2, '환경 동글 눈이 두 개가 아니다');
+      eye.forEach(c => { assert.equal(c.getAttribute('r'), '2'); assert.equal(c.getAttribute('fill'), '#422006'); });
+      assert.equal(g.querySelectorAll('circle.zc-eye-gl').length, 2, '환경 눈 하이라이트가 두 개가 아니다');
+    }
+    /* 눈 그룹은 몸통(zc-core) 안, 액세서리(zc-acc)는 zc-rig 안 그 뒤 — 눈이 액세서리에 가리지 않는다 */
+    ['outbound', 'inbound', 'packaging-d'].forEach(k => {
+      const svg = calmSvg(k);
+      assert.equal(svg.querySelector('g.zc-core').lastElementChild.getAttribute('class'), 'zc-eyes', k + ' calm 눈 그룹 위치가 다르다');
+      assert.ok(svg.querySelector('g.zc-rig').contains(svg.querySelector('.zc-acc')), k + ' 액세서리가 리그 밖에 있다');
+    });
+    box.remove();
+    /* 표정이 없거나 모르는 값이면 반짝 눈으로 폴백 · 눈 문자열은 캐시와 무관하게 같다 */
+    assert.match(w.jisuZoneEyes({ eye: '#000000' }), /data-eye="sparkle"/, 'eyeType 이 없을 때 반짝 눈으로 폴백하지 않는다');
+    assert.match(w.jisuZoneEyes({ eye: '#000000', eyeType: 'zzz' }), /data-eye="sparkle"/, '모르는 eyeType 폴백이 반짝 눈이 아니다');
+    assert.equal(w.jisuZoneCharSvg('ob'), w.jisuZoneCharSvg('ob'), 'ZONE_CHAR_SVG_CACHE 가 동작하지 않는다');
+  } finally { softClose(w); }
+});
+
+/* ───────── 13. 감정 표정 mood(1935 패치) — calm·ok·late·angry·detect 와 CSS 애니메이션 ───────── */
+/* 2026-12-09 수뽕 님 `1935` 패치 통합: getZoneAlertInfo 가 mood 를 돌려주고, homeZones 가
+   zoneCharSvg(shape,'',mood) 로 캐릭터 표정을 바꾼다. calm 만 2안 기본 눈, 나머지는 감정 표정 + 애니메이션. */
+test('⑬ mood — 긴급/장기이월/청소지연=detect·이월=angry·미완료=late·작업중/완료=ok·대기=calm · 표정·애니메이션 클래스', async () => {
+  /* CSS — 애니메이션 정의와 mood 클래스 */
+  ['zcBlink', 'zcAngryShake', 'zcSteamL', 'zcSteamR', 'zcDetectTilt', 'zcRadarPulse', 'zcBangPop', 'zcHappyHop', 'zcSweatDrop'].forEach(n => {
+    assert.ok(html.indexOf('@keyframes ' + n + '{') >= 0, n + ' 키프레임이 없다');
+  });
+  assert.match(html, /\.zc-svg\.mood-calm \.zc-eye\{animation:zcBlink 4\.6s/, 'calm 깜빡임 규칙이 없다');
+  assert.match(html, /\.zc-svg\.mood-ok \.zc-rig\{[^}]*zcHappyHop/, 'ok 애니메이션 규칙이 없다');
+  assert.match(html, /\.zc-svg\.mood-angry \.zc-rig\{[^}]*zcAngryShake/, 'angry 애니메이션 규칙이 없다');
+  assert.match(html, /\.zc-svg\.mood-detect \.zc-rig\{[^}]*zcDetectTilt/, 'detect 애니메이션 규칙이 없다');
+  assert.match(html, /\.zc-svg \.zc-sweat\{[^}]*zcSweatDrop/, 'late 땀방울 규칙이 없다');
+  assert.match(html, /\.hz-char svg\{display:block;width:44px;height:44px;overflow:visible;\}/, 'overflow:visible(김구름·레이더 잘림 방지)이 없다');
+  /* getZoneAlertInfo 가 mood 를 돌려준다 */
+  assert.match(html, /mood:'detect', badge:'긴급 '/, '긴급 → detect 매핑이 없다');
+  assert.match(html, /mood:'angry', badge:'장기이월 '/, '장기이월 → angry 매핑이 없다');
+  assert.match(html, /mood:'angry', badge:'이월 '/, '이월 → angry 매핑이 없다');
+  assert.match(html, /mood:'late', badge:'미완료 '/, '미완료 → late 매핑이 없다');
+  assert.match(html, /mood:'ok', badge:'완료'/, '완료 → ok 매핑이 없다');
+  assert.match(html, /mood:'calm', badge:'대기'/, '빈 구역 → calm 매핑이 없다');
+  assert.match(html, /zoneCharSvg\(r\.shape,'',mood\)/, 'homeZones 가 mood 를 캐릭터에 넘기지 않는다');
+
+  /* DOM — 상태별 표정이 실제로 그려진다 */
+  const p = await load({
+    seed: { 'jisu-env-log-v1': '[]' },
+    items: [
+      { id: 'u', target: 'outbound', kind: 'instruction', text: '출고 긴급 5 TON', at: NOW, day: today, urgent: true },
+      { id: 'c', target: 'inbound', kind: 'instruction', text: '입고 SH 8 TON', at: NOW, day: today, carryCount: 1, origDay: '2026-12-05' },
+      { id: 'h', target: 'production-a', kind: 'instruction', text: '생산A 30 TON', at: NOW, day: today, carryCount: 3, origDay: '2026-12-01' },
+      { id: 's', target: 'packaging', kind: 'instruction', text: '포장 10 TON', at: NOW, day: today, completed: true, completedAt: DONE_AT, short: true, review: 'pending' },
+      { id: 'w', target: 'packaging-d', kind: 'instruction', text: '포장3 20 TON', at: NOW, day: today, working: true },
+      { id: 'q', target: 'pitch', kind: 'instruction', text: '피치 4PLT', at: NOW, day: today },
+      { id: 'd', target: 'environment', kind: 'notice', text: '환경 공지', at: NOW, day: today }
+    ]
+  });
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    const expect = { outbound: 'detect', inbound: 'angry', production: 'angry', packaging: 'detect', 'packaging-d': 'ok', pitch: 'late', environment: 'calm' };
+    Object.entries(expect).forEach(([k, mood]) => {
+      assert.equal(w.jisuGetZoneAlertInfo(k).mood, mood, k + ' mood 가 ' + mood + ' 가 아니다');
+      const svg = rowOf(w, k).querySelector('.hz-char svg');
+      assert.equal(svg.getAttribute('class'), 'zc-svg mood-' + mood, k + ' 행 캐릭터 클래스가 다르다: ' + svg.getAttribute('class'));
+      assert.ok(svg.querySelector('g.zc-rig'), k + ' 리그(g.zc-rig)가 없다');
+      if (mood === 'calm') {
+        assert.ok(svg.querySelector('g.zc-eyes'), k + ' calm 인데 2안 눈이 없다');
+      } else {
+        assert.equal(svg.querySelector('g.zc-eyes'), null, k + ' 감정 표정인데 2안 눈이 남았다');
+      }
+    });
+    /* 상태별 표정 요소 — detect 레이더·느낌표, angry 김구름·번개, late 땀방울, ok 눈웃음 호 */
+    const svgOf = k => rowOf(w, k).querySelector('.hz-char svg');
+    assert.ok(svgOf('outbound').querySelector('.zc-radar'), 'detect 레이더가 없다');
+    assert.ok(svgOf('outbound').querySelector('.zc-bang'), 'detect 느낌표가 없다');
+    assert.ok(svgOf('inbound').querySelector('.zc-steam-l') && svgOf('inbound').querySelector('.zc-steam-r'), 'angry 김구름이 없다');
+    assert.ok(svgOf('inbound').innerHTML.indexOf('M31.5 1.5 L33.5 3.8 L35.8 1.8') >= 0, 'angry 번개가 없다');
+    assert.ok(svgOf('inbound').innerHTML.indexOf('fill="#ef4444" opacity=".48"') >= 0, 'angry 볼터치가 없다');
+    assert.ok(svgOf('pitch').querySelector('.zc-sweat'), 'late 땀방울이 없다');
+    assert.equal(svgOf('packaging-d').querySelectorAll('g.zc-core path').length >= 2, true, 'ok 눈웃음 호가 없다');
+    assert.equal(svgOf('packaging-d').querySelectorAll('g.zc-core path').length, 3, 'ok 표정(눈 2 + 입 1) path 구성이 다르다');
+    /* detect·angry·late 는 ellipse.zc-eye 두 개(감정 표정에서도 눈 클래스 유지) */
+    ['outbound', 'inbound', 'production', 'pitch'].forEach(k => {
+      assert.ok(svgOf(k).querySelectorAll('ellipse.zc-eye').length >= 2, k + ' 감정 표정에 눈(ellipse.zc-eye)이 없다');
+    });
+    /* ok 는 눈 2 + 입 1 의 path 로 그린다(칼라만 stroke) — 눈 클래스가 없어도 깜빡임 대상이 아니다 */
+    assert.equal(svgOf('packaging-d').querySelectorAll('.zc-eye').length, 0, 'ok 표정은 깜빡임 대상(.zc-eye)이 아니어야 한다');
+    /* 캐시 — mood 별로 따로 캐시되고 같은 mood 는 같은 문자열 */
+    assert.equal(w.jisuZoneCharSvg('ob', '', 'angry'), w.jisuZoneCharSvg('ob', '', 'angry'), 'mood 별 캐시가 동작하지 않는다');
+    assert.notEqual(w.jisuZoneCharSvg('ob', '', 'angry'), w.jisuZoneCharSvg('ob', '', 'detect'), 'mood 가 달라도 같은 캐릭터가 나온다');
   } finally { softClose(w); }
 });
