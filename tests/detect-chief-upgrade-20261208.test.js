@@ -172,7 +172,8 @@ test('패치 A — 단순 조회는 fast(580·thinking 0), 일괄등록·복합 
     assert.equal(b.maxTokens, 4096, '일괄등록 토큰이 4096 이 아니다');
     const c = cls('이번 주 3동 반복 이슈 원인 분석해서 정리해줘');
     assert.equal(c.tier, 'pro', '복합 분석이 pro 가 아니다');
-    assert.equal(c.maxTokens, 3072);
+    assert.equal(c.maxTokens, 4096, '심층 분석 토큰이 4096 이 아니다');
+    assert.equal(c.thinkingBudget, 3072, '심층 분석 thinking 이 3072 가 아니다');
     /* 여러 줄(3줄 이상)도 일괄로 본다 */
     assert.equal(cls('포장 1\n출고 2\n입고 3').tier, 'pro');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
@@ -345,10 +346,11 @@ test('예약 인지 — 향후 31일 전체와 오늘 등록 건수를 세고, �
   const seed = {
     [SCHED]: JSON.stringify([
       { id: 'a', date: addDays(today, 20), target: 'packaging', text: '포장 2 LOT', createdDay: today, created: '12. 08. 07:00' },
-      { id: 'b', date: '2025-12-08', target: 'outbound', text: '작년 출고', created: '12. 08. 07:00' },
-      { id: 'c', date: addDays(today, 3), target: 'inbound', text: '입고 20 TON', created: '2026-12-08 07:10' },
-      { id: 'd', date: addDays(today, 2), target: 'pitch', text: '피치 작업', created: '12. 07. 20:00' },
-      { id: 'e', date: '2025-12-08', target: 'packaging', text: '작년 포장', createdDay: '2025-12-08', created: '12. 08. 07:00' }
+      /* 연도 없는 '12. 08. 07:00' 은 실행 날짜에 따라 '오늘'이 되기도 한다 — 오늘 날짜로 만든다(2026-12-09) */
+      { id: 'b', date: '2025' + today.slice(4), target: 'outbound', text: '작년 출고', created: today.slice(5, 7) + '. ' + today.slice(8, 10) + '. 07:00' },
+      { id: 'c', date: addDays(today, 3), target: 'inbound', text: '입고 20 TON', created: today + ' 07:10' },
+      { id: 'd', date: addDays(today, 2), target: 'pitch', text: '피치 작업', created: addDays(today, -1).slice(5, 7) + '. ' + addDays(today, -1).slice(8, 10) + '. 20:00' },
+      { id: 'e', date: '2025' + today.slice(4), target: 'packaging', text: '작년 포장', createdDay: '2025' + today.slice(4), created: today.slice(5, 7) + '. ' + today.slice(8, 10) + '. 07:00' }
     ])
   };
   const p = await load(seed);

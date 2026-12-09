@@ -203,18 +203,18 @@ test('④ Gemini 사진 추출: F규칙(월간 출하 매트릭스) · 모델 4�
 });
 
 /* ───────── 3. 지수 비서실장 Smart/Pro 라우팅 · 심층 추론 ───────── */
-test('⑤ 비서실장 라우팅: 일괄·심층 질문은 Pro(4096/3072·thinking 2048), 단순 조회는 Smart(1024·256)', async () => {
+test('⑤ 비서실장 라우팅: 일괄(4096·thinking 4096)·심층(4096·thinking 3072) 질문은 Pro, 단순 조회는 Smart(1024·256)', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], []);
     const c = w.jisuChiefTest;
     const batch = c.classifyChiefQuery('이 표 일괄등록 해줘', []);
-    assert.deepEqual([batch.tier, batch.reason, batch.maxTokens, batch.thinkingBudget], ['pro', 'batch', 4096, 2048], '일괄 라우팅: ' + JSON.stringify(batch));
+    assert.deepEqual([batch.tier, batch.reason, batch.maxTokens, batch.thinkingBudget], ['pro', 'batch', 4096, 4096], '일괄 라우팅: ' + JSON.stringify(batch));
     const ship = c.classifyChiefQuery('12월 출하 계획 자동 분배해줘', []);
     assert.equal(ship.tier, 'pro', '출하 계획 라우팅: ' + JSON.stringify(ship));
     const deep = c.classifyChiefQuery('이월이 왜 이렇게 많은지 원인 분석해줘', []);
-    assert.deepEqual([deep.tier, deep.reason, deep.maxTokens, deep.thinkingBudget], ['pro', 'deep', 3072, 2048], '심층 라우팅: ' + JSON.stringify(deep));
+    assert.deepEqual([deep.tier, deep.reason, deep.maxTokens, deep.thinkingBudget], ['pro', 'deep', 4096, 3072], '심층 라우팅: ' + JSON.stringify(deep));
     const simple = c.classifyChiefQuery('오늘 입고 현황', []);
     assert.deepEqual([simple.tier, simple.reason, simple.maxTokens, simple.thinkingBudget], ['smart', 'normal', 1024, 256], '단순 라우팅: ' + JSON.stringify(simple));
     /* 모델 풀 */

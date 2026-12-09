@@ -25,6 +25,14 @@ const html = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SCHED = 'jisu-schedule-v1';
 const CHAT_KEY = 'jisu-chief-gemini-key';
+/* 본문 '차주 화요일(8일)' 은 실행 날짜 기준 '다가오는 8일' 로 읽힌다 — 8일이 지났으면 다음 달 8일.
+   (2026-12-08 작성 당시에는 2026-12-08 이었고, 12-09 실행부터는 2027-01-08 이다) */
+const today0 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+const day8 = (function(){
+  let y = Number(today0.slice(0, 4)), m = Number(today0.slice(5, 7));
+  if(Number(today0.slice(8, 10)) > 8){ m += 1; if(m > 12){ m = 1; y += 1; } }
+  return y + '-' + ('0' + m).slice(-2) + '-08';
+})();
 const DATA_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z';
 
 /* ── 현장 자료 원문 ───────────────────────────────────────────── */
@@ -173,7 +181,7 @@ test('① 사진1(2공장 → 1공장 이송 + Bag·원료 표)은 요약 1건�
     const w = p.w;
     const { rows } = preview(w, PHOTO1);
     assert.equal(rows.length, 1, '카드 수: ' + rows.length + ' → ' + JSON.stringify(rows));
-    assert.equal(rows[0].date, '2026-12-08', '날짜가 본문의 (8일)로 잡히지 않았다');
+    assert.equal(rows[0].date, day8, '날짜가 본문의 (8일)로 잡히지 않았다');
     assert.equal(rows[0].target, 'outbound:2공장→1공장', '구역이 출고·공장간이송이 아니다: ' + rows[0].target);
     assert.match(rows[0].text, /오전 10시/);
     assert.match(rows[0].text, /2공장 → 1공장 이송 상차/);
@@ -212,7 +220,7 @@ test('③ 요청문만/한 줄로 붙여넣어도 1건(12/8 오전 10시 2공장
       const out = w.jisuBatchApi.parse(text, 'inbound');
       const rows = out.flatMap(g => g.items.map(it => ({ date: g.date, target: it.target, text: it.text })));
       assert.equal(rows.length, 1, JSON.stringify(rows));
-      assert.equal(rows[0].date, '2026-12-08');
+      assert.equal(rows[0].date, day8);
       assert.equal(rows[0].target, 'outbound:2공장→1공장');
       assert.equal(rows[0].text, '오전 10시 2공장 → 1공장 이송 상차');
     }
@@ -354,7 +362,7 @@ test('⑩ 말풍선 🖼️ 사진(이송 요청) → [적용 확인] → 등록
     await sleep(350);
     const s = sched(w);
     assert.equal(s.length, 1, '등록 건수: ' + s.length);
-    assert.equal(s[0].date, '2026-12-08');
+    assert.equal(s[0].date, day8);
     assert.equal(s[0].target, 'outbound:2공장→1공장');
     assert.match(s[0].text, /2공장 → 1공장 이송 상차/);
     assert.equal(s[0].img, DATA_URL, '등록 카드에 원본 사진이 붙지 않았다');
