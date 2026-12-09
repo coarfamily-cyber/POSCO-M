@@ -180,7 +180,8 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       assert.equal(r.getAttribute('type'), 'button', z.key + ' 행 type 이 button 이 아니다');
       const svg = r.querySelector('.hz-char svg');
       assert.ok(svg, z.key + ' 행에 인라인 SVG 캐릭터가 없다');
-      assert.equal(svg.getAttribute('viewBox'), '0 0 40 40', z.key + ' SVG 좌표계가 다르다');
+      /* 2026-12-09 액세서리: 좌표계를 -3 -3 46 46 으로 넓혀 헤드셋 밴드·이어컵이 44px 밖으로 잘리지 않게 했다 */
+      assert.equal(svg.getAttribute('viewBox'), '-3 -3 46 46', z.key + ' SVG 좌표계가 다르다');
       assert.equal(svg.getAttribute('aria-hidden'), 'true', z.key + ' 캐릭터는 장식이라 aria-hidden 이어야 한다');
       assert.equal(r.querySelector('img'), null, z.key + ' 행에 아직 <img> 가 있다');
       /* 몸통 도형의 채움은 그라데이션 — id 는 gz-<shape>-<uid> 이고 문서 안에서 유일하다 */
@@ -195,7 +196,10 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       assert.equal(txt(r.querySelector('.hz-text')), '추후 경고 문구 표시 예정 · 대기 중', z.key + ' 경고 문구 자리가 다르다');
       assert.match(r.getAttribute('title'), /누르면 .* 목록으로 이동/, z.key + ' 행 title 안내가 없다');
       /* 눈 두 개 — 다른 6종과 같은 스타일(ellipse 2개) */
-      assert.equal(svg.querySelectorAll('ellipse').length, 2, z.key + ' 눈(ellipse)이 두 개가 아니다');
+      /* 눈은 .zc-eye 로 구분한다 — 액세서리(이어컵·안경 렌즈)도 ellipse 라 전체 개수로는 셀 수 없다 */
+      assert.equal(svg.querySelectorAll('ellipse.zc-eye').length, 2, z.key + ' 눈(ellipse)이 두 개가 아니다');
+      /* 몸통·눈은 matrix(1.15 …) 그룹 안 — 46칸 좌표계에서도 44px 크기가 예전과 같다 */
+      assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', z.key + ' 몸통 그룹 변환이 다르다');
     });
     assert.equal(new Set(gids).size, 7, '한 화면 안에서 그라데이션 id 가 겹친다: ' + gids.join(', '));
     /* 환경 청소 알림 카드·[확인] 버튼은 HOME 에서 사라진다 (10일 지난 호기 기록을 심었는데도) */
@@ -296,4 +300,130 @@ test('⑦ .hz-name · .hz-text 가 한 줄 말줄임(nowrap + ellipsis + min-wid
   assert.match(css, /\.hz-char svg\{display:block;width:44px;height:44px;\}/, '캐릭터 SVG 크기(44px) 규칙이 없다');
   assert.match(css, /@media \(max-width:400px\)\{ \.hz-char\{width:40px;height:40px;\} \.hz-char svg\{width:40px;height:40px;\}/, '모바일(≤400px) 캐릭터 크기 규칙이 없다');
   assert.match(css, /\.home-zones\{margin:0 0 10px[^}]*border-radius:14px[^}]*rgba\(255,255,255,\.04\)/, '카드 톤(다크 글래스)이 기존 사이드바와 다르다');
+});
+
+/* ───────── 8. 액세서리 — 출고 헤드셋 · 입고 뿔테 안경 · 포장2 안전모 · 포장3 붐 마이크 헤드셋 ───────── */
+/* 2026-12-09 수뽕 님 [레퍼런스: 그록봇 캐릭터 사진] — "출고·입고·포장2·포장3 네 개에 귀여운 액세서리를 붙여라".
+   나머지 생산(별)·피치·환경은 그대로. 액세서리는 넓힌 좌표계(-3 -3 46 46) 안에서 그려 44px 에서 잘리지 않는다. */
+const ACC = {
+  ob: { band: 'M10.6 14.6C10.6 2.3 13.7-0.7 20-0.7C26.3-0.7 29.4 2.3 29.4 14.6', cup: [10.6, 29.4] },
+  ib: { frame: ['9.8', '20.6'], temple: 'M9.9 15.8 5.2 14.4M30.1 15.8 34.8 14.4' },
+  p2: { dome: '#f8fafc', brim: '#c7d2de' },
+  p3: { band: 'M5.3 15.9V7C5.3 3.2 11.9 0.3 20 0.3C28.1 0.3 34.7 3.2 34.7 7V15.9', cup: [5.4, 34.6], boom: 'M5.6 21.2C5.9 25.2 8.4 27.1 11.9 27.2' }
+};
+
+test('⑧ 액세서리 4개 — 출고 헤드셋(앰버 링) · 입고 뿔테 안경 · 포장2 안전모 · 포장3 붐 마이크 헤드셋 / 나머지 3구역은 없음', async () => {
+  const p = await load();
+  const w = p.w;
+  try {
+    assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    const accOf = k => {
+      const svg = rowOf(w, k).querySelector('.hz-char svg');
+      return { svg: svg, g: svg.querySelector('.zc-acc') };
+    };
+    /* 몸통·눈이 먼저, 액세서리가 그 위(마지막 자식) — 눈을 가리거나 밴드가 뒤로 가면 안 된다 */
+    ['outbound', 'inbound', 'packaging', 'packaging-d'].forEach(k => {
+      const { svg, g } = accOf(k);
+      assert.ok(g, k + ' 액세서리 그룹(.zc-acc)이 없다');
+      assert.equal(svg.lastElementChild, g, k + ' 액세서리가 마지막에 그려지지 않는다(몸통에 가린다)');
+      assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', k + ' 그라데이션 defs 가 첫 자식이 아니다');
+      assert.ok(svg.querySelector('g.zc-core'), k + ' 몸통 그룹(.zc-core)이 없다');
+    });
+    /* ── 출고(ob): 다크 슬레이트 밴드 + 양쪽 이어컵 + 은은한 앰버 링 ── */
+    {
+      const g = accOf('outbound').g;
+      assert.ok(g.classList.contains('zc-acc-ob'), '출고 액세서리 클래스가 다르다');
+      const band = [...g.querySelectorAll('path')].filter(e => e.getAttribute('d') === ACC.ob.band);
+      assert.equal(band.length, 2, '출고 헤드셋 밴드(밝은 테두리 + 어두운 속 2겹)가 2개가 아니다');
+      assert.equal(band[1].getAttribute('stroke'), '#263344', '출고 밴드 색이 다크 슬레이트가 아니다');
+      assert.ok(Number(band[1].getAttribute('stroke-width')) >= 3, '출고 밴드가 44px 에서 뭉개질 만큼 얇다');
+      assert.equal(band[0].getAttribute('fill'), 'none', '출고 밴드가 선이 아니라 면으로 그려졌다');
+      const cups = [...g.querySelectorAll('ellipse')].filter(e => e.getAttribute('fill') === '#263344');
+      assert.equal(cups.length, 2, '출고 이어컵이 두 개가 아니다');
+      assert.deepEqual(cups.map(e => Number(e.getAttribute('cx'))), ACC.ob.cup, '출고 이어컵 좌우 위치가 다르다');
+      const amber = [...g.querySelectorAll('ellipse[stroke="#f59e0b"]')];
+      assert.equal(amber.length, 4, '출고 이어컵 앰버 링(속 + 글로우)이 2×2개가 아니다');
+      /* 밴드가 세모 꼭짓점(y≈0.9)보다 위로 넘어간다 — 꼭짓점을 가로지르면 안 된다 */
+      assert.ok(band[1].getAttribute('d').indexOf('-0.7') > 0, '출고 밴드가 꼭짓점(y≈0.9) 위로 넘어가지 않는다');
+    }
+    /* ── 입고(ib): 검은 뿔테 안경 — 둥근 사각 프레임 2개 + 브릿지 + 양쪽 안경다리, 눈은 안경알 안 ── */
+    {
+      const g = accOf('inbound').g;
+      assert.ok(g.classList.contains('zc-acc-ib'), '입고 액세서리 클래스가 다르다');
+      const frames = [...g.querySelectorAll('rect')];
+      assert.equal(frames.length, 2, '입고 안경 프레임이 두 개가 아니다');
+      assert.deepEqual(frames.map(e => e.getAttribute('x')), ACC.ib.frame, '입고 안경 프레임 좌우 위치가 다르다');
+      frames.forEach(f => {
+        assert.equal(f.getAttribute('stroke'), '#263344', '입고 안경테가 검정이 아니다');
+        assert.equal(f.getAttribute('fill'), 'none', '입고 안경알이 채워져 눈이 가린다');
+        assert.ok(Number(f.getAttribute('width')) >= 9, '입고 안경알이 눈보다 작다');
+      });
+      const paths = [...g.querySelectorAll('path')].map(e => e.getAttribute('d'));
+      assert.ok(paths.some(d => d === 'M19.4 16.1h1.2'), '입고 안경 브릿지가 없다');
+      assert.ok(paths.includes(ACC.ib.temple), '입고 안경다리(양쪽)가 없다');
+      assert.equal(g.querySelectorAll('ellipse[stroke="#f59e0b"]').length, 0, '입고에 앰버 장식이 섞였다');
+      /* 눈이 안경알 안에 들어온다 — 프레임 안쪽(테 두께 1.1)이 눈 범위를 감싼다 */
+      const eyes = [...accOf('inbound').svg.querySelectorAll('ellipse.zc-eye')].map(e => ({
+        x: Number(e.getAttribute('cx')), y: Number(e.getAttribute('cy')), rx: Number(e.getAttribute('rx')), ry: Number(e.getAttribute('ry'))
+      }));
+      eyes.forEach((e, i) => {
+        /* frame 좌표는 넓힌 좌표계, 눈 좌표는 40칸 좌표계 → matrix(1.15,-3) 로 변환해 비교 */
+        const ex = 1.15 * e.x - 3, ey = 1.15 * e.y - 3, erx = 1.15 * e.rx, ery = 1.15 * e.ry;
+        const f = frames[i];
+        const fx = Number(f.getAttribute('x')), fy = Number(f.getAttribute('y'));
+        const fw = Number(f.getAttribute('width')), fh = Number(f.getAttribute('height'));
+        assert.ok(fx + 1.1 <= ex - erx && ex + erx <= fx + fw - 1.1, '입고 눈(가로)이 안경알 밖으로 나간다');
+        assert.ok(fy + 1.1 <= ey - ery && ey + ery <= fy + fh - 1.1, '입고 눈(세로)이 안경알 밖으로 나간다');
+      });
+    }
+    /* ── 포장2(p2): 흰 안전모 — 둥근 보호모 + 챙. 선글라스는 눈 간격 8칸 탓에 44px 에서 뭉개져 안전모를 골랐다 ── */
+    {
+      const g = accOf('packaging').g;
+      assert.ok(g.classList.contains('zc-acc-p2'), '포장2 액세서리 클래스가 다르다');
+      const fills = [...g.querySelectorAll('path')].map(e => e.getAttribute('fill'));
+      assert.ok(fills.includes(ACC.p2.dome), '포장2 안전모 보호모(흰색)가 없다');
+      assert.ok(fills.includes(ACC.p2.brim), '포장2 안전모 챙이 없다');
+      const brim = [...g.querySelectorAll('path')].filter(e => e.getAttribute('fill') === ACC.p2.brim)[0];
+      assert.ok(/h27\.4/.test(brim.getAttribute('d')), '포장2 챙이 구름 폭만큼 넓지 않다');
+      /* 눈은 안전모 챙 아래에 그대로 보인다 — 챙 아래끝(14.9+3.1=18.0)이 눈 위끝(1.15*21-3-1.15*2.6=18.16)보다 위 */
+      const eyeTop = 1.15 * 21 - 3 - 1.15 * 2.6;
+      assert.ok(14.9 + 3.1 <= eyeTop, '포장2 챙이 눈을 덮는다');
+    }
+    /* ── 포장3(p3): 헤드밴드 + 양쪽 이어컵 + 입 쪽 얇은 붐 마이크 ── */
+    {
+      const g = accOf('packaging-d').g;
+      assert.ok(g.classList.contains('zc-acc-p3'), '포장3 액세서리 클래스가 다르다');
+      const band = [...g.querySelectorAll('path')].filter(e => e.getAttribute('d') === ACC.p3.band);
+      assert.equal(band.length, 2, '포장3 헤드밴드가 2겹이 아니다');
+      const cups = [...g.querySelectorAll('ellipse[fill="#263344"][ry="4"]')];   /* 캡슐(ry 1.15)과 구분 */
+      assert.deepEqual(cups.map(e => Number(e.getAttribute('cx'))), ACC.p3.cup, '포장3 이어컵 좌우 위치가 다르다');
+      const boom = [...g.querySelectorAll('path')].filter(e => e.getAttribute('d') === ACC.p3.boom);
+      assert.equal(boom.length, 2, '포장3 붐 마이크가 2겹이 아니다');
+      assert.ok(Number(boom[1].getAttribute('stroke-width')) <= 1.6, '포장3 붐 마이크가 너무 두껍다(얇은 붐이어야 한다)');
+      const mic = [...g.querySelectorAll('ellipse[transform]')];
+      assert.equal(mic.length, 1, '포장3 마이크 캡슐이 없다');
+      assert.match(mic[0].getAttribute('transform'), /^rotate\(-14 13\.4 27\.2\)$/, '포장3 마이크 캡슐 각도가 다르다');
+      assert.equal(g.querySelectorAll('ellipse[stroke="#f59e0b"]').length, 0, '포장3 에 앰버 장식이 섞였다');
+    }
+    /* ── 나머지 3구역(생산·피치·환경)은 액세서리 없음 — 도형 그대로 ── */
+    ['production', 'pitch', 'environment'].forEach(k => {
+      const svg = rowOf(w, k).querySelector('.hz-char svg');
+      assert.equal(svg.querySelector('.zc-acc'), null, k + ' 에 액세서리가 붙었다(그대로 유지해야 한다)');
+      assert.equal(svg.children.length, 2, k + ' SVG 자식(defs + 몸통) 구성이 바뀌었다');
+    });
+    /* 액세서리 좌표는 넓힌 좌표계(-3~43) 안 — 44px 밖으로 잘리지 않는다 */
+    ['outbound', 'inbound', 'packaging', 'packaging-d'].forEach(k => {
+      const g = rowOf(w, k).querySelector('.zc-acc');
+      [...g.children].forEach(el => {
+        ['x', 'y', 'cx', 'cy'].forEach(a => {
+          const v = el.getAttribute(a);
+          if (v != null) assert.ok(Number(v) >= -3 && Number(v) <= 43, k + ' 액세서리 ' + a + '=' + v + ' 가 좌표계 밖이다');
+        });
+        ['rx', 'ry', 'width', 'height'].forEach(a => {
+          const v = el.getAttribute(a);
+          if (v != null) assert.ok(Number(v) > 0 && Number(v) <= 46, k + ' 액세서리 ' + a + '=' + v + ' 가 좌표계 밖이다');
+        });
+      });
+    });
+  } finally { softClose(w); }
 });

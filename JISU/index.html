@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612091430">
+  <meta name="jisu-build" content="202612091600">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4935,7 +4935,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612091430, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612091600, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10563,7 +10563,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612091430" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612091600" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10675,7 +10675,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612091430" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612091600" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11892,24 +11892,64 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       { key:'pitch',       name:'피치 (PITCH)',             shape:'pt' },
       { key:'environment', name:'환경 (ENVIRONMENT)',       shape:'ev' }
     ];
-    /* 도형 캐릭터 7종 — 색(그라데이션 2단)·몸통 path/rect/circle·눈 위치. 40×40 좌표계(미리보기와 같은 값). */
+    /* ── 액세서리(2026-12-09 수뽕 님 [레퍼런스: 그록봇 캐릭터]) 공통 ──
+       액세서리는 몸통보다 밖으로 나가므로 좌표계를 -3 -3 46 46 으로 넓히고(잘림 방지),
+       몸통·눈은 matrix(1.15…)로 46칸을 꽉 채워 44px 에서 예전과 같은 크기로 보이게 한다.
+       어두운 사이드바(#0d1117 위 rgba(255,255,255,.04))에서 검은 액세서리가 묻히지 않도록
+       '밝은 테두리(ZA_RIM) + 어두운 속(ZA_DARK)' 2겹으로 그린다. */
+    const ZA_DARK='#263344', ZA_RIM='#8fa1b7', ZA_AMBER='#f59e0b';
+    /* 2겹 스트로크 — 같은 path 를 (w+2*rim) 밝게 먼저, w 어둡게 위에 */
+    function zaLine(d,w,rim){
+      const r=(rim==null?0.6:rim);
+      return '<path d="'+d+'" fill="none" stroke="'+ZA_RIM+'" stroke-width="'+(w+2*r).toFixed(2)+'" stroke-linecap="round" stroke-linejoin="round"/>'
+        +'<path d="'+d+'" fill="none" stroke="'+ZA_DARK+'" stroke-width="'+w.toFixed(2)+'" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    /* 이어컵 — 어두운 타원 + 밝은 테두리. amber=true 면 가운데에 은은한 오렌지 링(레퍼런스 파란 캐릭터) */
+    function zaEar(cx,cy,amber){
+      return '<ellipse cx="'+cx+'" cy="'+cy+'" rx="2.9" ry="4" fill="'+ZA_DARK+'" stroke="'+ZA_RIM+'" stroke-width="0.9"/>'
+        +(amber?'<ellipse cx="'+cx+'" cy="'+cy+'" rx="1.8" ry="2.6" fill="none" stroke="'+ZA_AMBER+'" stroke-width="2" opacity=".22"/>'
+          +'<ellipse cx="'+cx+'" cy="'+cy+'" rx="1.35" ry="2.1" fill="none" stroke="'+ZA_AMBER+'" stroke-width="0.9"/>':'');
+    }
+    /* 도형 캐릭터 7종 — 색(그라데이션 2단)·몸통 path/rect/circle·눈 위치. 40×40 좌표계(미리보기와 같은 값).
+       acc = 액세서리(넓힌 좌표계 기준) — 출고 헤드셋 / 입고 뿔테 안경 / 포장2 선글라스 / 포장3 붐 마이크 헤드셋 */
     const ZONE_CHAR={};
     ZONE_CHAR.ob={ c1:'#38bdf8', c2:'#0284c7', eye:'#0f172a',
       body:'<path d="M17.4 5.5c1.2-2.1 4-2.1 5.2 0l12.2 21.8c1.2 2.1-.3 4.7-2.6 4.7H7.8c-2.3 0-3.8-2.6-2.6-4.7L17.4 5.5z"',
-      eyes:[[16.8,21,1.6,2.6],[23.2,21,1.6,2.6]] };
+      eyes:[[16.8,21,1.6,2.6],[23.2,21,1.6,2.6]],
+      /* 헤드셋 — 세모 꼭짓점(y≈0.9)을 넘는 밴드 + 양쪽 이어컵(앰버 링) */
+      acc:zaLine('M10.6 14.6C10.6 2.3 13.7-0.7 20-0.7C26.3-0.7 29.4 2.3 29.4 14.6',3.3,0.45)
+        +zaEar(10.6,17.3,true)+zaEar(29.4,17.3,true) };
     ZONE_CHAR.ib={ c1:'#34d399', c2:'#059669', eye:'#064e3b',
       body:'<rect x="4" y="4" width="32" height="32" rx="10"',
-      eyes:[[15.5,18.5,1.7,2.8],[24.5,18.5,1.7,2.8]] };
+      eyes:[[15.5,18.5,1.7,2.8],[24.5,18.5,1.7,2.8]],
+      /* 검은 뿔테 안경 — 둥근 사각 프레임 2개 + 브릿지 + 양쪽 안경다리. 눈은 안경알 안에 그대로 또렷하게 */
+      acc:'<rect x="9.8" y="12.4" width="9.6" height="10.4" rx="2.5" fill="none" stroke="'+ZA_DARK+'" stroke-width="2.2"/>'
+        +'<rect x="20.6" y="12.4" width="9.6" height="10.4" rx="2.5" fill="none" stroke="'+ZA_DARK+'" stroke-width="2.2"/>'
+        +'<path d="M19.4 16.1h1.2" fill="none" stroke="'+ZA_DARK+'" stroke-width="2" stroke-linecap="round"/>'
+        +'<path d="M9.9 15.8 5.2 14.4M30.1 15.8 34.8 14.4" fill="none" stroke="'+ZA_DARK+'" stroke-width="1.9" stroke-linecap="round"/>'
+        +'<path d="M11.8 13.9a4.4 4.4 0 0 0-1.4 2.4" fill="none" stroke="#ffffff" stroke-width="0.85" stroke-linecap="round" opacity=".45"/>'
+        +'<path d="M22.6 13.9a4.4 4.4 0 0 0-1.4 2.4" fill="none" stroke="#ffffff" stroke-width="0.85" stroke-linecap="round" opacity=".45"/>' };
     /* 생산(통합) — 둥근 모서리 5각 별 · 아이스 화이트(#ffffff→#cbd5e1) · 눈은 남색(#0f172a)으로 흰 별 위에서 또렷하게 (2026-12-09 수뽕 님 1안) */
     ZONE_CHAR.pr={ c1:'#ffffff', c2:'#cbd5e1', eye:'#0f172a', round:true,
       body:'<path d="M20 5.4 24.41 15.33 35.22 16.46 27.13 23.72 29.40 34.34 20 28.9 10.60 34.34 12.87 23.72 4.78 16.46 15.59 15.33Z"',
       eyes:[[16.2,20.6,1.6,2.7],[23.8,20.6,1.6,2.7]] };
     ZONE_CHAR.p2={ c1:'#fb923c', c2:'#ea580c', eye:'#431407',
       body:'<path d="M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9A9.5 9.5 0 0 0 11 14.5 7.5 7.5 0 0 0 12 31z"',
-      eyes:[[16.5,21,1.6,2.6],[23.5,21,1.6,2.6]] };
+      eyes:[[16.5,21,1.6,2.6],[23.5,21,1.6,2.6]],
+      /* 멋쟁이 흰 안전모(작업모) — 구름 윗머리 둥근 보호모 + 챙.
+         선글라스는 눈 간격이 8칸뿐이라 44px 에서 검은 덩어리로 뭉개져 안전모를 골랐다(지시: 둘 중 44px 에서 가장 깔끔한 것).
+         주황 구름 위에서 대비가 가장 큰 흰색, 환경(노랑 동글)과도 색이 겹치지 않는다 */
+      acc:'<path d="M5.9 15.1C5.9 8.9 11.3 4.9 17.9 4.9S29.9 8.9 29.9 15.1z" fill="#f8fafc" stroke="#475569" stroke-width="1.3" stroke-linejoin="round"/>'
+        +'<path d="M3.9 14.9h27.4a1.55 1.55 0 0 1 0 3.1H3.9a1.55 1.55 0 0 1 0-3.1z" fill="#c7d2de" stroke="#475569" stroke-width="1.2"/>'
+        +'<path d="M15.3 5.8c.5 3 .5 6.1 0 8.6M20.7 5.8c.5 3 .5 6.1 0 8.6" fill="none" stroke="#94a3b8" stroke-width="1" opacity=".85"/>' };
     ZONE_CHAR.p3={ c1:'#f472b6', c2:'#db2777', eye:'#500724',
       body:'<rect x="5" y="5" width="30" height="30" rx="11"',
-      eyes:[[15.8,19,1.7,2.7],[24.2,19,1.7,2.7]] };
+      eyes:[[15.8,19,1.7,2.7],[24.2,19,1.7,2.7]],
+      /* 콜센터/무전 헤드셋 — 헤드밴드 + 양쪽 이어컵 + 입 쪽으로 뻗은 얇은 붐 마이크 */
+      acc:zaLine('M5.3 15.9V7C5.3 3.2 11.9 0.3 20 0.3C28.1 0.3 34.7 3.2 34.7 7V15.9',3.2,0.45)
+        +zaEar(5.4,17.9,false)+zaEar(34.6,17.9,false)
+        +zaLine('M5.6 21.2C5.9 25.2 8.4 27.1 11.9 27.2',1.5,0.6)
+        +'<ellipse cx="13.4" cy="27.2" rx="1.75" ry="1.15" fill="'+ZA_DARK+'" stroke="'+ZA_RIM+'" stroke-width="0.8" transform="rotate(-14 13.4 27.2)"/>' };
     ZONE_CHAR.pt={ c1:'#a78bfa', c2:'#6d28d9', eye:'#2e1065',
       body:'<path d="M18.2 3.8a3.6 3.6 0 0 1 3.6 0l11.2 6.5a3.6 3.6 0 0 1 1.8 3.1v13a3.6 3.6 0 0 1-1.8 3.1l-11.2 6.5a3.6 3.6 0 0 1-3.6 0L7 29.5a3.6 3.6 0 0 1-1.8-3.1v-13A3.6 3.6 0 0 1 7 10.3l11.2-6.5z"',
       eyes:[[16,19.5,1.6,2.6],[24,19.5,1.6,2.6]] };
@@ -11922,10 +11962,15 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       const d=ZONE_CHAR[shape]||ZONE_CHAR.ev;
       const gid='gz-'+shape+'-'+uid;
       const paint=d.round?' fill="url(#'+gid+')" stroke="url(#'+gid+')" stroke-width="3.4" stroke-linejoin="round"':' fill="url(#'+gid+')"';
-      return '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">'
+      /* 좌표계 -3 -3 46 46 — 액세서리가 44px 밖으로 잘리지 않게 여유를 두고,
+         몸통·눈은 matrix(1.15 0 0 1.15 -3 -3) 로 46칸을 채워 예전과 같은 크기로 그린다 */
+      return '<svg viewBox="-3 -3 46 46" aria-hidden="true" focusable="false">'
         +'<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="'+d.c1+'"/><stop offset="100%" stop-color="'+d.c2+'"/></linearGradient></defs>'
+        +'<g class="zc-core" transform="matrix(1.15 0 0 1.15 -3 -3)">'
         +d.body+paint+'/>'
-        +d.eyes.map(function(e){ return '<ellipse cx="'+e[0]+'" cy="'+e[1]+'" rx="'+e[2]+'" ry="'+e[3]+'" fill="'+d.eye+'"/>'; }).join('')
+        +d.eyes.map(function(e){ return '<ellipse class="zc-eye" cx="'+e[0]+'" cy="'+e[1]+'" rx="'+e[2]+'" ry="'+e[3]+'" fill="'+d.eye+'"/>'; }).join('')
+        +'</g>'
+        +(d.acc?'<g class="zc-acc zc-acc-'+shape+'">'+d.acc+'</g>':'')
         +'</svg>';
     }
     /* 경고 문구 훅 — 지금은 7구역 모두 '대기'. 구역별 경고 규칙(미완료·이월·환경 등)이 정해지면 이 함수만 고치면
@@ -20334,8 +20379,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612091430"></script>
-<script src="./login-gate.js?v=202612091430"></script>
+<script src="./qr-gen.js?v=202612091600"></script>
+<script src="./login-gate.js?v=202612091600"></script>
 <script>
 (function(){
   'use strict';
@@ -21998,9 +22043,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612091430        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612091430   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612091430   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612091600        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612091600   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612091600   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -22015,7 +22060,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612091430', rain:'./assets/plant-map-rain.webp?v=202612091430', snow:'./assets/plant-map-snow.webp?v=202612091430' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612091600', rain:'./assets/plant-map-rain.webp?v=202612091600', snow:'./assets/plant-map-snow.webp?v=202612091600' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
