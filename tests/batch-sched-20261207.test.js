@@ -21,7 +21,7 @@ const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(path.dirname(FILE), 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const BUILD = '202612090945';
+const BUILD = '202612091230';
 
 async function load(opts = {}) {
   const errors = [];
