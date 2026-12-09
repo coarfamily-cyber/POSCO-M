@@ -25,7 +25,7 @@ const KEY = 'jisu-commands-v1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 const NOW = '12. 09. 09:30';
-const BUILD = '202612091230';
+const BUILD = '202612091430';
 
 const opened = [];
 function softClose(w) {
@@ -260,7 +260,7 @@ test('⑤ 키 없는 로컬 폴백에서도 점검 질문이 [교차 점검] 수
 });
 
 /* ───────── 6. 빌드 동기화 ───────── */
-test('⑥ 빌드 — jisu-build · sw.js 머리말 · 보조 스크립트·지도 캐시 버스팅이 이번 빌드(202612090945)로 맞춰져 있다', () => {
+test('⑥ 빌드 — jisu-build · sw.js 머리말 · 보조 스크립트·지도 캐시 버스팅이 이번 빌드로 맞춰져 있다', () => {
   const build = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
   assert.equal(build, BUILD, 'jisu-build 가 이번 빌드가 아니다: ' + build);
   const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');

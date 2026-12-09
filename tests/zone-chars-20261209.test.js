@@ -10,6 +10,8 @@
 //     → 3D PNG/WebP 는 취소. work/zone-chars-preview.html 의 도형 SVG 6종 + 생산(통합) 별 1종을
 //       인라인 SVG 로 그린다(외부 이미지 파일 없음 · 그라데이션 id 는 랜더링마다 고유).
 //   · homeEnv() 자체·jisuEnvAck·비서실장 propose_env_ack 은 그대로다(HOME 출력에서만 뺀다).
+//   [2026-12-09 색상 변경] 생산 별 색을 코랄레드(#fb7185→#e11d48) → 아이스 화이트(#ffffff→#cbd5e1) 로,
+//     눈은 #0f172a — 어두운 사이드바에서 별이 또렷하고 경고 색(빨강·주황)과 겹치지 않는다 (수뽕 님 1안 선택).
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 운영 DB·Web Push·ntfy 로 나가지 않는다(실제 알림 금지).
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +36,7 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: '
 const ZONES = [
   { key: 'outbound', name: '출고 (OUTBOUND)', shape: 'ob', c1: '#38bdf8' },
   { key: 'inbound', name: '입고 (INBOUND)', shape: 'ib', c1: '#34d399' },
-  { key: 'production', name: '생산 (PRODUCTION)', shape: 'pr', c1: '#fb7185' },
+  { key: 'production', name: '생산 (PRODUCTION)', shape: 'pr', c1: '#ffffff' },
   { key: 'packaging', name: '포장 2동 (PACKAGING · 2)', shape: 'p2', c1: '#fb923c' },
   { key: 'packaging-d', name: '포장 3동 (PACKAGING · 3)', shape: 'p3', c1: '#f472b6' },
   { key: 'pitch', name: '피치 (PITCH)', shape: 'pt', c1: '#a78bfa' },
@@ -118,7 +120,7 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: t
 const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 
 /* ───────── 1. 인라인 SVG — 외부 이미지 파일 없이 7종 ───────── */
-test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산은 별 모양 코랄 · 빌드 표기 일치', () => {
+test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산은 별 모양 아이스 화이트 · 빌드 표기 일치', () => {
   assert.ok(BUILD, 'jisu-build 를 찾지 못했다');
   /* 3D PNG/WebP 방식은 취소됐다 — assets 에 구역 캐릭터 파일이 남아 있으면 안 된다 */
   const leftover = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^zone-.*\.(webp|png)$/i.test(f));
@@ -131,9 +133,11 @@ test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산�
   assert.ok(html.indexOf('<rect x="5" y="5" width="30" height="30" rx="11"') >= 0, '포장3(둥근네모) 도형이 없다');
   assert.ok(html.indexOf('M18.2 3.8a3.6 3.6 0 0 1 3.6 0l11.2 6.5') >= 0, '피치(육각형) 도형이 없다');
   assert.ok(html.indexOf('<circle cx="20" cy="20" r="16"') >= 0, '환경(동글) 도형이 없다');
-  /* 생산(통합) — 5각 별 · 코랄레드 */
+  /* 생산(통합) — 5각 별 · 아이스 화이트 */
   assert.match(html, /shape:'pr'/, '생산 행이 별(pr) 도형을 쓰지 않는다');
-  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*c1:'#fb7185'[^}]*c2:'#e11d48'/, '생산 별 색이 코랄레드(#fb7185→#e11d48)가 아니다');
+  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*c1:'#ffffff'[^}]*c2:'#cbd5e1'/, '생산 별 색이 아이스 화이트(#ffffff→#cbd5e1)가 아니다');
+  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*eye:'#0f172a'/, '생산 별 눈 색이 #0f172a 가 아니다 — 흰 별 위에서 눈이 보여야 한다');
+  assert.doesNotMatch(html, /ZONE_CHAR\.pr=\{[^}]*#fb7185/, '생산 별에 옛 코랄레드(#fb7185)가 남아 있다');
   assert.match(html, /ZONE_CHAR\.pr=\{[^}]*round:true/, '생산 별이 둥근 모서리(round)가 아니다');
   const star = (html.match(/ZONE_CHAR\.pr=\{[\s\S]*?eyes:\[\[[^\]]*\],\[[^\]]*\]\] \};/) || [''])[0];
   const nums = (star.match(/--|-?\d+\.?\d*/g) || []).length;
