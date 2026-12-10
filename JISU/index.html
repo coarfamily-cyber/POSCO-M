@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612101554">
+  <meta name="jisu-build" content="202612101945">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -96,13 +96,22 @@
     }catch(_){}
   })();
   </script>
-  <script>/* 숫자 읽기 공용: 천 단위 쉼표("18,000 KG", "1,200 EA")를 18·1.2로 잘못 읽지 않게 한다. */
+  <script>/* 숫자 읽기 공용: 천 단위 쉼표("18,000 KG", "1,200 EA")를 18·1.2로 잘못 읽지 않게 한다.
+     2026-12-10 L-1 — 단위·글자가 붙은 입력("12,5 TON", "3대")에서 NaN 이 나지 않게 단위·공백을 먼저 뗀다. */
   window.jisuParseNum = function (raw) {
     var s = String(raw == null ? '' : raw).trim();
+    if (!s) return NaN;
+    s = s.replace(/[A-Za-z가-힣]+/g, ' ').trim();   /* 단위·단어 제거: "12,5 TON" → "12,5" */
     if (!s) return NaN;
     if (/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s)) return Number(s.replace(/,/g, ''));
     if (/^[+-]?\d+,\d{1,2}$/.test(s)) return Number(s.replace(',', '.'));
     return Number(s.replace(/,/g, ''));
+  };
+  /* 피치 분쇄량(BAG) 합계 — 소수점 3자리까지 받으므로 부동소수점 오차를 3자리로 정리한다 (2026-12-10 M-1) */
+  window.jisuPitchBag = function (row) {
+    var a = parseFloat(row && row.grind1), b = parseFloat(row && row.grind2);
+    a = isFinite(a) ? a : 0; b = isFinite(b) ? b : 0;
+    return Math.round((a + b) * 1000) / 1000;
   };
   window.jisuDedupeInboundRows = function (archivedRows, activeRows) {
     var seenRid = new Set();
@@ -4974,7 +4983,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612101554, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612101945, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10602,7 +10611,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612101554" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612101945" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10714,7 +10723,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612101554" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612101945" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11112,7 +11121,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
           <span>피치</span>
           
         </button>
-        <div class="expand-card p-3.5"><div class="enscape-header"><div class="enscape-logo-badge" style="background:linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);box-shadow:0 4px 14px rgba(109,40,217,0.40) !important;" title="피치"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="enscape-title-group min-w-0 flex-1"><h3 class="enscape-title">PITCH</h3></div></div><div class="ob-cmd-wrap"><div class="cmd-slot" data-cmd-slot="pitch"></div><button type="button" class="ob-stack-btn" id="pitchStackBtn" title="저장된 피치 사진 바로 보기" aria-label="저장된 피치 사진 바로 보기"><span class="ob-stack-card c3"></span><span class="ob-stack-card c2"></span><span class="ob-stack-card c1"><svg class="ob-stack-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span></button><button type="button" class="ob-photo-sq-btn" id="pitchTopPhotoBtn" title="피치 사진 촬영·첨부">PHOTO</button></div><div class="pitch-scroll-body"><section class="pitch-log" id="pitchLog"><div class="pitch-head"><div class="pitch-title-row" style="margin-top:0;"><time id="pitchDate"></time><button type="button" id="pitchPhotoBtn" class="pitch-photo-btn" style="display:none;">PHOTO</button></div></div><div class="pitch-section"><div class="pitch-section-title">부원료 투입 현황</div><div class="pitch-repeat" data-pitch-repeat="add1"><div class="pitch-repeat-head"><b>1호기</b></div><div class="pitch-list" data-pitch-list="add1"></div></div><div class="pitch-repeat" data-pitch-repeat="add2"><div class="pitch-repeat-head"><b>2호기</b></div><div class="pitch-list" data-pitch-list="add2"></div></div></div><div class="pitch-section"><div class="pitch-section-title">분쇄 현황</div><label class="pitch-row"><span>1호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind1" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="4" autocomplete="off"><b>BAG</b></span></label><label class="pitch-row"><span>2호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind2" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="3" autocomplete="off"><b>BAG</b></span></label></div><div class="pitch-section"><div class="pitch-section-title">원료 이동</div><div class="pitch-repeat" data-pitch-repeat="move"><div class="pitch-repeat-head"><b>이동 목록</b></div><div class="pitch-list" data-pitch-list="move"></div></div></div><div class="pitch-workflow"><div class="pitch-work-actions"><button type="button" id="pitchSaveBtn" class="pitch-work-btn">임시저장</button><button type="button" id="pitchCompleteBtn" class="pitch-work-btn">작업완료</button></div><button type="button" id="pitchDownloadAgain" class="pitch-download-again" hidden>완료 파일 다시 받기</button></div><div class="pitch-photo"><input id="pitchPhotoInput" type="file" accept="image/*" capture="environment" multiple hidden><div id="pitchPhotoThumbs" class="pitch-photo-thumbs"></div></div></section></div></div>
+        <div class="expand-card p-3.5"><div class="enscape-header"><div class="enscape-logo-badge" style="background:linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);box-shadow:0 4px 14px rgba(109,40,217,0.40) !important;" title="피치"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="enscape-title-group min-w-0 flex-1"><h3 class="enscape-title">PITCH</h3></div></div><div class="ob-cmd-wrap"><div class="cmd-slot" data-cmd-slot="pitch"></div><button type="button" class="ob-stack-btn" id="pitchStackBtn" title="저장된 피치 사진 바로 보기" aria-label="저장된 피치 사진 바로 보기"><span class="ob-stack-card c3"></span><span class="ob-stack-card c2"></span><span class="ob-stack-card c1"><svg class="ob-stack-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span></button><button type="button" class="ob-photo-sq-btn" id="pitchTopPhotoBtn" title="피치 사진 촬영·첨부">PHOTO</button></div><div class="pitch-scroll-body"><section class="pitch-log" id="pitchLog"><div class="pitch-head"><div class="pitch-title-row" style="margin-top:0;"><time id="pitchDate"></time><button type="button" id="pitchPhotoBtn" class="pitch-photo-btn" style="display:none;">PHOTO</button></div></div><div class="pitch-section"><div class="pitch-section-title">부원료 투입 현황</div><div class="pitch-repeat" data-pitch-repeat="add1"><div class="pitch-repeat-head"><b>1호기</b></div><div class="pitch-list" data-pitch-list="add1"></div></div><div class="pitch-repeat" data-pitch-repeat="add2"><div class="pitch-repeat-head"><b>2호기</b></div><div class="pitch-list" data-pitch-list="add2"></div></div></div><div class="pitch-section"><div class="pitch-section-title">분쇄 현황</div><label class="pitch-row"><span>1호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind1" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="4" autocomplete="off"><b>BAG</b></span></label><label class="pitch-row"><span>2호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind2" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="3" autocomplete="off"><b>BAG</b></span></label></div><div class="pitch-section"><div class="pitch-section-title">원료 이동</div><div class="pitch-repeat" data-pitch-repeat="move"><div class="pitch-repeat-head"><b>이동 목록</b></div><div class="pitch-list" data-pitch-list="move"></div></div></div><div class="pitch-workflow"><div class="pitch-work-actions"><button type="button" id="pitchSaveBtn" class="pitch-work-btn">임시저장</button><button type="button" id="pitchCompleteBtn" class="pitch-work-btn">작업완료</button></div><button type="button" id="pitchDownloadAgain" class="pitch-download-again" hidden>완료 파일 다시 받기</button></div><div class="pitch-photo"><input id="pitchPhotoInput" type="file" accept="image/*" capture="environment" multiple hidden><div id="pitchPhotoThumbs" class="pitch-photo-thumbs"></div></div></section></div></div>
       </div>
 
     </div>
@@ -14166,7 +14175,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const md=s=>{ const m=String(s||'').match(/(\d{1,2})\.\s*(\d{1,2})\./); return m?(+m[1])+'/'+(+m[2])+' ':''; };
     /* 교대(08시/18시)로 rows가 archivedRows로 넘어간 뒤에도 달력 "기록"에 그날 입고가 남도록 둘을 합쳐서 센다 */
     function inbOf(day){ try{ const r=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}')[day]; if(!r) return null; const rows=window.jisuDedupeInboundRows(r.archivedRows,r.rows); const arch=(r.archivedRows||[]).length; if(!rows.length&&(!r.workState||r.workState==='idle')) return null; const kg=rows.reduce((s,x)=>s+(window.jisuParseNum(x.kg)||0),0); const st=(r.workState&&r.workState!=='idle')?r.workState:(arch?'done':'idle'); return {day,bags:rows.length,kg,ton:Math.round(kg/10)/100,state:st}; }catch(_){return null;} }
-    function pitchOf(day){ try{ const r=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}')[day]; if(!r) return null; const g=(parseFloat(r.grind1)||0)+(parseFloat(r.grind2)||0); const hasAdd=[...(r.add1s||[]),...(r.add2s||[]),...(r.moves||[])].some(v=>String(v||'').trim()); if(!g&&!hasAdd&&(!r.workState||r.workState==='idle')) return null; return {day,grind:g,state:r.workState||'idle'}; }catch(_){return null;} }
+    function pitchOf(day){ try{ const r=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}')[day]; if(!r) return null; const g=window.jisuPitchBag(r); const hasAdd=[...(r.add1s||[]),...(r.add2s||[]),...(r.moves||[])].some(v=>String(v||'').trim()); if(!g&&!hasAdd&&(!r.workState||r.workState==='idle')) return null; return {day,grind:g,state:r.workState||'idle'}; }catch(_){return null;} }
     function histOf(day){ return { cmds:load(CKEY).filter(x=>x&&x.id!=='demo_dispatch_1'&&dayOf(x)===day), memos:load(MKEY).filter(m=>dayOf(m)===day), inb:inbOf(day), pitch:pitchOf(day) }; } /* 특이사항은 달력에 표시하지 않음 (사이드바 HOME에서 보기) */
     function carryCnt(){ const c={}; load(CKEY).forEach(x=>{ if(x&&x.id!=='demo_dispatch_1'&&x.carryCount&&x.carryFrom&&x.kind!=='notice'){ const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; } }); return c; }
     function histCount(){ const c={}; load(CKEY).forEach(x=>{ if(!x||x.id==='demo_dispatch_1') return; const d=dayOf(x); if(d) c[d]=(c[d]||0)+1; }); try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(inbOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(pitchOf(d)) c[d]=(c[d]||0)+1; }); }catch(_){} return c; }
@@ -17671,7 +17680,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}')[t];
           if(ir){ const irows=window.jisuDedupeInboundRows(ir.archivedRows,ir.rows); if(irows.length){ cur.inbTon=irows.reduce((s,x)=>s+(window.jisuParseNum(x.kg)||0),0)/1000; cur.inbBag=irows.length; } }
           const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}')[t];
-          if(pr){ cur.pitchBag=(parseFloat(pr.grind1)||0)+(parseFloat(pr.grind2)||0); }
+          if(pr){ cur.pitchBag=window.jisuPitchBag(pr); }
         }catch(_){}
         snap[t]=cur;
         try{ localStorage.setItem(CLOSE_KEY,JSON.stringify(snap)); }catch(_){}
@@ -17692,8 +17701,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const addDayZone=(d,z,u,amt)=>{ if(!dayDetail[d]) dayDetail[d]={}; if(!dayDetail[d][z]) dayDetail[d][z]={}; dayDetail[d][z][u]=(dayDetail[d][z][u]||0)+amt; };
       work.forEach(x=>{ const g=goal(x.text); if(!g) return; const u=units[g.u]||(units[g.u]={goal:0,done:0,byDay:{}}); if(!(x.carried&&!x.short)) u.goal+=g.n; const a=doneAmt(x,g); u.done+=a; const d=dayOf(x); u.byDay[d]=(u.byDay[d]||0)+a; if(a>0) addDayZone(d,x.target,g.u,a); });
       const zones={}; const Z=t=>zones[t]||(zones[t]={n:0,done:0,carry:0,memo:0}); work.forEach(x=>{ const z=Z(x.target); z.n++; if(x.completed) z.done++; if(x.carryCount&&x.carryFrom&&!x.completed) z.carry++; }); memos.forEach(m=>{ Z(m.target).memo++; });
-      try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(d<s||d>e) return; const r=ir[d]; if(!r) return; const rows=window.jisuDedupeInboundRows(r.archivedRows,r.workState==='done'?r.rows:[]); if(!rows.length) return; const ton=rows.reduce((sum,x)=>sum+(window.jisuParseNum(x.kg)||0),0)/1000; if(ton>0){ const u=units['TON']||(units['TON']={goal:0,done:0,byDay:{}}); u.done+=ton; u.byDay[d]=(u.byDay[d]||0)+ton; addDayZone(d,'inbound','TON',ton); } if(rows.length){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=rows.length; u.byDay[d]=(u.byDay[d]||0)+rows.length; addDayZone(d,'inbound','BAG',rows.length); } const z=Z('inbound'); z.n++; z.done++; }); }catch(_){}
-      try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(d<s||d>e) return; const r=pr[d]; if(!r) return; const g=(parseFloat(r.grind1)||0)+(parseFloat(r.grind2)||0); if(!g&&(!r.workState||r.workState==='idle')) return; if(g>0){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=g; u.byDay[d]=(u.byDay[d]||0)+g; addDayZone(d,'pitch','BAG',g); } const z=Z('pitch'); z.n++; if(r.workState==='done') z.done++; }); }catch(_){}
+      try{ const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}'); Object.keys(ir).forEach(d=>{ if(d<s||d>e) return; const r=ir[d]; if(!r) return; /* 2026-12-10 H-2 — 사용자 확정 기준: 입력 후 저장된 것만. 완료(done) 여부와 상관없이 중량이 있는 행을 실적에 센다 */ const rows=window.jisuDedupeInboundRows(r.archivedRows,r.rows).filter(x=>x&&(window.jisuParseNum(x.kg)||0)>0); if(!rows.length) return; const ton=rows.reduce((sum,x)=>sum+(window.jisuParseNum(x.kg)||0),0)/1000; if(ton>0){ const u=units['TON']||(units['TON']={goal:0,done:0,byDay:{}}); u.done+=ton; u.byDay[d]=(u.byDay[d]||0)+ton; addDayZone(d,'inbound','TON',ton); } if(rows.length){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=rows.length; u.byDay[d]=(u.byDay[d]||0)+rows.length; addDayZone(d,'inbound','BAG',rows.length); } const z=Z('inbound'); z.n++; z.done++; }); }catch(_){}
+      try{ const pr=JSON.parse(localStorage.getItem('jisu-pitch-records-v1')||'{}'); Object.keys(pr).forEach(d=>{ if(d<s||d>e) return; const r=pr[d]; if(!r) return; const g=window.jisuPitchBag(r); if(!g&&(!r.workState||r.workState==='idle')) return; if(g>0){ const u=units['BAG']||(units['BAG']={goal:0,done:0,byDay:{}}); u.done+=g; u.byDay[d]=(u.byDay[d]||0)+g; addDayZone(d,'pitch','BAG',g); } const z=Z('pitch'); z.n++; if(r.workState==='done') z.done++; }); }catch(_){}
       let envDone=0; try{ envDone=JSON.parse(localStorage.getItem('jisu-env-log-v1')||'[]').filter(x=>x.day>=s&&x.day<=e).length; }catch(_){}
       return {s,e,days,work,memos,units,zones,dayDetail,envDone,done:work.filter(x=>x.completed).length,carry:work.filter(x=>x.carryCount&&x.carryFrom&&!x.completed).length};
     }
@@ -17704,7 +17713,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       try{
         const ir=JSON.parse(localStorage.getItem('jisu-inbound-records-v1')||'{}');
         Object.keys(ir).forEach(day=>{ if(!day||day<s||day>e) return; const r=ir[day]; if(!r) return;
-          const rows=window.jisuDedupeInboundRows(r.archivedRows, r.workState==='done'?r.rows:[]); if(!rows.length) return;
+          /* 2026-12-10 H-2 — 달력·비서실장과 같은 기준: 완료(done)와 상관없이 입력 후 저장된(중량>0) 행을 센다 */
+          const rows=window.jisuDedupeInboundRows(r.archivedRows, r.rows).filter(x=>x&&(window.jisuParseNum(x.kg)||0)>0); if(!rows.length) return;
           const ton=rows.reduce((sum,x)=>sum+(window.jisuParseNum(x.kg)||0),0)/1000;
           if(ton>0) out[day]={ton:ton,bag:rows.length,by:(r.by||'')};
         });
@@ -18811,10 +18821,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
 <script>(function(){const root=document.getElementById('pitchLog');if(!root)return;const KEY='jisu-pitch-records-v1',DB='jisu-pitch-photos',STORE='pitch';const DEF={add1:'',add2:'',grind1:'',grind2:'',move:''};try{window.addEventListener('jisu:photo-sync',function(e){if(!e||!e.detail||!e.detail.zone||e.detail.zone==='pitch'){try{loadPhotos();}catch(_){}}});}catch(_){}const kstDate=()=>window.jisuKstYmd(new Date());const pretty=d=>{const [y,m,day]=d.split('-');return y+'. '+m+'. '+day+'.'};let active=kstDate();const dbOpen=()=>new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE,{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});const records=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}};function listValues(row,k){const prop=k==='move'?'moves':k+'s';let v=row[prop];if(Array.isArray(v))return v.length?v:[DEF[k]];const legacy=row[k];return [legacy??DEF[k]]}function drawList(k,values){const box=root.querySelector('[data-pitch-list="'+k+'"]');box.replaceChildren();values.forEach((v,i)=>{const label=document.createElement('label');label.className='pitch-row';const num=document.createElement('span');num.textContent=(i+1)+'.';const input=document.createElement('input');input.className='pitch-input';input.type='text';input.maxLength=40;input.placeholder='RPB12345678-999';input.autocomplete='off';input.dataset.pitchListField=k;input.value=v??'';label.append(num,input);if(i===values.length-1){const add=document.createElement('button');add.type='button';add.className='pitch-add';add.dataset.pitchAdd=k;add.textContent='+ 추가';label.append(add)}box.append(label)})}const workStamp=()=>new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});let busy=false;
 const draftFields=()=>{const v={};['add1','add2','move'].forEach(k=>v[k==='move'?'moves':k+'s']=[...root.querySelectorAll('[data-pitch-list-field="'+k+'"]')].map(i=>i.value));root.querySelectorAll('[data-pitch-field]').forEach(i=>v[i.dataset.pitchField]=i.value);return v;};
 const hasContent=()=>[...root.querySelectorAll('[data-pitch-list-field],[data-pitch-field]')].some(i=>i.value.trim()!=='');
+/* 2026-12-10 M-1 — 분쇄량(BAG)은 소수점 3자리까지 받는다. 숫자와 소수점 1개만 남기고 소수 넷째 자리는 잘라낸다. */
+const sanitizePitchNum=v=>{let s=String(v==null?'':v).replace(/[^0-9.]/g,'');const i=s.indexOf('.');if(i>=0)s=s.slice(0,i+1)+s.slice(i+1).replace(/\./g,'');if(i>=0){const [a,b]=s.split('.');s=a+'.'+String(b||'').slice(0,3);}return s;};
 const signature=r=>JSON.stringify({add1s:r.add1s||[],add2s:r.add2s||[],moves:r.moves||[],grind1:r.grind1||'',grind2:r.grind2||''});
-function updateWork(){const row=records()[active]||{},state=row.workState||'idle',saveBtn=document.getElementById('pitchSaveBtn'),doneBtn=document.getElementById('pitchCompleteBtn');saveBtn.disabled=busy;doneBtn.disabled=busy;doneBtn.classList.toggle('is-active',state==='done');doneBtn.setAttribute('aria-pressed',state==='done'?'true':'false');doneBtn.title=state==='done'?'한 번 더 누르면 작업완료를 해제합니다.':'작업을 완료 처리하고 엑셀을 내려받습니다.';const re=document.getElementById('pitchDownloadAgain');if(re)re.hidden=state!=='done';if(window.jisuStateRefresh)window.jisuStateRefresh();}
+function updateWork(){const row=records()[active]||{},state=row.workState||'idle',saveBtn=document.getElementById('pitchSaveBtn'),doneBtn=document.getElementById('pitchCompleteBtn');saveBtn.disabled=busy;doneBtn.disabled=busy||(state!=='done'&&!hasContent());doneBtn.classList.toggle('is-active',state==='done');doneBtn.setAttribute('aria-pressed',state==='done'?'true':'false');doneBtn.title=state==='done'?'한 번 더 누르면 작업완료를 해제합니다.':'작업을 완료 처리하고 엑셀을 내려받습니다.';const re=document.getElementById('pitchDownloadAgain');if(re)re.hidden=state!=='done';if(window.jisuStateRefresh)window.jisuStateRefresh();}
 function paint(){const row=records()[active]||{};document.getElementById('pitchDate').textContent=pretty(active);['add1','add2','move'].forEach(k=>drawList(k,listValues(row,k)));root.querySelectorAll('[data-pitch-field]').forEach(i=>i.value=row[i.dataset.pitchField]??DEF[i.dataset.pitchField]??'');updateWork();loadPhotos()}
-function save(){const all=records(),row=all[active]||{},fields=draftFields();if(row.workState==='done'&&signature(row)!==signature(fields)){row.workState='idle';delete row.completedAt;delete row.startedAt;delete row.completionId;}Object.assign(row,fields);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all))}
+function save(){const all=records(),row=all[active]||{},fields=draftFields();if(row.workState==='done'&&signature(row)!==signature(fields)){row.workState='idle';delete row.completedAt;delete row.startedAt;delete row.completionId;}Object.assign(row,fields);row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all))}
 async function makeSnapshot(row,id,day){let ms=[];try{ms=JSON.parse(localStorage.getItem('jisu-memos-v1')||'[]')}catch(e){}const md=day.slice(5,7)+'. '+day.slice(8,10)+'.';return {...JSON.parse(JSON.stringify(row)),id,day,by:localStorage.getItem('jisu-user')||'',photos:await window.jisuPitchArchive.photos(day),memos:ms.filter(m=>m.target==='pitch'&&(m.day?m.day===day:String(m.at||'').startsWith(md)))};}
 async function downloadCompleted(snapshot){
   /* 피치 작업완료는 이미 저장됐다. 엑셀은 확인을 눌렀을 때만 받는다 (2026-11-26 지시) */
@@ -18829,14 +18841,17 @@ async function downloadCompleted(snapshot){
   try{const result=await window.jisuExportWork({skipPrompt:true,pitchCompletion:true,pitchRecords:[snapshot],day:snapshot.day,filename:'POSCO-M_JISU_일일보고서_구역별_'+day});return result;}
   catch(err){console.error(err);window.jisuDailyReport&&window.jisuDailyReport.notify('피치 완료 보고서를 만들지 못했습니다: '+((err&&err.message)||err));return {format:'error'};}
 }
-async function action(kind){if(busy)return;try{save();const all=records(),row=all[active]||{},ts=workStamp();if(kind==='complete'){if(row.workState==='done'){row.workState='idle';delete row.completedAt;delete row.completionId;delete row.startedAt;delete row.beforeStart;row.savedAt=ts;all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));return;}busy=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),done={...row,workState:'done',completedAt:ts};delete done.beforeStart;Object.assign(row,done);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));updateWork();let snapshot=null;try{snapshot=await makeSnapshot(done,id,active);await window.jisuPitchArchive.put(snapshot);const fresh=records(),cur=fresh[active]||{};cur.completionId=id;fresh[active]=cur;localStorage.setItem(KEY,JSON.stringify(fresh));}catch(e){console.error('피치 완료 기록 보관 실패',e);}if(snapshot){try{await downloadCompleted(snapshot);}catch(e){console.error('피치 완료 엑셀 실패',e);}}return;}row.savedAt=ts;all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));}catch(e){console.error(e)}finally{busy=false;updateWork()}}
+async function action(kind){if(busy)return;try{save();const all=records(),row=all[active]||{},ts=workStamp();
+/* 2026-12-10 H-5 — 빈 피치를 작업완료로 저장하지 않는다(입고의 hasValidRows 와 같은 가드) */
+if(kind==='complete'&&row.workState!=='done'&&!hasContent()){try{window.jisuDailyReport&&window.jisuDailyReport.notify('피치 내용을 먼저 입력해 주세요. 빈 상태로는 작업완료할 수 없습니다.');}catch(_){ }return;}
+if(kind==='complete'){if(row.workState==='done'){row.workState='idle';delete row.completedAt;delete row.completionId;delete row.startedAt;delete row.beforeStart;row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));return;}busy=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),done={...row,workState:'done',completedAt:ts};delete done.beforeStart;Object.assign(row,done);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));updateWork();let snapshot=null;try{snapshot=await makeSnapshot(done,id,active);await window.jisuPitchArchive.put(snapshot);const fresh=records(),cur=fresh[active]||{};cur.completionId=id;fresh[active]=cur;localStorage.setItem(KEY,JSON.stringify(fresh));}catch(e){console.error('피치 완료 기록 보관 실패',e);}if(snapshot){try{await downloadCompleted(snapshot);}catch(e){console.error('피치 완료 엑셀 실패',e);}}return;}row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));}catch(e){console.error(e)}finally{busy=false;updateWork()}}
 document.getElementById('pitchSaveBtn').addEventListener('click',()=>action('save'));document.getElementById('pitchCompleteBtn').addEventListener('click',()=>action('complete'));
 document.getElementById('pitchDownloadAgain').addEventListener('click',async()=>{try{const row=records()[active]||{};const entries=await window.jisuPitchArchive.all(),snap=entries.find(p=>p.id===row.completionId);
   if(snap){await downloadCompleted(snap);return;}
   /* 보관함에 완료 기록(completionId)이 없어도 지금 화면 값으로 다시 만들어 내려받는다 (2026-12-01) */
   if(row&&row.workState==='done'){const rebuilt=await makeSnapshot(row,row.completionId||('re-'+Date.now().toString(36)),active);await downloadCompleted(rebuilt);}
 }catch(e){console.error('피치 완료 엑셀 다시 받기 실패',e);}});
-root.addEventListener('input',e=>{if(e.target.matches('[data-pitch-list-field],[data-pitch-field]')){if(e.target.matches('.pitch-num'))e.target.value=e.target.value.replace(/\D/g,'');save();updateWork();}});root.addEventListener('click',e=>{const b=e.target.closest('[data-pitch-add]');if(!b)return;const k=b.dataset.pitchAdd;save();const row=records()[active]||{},vals=listValues(row,k);vals.push('');drawList(k,vals);save();updateWork();[...root.querySelectorAll('[data-pitch-list="'+k+'"] input')].at(-1)?.focus()});setInterval(()=>{const d=kstDate();if(d!==active&&!busy){save();active=d;paint()}},15000);
+root.addEventListener('input',e=>{if(e.target.matches('[data-pitch-list-field],[data-pitch-field]')){if(e.target.matches('.pitch-num')){const clean=sanitizePitchNum(e.target.value);if(clean!==e.target.value)e.target.value=clean;}save();updateWork();}});root.addEventListener('click',e=>{const b=e.target.closest('[data-pitch-add]');if(!b)return;const k=b.dataset.pitchAdd;save();const row=records()[active]||{},vals=listValues(row,k);vals.push('');drawList(k,vals);save();updateWork();[...root.querySelectorAll('[data-pitch-list="'+k+'"] input')].at(-1)?.focus()});setInterval(()=>{const d=kstDate();if(d!==active&&!busy){save();active=d;paint()}},15000);
 async function migrateLegacy(){const all=records();for(const day of Object.keys(all)){const row=all[day];if(row&&row.workState==='done'&&!row.completionId){const snap=await makeSnapshot(row,'legacy-'+day+'-'+String(row.completedAt||'done').replace(/[^0-9]/g,''),day);await window.jisuPitchArchive.put(snap);const fresh=records(),current=fresh[day];if(current&&current.workState==='done'&&!current.completionId&&current.completedAt===row.completedAt){current.completionId=snap.id;localStorage.setItem(KEY,JSON.stringify(fresh));}}}}
 window.jisuPitchMigration=migrateLegacy().then(()=>{updateWork();}).catch(e=>console.error('피치 이전 완료기록 보관 실패',e));
 async function loadPhotos(){try{const db=await dbOpen();const rows=await new Promise((res,rej)=>{const q=db.transaction(STORE,'readonly').objectStore(STORE).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)});db.close();const list=rows.filter(p=>p.day===active).sort((a,b)=>a.id.localeCompare(b.id));const safeSrc=window.JisuCore?window.JisuCore.safeImgSrc:(u=>/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(u||''))?String(u):'');document.getElementById('pitchPhotoThumbs').innerHTML=list.map(p=>{const s=safeSrc(p.data);return s?'<img src="'+s+'" alt="피치 사진">':'';}).join('');const sb=document.getElementById('pitchStackBtn');if(sb){const c1=sb.querySelector('.c1'),c2=sb.querySelector('.c2'),c3=sb.querySelector('.c3'),rev=[...list].reverse(),s0=rev[0]?safeSrc(rev[0].data):'',s1=rev[1]?safeSrc(rev[1].data):'',s2=rev[2]?safeSrc(rev[2].data):'';if(c1)c1.innerHTML=s0?'<img src="'+s0+'" alt="최근 피치 사진">':'<svg class="ob-stack-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';if(c2)c2.innerHTML=s1?'<img src="'+s1+'" alt="이전 피치 사진">':'';if(c3)c3.innerHTML=s2?'<img src="'+s2+'" alt="이전 피치 사진">':'';sb._items=rev;}}catch(e){console.error(e)}}document.getElementById('pitchPhotoBtn').addEventListener('click',()=>document.getElementById('pitchPhotoInput').click());if(document.getElementById('pitchTopPhotoBtn'))document.getElementById('pitchTopPhotoBtn').addEventListener('click',e=>{e.stopPropagation();if(window.jisuOpenCam){window.jisuOpenCam(async data=>{const db=await dbOpen(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);await new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put({id,day:active,at:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}),name:'피치_'+active+'_'+id+'.jpg',data});t.oncomplete=res;t.onerror=()=>rej(t.error)});db.close();await loadPhotos();},()=>document.getElementById('pitchPhotoInput').click());}else{document.getElementById('pitchPhotoInput').click();}});if(document.getElementById('pitchStackBtn'))document.getElementById('pitchStackBtn').addEventListener('click',e=>{e.stopPropagation();const sb=e.currentTarget;const items=(sb._items||[]).map(p=>({id:p.id,at:p.at||p.day,name:p.name||'피치 사진',data:p.data}));if(!items.length){document.getElementById('pitchPhotoInput').click();return;}if(window.jisuOpenGallery)window.jisuOpenGallery(items,0,async cur=>{const db=await dbOpen();await new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).delete(cur.id);t.oncomplete=res;t.onerror=()=>rej(t.error)});db.close();await loadPhotos();return (sb._items||[]).map(p=>({id:p.id,at:p.at||p.day,name:p.name||'피치 사진',data:p.data}));});});document.getElementById('pitchPhotoInput').addEventListener('change',async e=>{const _pf=[...e.target.files];e.target.value='';for(const f of _pf)await new Promise(resolve=>{const im=new Image();im.onload=async()=>{try{const sc=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',.90),db=await dbOpen(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);await new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put({id,day:active,at:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}),name:'피치_'+active+'_'+id+'.jpg',data});t.oncomplete=res;t.onerror=()=>rej(t.error)});db.close()}catch(err){console.error(err)}URL.revokeObjectURL(im.src);resolve()};im.onerror=()=>{URL.revokeObjectURL(im.src);resolve();};im.src=URL.createObjectURL(f)});loadPhotos()});
@@ -19613,8 +19628,10 @@ paint()})();</script>
       });
 
       const totalTon = (totalKg / 1000).toFixed(2);
+      /* 합계 BAG = 중량이 있는 행 수 (화면·비서실장과 같은 정의 — 2026-12-10 H-1) */
+      const bagRows = rows.filter(r => (window.jisuParseNum(r && r.kg) || 0) > 0).length;
       sheetData.push([]);
-      sheetData.push(["합계", "", "", `${rows.length} BAG`, totalKg, "", `${totalTon} TON`, ""]);
+      sheetData.push(["합계", "", "", `${bagRows} BAG`, totalKg, "", `${totalTon} TON`, ""]);
 
       const ws = XLSX.utils.aoa_to_sheet(sheetData);
       ws["!cols"] = [
@@ -21073,8 +21090,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612101554"></script>
-<script src="./login-gate.js?v=202612101554"></script>
+<script src="./qr-gen.js?v=202612101945"></script>
+<script src="./login-gate.js?v=202612101945"></script>
 <script>
 (function(){
   'use strict';
@@ -21795,8 +21812,27 @@ paint()})();</script>
     mOrder.forEach(function(k){ if(used[k]) return; if(k in ti) return; if(k in bi) return; out.push(mi[k]); });
     return jsonOf(out);
   }
-  /* 피치 작업일지(jisu-pitch-records-v1): 날짜별 3-way, 둘 다 바꿨으면 완료>작업중>저장, 같으면 savedAt(ts) 나중 것 */
+  /* 피치 작업일지(jisu-pitch-records-v1): 날짜별 3-way, 둘 다 바꿨으면 완료>작업중>저장, 같으면 저장 시각이 나중 것 */
   function pitchRank(s){ return s==='done'?2:(s==='work'?1:0); }
+  /* 저장 시각 비교용 (2026-12-10 C-1): savedAt 은 workStamp() 가 만든 한글 날짜 문자열이라
+     Number("2026. 12. 10. 오후 2:30:00") 이 NaN 이 되어 늘 서버 값이 이기던 문제를 고친다.
+     savedAtMs(숫자 ms)를 먼저 쓰고, 없으면 ISO·한글 날짜 문자열을 안전하게 파싱한다. */
+  function pitchSavedMs(v){
+    if(!v||typeof v!=='object') return 0;
+    var n=Number(v.savedAtMs); if(isFinite(n)&&n>0) return n;
+    var raw=v.savedAt;
+    if(typeof raw==='number'&&isFinite(raw)) return raw;
+    var s=String(raw==null?'':raw).trim(); if(!s) return 0;
+    n=Number(s); if(isFinite(n)&&n>0) return n;
+    var t=Date.parse(s); if(isFinite(t)) return t;                 /* ISO · "2026-12-10 14:30:00" */
+    var m=s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D*?(오전|오후|AM|PM))?(?:\D*?(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+    if(!m) return 0;
+    var y=+m[1], mo=+m[2], d=+m[3], hh=m[5]!=null?+m[5]:0, mi=m[6]!=null?+m[6]:0, ss=m[7]!=null?+m[7]:0;
+    if(/오후|PM/i.test(m[4]||'')&&hh<12) hh+=12;
+    if(/오전|AM/i.test(m[4]||'')&&hh===12) hh=0;
+    t=Date.UTC(y,mo-1,d,hh,mi,ss)-9*3600000;                       /* Asia/Seoul 기준 */
+    return isFinite(t)?t:0;
+  }
   function mergePitchJson(bj,mj,tj){
     var b=parseObj(bj)||{}, m=parseObj(mj)||{}, t=parseObj(tj)||{};
     var keys={}, out={};
@@ -21811,8 +21847,8 @@ paint()})();</script>
       if(tj2!==bj2&&mj2===bj2){ out[k]=tv; return; }
       var rm=pitchRank(mv.workState), rt=pitchRank(tv.workState);
       if(rm!==rt){ out[k]=rm>rt?mv:tv; return; }
-      var sm=Number(mv.savedAt)||0, st=Number(tv.savedAt)||0;
-      out[k]=(sm>st?mv:tv);
+      var sm=pitchSavedMs(mv), st=pitchSavedMs(tv);
+      out[k]=(sm>st?mv:(st>sm?tv:mv));   /* 같으면 내 편집을 남긴다(로컬 편집 유실 방지) */
     });
     return jsonOf(out);
   }
@@ -22737,9 +22773,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612101554        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612101554   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612101554   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612101945        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612101945   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612101945   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -22754,7 +22790,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612101554', rain:'./assets/plant-map-rain.webp?v=202612101554', snow:'./assets/plant-map-snow.webp?v=202612101554' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612101945', rain:'./assets/plant-map-rain.webp?v=202612101945', snow:'./assets/plant-map-snow.webp?v=202612101945' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -24883,7 +24919,7 @@ paint()})();</script>
       if(!lots[code]){ lots[code] = { code:code, tons:0, rows:0, bags:0, cars:{} }; lotOrder.push(code); }
       lots[code].tons += kg / 1000;
       lots[code].rows += 1;
-      lots[code].bags += num(r.bag);
+      lots[code].bags += 1;   /* 2026-12-10 H-1 — Bag No. 는 식별자다. 더하지 않고 중량이 있는 행 수(=BAG)를 센다 */
       var car = String(r.car || '').trim();
       if(car) lots[code].cars[car] = 1;
       totalTons += kg / 1000;
@@ -25034,7 +25070,9 @@ paint()})();</script>
       Object.keys(rec).forEach(function(d){
         if(!d || d < from || d > to) return;
         var r = rec[d]; if(!r) return;
-        var rs = (window.jisuDedupeInboundRows ? window.jisuDedupeInboundRows(r.archivedRows, r.workState === 'done' ? r.rows : []) : []) || [];
+        var rs = (window.jisuDedupeInboundRows ? window.jisuDedupeInboundRows(r.archivedRows, r.rows) : []) || [];
+        /* 2026-12-10 H-2 — 주간·월간 실적도 입력 후 저장된(중량>0) 행을 센다(달력·비서실장과 같은 기준) */
+        rs = rs.filter(function(x){ return x && num(x.kg) > 0; });
         var t = rs.reduce(function(sum, x){ return sum + num(x.kg); }, 0) / 1000;
         if(t > 0){ tons += t; inDays++; }
       });
@@ -25074,7 +25112,7 @@ paint()})();</script>
       work:{ total:tot.total, done:tot.done, remaining:tot.remaining, working:tot.working, pending:tot.pending, carried:tot.carried, zones:zoneList },
       /* 2026-12-09 — 구역별 실시간 알림(7구역)·생산 A~H 통합·가장 급한 구역 */
       zoneAlerts:zoneAlerts, worstZone:worstZone, production:prod,
-      inbound:{ tons:Math.round(totalTons * 100) / 100, rows:rows.length, bags:rows.reduce(function(s, r){ return s + num(r.bag); }, 0), lots:lotList },
+      inbound:{ tons:Math.round(totalTons * 100) / 100, rows:rows.length, bags:rows.length, lots:lotList },
       memos:{ total:memos.length, unacked:memos.filter(function(m){ return !m.ack; }).length, list:memos },
       notices:notices,
       env:{ units:envUnits, done:envDone, total:envTotal },
@@ -28575,10 +28613,16 @@ paint()})();</script>
       }
     }
 
+    /* 2026-12-10 M-7 — 임시 div 의 innerHTML 에 AI 원문을 넣으면 <img onerror> 같은 것이 실행될 수 있다.
+       문서에 붙이지 않고 글자만 뗀다(DOMParser 로도 충분하지만, DOM 생성·이미지 로딩 경로 자체를 없앤다). */
     function plainChiefReply(htmlText) {
-      const holder = document.createElement('div');
-      holder.innerHTML = htmlText || '';
-      return (holder.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      var s = String(htmlText == null ? '' : htmlText);
+      s = s.replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, ' ');   /* 내부 글자까지 통으로 제거 */
+      s = s.replace(/<!--[\s\S]*?-->/g, ' ');
+      s = s.replace(/<[^>]*>/g, ' ');                                        /* 태그 제거(실행 없음) */
+      s = s.replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+           .replace(/&quot;/gi, '"').replace(/&#0*39;/g, "'").replace(/&amp;/gi, '&');
+      return s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     /* 2026-12-01 수뽕 님 지시(#34282) — 음성은 듣는 사람에게 말을 거는 것이라

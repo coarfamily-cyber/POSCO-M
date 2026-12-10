@@ -1359,6 +1359,11 @@
     if (v && typeof v === 'object') {
       Object.keys(v).forEach(function (k) { if (v[k] && v[k].name) next[k] = v[k]; });
     }
+    /* 2026-12-10 M-4 — 원격 목록이 비어 오면 "사용자가 없다"가 아니라 "아직 모른다"로 본다.
+       네트워크·권한 실패나 일시적 빈 응답으로 로컬 사용자 캐시·작업자 세션을 지우면
+       승인된 작업자가 다시 가입 화면으로 떨어진다(보고서 M-4). 빈 응답은 캐시를 그대로 둔다.
+       ※ 관리자가 사용자를 한 명씩 삭제하면 목록이 비지 않고 그 사용자가 빠진 채로 오므로 즉시 반영된다. */
+    if (!Object.keys(next).length) { S.remote.users = true; return; }
     S.users = next;
     saveUsersLocal();
     S.remote.users = true;
@@ -1540,7 +1545,9 @@
         refreshAuthSurface();
         return;
       }
-      if (S.remote.users || !me) {
+      if (S.remote.users && (!me || me.status !== 'approved')) {
+        /* 2026-12-10 M-4 — 로컬 사용자 캐시가 비어 있다는 이유만으로(!me) 세션을 지우지 않는다.
+           원격 목록이 한 번이라도 도착했을 때(S.remote.users)만 판단하고, 도착하면 applyUsers → enforceSessions 가 다시 판단한다. */
         clearWorkerSession();
         try { localStorage.removeItem('jisu-user'); } catch (_) { }
       }

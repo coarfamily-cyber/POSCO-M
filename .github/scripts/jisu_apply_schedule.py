@@ -289,10 +289,18 @@ _PALLET_HEAD = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ea|pcs|개)(?![A-Za-z0-9가-�
 
 
 def _qty_num(s: str) -> float:
+    """수량 문자열 → 숫자. 읽을 수 없으면 0 을 돌려주고 예외로 멈추지 않는다 (2026-12-10 H-6).
+
+    예: "1.234,5 EA" 처럼 쉼표·마침표가 섞인 값은 float() 가 ValueError 를 내는데,
+    이 예외가 run() 까지 올라가 08:00 예약 반영 전체가 멈추던 것을 막는다.
+    """
     s = str(s)
-    if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", s):
-        return float(s.replace(",", ""))
-    return float(s.replace(",", "."))
+    try:
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", s):
+            return float(s.replace(",", ""))
+        return float(s.replace(",", "."))
+    except (ValueError, TypeError):
+        return 0.0
 
 
 def _dae_text(n: float) -> str:

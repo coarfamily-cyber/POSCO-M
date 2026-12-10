@@ -1,4 +1,4 @@
-/* jisu-sw 202612101554 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
+/* jisu-sw 202612101945 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
    2026-12-05: icon 미지정(오른쪽 썸네일·회사 마크 중복 없음) 유지 · index.html 이 등록 직후 reg.update() 로 즉시 갱신 */
 self.addEventListener('install', () => {
   self.skipWaiting();
