@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612101945">
+  <meta name="jisu-build" content="202612102020">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4983,7 +4983,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612101945, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612102020, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10611,7 +10611,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612101945" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612102020" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10723,7 +10723,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612101945" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612102020" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -15909,22 +15909,37 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       return '';
     }
     function aiBatchTarget(raw,kind){
-      let t=String(raw==null?'':raw).trim();
-      if(kind==='notice' && (!t || /^(?:\*|전체|전\s*구역|전구역|all)$/i.test(t))) return '*';
-      if(!t) return kind==='memo'?'*':'';
-      if(/^(?:\*|전체|전\s*구역|전구역|all)$/i.test(t)) return (kind==='notice'||kind==='memo')?'*':'';
-      t=t.replace(/\s+/g,'');
+      let rawT=String(raw==null?'':raw).replace(/\s+/g,' ').trim();
+      if(kind==='notice' && (!rawT || /^(?:\*|전체|전\s*구역|전구역|all)$/i.test(rawT))) return '*';
+      if(!rawT) return kind==='memo'?'*':'';
+      if(/^(?:\*|전체|전\s*구역|전구역|all)$/i.test(rawT)) return (kind==='notice'||kind==='memo')?'*':'';
+      const compact=rawT.replace(/\s+/g,'');
       const sub=window.JISU_SUB_LABELS||{};
-      let m=t.match(/^(inbound|outbound):(.+)$/i);
+      let m=rawT.match(/^(inbound|outbound)\s*:\s*(.+)$/i);
       if(m){
-        const key=m[1].toLowerCase()+':'+m[2];
-        if(Object.prototype.hasOwnProperty.call(sub,key)||Object.prototype.hasOwnProperty.call(sub,m[2])) return key;
+        const pfx=m[1].toLowerCase();
+        const item=m[2].trim();
+        const exactKey=pfx+':'+item;
+        if(Object.prototype.hasOwnProperty.call(sub,exactKey)) return exactKey;
+        const itemCompact=item.replace(/\s+/g,'').toLowerCase();
+        for(const k in sub){
+          if(!Object.prototype.hasOwnProperty.call(sub,k)) continue;
+          if(k.toLowerCase().indexOf(pfx+':')!==0) continue;
+          if(k.slice(pfx.length+1).replace(/\s+/g,'').toLowerCase()===itemCompact) return k;
+        }
         return '';   /* 모르는 품목 타겟은 버린다(잘못된 타겟 방어) */
       }
-      const low=t.toLowerCase();
+      if(compact.toUpperCase()==='W') return 'W';
+      const low=compact.toLowerCase();
       if(AI_BASE_TARGETS.has(low)) return low;
-      for(const k in NAMES){ if(!Object.prototype.hasOwnProperty.call(NAMES,k)) continue; if(String(NAMES[k])===t && AI_BASE_TARGETS.has(k)) return k; }
-      for(const k in sub){ if(String(sub[k])===t && AI_BASE_TARGETS.has(k)) return k; }
+      for(const k in NAMES){
+        if(!Object.prototype.hasOwnProperty.call(NAMES,k)) continue;
+        if(String(NAMES[k]).replace(/\s+/g,'')===compact && AI_BASE_TARGETS.has(k)) return k;
+      }
+      for(const k in sub){
+        if(!Object.prototype.hasOwnProperty.call(sub,k)) continue;
+        if(String(sub[k]).replace(/\s+/g,'')===compact) return k;
+      }
       return '';
     }
     /* AI 항목 하나를 검증·정규화 — 통과하지 못하면 이유와 함께 버린다 */
@@ -21090,8 +21105,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612101945"></script>
-<script src="./login-gate.js?v=202612101945"></script>
+<script src="./qr-gen.js?v=202612102020"></script>
+<script src="./login-gate.js?v=202612102020"></script>
 <script>
 (function(){
   'use strict';
@@ -22773,9 +22788,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612101945        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612101945   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612101945   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612102020        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612102020   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612102020   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -22790,7 +22805,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612101945', rain:'./assets/plant-map-rain.webp?v=202612101945', snow:'./assets/plant-map-snow.webp?v=202612101945' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612102020', rain:'./assets/plant-map-rain.webp?v=202612102020', snow:'./assets/plant-map-snow.webp?v=202612102020' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -25264,10 +25279,11 @@ paint()})();</script>
       });
     });
 
-    /* 2) 이월(장기 이월 포함) · 부족 판단 대기 */
+    /* 2) 이월(장기 이월 포함) · 부족 판단 대기 — 완료된 항목은 제외 */
     zones.forEach(function(z){
       (z && Array.isArray(z.items) ? z.items : []).forEach(function(it){
         if(!it) return;
+        if(it.completed === true || String(it.status || '') === '완료') return;
         var isCarryItem = it.carried === true || String(it.status || '') === '이월';
         var cnt = Number(it.carryCount || 0);
         if(isCarryItem || cnt > 0){
@@ -25312,9 +25328,9 @@ paint()})();</script>
       if(!m) return;
       if(!m.ack){
         cc.memo.unacked++;
+        if(m.urgent) cc.memo.urgent++;
         if(cc.memo.items.length < 5) cc.memo.items.push({ target:String(m.target || ''), text:String(m.text || '').slice(0, 40), urgent:!!m.urgent });
       }
-      if(m.urgent) cc.memo.urgent++;
     });
 
     /* 요약 줄 — 이상 항목만 */
@@ -26098,12 +26114,12 @@ paint()})();</script>
     /* 일반 질문 보호 — 작업 신호(구역·교대)와 수량 단위가 함께 있는 조각이 2개 이상이어야 한다 */
     var work = lines.filter(function(x){ return MI_SIGNAL.test(x) && MI_UNIT.test(x); });
     if(work.length < 2) return t;
-    /* 날짜가 생략된 뒷조각에 첫줄의 날짜를 붙인다 (오늘로 떨어지지 않게) */
+    /* 날짜가 생략된 뒷조각에 직전 줄의 날짜를 붙이고, 중간에 새 날짜가 나오면 기준을 갱신한다 (2026-12-10) */
     var ctx = miDatePrefix(lines[0]);
-    if(ctx){
-      for(var i = 1; i < lines.length; i++){
-        if(!miDatePrefix(lines[i])) lines[i] = ctx + ' ' + lines[i];
-      }
+    for(var i = 1; i < lines.length; i++){
+      var dNext = miDatePrefix(lines[i]);
+      if(dNext) ctx = dNext;
+      else if(ctx) lines[i] = ctx + ' ' + lines[i];
     }
     return lines.join('\n');
   }

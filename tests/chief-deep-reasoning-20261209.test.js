@@ -25,7 +25,7 @@ const KEY = 'jisu-commands-v1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 const NOW = '12. 09. 09:30';
-const BUILD = '202612101945';
+const BUILD = '202612102020';
 
 const opened = [];
 function softClose(w) {
@@ -141,14 +141,15 @@ test('② buildChiefCrossCheck — 중복·장기 이월·부족 판단 대기·
     assert.equal(cc.weather.outbound, 3, '출고 잔여가 3이 아니다');
     assert.match(cc.weather.note, /날씨\(비\)/, '날씨 주의 문구가 없다');
     assert.equal(cc.memo.unacked, 2, '미확인 특이사항이 2가 아니다');
-    assert.equal(cc.memo.urgent, 2, '긴급 표시가 2가 아니다');
+    /* 2026-12-10 `1940` 패치 — 긴급은 '미확인' 건만 센다(확인한 긴급은 제외). 목록의 확인 완료 긴급 1건은 빠진다. */
+    assert.equal(cc.memo.urgent, 1, '미확인 긴급이 1이 아니다: ' + JSON.stringify(cc.memo));
     assert.equal(cc.issues, 5, '이상 항목이 5개가 아니다: ' + JSON.stringify(cc.lines));
     assert.match(cc.text, /^\[교차 점검\]/);
     assert.match(cc.text, /중복 의심 1쌍/);
     assert.match(cc.text, /이월 2건 \(2회 이상 장기 1건\) · 부족 판단 대기 1건/);
     assert.match(cc.text, /환경 7일\+ 경과 2개 호기 — 3,4호기\(9일\) · 메인통로\(7일\)/);
     assert.match(cc.text, /입고 잔여 2건 · 출고 잔여 3건/);
-    assert.match(cc.text, /미확인 특이사항 2건 \(긴급 2건\)/);
+    assert.match(cc.text, /미확인 특이사항 2건 \(긴급 1건\)/);
     /* 이상이 없으면 '이상 없음' 1줄만 — 없는 이상을 만들지 않는다 */
     const clean = c.buildChiefCrossCheck(fakeSnap({
       weather: '맑음',
