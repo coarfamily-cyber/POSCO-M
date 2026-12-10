@@ -23,7 +23,7 @@ const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'JISU', 'sw.js'), 'utf8');
 const bridgeTxt = fs.readFileSync(path.join(ROOT, 'JISU', 'gmail-bridge.txt'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612102020';
+const BUILD = '202612102200';
 
 const opened = [];
 function softClose(w) {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612102020">
+  <meta name="jisu-build" content="202612102200">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -4249,6 +4249,12 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
     #calModal .cal-tag.ai { background: rgba(167,139,250,.22) !important; color: #E9D5FF !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,.5) !important; }
     #czBatchAiBtn { background: rgba(139,92,246,.22) !important; border-color: rgba(167,139,250,.5) !important; color: #f3e8ff !important; font-weight: 800; }
     #czBatchAiBtn:disabled { opacity: .6; }
+    /* 2026-12-10 AGI 2단계 — [확인 필요] 표시 (중복·단위 혐동·구역/날짜 추정) */
+    .cz-batch-chk { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 1px 6px; border-radius: 6px;
+      background: rgba(251,191,36,.16); border: 1px solid rgba(251,191,36,.55); color: #FDE68A; font-size: 10.5px; font-weight: 800; white-space: nowrap; flex: none; }
+    .cz-batch-chk::before { content: '🔎'; font-size: 10px; }
+    .cz-batch-chknote { display: block; margin: 6px 0 0; padding: 6px 9px; border-radius: 8px; font-size: 11px; line-height: 1.5;
+      color: #FDE68A; background: rgba(251,191,36,.10); border: 1px solid rgba(251,191,36,.32); word-break: keep-all; }
     @media (max-width: 720px) {
       .cz-batch-actions { flex-wrap: wrap; }
       .cz-batch-actions > #czBatchAiBtn { flex: 1 1 100%; order: -1; }
@@ -4983,7 +4989,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612102020, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612102200, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10611,7 +10617,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612102020" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612102200" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10723,7 +10729,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612102020" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612102200" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -14423,6 +14429,41 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       else { const t=kstToday().split('-').map(Number); view=[t[0],t[1]-1]; picked=kstToday(); }
       histOpenDay=null; editing=null; if(window.jisuSetBatchView) window.jisuSetBatchView(false); draw(); drawZoom(); modal.hidden=false;
     };
+    /* ── 달력 예약 조작 다리 (2026-12-10 AGI 2단계) ──────────────────────────
+       비서실장의 작업 수정·이동·삭제·되돌리기가 금일작업(jisu-commands-v1)뿐 아니라
+       달력 예약(jisu-schedule-v1)도 같은 저장·그리기 경로로 고칠 수 있게 한다.
+       화면의 [수정]·[삭제]와 같은 save(SKEY)·draw()·drawZoom() 을 쓴다. */
+    try{
+      window.jisuSchApi={
+        list:function(){ try{ return JSON.parse(JSON.stringify(load(SKEY)||[])); }catch(_){ return []; } },
+        find:function(id){ const l=load(SKEY)||[]; for(let i=0;i<l.length;i++){ if(l[i] && String(l[i].id)===String(id)) return JSON.parse(JSON.stringify(l[i])); } return null; },
+        update:function(id,fn){
+          const sch=load(SKEY)||[]; const it=sch.filter(s=>s && String(s.id)===String(id))[0];
+          if(!it || typeof fn!=='function') return false;
+          try{ fn(it); }catch(_){ return false; }
+          if(!save(SKEY,sch)) return false;
+          try{ draw(); drawZoom(); }catch(_){}
+          if(window.jisuCmdRender){ try{ window.jisuCmdRender(); }catch(_){} }
+          return true;
+        },
+        remove:function(id){
+          const sch=load(SKEY)||[];
+          const keep=sch.filter(s=>!s || String(s.id)!==String(id));
+          if(keep.length===sch.length) return false;
+          if(!save(SKEY,keep)) return false;
+          try{ draw(); drawZoom(); }catch(_){}
+          return true;
+        },
+        push:function(rec){
+          if(!rec || !rec.date) return false;
+          const sch=load(SKEY)||[];
+          sch.push(rec);
+          if(!save(SKEY,sch)) return false;
+          try{ draw(); drawZoom(); }catch(_){}
+          return true;
+        }
+      };
+    }catch(_){}
     function close(){ modal.hidden=true; editing=null; }
     clock.addEventListener('click',open); clock.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });    $('calClose').addEventListener('click',close); modal.addEventListener('click',e=>{ if(e.target===modal) close(); });
     document.addEventListener('keydown',e=>{ if(modal.hidden||e.key!=='Escape') return; if(editing){ editing=null; drawZoom(); } else close(); });
@@ -14682,6 +14723,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const batchMobileBtn=$('czOpenBatchMobileBtn');
     if(batchMobileBtn) batchMobileBtn.addEventListener('click',e=>{ e.preventDefault(); setBatchView(true); });
 
+    /* 2026-12-10 AGI 2단계 — 채팅에서 가르친 현장 규칙([현장 영구 기억])을 일괄등록 프롬프트
+       (사진 OCR · ✨ AI 정밀 분석)에도 그대로 싣는다. 비서실장 스크립트가 내주는 문장을 그대로 쓰므로
+       두 곳의 규칙이 어긋나지 않는다. */
+    function chiefMemoryBlock(){
+      try{
+        if(typeof window.jisuChiefMemoryBlock !== 'function') return '';
+        const t=String(window.jisuChiefMemoryBlock()||'').trim();
+        if(!t) return '';
+        return '\n■ 현장 규칙(관리자가 비서실장에게 가르친 규칙 — 표 해석·구역 분류에서 무엇보다 우선):\n'+t.slice(0,1200);
+      }catch(_){ return ''; }
+    }
+    window.__jisuChiefMemoryBlock=chiefMemoryBlock;
     /* 공지 일괄 등록: 이미지 첨부 + Ctrl+V 붙여넣기 + Gemini 무료 AI 우선 / Tesseract 폴백 */
     let batchImgData=null, batchImgTon='';
     (function(){
@@ -14813,7 +14866,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           '■ 공통: 표기',
           '11) 숫자와 단위는 한 칸 띄우고 단위는 대문자로 씁니다. (18,000 KG, 30 EA, 4 PLT) 표 머리글의 단위를 값에 정확히 붙입니다. (중량(KG) 3,000, 백수(EA) 5 → 3,000 KG · 5 EA)',
           '11-1) 파렛트·팔레트 품목의 수량은 288 EA를 1대로 환산해 "대"로 씁니다. (16kg 파렛트 576 EA → 16 KG 파렛트 2대, 288 EA → 1대, 432 EA → 1.5대) 파렛트가 아닌 품목의 EA는 그대로 EA로 씁니다. (알루미늄 파우치백 600 EA)',
-          '12) 인사말·요청 문구·설명·마크다운 기호(###, **, -)·표 머리글·빈 줄은 출력하지 않습니다. ("안녕하십니까", "감사합니다", "배차정보 나오면 공유드립니다" 제외)'
+          '12) 인사말·요청 문구·설명·마크다운 기호(###, **, -)·표 머리글·빈 줄은 출력하지 않습니다. ("안녕하십니까", "감사합니다", "배차정보 나오면 공유드립니다" 제외)',
+          chiefMemoryBlock()
         ].join('\n');
       }
       /* AI 응답 정리: 마크다운·머리말 제거, 날짜 표기 YYYY-MM-DD | 로 통일, 연속 공백 정리 */
@@ -16032,14 +16086,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
        같은 날짜에 같은 글자(공백·기호 무시) 또는 한쪽이 다른 쪽을 포함하는 유사 글이 있으면 센다.
        같은 붙여넣기 안의 반복작업(일정표 매일 포장 2 LOT)은 서로 다른 작업이므로 여기서 세지 않는다. */
     function batchDupNorm(s){ return String(s==null?'':s).replace(/\s+/g,'').replace(/[^0-9A-Za-z\uAC00-\uD7A3]/g,'').toUpperCase(); }
-    function batchDupScan(groups){
-      const out={count:0,samples:[]};
+    function batchDupDetail(groups){
+      const out={count:0,samples:[],keys:new Set()};
       try{
         const byDate={};
         load(SKEY).forEach(x=>{ if(!x||x.applied) return; const d=String(x.date||''); if(!d) return; (byDate[d]=byDate[d]||[]).push(x); });
         load(CKEY).forEach(x=>{ if(!x||x.id==='demo_dispatch_1') return; const d=String(x.day||''); if(!d) return; (byDate[d]=byDate[d]||[]).push(x); });
         (Array.isArray(groups)?groups:[]).forEach(g=>{
-          const pool=byDate[String(g&&g.date||'')]; if(!pool||!pool.length) return;
+          const date=String(g&&g.date||''); const pool=byDate[date]; if(!pool||!pool.length) return;
           (g.items||[]).forEach(it=>{
             if(!it||it._off) return;
             const t=batchDupNorm(it.text); if(t.length<2) return;
@@ -16049,13 +16103,58 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               const lo=Math.min(u.length,t.length);
               return lo>=4 && (u.indexOf(t)>=0 || t.indexOf(u)>=0);
             });
-            if(hit){ out.count++; if(out.samples.length<3) out.samples.push(String(g.date).slice(5).replace('-','/')+' '+String(it.text).slice(0,24)); }
+            if(hit){ out.keys.add(date+'\u0001'+t); out.count++; if(out.samples.length<3) out.samples.push(date.slice(5).replace('-','/')+' '+String(it.text).slice(0,24)); }
           });
         });
-      }catch(_){ out.count=0; out.samples=[]; }
+      }catch(_){ out.count=0; out.samples=[]; out.keys=new Set(); }
       return out;
     }
+    function batchDupScan(groups){
+      const d=batchDupDetail(groups);
+      return {count:d.count,samples:d.samples};
+    }
     window.jisuBatchDupScan=batchDupScan;                      /* 점검용 */
+
+    /* ── 확인 필요 표시 (2026-12-10 AGI 2단계) ─────────────────────────────
+       AI·로컬 파서가 넣은 항목 중 ① 원문에 없는 날짜를 추정한 것 ② 구역 낱말 없이 품목·문맥으로 구역을 추정한 것
+       ③ 한 줄에 KG 와 TON 이 섞여 단위가 헷갈리는 것 ④ 이미 등록된 같은 날짜·글자와 겹치는 것을
+       [확인 필요] 로 짚어 준다. 저장 규칙은 그대로 — 화면 표시만 한다(사용자가 체크를 풀거나 구역을 바꿀 수 있다). */
+    const BATCH_ZONE_WORD=/(?:출고|출하|입고|반입|반출|포장|피치|환경|생산)/;
+    function batchCheckFlags(groups, rawText, dupKeys){
+      const stat={count:0,rows:[]};
+      if(!dupKeys){ try{ dupKeys=batchDupDetail(groups).keys; }catch(_){ dupKeys=new Set(); } }
+      const src=String(rawText==null?'':rawText);
+      const hasDateToken=/\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}|\d{1,2}\s*[월./]\s*\d{1,2}/.test(src);
+      const hasRelDate=/(?:오늘|금일|내일|명일|모레|글피)/.test(src);
+      /* 구역 추정 판정 — 원문에 구역 낱말이 아예 없거나, 품목 하위 구역(inbound:HH 등)을 글자로 알 수 없을 때만 */
+      const srcHasZone=BATCH_ZONE_WORD.test(src);
+      (Array.isArray(groups)?groups:[]).forEach(g=>{
+        const date=String(g&&g.date||'');
+        const datePat=date?new RegExp(date.replace(/-/g,'\\s*[-./]\\s*')):null;
+        (g&&g.items||[]).forEach(it=>{
+          if(!it||it._off) return;
+          const t=String(it.text||''), why=[];
+          /* ① 날짜 보정 — AI 보완 항목의 날짜가 원문에 없거나, 원문에 날짜 단서가 아예 없는 경우 */
+          if(it._ai && datePat && !datePat.test(src)) why.push('AI가 날짜를 추정');
+          if(!hasDateToken && !hasRelDate) why.push('원문 날짜 없음 → 오늘로 넣음');
+          /* ② 구역 추정 — 구역 낱말 없이 품목·문맥으로 정해진 줄 (공지·특이사항 제외) */
+          if(it.kind!=='notice' && it.kind!=='memo' && it.target && it.target!=='*'){
+            const sub=(String(it.target).indexOf(':')>0);
+            const zoneInText=BATCH_ZONE_WORD.test(t);
+            if((!srcHasZone && !zoneInText) || (sub && !zoneInText)) why.push('구역 추정('+(NAMES[it.target]||it.target)+')');
+          }
+          /* ③ 단위 혼동 — 한 줄에 kg 과 TON 이 같이 있는 중량 */
+          if(/\d[\d,.]*\s*(?:kg|KG)\b/.test(t) && /\d[\d,.]*\s*(?:TON|톤)/i.test(t)) why.push('단위 혼동 의심(KG/TON)');
+          /* ④ 기존 등록과 중복 */
+          if(dupKeys && dupKeys.has(date+'\u0001'+batchDupNorm(t))) why.push('기존 등록과 중복 의심');
+          if(why.length){ it._check=why; stat.count++; if(stat.rows.length<60) stat.rows.push({date:date,text:t.slice(0,40),why:why}); }
+          else delete it._check;
+        });
+      });
+      return stat;
+    }
+    let batchCheckStat={count:0,rows:[]};
+    window.jisuBatchChecks=function(){ try{ return JSON.parse(JSON.stringify(batchCheckStat)); }catch(_){ return {count:0,rows:[]}; } };
 
     function renderBatchPreview(){
       if(!batchPreview||!batchText) return;
@@ -16120,6 +16219,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const st=batchRowState.get(k)||{};
         return Object.assign({},it,{_k:k,_off:!!st.off,target:st.target||it.target});
       })}));
+      /* 2026-12-10 AGI 2단계 — [확인 필요] 표시: 날짜 보정·구역 추정·단위 혐동·기존 중복을 미리 짚는다.
+         중복 계산(batchDupDetail)은 아래 중복 의심 줄과 한 번만 돌려 같이 쓴다. */
+      let batchDupNow={count:0,samples:[],keys:new Set()};
+      try{ batchDupNow=batchDupDetail(parsedBatchData); }catch(_){}
+      try{ batchCheckStat=batchCheckFlags(parsedBatchData, text, batchDupNow.keys); }catch(_){ batchCheckStat={count:0,rows:[]}; }
       /* 물음표가 붙은 칸(똥백?, 구형화포장?)은 뜻이 확인되지 않은 항목 — 글자 그대로 등록하되 미리보기에서 알린다 (2026-12-07) */
       const qItems=[]; parsedBatchData.forEach(g=>g.items.forEach(it=>{ if(/[?？]/.test(it.text)) qItems.push(g.date.slice(5).replace('-','/')+' '+it.text); }));
       if(qItems.length) batchWarnings.push('물음표가 붙은 항목 '+qItems.length+'건은 글자 그대로 등록합니다: '+qItems.join(' · '));
@@ -16134,7 +16238,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* 중복 의심 — 이미 달력 예약(jisu-schedule-v1)·금일작업(jisu-commands-v1)에 같은 날짜·같은 내용이 있으면
          저장 전에 알린다. 경고(batchWarnings)와 분리해 기존 알림 문구를 흔들지 않는다. */
       try{
-        const dup=batchDupScan(parsedBatchData);
+        const dup=batchDupNow||batchDupScan(parsedBatchData);
         if(batchDupNote){
           if(dup.count){
             batchDupNote.className='cz-batch-dupnote is-on';
@@ -16161,6 +16265,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const warnHtml=batchWarnings.length
         ? '<div class="cz-batch-warn">'+batchWarnings.map(w=>'⚠️ '+esc(w)).join('<br>')+'</div>'
         : '';
+      /* 확인 필요 줄 (2026-12-10 AGI 2단계) — 기존 경고 배열과 분리해 다른 알림 문구를 흔들지 않는다 */
+      const chkNote=(batchCheckStat&&batchCheckStat.count)
+        ? '<div class="cz-batch-chknote">🔎 확인 필요 '+batchCheckStat.count+'건 — '+esc(batchCheckStat.rows.slice(0,3).map(r=>String(r.text).slice(0,18)+': '+r.why.join('·')).join(' / '))+(batchCheckStat.count>3?' 외 '+(batchCheckStat.count-3)+'건':'')+'</div>'
+        : '';
       if(!parsedBatchData.length){
         const emptyMsg=(disp)
           ? ('2공장 배차 내역이 없습니다.'+(disp.skipped1?' (1공장 '+disp.skipped1+'건 자동 제외됨)':''))
@@ -16170,7 +16278,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
 
       const today=kstToday();
-      batchPreview.innerHTML=warnHtml+parsedBatchData.map(g=>{
+      batchPreview.innerHTML=warnHtml+chkNote+parsedBatchData.map(g=>{
         const parts=String(g.date||'').split('-').map(Number);
         const y=parts[0], m=parts[1], d=parts[2];
         const valid=isValidYmd(y,m,d);
@@ -16191,6 +16299,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               +'<select class="cz-batch-zone" data-zk="'+esc(it._k)+'" title="구역 바꾸기" aria-label="'+esc(tgtName)+' 구역 바꾸기">'+opts+'</select></span>'
               +(it.kind==='notice'?'<span class="cal-tag n">공지</span>':(it.kind==='memo'?'<span class="cal-tag m">특이사항</span>':''))
               +(it._ai?'<span class="cal-tag ai" title="AI 정밀 분석이 보완한 항목">AI</span>':'')
+              +(Array.isArray(it._check)&&it._check.length?'<span class="cz-batch-chk" title="'+esc(it._check.join(' · '))+' — [체크]를 풀거나 구역을 바꿔 저장하세요">확인 필요</span>':'')
               +(it.urgent?'<span class="urg-tag">긴급</span>':'')
               +'<span class="cz-batch-txt">'+esc(it.text)+'</span>'
               +'</div>';
@@ -16263,7 +16372,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
        돌려주는 값: { ok, addedCount, dupCount, groupsCount, reason } */
     function saveParsedBatch(opts){
       opts=opts||{};
-      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0};
+      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0,addedIds:[]};
       if(batchSaving) return Object.assign({reason:'busy'},none);       /* 연타·더블클릭 무시 */
       if(!parsedBatchData.length) return Object.assign({reason:'empty'},none);
       const groupsCount=parsedBatchData.length;
@@ -16281,6 +16390,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 중복 판정 키 — 글자 대소문자·공백 차이는 같은 작업으로 본다 */
         const dupKeyOf=(date,target,kind,text)=>[date,target,kind,String(text==null?'':text).replace(/\s+/g,' ').trim().toUpperCase()].join('\u0001');
         let addedCount=0, dupCount=0;
+        const addedIds=[];   /* 2026-12-10 AGI 2단계 — 되돌리기(undo_batch)를 위해 이번 저장으로 생긴 달력 예약 id 를 남긴다 */
         /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있으면 두 번 저장하지 않는다.
            단 같은 붙여넣기 안의 반복작업(같은 글자가 여러 번)은 서로 다른 작업이므로 그대로 모두 저장한다
            — 일정표의 매일 반복되는 포장·출하준비가 합쳐지면 안 된다 (2026-12-07 수뽕 님 지시). */
@@ -16327,6 +16437,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(isDup(rec)){ dupCount++; return; }
             if(imgCard) imgPlaced=true;   /* 중복으로 빠진 카드에 사진을 쓰지 않는다 (2026-12-01) */
             sch.push(rec);
+            addedIds.push(String(rec.id));
             addedCount++;
           });
         });
@@ -16351,7 +16462,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             : ('이미 예약된 '+dupCount+'건이라 새로 저장하지 않았습니다.');
           msg.className='cz-msg ok';
         }
-        return {ok:true,addedCount:addedCount,dupCount:dupCount,groupsCount:groupsCount,reason:''};
+        return {ok:true,addedCount:addedCount,dupCount:dupCount,groupsCount:groupsCount,addedIds:addedIds,reason:''};
         }catch(err){
           /* 저장 중 예외가 나도 버튼을 풀어 준다 — 화면은 다시 그려 상태를 되돌린다 */
           console.warn('batch save err',err);
@@ -16400,6 +16511,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         '8) 파렛트 288 EA = 1대. "16kg 파렛트 576 EA" → "16 KG 파렛트 2대". 그 외 EA 는 그대로 씁니다.',
         '9) 원문에 없는 작업·날짜·품목을 새로 지어내지 마세요. 알아볼 수 없는 줄은 넣지 않습니다.',
         '10) kind: 작업=instruction, 현장 특이사항=memo, 전 구역 공지=notice.',
+        chiefMemoryBlock(),
         '',
         '[입력]',
         String(src||'').slice(0,12000)
@@ -16493,7 +16605,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
          지난 날짜 확인창(confirm)을 띄우지 않는다. */
     function batchApplyText(text,defTarget,opts){
       opts=opts||{};
-      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0};
+      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0,addedIds:[]};
       const src=String(text==null?'':text);
       if(!src.trim()) return Object.assign({reason:'empty'},none);
       if(batchText) batchText.value=src;
@@ -16511,7 +16623,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       return saveParsedBatch(Object.assign({skipPastConfirm:true},opts));
     }
     function batchSaveParsed(parsed,opts){
-      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0};
+      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0,addedIds:[]};
       if(!Array.isArray(parsed)||!parsed.length) return Object.assign({reason:'empty'},none);
       const clean=parsed.map(g=>({
         date:String(g&&g.date||''),
@@ -16543,6 +16655,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         aiGuard:function(item){ try{ return aiBatchItemGuard(item); }catch(_){ return {ok:false,reason:'error'}; } },
         aiPrompt:function(text){ try{ return buildAiBatchItemsPrompt(text); }catch(_){ return ''; } },
         dupScan:function(groups){ try{ return batchDupScan(groups); }catch(_){ return {count:0,samples:[]}; } },
+        /* 2026-12-10 AGI 2단계 — [확인 필요] 판정(날짜 보정·구역 추정·단위 혐동·기존 중복) */
+        checkScan:function(groups,rawText){ try{ return batchCheckFlags(groups,rawText,null); }catch(_){ return {count:0,rows:[]}; } },
         aiState:function(){ return {busy:batchAiBusy, armed:!!batchAiItems, added:batchAiStat.added, rejected:batchAiStat.rejected.length}; },
         preview:function(){ try{ return window.jisuBatchPreviewData?window.jisuBatchPreviewData():[]; }catch(_){ return []; } },
         warnings:function(){ return batchWarnings.slice(); }
@@ -21105,8 +21219,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612102020"></script>
-<script src="./login-gate.js?v=202612102020"></script>
+<script src="./qr-gen.js?v=202612102200"></script>
+<script src="./login-gate.js?v=202612102200"></script>
 <script>
 (function(){
   'use strict';
@@ -22788,9 +22902,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612102020        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612102020   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612102020   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612102200        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612102200   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612102200   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -22805,7 +22919,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612102020', rain:'./assets/plant-map-rain.webp?v=202612102020', snow:'./assets/plant-map-snow.webp?v=202612102020' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612102200', rain:'./assets/plant-map-rain.webp?v=202612102200', snow:'./assets/plant-map-snow.webp?v=202612102200' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -25046,7 +25160,8 @@ paint()})();</script>
       }
       if(s.applied) return;
       if(seenSch[key]) return; seenSch[key] = 1;
-      var item = { target:itemLabel(s.target), text:String(s.text || ''), date:String(s.date || ''), urgent:!!s.urgent };
+      var item = { target:itemLabel(s.target), text:String(s.text || ''), date:String(s.date || ''), urgent:!!s.urgent,
+        id:String(s.id != null ? s.id : ''), key:String(s.target || '') };
       if(item.date === day) plansToday.push(item);
       else if(item.date === tomorrow) plansTomorrow.push(item);
       if(item.date && item.date >= day && item.date <= horizon){
@@ -25131,7 +25246,9 @@ paint()})();</script>
       memos:{ total:memos.length, unacked:memos.filter(function(m){ return !m.ack; }).length, list:memos },
       notices:notices,
       env:{ units:envUnits, done:envDone, total:envTotal },
-      plans:{ today:plansToday, tomorrow:plansTomorrow, upcomingCount:plansUpcoming.length, upcomingDays:upcomingDays, addedToday:addedToday, addedTodayDates:addedTodayDates },
+      plans:{ today:plansToday, tomorrow:plansTomorrow, upcomingCount:plansUpcoming.length, upcomingDays:upcomingDays, addedToday:addedToday, addedTodayDates:addedTodayDates,
+        all:plansUpcoming },
+      /* 2026-12-10 AGI 2단계 — 수정·이동·삭제가 예약 항목까지 id 로 가리킬 수 있게 전체 목록을 함께 둔다(프롬프트에는 안 실린다) */
       weather:weather,
       history:{ last30:hist30, month:histMonth }
     };
@@ -25415,8 +25532,8 @@ paint()})();</script>
       L.push('  - ' + u.unit + ': 완료 ' + done + '/' + u.equips.length + (work.length ? ' (작업중 ' + work.join('·') + ')' : '') + envDaysText(u));
     });
     L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건, 향후 31일 총 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? ' (오늘 새로 등록 ' + s.plans.addedToday + '건)' : ''));
-    s.plans.today.slice(0, 6).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text); });
-    s.plans.tomorrow.slice(0, 6).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text); });
+    s.plans.today.slice(0, 6).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text + (p.id ? ' {id:' + p.id + '}' : '')); });
+    s.plans.tomorrow.slice(0, 6).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text + (p.id ? ' {id:' + p.id + '}' : '')); });
     (s.plans.upcomingDays || []).filter(function(g){ return g.date > addDays(s.day, 1); }).slice(0, 14).forEach(function(g){
       L.push('  - ' + g.date + ' (' + g.count + '건): ' + g.items.slice(0, 4).map(function(p){ return '[' + p.target + '] ' + p.text; }).join(' / '));
     });
@@ -25573,8 +25690,8 @@ paint()})();</script>
 
     if(has('plans')){
       L.push('■ 달력 예약 — 오늘 ' + s.plans.today.length + '건, 내일 ' + s.plans.tomorrow.length + '건, 향후 31일 총 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? ' (오늘 새로 등록 ' + s.plans.addedToday + '건)' : ''));
-      s.plans.today.slice(0, 10).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text); });
-      s.plans.tomorrow.slice(0, 10).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text); });
+      s.plans.today.slice(0, 10).forEach(function(p){ L.push('  - 오늘 [' + p.target + '] ' + p.text + (p.id ? ' {id:' + p.id + '}' : '')); });
+      s.plans.tomorrow.slice(0, 10).forEach(function(p){ L.push('  - 내일 [' + p.target + '] ' + p.text + (p.id ? ' {id:' + p.id + '}' : '')); });
       (s.plans.upcomingDays || []).filter(function(g){ return g.date > addDays(s.day, 1); }).slice(0, 18).forEach(function(g){
         L.push('  - ' + g.date + ' (' + g.count + '건): ' + g.items.slice(0, 5).map(function(p){ return '[' + p.target + '] ' + p.text; }).join(' / '));
       });
@@ -25618,6 +25735,11 @@ paint()})();</script>
        단, "2동 몇 건 남았어" 같은 단건 개수 확인은 그대로 smart 로 둔다(현장에서 제일 잦은 질문). */
     var isJudge = /어떻게\s*(?:해|하면|할까|하죠|하지|됩니까|되나|할지|처리)|어떡|어찌|괜찮(?:을까|나|은가|아|겠)|문제\s*(?:없|있|가|는)|마감|주의(?:할|점|사항)?|리스크|위험|대비|대신\s*해|왜\s*(?:안|못|이래|이러|이렇게)|오늘\s*뭐|뭐\s*남았|비\s*오는|눈\s*오는|(?:날씨|비|눈).*(?:작업|입고|출고|상차)|연계|영향|차질|밀리|급한|먼저\s*(?:뭘|뭐|할)|어느\s*것\s*부터|우선\s*(?:뭘|뭐|조치)|조치|대응|점검|브리핑|상황\s*(?:판단|정리|봐)|될까|가능할까|충분(?:한가|해|하지|할까)|부족(?:한가|해|하지|할까)?|어때/.test(q);
     if(isBatch) return { tier:'pro',   maxTokens:4096, thinkingBudget:4096, reason:'batch' };
+    /* 2026-12-10 AGI 2단계 — 기존 작업 수정·이동·삭제·되돌리기·연속 지시도 Pro 로 올린다.
+       ("아까 그거 3동으로 옮겨줘"·"2번 빼고 넣어줘"·"방금 넣은 거 취소해")
+       단건 현황 조회("2동 몇 건 남았어")는 그대로 smart — 위 정규식에 걸리지 않는다. */
+    var isEdit = /수정|변경|바꿔|바꾸|고쳐|정정|옮겨|옮기|이동\s*시|삭제|지워|지우|취소|되돌|방금|넣었던|등록했던|넣은\s*거|빼고|빼\s*줘|그\s*작업/.test(q);
+    if(isEdit) return { tier:'pro', maxTokens:4096, thinkingBudget:3072, reason:'edit' };
     if(isDeep || isJudge)
                 return { tier:'pro',   maxTokens:4096, thinkingBudget:3072, reason:'deep' };
     return            { tier:'smart', maxTokens:1024, thinkingBudget:256,  reason:'normal' };
@@ -25797,7 +25919,7 @@ paint()})();</script>
           properties: {
             type: {
               type: 'STRING',
-              enum: ['complete', 'carry', 'add_work', 'add_notice', 'add_memo', 'env_ack', 'batch_schedule', 'open_batch', 'save_memory']
+              enum: ['complete', 'carry', 'carry_confirm', 'edit_work', 'delete_work', 'move_work', 'undo_batch', 'add_work', 'add_notice', 'add_memo', 'env_ack', 'batch_schedule', 'open_batch', 'save_memory']
             },
             id:      { type: 'STRING' },
             target:  { type: 'STRING' },
@@ -25805,6 +25927,14 @@ paint()})();</script>
             urgent:  { type: 'BOOLEAN' },
             summary: { type: 'STRING' },
             units:   { type: 'ARRAY', items: { type: 'STRING' } },
+            /* 2026-12-10 AGI 2단계 — 기존 작업 수정·이동·삭제·일괄 되돌리기 */
+            ids:       { type: 'ARRAY', items: { type: 'STRING' } },
+            all:       { type: 'BOOLEAN' },
+            newTarget: { type: 'STRING' },
+            newText:   { type: 'STRING' },
+            newDate:   { type: 'STRING' },
+            newUrgent: { type: 'BOOLEAN' },
+            batchToken:{ type: 'STRING' },
             /* 2026-12-10 AGI 일괄처리 — batch_schedule 의 구조화 항목(AI 가 문맥으로 채운다) */
             items: {
               type: 'ARRAY',
@@ -25850,13 +25980,20 @@ paint()})();</script>
       '- 날씨 언급 시 동파·배관 동결 안내는 하지 말 것.',
       '- 강풍이나 작업 언급 시 사다리·사다리차 등 안전 안내는 하지 말 것.',
       '실행 지시는 절대 먼저 처리했다고 말하지 말고 reply에 예정 작업만 적고 actions에 넣으세요. 사용자가 [적용 확인]을 누를 때 반영됩니다.',
-      '지원 actions: complete(id), carry(id), carry_confirm(id 또는 all:true), add_work(target,text), add_notice(target,text,urgent), add_memo(target,text,urgent), env_ack(units: ["1,2"|"3,4"|"5,6"|"7,8"|"9,10"|"11,12"|"13,14"|"메인통로"]), batch_schedule(text,summary), open_batch, save_memory(text).',
+      '지원 actions: complete(id), carry(id), carry_confirm(id 또는 all:true), edit_work(id,newText·newTarget·newDate·newUrgent), move_work(id 또는 ids,newTarget), delete_work(id 또는 ids), undo_batch(batchToken), add_work(target,text), add_notice(target,text,urgent), add_memo(target,text,urgent), env_ack(units: ["1,2"|"3,4"|"5,6"|"7,8"|"9,10"|"11,12"|"13,14"|"메인통로"]), batch_schedule(text,summary), open_batch, save_memory(text).',
       '일괄등록: 여러 날짜 작업이나 일정표·배차표는 add_work를 여러 개 만들지 말고 batch_schedule 1개로 묶으세요. 똥백은 포장으로 적고 L1은 유지, 0 톤은 제외합니다.',
       '일괄등록 구조화(items): batch_schedule 에는 text(원문 정리)와 함께 items 배열을 채우세요 — [{date:"YYYY-MM-DD",target:"outbound|inbound|packaging|packaging-d|pitch|environment|production-a~h|inbound:HH|outbound:L1|*",kind:"instruction|memo|notice",text:"현장 작업 글",urgent:false,tonText:"52.5 TON"}]',
       'items 규칙: 날짜가 생략된 줄은 바로 앞 날짜(없으면 오늘)로, "내일/모레/금요일"은 오늘 기준 실제 날짜로 계산하세요. 한 문장에 여러 작업이면 작업마다 항목을 나누고 각 항목에 날짜를 다시 적으세요. 인사말·요청 문구·주소·담당자·전화번호·표 머리글·"입고 없음" 안내·세종1공장 단독 행은 items 에 넣지 마세요. 원문에 없는 작업·날짜·품목을 지어내지 마세요.',
       '일괄등록 지시 해석: "이거 다 등록해줘"·"정리해서 넣어줘"·"아까 말한 거 반영해줘"·"내일 모레 작업 다 잡아줘"는 이전 대화·이번 문장의 작업을 모아 batch_schedule(items 포함) 1개로 제안하세요. 이월·특이사항 지시가 함께 있으면 carry_confirm·add_memo 를 같이 넣어도 됩니다.',
       '물류 규칙: "2공장 → 1공장 이송" 요청문에 Bag번호(BL…)·원료재료번호(RPB…) 표가 붙어 있으면 표 행을 하나씩 등록하지 말고 "오전 10시 2공장 → 1공장 이송 상차 (백 4개 1,250kg · 원료 6건 6,960kg)" 처럼 요약 1건으로 넣으세요. "1. 출발지 → 도착지 / ○ 출발 / - 일시: 12월9일(수) 08시 * 12시 도착 필요 / - 물품 / - 수량" 운송 메일은 번호 블록 1개가 1건이고, 세종2공장에서 나가면 출발 일시 날짜로 출고, 세종2공장으로 들어오면 "도착 필요" 날짜로 입고입니다. 주소·담당자·전화번호 줄은 넣지 않습니다.',
       '구역 제목 규칙: "금일 소모품 입고내역"·"소모품 입고 내역"·"금일 출고내역"·"포장 작업내역"·"피치 입고현황"처럼 구역 이름이 든 제목 줄 아래에 품목이 나열되면, 제목 줄은 batch_schedule 의 text 에서 빼고 각 품목을 그 구역(입고·출고·포장·피치 등)의 줄로 넣으세요. "입니다"·"임" 같은 서술 어미도 빼세요. 예) "금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다." → 입고 "사각박스 슬리브 960"·"캡 640" 2건.',
+      '이월 확인: 이월 목록의 [확인]·[전체 확인]은 작업완료 처리와 그날 마감(목록에서 내림)이며 삭제가 아닙니다. "이월 확인해줘"·"이월 다 정리해줘"에는 carry_confirm 액션(전체는 all:true, 건별은 id)을 쓰고, 부족 완료 판단 대기(short·review 가 pending)는 [확인] 대상이 아니므로 먼저 관리자 판단을 청하세요.',
+      '수정·이동·삭제·되돌리기(2026-12-10): 금일작업·달력 예약에 이미 있는 항목을 고치는 지시는 아래 액션으로 제안하고, 새로 등록하지 마세요. id 는 [집계]의 {id:…} 값을 그대로 씁니다.',
+      '  · 「아까 그거 3동으로 옮겨줘」 → move_work(id 또는 ids, newTarget). 목적지 구역이 분명하지 않으면 actions 는 비우고 되물으세요.',
+      '  · 「그 작업 내용 바꿔줘 / 내일로 미뤄줘 / 긴급으로 표시해」 → edit_work(id, newText·newTarget·newDate·newUrgent 중 바꾸는 것만). newDate 는 YYYY-MM-DD 로 계산해 적으세요.',
+      '  · 「그 작업 지워줘 / 취소해」 → delete_work(id 또는 ids). 여러 건이면 ids 에 모두 넣고, 어느 것인지 애매하면 실행하지 말고 한 줄로 되물으세요.',
+      '  · 「방금 넣은 거 되돌려줘 / 방금 일괄등록 취소해」 → undo_batch 1개(ids·텍스트를 새로 만들지 않음). [직전 일괄등록]이 있을 때만 제안하세요.',
+      '연속 지시: [에이전트 기억 — 직전 계획·실행]의 [직전 제안] 순번·id 를 기준으로 "2번 빼고 넣어줘"·"아까 그거"를 해석하세요. 실행 결과가 있는 항목을 다시 등록하지 말고, 수정·되돌리기로 처리하세요.',
       '현장 규칙 저장: "앞으로 ~는 ~로 기억해" 같은 지시는 save_memory(text) 1개로 제안하세요. 저장된 규칙은 [현장 영구 기억]에 있고 항상 지킵니다.',
       '메일 연동 안내: 채팅에 말만 해서는 구글 보안상 지메일을 연결할 수 없습니다. "메일 연동 어떻게 해" 같은 방법 질문에는 PC 관리자 화면 맨 위 제목 옆 "!" → "📧 메일 자동 연동" 1~3단계를 직접 설정한 뒤 "메일 연동했어"라고 말해 달라고 안내하고, 완료 보고에는 POSCO-M-자동등록 라벨 메일이 오면 5분마다 자동 분배·등록·알림된다고 답하세요(actions 없음). 실제 메일 본문은 연동 질문이 아닙니다.',
       '애매한 지시는 actions를 빈 배열로 두고 reply에서 한 줄로 되물으며 followups에 선택지 2~3개를 넣으세요.',
@@ -25920,6 +26057,11 @@ paint()})();</script>
       '{"type":"open_batch"}                                                — 일괄등록 화면 열기',
       '{"type":"env_ack","units":["3,4"]}                                   — 환경 청소 알림 끄기 (1,2|3,4|5,6|7,8|9,10|11,12|13,14|메인통로)',
       '{"type":"save_memory","text":"앞으로 지킬 현장 규칙"}                    — 현장 규칙·용어 기억',
+      '{"type":"edit_work","id":"집계의 항목 id","newText":"바꿀 내용","newTarget":"구역","newDate":"YYYY-MM-DD","newUrgent":true} — 기존 작업 수정(바꿀 값만)',
+      '{"type":"move_work","id":"집계의 항목 id","newTarget":"outbound|inbound|packaging|packaging-d|pitch|environment|production-a..h"} — 기존 작업을 다른 구역으로',
+      '{"type":"delete_work","id":"집계의 항목 id"} 또는 {"type":"delete_work","ids":["id",…]} — 기존 작업·예약 취소',
+      '{"type":"undo_batch","batchToken":"[직전 일괄등록]의 batchToken"} — 방금 실행한 일괄등록 되돌리기',
+      '기존 작업을 고치는 지시(수정·이동·삭제·되돌리기)는 add_work·batch_schedule 로 새로 등록하지 말고 위 네 액션으로 내세요. id 가 없는(집계에 없는) 항목은 실행하지 말고 되물으세요.',
       '읽기·요약 질문이면 actions 를 빈 배열로 두세요. 한 번에 최대 5개까지만(일괄등록 batch_schedule 은 1개로 셉니다).',
       '일괄등록 규칙: 사용자가 여러 날짜의 작업 등록을 지시하거나 일정표·배차표를 붙여넣거나 "일괄등록·일괄처리"라고 하면 add_work 를 여러 개 만들지 말고 batch_schedule 1개로 묶으세요.',
       '구역 제목 규칙: "금일 소모품 입고내역"·"소모품 입고 내역"·"금일 출고내역"·"포장 작업내역"·"피치 입고현황"처럼 구역 이름이 든 제목 줄 아래에 품목이 나열되면, 제목 줄은 batch_schedule 의 text 에서 빼고 각 품목을 그 구역(입고·출고·포장·피치 등)의 줄로 넣으세요. "입니다"·"임" 같은 서술 어미도 빼세요. 예) "금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다." → 입고 "사각박스 슬리브 960"·"캡 640" 2건.',
@@ -25943,7 +26085,8 @@ paint()})();</script>
       '{"reply":"사용자에게 보여줄 답", "ui":[], "actions":[], "followups":[]}',
       '',
       '[집계]',
-      snapshotBrief(snap, query, hist)
+      snapshotBrief(snap, query, hist),
+      agentContextBlock()
     ].join('\n');
   }
 
@@ -26028,7 +26171,7 @@ paint()})();</script>
   }
 
   /* ══ ③ 실행 계획: [적용 확인] 전에는 아무것도 쓰지 않는다 ═══════════ */
-  var ACTION_LABEL = { complete:'작업 완료 처리', carry:'이월 표시', carry_confirm:'이월 확인(작업완료 + 그날 마감)', add_work:'금일작업 등록', add_notice:'공지 등록', add_memo:'특이사항 등록', env_ack:'환경 청소 알림 끄기', batch_schedule:'일괄등록', open_batch:'일괄등록 화면', save_memory:'현장 규칙 기억' };
+  var ACTION_LABEL = { complete:'작업 완료 처리', carry:'이월 표시', carry_confirm:'이월 확인(작업완료 + 그날 마감)', edit_work:'작업 수정', delete_work:'작업 삭제', move_work:'구역 이동', undo_batch:'일괄등록 되돌리기', add_work:'금일작업 등록', add_notice:'공지 등록', add_memo:'특이사항 등록', env_ack:'환경 청소 알림 끄기', batch_schedule:'일괄등록', open_batch:'일괄등록 화면', save_memory:'현장 규칙 기억' };
   /* 환경 청소 알림을 끌 수 있는 단위 — 앱의 사이드바 HOME 알림(jisuEnvAck)과 같은 키를 쓴다 */
   var ENV_ACK_UNITS = ['1,2','3,4','5,6','7,8','9,10','11,12','13,14','메인통로'];
   function envUnitsLabel(units){
@@ -26171,6 +26314,193 @@ paint()})();</script>
     return m ? ((+m[1]) + '월 ' + (+m[2]) + '일') : String(day || '');
   }
 
+  /* ══ 2026-12-10 AGI 2단계 — 직전 계획·실행 결과·일괄등록 스냅샷 (연속 지시 이해) ══════════
+     · lastPlan  : 직전에 제안한 실행 계획 → "2번 빼고 넣어줘"·"아까 그거"
+     · lastExec  | 직전 [적용 확인] 결과 → "그거 다 됐어?"
+     · lastBatch : 직전 일괄등록 스냅샷(달력 예약 id·금일작업 id·특이사항 id) → "방금 넣은 거 되돌려줘"(undo_batch)
+     새로고침 뒤에도 이어지도록 localStorage 에 최근 1회분만 아주 작게 남긴다. */
+  var CHIEF_AGENT_KEY = 'jisu-chief-agent-v1';
+  var lastPlan = null, lastExec = null, lastBatch = null;
+  function agentStateLoad(){
+    if(lastPlan || lastExec || lastBatch) return { plan:lastPlan, exec:lastExec, batch:lastBatch };
+    var o = null;
+    try{ o = JSON.parse(localStorage.getItem(CHIEF_AGENT_KEY) || 'null'); }catch(_){ o = null; }
+    lastPlan = (o && o.plan) || null;
+    lastExec = (o && o.exec) || null;
+    lastBatch = (o && o.batch) || null;
+    return { plan:lastPlan, exec:lastExec, batch:lastBatch };
+  }
+  function agentStateSave(patch){
+    agentStateLoad();
+    if(patch && typeof patch === 'object'){
+      if('plan' in patch) lastPlan = patch.plan;
+      if('exec' in patch) lastExec = patch.exec;
+      if('batch' in patch) lastBatch = patch.batch;
+    }
+    var rec = { v:1, at:Date.now(), plan:lastPlan, exec:lastExec, batch:lastBatch };
+    try{ localStorage.setItem(CHIEF_AGENT_KEY, JSON.stringify(rec)); }catch(_){}
+    return rec;
+  }
+  function actBrief(a){
+    var o = { type:String((a && a.type) || '') };
+    if(!a) return o;
+    if(a.id != null) o.id = String(a.id);
+    if(Array.isArray(a.ids)) o.ids = a.ids.map(String).slice(0, 8);
+    if(a.target) o.target = String(a.target);
+    if(a.newTarget) o.newTarget = String(a.newTarget);
+    if(a.label) o.label = String(a.label);
+    if(a.text) o.text = String(a.text).slice(0, 80);
+    if(a.count) o.count = Number(a.count) || 0;
+    if(a.summary) o.summary = String(a.summary).slice(0, 60);
+    return o;
+  }
+  function actBriefLine(a){
+    var head = ACTION_LABEL[(a && a.type) || ''] || String((a && a.type) || '');
+    var x = actBrief(a), bits = [];
+    if(x.label) bits.push(x.label);
+    if(x.target) bits.push('구역 ' + (itemLabel(x.target) || x.target));
+    if(x.newTarget) bits.push('→ ' + (itemLabel(x.newTarget) || x.newTarget));
+    if(x.count) bits.push(x.count + '건');
+    if(x.summary) bits.push(x.summary);
+    if(x.text) bits.push(x.text);
+    if(x.id) bits.push('{id:' + x.id + '}');
+    return head + (bits.length ? ' — ' + bits.join(' · ') : '');
+  }
+  function rememberPlan(acts, query){
+    lastPlan = { at:Date.now(), day:kstDay(), query:String(query == null ? '' : query).slice(0, 120),
+      acts:(Array.isArray(acts) ? acts : []).slice(0, 5).map(actBrief) };
+    agentStateSave({ plan:lastPlan });
+    return lastPlan;
+  }
+  function rememberExec(plan, okN, lines){
+    lastExec = { at:Date.now(), day:kstDay(), ok:Number(okN) || 0, total:(plan || []).length,
+      lines:(Array.isArray(lines) ? lines : []).slice(0, 5).map(function(l){ return String(l).slice(0, 120); }),
+      acts:(plan || []).slice(0, 5).map(actBrief) };
+    agentStateSave({ exec:lastExec });
+    return lastExec;
+  }
+  function lastBatchSnapshot(){ return agentStateLoad().batch || null; }
+  /* 일괄등록 1회 실행의 스냅샷 — 되돌리기(undo_batch)가 정확히 그 실행만 지우도록 id 를 모은다.
+     오늘 날짜 항목은 저장 직후 금일작업('s'+예약id)으로 반영되므로 그 id 도 함께 기억한다. */
+  function rememberBatchExec(a){
+    var r = (a && a.result) || {};
+    var schIds = (Array.isArray(r.addedIds) ? r.addedIds : []).map(String).filter(Boolean);
+    if(!schIds.length) return null;
+    var b = bridge();
+    var all = (b && typeof b.load === 'function') ? (b.load() || []) : [];
+    var cmds = [], memos = arr('jisu-memos-v1');
+    schIds.forEach(function(id){
+      var cid = 's' + id;
+      all.forEach(function(x){
+        if(!x || !x.id) return;
+        var sid = String(x.id);
+        if(sid === cid || sid.indexOf(cid + '-') === 0) cmds.push(sid);
+      });
+    });
+    var memoIds = [];
+    schIds.forEach(function(id){
+      var mid = 'm' + id;
+      if(memos.some(function(m){ return m && String(m.id) === mid; })) memoIds.push(mid);
+    });
+    lastBatch = { v:1, token:'b' + Date.now().toString(36), at:Date.now(), day:kstDay(), undone:false,
+      schIds:schIds, cmdIds:cmds, memoIds:memoIds,
+      count:Number(r.addedCount) || schIds.length,
+      summary:String((a && a.summary) || '').slice(0, 80),
+      from:String((a && a.from) || ''), to:String((a && a.to) || '') };
+    agentStateSave({ batch:lastBatch });
+    return lastBatch;
+  }
+  /* 직전 계획·실행을 매 요청 프롬프트에 싣는다 — 대명사·순번 지시("2번 빼고", "아까 그거")의 근거 */
+  function agentContextBlock(){
+    var st = agentStateLoad(), L = [];
+    if(st.plan && Array.isArray(st.plan.acts) && st.plan.acts.length){
+      L.push('[직전 제안] ' + (st.plan.query ? '“' + st.plan.query + '” → ' : '') + st.plan.acts.map(actBriefLine).join(' / '));
+    }
+    if(st.exec && (Number(st.exec.total) || 0) > 0){
+      L.push('[직전 실행] ' + st.exec.ok + '/' + st.exec.total + '건 반영 — ' + (st.exec.lines || []).join(' / '));
+    }
+    if(st.batch && !st.batch.undone && Array.isArray(st.batch.schIds) && st.batch.schIds.length){
+      L.push('[직전 일괄등록] 실행됨 — 등록 ' + st.batch.count + '건(달력 예약 ' + st.batch.schIds.length + '개 · 금일작업 ' + (st.batch.cmdIds || []).length + '개)' +
+        (st.batch.summary ? ' · ' + st.batch.summary : '') + ' · batchToken ' + st.batch.token);
+    }
+    if(!L.length) return '';
+    return '[에이전트 기억 — 직전 계획·실행]\n' + L.join('\n') +
+      '\n· "아까 그거"·"2번 빼고"·"그거 3동으로"·"방금 넣은 거 취소" 같은 연속 지시는 위 [직전 제안]의 순번·항목 id 를 기준으로 edit_work · move_work · delete_work · undo_batch 로 풀어 실행하세요.';
+  }
+  /* 날짜 표기(내일·모레·12/11·12월 11일)를 YYYY-MM-DD 로 — 수정·이동 지시의 새 날짜 */
+  function chiefResolveDay(s){
+    var t = String(s == null ? '' : s).trim();
+    if(!t) return '';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    var base = kstDay();
+    if(/^(?:오늘|금일)$/.test(t)) return base;
+    if(/^(?:내일|명일)$/.test(t)) return addDays(base, 1);
+    if(/^모레$/.test(t)) return addDays(base, 2);
+    if(/^글피$/.test(t)) return addDays(base, 3);
+    var m2 = t.match(/^(\d{4})\s*[\/.\-년]\s*(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})/);
+    if(m2) return m2[1] + '-' + ('0' + m2[2]).slice(-2) + '-' + ('0' + m2[3]).slice(-2);
+    var m = t.match(/^(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})\s*일?$/);
+    if(m){
+      var mo = parseInt(m[1], 10), da = parseInt(m[2], 10);
+      if(!(mo >= 1 && mo <= 12 && da >= 1 && da <= 31)) return '';
+      var y = parseInt(base.slice(0, 4), 10);
+      var mk = function(yy){ return yy + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2); };
+      var cand = mk(y);
+      if(cand < addDays(base, -180)) cand = mk(y + 1);
+      return cand;
+    }
+    return '';
+  }
+  function chiefNormText(s){ return String(s == null ? '' : s).replace(/\s+/g, '').replace(/[^0-9A-Za-z\uAC00-\uD7A3]/g, '').toUpperCase(); }
+  /* 지시가 가리키는 기존 작업(금일작업·달력 예약)을 찾는다.
+     id 가 있으면 id 로, 없으면 풀린 글자(match 또는 text)로 같은/포함 글자를 찾는다.
+     2건 이상 걸리면 all:true 일 때만 모두 고른다 — 애매한 삭제·이동은 하지 않는다. */
+  function resolveWorkRefs(a, snap){
+    var want = (Array.isArray(a && a.ids) ? a.ids : ((a && a.id != null) ? [a.id] : []))
+      .map(function(v){ return String(v == null ? '' : v).trim(); }).filter(Boolean);
+    var pool = [], seen = {}, found = [];
+    var push = function(o){ if(o && o.id) pool.push(o); };
+    try{
+      ((snap && snap.work && snap.work.zones) || []).forEach(function(z){
+        (z.items || []).forEach(function(it){
+          push({ kind:'work', id:String(it.id), key:String(it.target || ''), label:itemLabel(it.target),
+            text:String(it.text || ''), done:!!it.completed });
+        });
+      });
+    }catch(_){}
+    try{
+      var pl = (snap && snap.plans) || {};
+      var list = Array.isArray(pl.all) ? pl.all : [].concat(pl.today || [], pl.tomorrow || []);
+      list.forEach(function(p){
+        push({ kind:'plan', id:String((p && p.id) || ''), key:String((p && p.key) || (p && p.target) || ''),
+          label:itemLabel((p && p.key) || (p && p.target)), text:String((p && p.text) || ''), date:String((p && p.date) || ''), done:false });
+      });
+    }catch(_){}
+    var take = function(x){ if(!x) return; var k = x.kind + '|' + x.id; if(seen[k]) return; seen[k] = 1; found.push(x); };
+    if(want.length){
+      want.forEach(function(id){
+        var hit = null, i;
+        for(i = 0; i < pool.length; i++){ if(pool[i].id === id){ hit = pool[i]; break; } }
+        if(!hit && id.charAt(0) === 's'){
+          for(i = 0; i < pool.length; i++){ if(pool[i].kind === 'plan' && pool[i].id === id.slice(1)){ hit = pool[i]; break; } }
+        }
+        if(hit) take(hit);
+      });
+    }
+    if(!found.length){
+      var q = chiefNormText((a && (a.match || a.text)) || '');
+      if(q.length >= 2){
+        pool.forEach(function(x){
+          var t = chiefNormText(x.text);
+          if(!t) return;
+          if(t === q || t.indexOf(q) >= 0 || (q.length >= 4 && q.indexOf(t) >= 0)) take(x);
+        });
+      }
+    }
+    if(found.length > 1 && !(a && a.all === true)) return { items:[], ambiguous:found.length };
+    return { items:(a && a.all === true) ? found : found.slice(0, 1), ambiguous:0 };
+  }
+
   function normalizeActions(list, snap){
     var out = [], seen = {};
     var byId = {};
@@ -26216,6 +26546,62 @@ paint()})();</script>
         var isAll = carryItems.length > 0 && pickedList.length >= carryItems.length;
         out.push({ type:'carry_confirm', ids:pickedList.map(function(x){ return x.id; }), all:isAll, label:'이월 확인',
           text:pickedList.slice(0, 3).map(function(x){ return x.text; }).join(' / ') + (pickedList.length > 3 ? ' 외 ' + (pickedList.length - 3) + '건' : '') });
+        return;
+      }
+      /* ── 2026-12-10 AGI 2단계 — 기존 작업 수정·이동·삭제·되돌리기 ─────────────
+         집계(snap)에 있는 id 로만 실행한다. id 가 없거나 글자가 2건 이상에 걸리면
+         실행 카드를 만들지 않는다 — 애매한 삭제·이동은 사람이 한 번 더 짚고 넘어간다. */
+      if(type === 'edit_work' || type === 'move_work' || type === 'delete_work'){
+        var pick = resolveWorkRefs(a, snap);
+        if(!pick.items.length) return;
+        var nTarget = String(a.newTarget == null ? '' : a.newTarget).trim();
+        if(nTarget && !validTarget(nTarget)) nTarget = '';
+        var nText = String(a.newText == null ? '' : a.newText).trim().slice(0, 300);
+        var nDate = String(a.newDate == null ? '' : a.newDate).trim();
+        if(nDate && !/^\d{4}-\d{2}-\d{2}$/.test(nDate)) nDate = chiefResolveDay(nDate);
+        var nUrg = (typeof a.newUrgent === 'boolean') ? !!a.newUrgent : null;
+        var refIds = pick.items.map(function(x){ return x.kind + '|' + x.id; });
+        if(type === 'move_work'){
+          if(!nTarget) return;                          /* 목적지 구역이 없으면 이동 카드 없음 */
+          var mSig = 'move|' + refIds.join(',') + '|' + nTarget;
+          if(seen[mSig]) return; seen[mSig] = 1;
+          out.push({ type:'move_work', refs:pick.items.map(function(x){ return { kind:x.kind, id:x.id }; }),
+            id:pick.items[0].id, ids:pick.items.map(function(x){ return x.id; }), newTarget:nTarget,
+            oldTarget:pick.items[0].key, label:itemLabel(nTarget),
+            text:pick.items.map(function(x){ return x.text; }).join(' / ').slice(0, 120) });
+          return;
+        }
+        if(type === 'delete_work'){
+          var dSig = 'del|' + refIds.join(',');
+          if(seen[dSig]) return; seen[dSig] = 1;
+          out.push({ type:'delete_work', refs:pick.items.map(function(x){ return { kind:x.kind, id:x.id }; }),
+            ids:pick.items.map(function(x){ return x.id; }), all:pick.items.length > 1,
+            hasPlan:pick.items.some(function(x){ return x.kind === 'plan'; }),
+            hasWork:pick.items.some(function(x){ return x.kind === 'work'; }),
+            label:'작업 삭제', text:pick.items.map(function(x){ return x.text; }).join(' / ').slice(0, 120) });
+          return;
+        }
+        /* edit_work — 바꿀 값이 하나도 없으면 카드 없음 */
+        if(!nText && !nTarget && !nDate && nUrg === null) return;
+        var ref = pick.items[0];
+        var eSig = 'edit|' + ref.kind + '|' + ref.id + '|' + nTarget + '|' + nText + '|' + nDate + '|' + String(nUrg);
+        if(seen[eSig]) return; seen[eSig] = 1;
+        out.push({ type:'edit_work', refs:[{ kind:ref.kind, id:ref.id }], id:ref.id, refKind:ref.kind,
+          oldTarget:ref.key, oldText:ref.text, newTarget:nTarget, newText:nText, newDate:nDate, newUrgent:nUrg,
+          label:itemLabel(nTarget || ref.key), text:String(nText || ref.text).slice(0, 120) });
+        return;
+      }
+      /* 일괄등록 되돌리기 — 직전 일괄등록 스냅샷이 있어야 카드를 띄운다 (없으면 없는 것이 사실) */
+      if(type === 'undo_batch'){
+        if(seen.undo_batch) return; seen.undo_batch = 1;
+        var snapB = lastBatchSnapshot();
+        if(!snapB || snapB.undone || !(snapB.schIds || []).length) return;
+        var wantTok = String(a.batchToken == null ? '' : a.batchToken).trim();
+        if(wantTok && snapB.token && wantTok !== snapB.token) return;
+        out.push({ type:'undo_batch', batchToken:snapB.token, token:snapB.token,
+          schIds:(snapB.schIds || []).slice(), cmdIds:(snapB.cmdIds || []).slice(), memoIds:(snapB.memoIds || []).slice(),
+          count:Number(snapB.count) || (snapB.schIds || []).length,
+          label:'일괄등록 되돌리기', text:String(snapB.summary || '') });
         return;
       }
       if(type === 'add_work' || type === 'add_notice' || type === 'add_memo'){
@@ -26288,6 +26674,18 @@ paint()})();</script>
       return line;
     }
     if(a.type === 'open_batch') return '일괄등록 화면 열기';
+    if(a.type === 'undo_batch') return head + ' — 직전 일괄등록 ' + (a.count || (a.schIds || []).length) + '건 제거 (달력 예약 ' + (a.schIds || []).length + '개 · 금일작업 ' + (a.cmdIds || []).length + '개)' + (a.text ? ' · ' + a.text : '');
+    if(a.type === 'edit_work'){
+      var chg = [];
+      if(a.newText) chg.push('내용 → ' + a.newText);
+      if(a.newTarget) chg.push('구역 → ' + itemLabel(a.newTarget));
+      if(a.newDate) chg.push('날짜 → ' + String(a.newDate).slice(5).replace('-', '/'));
+      if(a.newUrgent === true) chg.push('[긴급] 표시');
+      if(a.newUrgent === false) chg.push('[긴급] 해제');
+      return head + ' — ' + (a.oldText || a.text || '') + ' ⇒ ' + (chg.join(' · ') || '(변경 없음)');
+    }
+    if(a.type === 'delete_work') return head + ' — ' + (a.text || '') + ' (' + (a.ids ? a.ids.length : 0) + '건' + (Array.isArray(a.refs) && a.refs.some(function(r){ return r.kind === 'plan'; }) ? ' · 달력 예약 포함' : '') + ')';
+    if(a.type === 'move_work') return head + ' — ' + (a.text || '') + ' · ' + (itemLabel(a.oldTarget) || a.oldTarget || '') + ' → ' + itemLabel(a.newTarget);
     if(a.type === 'carry_confirm') return head + ' — ' + (a.ids ? a.ids.length : 0) + '건' + (a.all ? ' (전체)' : '') + ' · ' + a.text + ' — 작업완료 + 그날 마감, 삭제 아님';
     if(a.type === 'save_memory') return head + ' — ' + a.text;
     if(a.type === 'env_ack') return head + ' — ' + '환경 ' + envUnitsLabel(a.units) + ' 알림을 오늘 알림에서 끕니다 (청소 기록은 그대로)';
@@ -26314,6 +26712,8 @@ paint()})();</script>
       if(applied && typeof applied === 'object'){
         a.result = applied;
         a.failReason = applied.ok ? '' : String(applied.reason || 'error');
+        /* 되돌리기(undo_batch)가 정확히 이 실행만 지울 수 있게 스냅샷을 남긴다 (2026-12-10 AGI 2단계) */
+        if(applied.ok){ try{ rememberBatchExec(a); }catch(_){} }
       }else{ a.failReason = 'error'; }
       return !!(a.result && a.result.ok);
     }
@@ -26328,6 +26728,11 @@ paint()})();</script>
     if(a.type === 'save_memory'){
       return addChiefMemory(a.text);
     }
+    /* ── 2026-12-10 AGI 2단계 — 수정·이동·삭제·되돌리기 ─────────────────── */
+    if(a.type === 'edit_work') return applyWorkEdit(a);
+    if(a.type === 'move_work') return applyWorkMove(a);
+    if(a.type === 'delete_work') return applyWorkDelete(a);
+    if(a.type === 'undo_batch') return applyBatchUndo(a);
     if(a.type === 'complete'){
       if(b && typeof b.complete === 'function') return !!b.complete(a.id);
       return false;
@@ -26372,6 +26777,158 @@ paint()})();</script>
       return okAll;
     }
     return false;
+  }
+
+  /* ══ 2026-12-10 AGI 2단계 — 수정·이동·삭제·되돌리기 실행 ═════════════════════
+     모든 실행은 앱의 같은 저장 함수(save·update·cmdDelete·달력 save)를 거친다.
+     금일작업은 jisu-commands-v1, 미래 날짜는 달력 예약(jisu-schedule-v1)이므로
+     날짜 변경·예약 항목 수정은 달력 예약 쪽을 고치고, 오늘 항목만 금일작업을 고친다. */
+  function chiefCmdList(){
+    var b = bridge();
+    if(!b || typeof b.load !== 'function') return [];
+    try{ return b.load() || []; }catch(_){ return []; }
+  }
+  function chiefCmdFind(id){ return chiefCmdList().filter(function(x){ return x && String(x.id) === String(id); })[0] || null; }
+  function chiefCmdSave(list){ var b = bridge(); if(!b || typeof b.save !== 'function') return false; try{ return !!b.save(list); }catch(_){ return false; } }
+  function chiefCmdRender(){ try{ var b = bridge(); if(b && typeof b.render === 'function') b.render(); }catch(_){ } }
+  function chiefSchApi(){ return (window.jisuSchApi && typeof window.jisuSchApi === 'object') ? window.jisuSchApi : null; }
+  function chiefEditFields(a){
+    var f = {};
+    if(a.newTarget) f.target = a.newTarget;
+    if(a.newText) f.text = String(a.newText).trim().slice(0, 300);
+    if(a.newDate) f.date = a.newDate;
+    if(a.newUrgent === true || a.newUrgent === false) f.urgent = !!a.newUrgent;
+    return f;
+  }
+  /* 달력 예약 1건을 새 날짜로 옮기고, 그 예약에서 만들어진 금일작업('s'+id)도 같은 날짜로 다시 잡는다 */
+  function chiefSchMoveDate(id, date){
+    var api = chiefSchApi();
+    if(!api || typeof api.update !== 'function') return false;
+    var ok = false;
+    try{ ok = !!api.update(String(id), function(s){ s.date = date; s.edited = nowStr(); if(s.applied) delete s.applied; }); }catch(_){ ok = false; }
+    if(ok){
+      var all = chiefCmdList(), ch = false;
+      all.forEach(function(x){
+        if(!x || !x.id) return;
+        var sid = String(x.id), base = 's' + String(id);
+        if(sid === base || sid.indexOf(base + '-') === 0){ x.day = date; x.origDay = date; x.sched = date; ch = true; }
+      });
+      if(ch) chiefCmdSave(all);
+      chiefCmdRender();
+    }
+    return ok;
+  }
+  function applyWorkEdit(a){
+    var f = chiefEditFields(a);
+    if(!Object.keys(f).length) return false;
+    var ref = (Array.isArray(a.refs) && a.refs[0]) ? a.refs[0] : { kind:(a.refKind || 'work'), id:a.id };
+    if(ref.kind === 'plan'){
+      var api = chiefSchApi();
+      if(!api) return false;
+      if(f.date && typeof api.update === 'function'){
+        var keep = {}; if(f.target) keep.target = f.target; if(f.text) keep.text = f.text;
+        if(f.urgent === true || f.urgent === false) keep.urgent = f.urgent;
+        if(Object.keys(keep).length){ try{ api.update(String(ref.id), function(s){ Object.keys(keep).forEach(function(k){ if(k === 'urgent'){ if(keep.urgent) s.urgent = true; else delete s.urgent; } else s[k] = keep[k]; }); s.edited = nowStr(); }); }catch(_){} }
+        return chiefSchMoveDate(ref.id, f.date);
+      }
+      if(typeof api.update !== 'function') return false;
+      try{
+        return !!api.update(String(ref.id), function(s){
+          if(f.target) s.target = f.target;
+          if(f.text) s.text = f.text;
+          if(f.urgent === true) s.urgent = true; else if(f.urgent === false) delete s.urgent;
+          s.edited = nowStr();
+        });
+      }catch(_){ return false; }
+    }
+    var cur = chiefCmdFind(ref.id);
+    if(!cur) return false;
+    /* 날짜가 바뀌면 그 날짜의 달력 예약으로 옮기고 금일작업에서는 뺄다 (미래 날짜 = 예약) */
+    if(f.date && f.date !== String(cur.day || '')){
+      var api2 = chiefSchApi();
+      var rec = { id:'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date:f.date,
+        target:(f.target || cur.target), kind:(cur.kind || 'instruction'), text:String(f.text || cur.text || ''), created:nowStr(), createdDay:kstDay() };
+      if(f.urgent === true) rec.urgent = true; else if(cur.urgent && f.urgent !== false) rec.urgent = true;
+      if(cur.by) rec.by = cur.by;
+      try{ if(!api2 || typeof api2.push !== 'function' || !api2.push(rec)) return false; }catch(_){ return false; }
+      var rest = chiefCmdList().filter(function(x){ return !x || String(x.id) !== String(ref.id); });
+      if(!chiefCmdSave(rest)) return false;
+      chiefCmdRender();
+      return true;
+    }
+    var b = bridge();
+    if(!b || typeof b.update !== 'function') return false;
+    var done = false;
+    try{
+      b.update(ref.id, function(it){
+        if(f.target) it.target = f.target;
+        if(f.text) it.text = f.text;
+        if(f.urgent === true) it.urgent = true; else if(f.urgent === false) delete it.urgent;
+        it.editedAt = nowStr();
+        done = true;
+      });
+    }catch(_){ return false; }
+    return done;
+  }
+  function applyWorkMove(a){
+    if(!a.newTarget) return false;
+    return applyWorkEdit({ type:'edit_work', refs:a.refs, id:a.id, newTarget:a.newTarget, newUrgent:null });
+  }
+  function applyWorkDelete(a){
+    var refs = Array.isArray(a.refs) && a.refs.length ? a.refs : (Array.isArray(a.ids) ? a.ids.map(function(id){ return { kind:'work', id:id }; }) : []);
+    if(!refs.length) return false;
+    var okN = 0;
+    refs.forEach(function(r){
+      if(r.kind === 'plan'){
+        var api = chiefSchApi();
+        if(api && typeof api.remove === 'function'){ try{ if(api.remove(String(r.id))) okN++; }catch(_){} }
+        /* 예약에서 오늘 반영된 금일작업·특이사항('s'+id / 'm'+id)도 함께 지운다 */
+        var base = String(r.id);
+        chiefCmdList().forEach(function(x){
+          if(!x || !x.id) return;
+          var sid = String(x.id);
+          if(sid === 's' + base || sid.indexOf('s' + base + '-') === 0){ if(window.jisuCmdDelete) window.jisuCmdDelete(sid); }
+        });
+        try{
+          var mem = arr('jisu-memos-v1');
+          var keep = mem.filter(function(m){ return !m || String(m.id) !== ('m' + base); });
+          if(keep.length !== mem.length) localStorage.setItem('jisu-memos-v1', JSON.stringify(keep));
+        }catch(_){}
+        return;
+      }
+      var cur = chiefCmdFind(r.id);
+      if(!cur) return;
+      if(window.jisuCmdDelete){ try{ window.jisuCmdDelete(String(r.id)); okN++; }catch(_){} return; }
+      var rest = chiefCmdList().filter(function(x){ return !x || String(x.id) !== String(r.id); });
+      if(chiefCmdSave(rest)){ okN++; chiefCmdRender(); }
+    });
+    try{ if(window.jisuMemoRender) window.jisuMemoRender(); }catch(_){}
+    return okN > 0;
+  }
+  function applyBatchUndo(a){
+    var snapB = lastBatchSnapshot();
+    if(!snapB || snapB.undone) return false;
+    var tok = String(a.batchToken || a.token || '');
+    if(tok && snapB.token && tok !== snapB.token) return false;
+    var n = 0;
+    (snapB.cmdIds || []).forEach(function(id){ try{ if(window.jisuCmdDelete){ window.jisuCmdDelete(String(id)); n++; } }catch(_){} });
+    (snapB.memoIds || []).forEach(function(id){
+      try{
+        var mem = arr('jisu-memos-v1');
+        var keep = mem.filter(function(m){ return !m || String(m.id) !== String(id); });
+        if(keep.length !== mem.length){ localStorage.setItem('jisu-memos-v1', JSON.stringify(keep)); n++; }
+      }catch(_){}
+    });
+    (snapB.schIds || []).forEach(function(id){
+      var api = chiefSchApi();
+      if(api && typeof api.remove === 'function'){ try{ if(api.remove(String(id))) n++; }catch(_){} }
+    });
+    snapB.undone = true; snapB.undoneAt = nowStr(); snapB.undoneN = n;
+    agentStateSave({ batch:snapB });
+    try{ if(window.jisuCmdRender) window.jisuCmdRender(); }catch(_){}
+    try{ if(window.jisuMemoRender) window.jisuMemoRender(); }catch(_){}
+    a.undoCount = n;
+    return n > 0;
   }
 
   window.__jisuChiefRunAction = runAction;
@@ -27478,6 +28035,7 @@ paint()})();</script>
       var acts = normalizeActions(res && res.actions, snap);
       histPush('m', reply + (acts.length ? '\n(제안한 실행 — 사용자 확인 대기: ' + acts.map(describeAction).join(' / ') + ')' : ''));
       if(acts.length){
+        try{ rememberPlan(acts, text); }catch(_){}
         state.pending = acts;
         var el = addMsg('sys', planHtml(acts));
         el.setAttribute('data-cb-plan', '1');
@@ -27501,6 +28059,8 @@ paint()})();</script>
   }
 
   function actionResultNote(a){
+    if(a && a.type === 'undo_batch') return a.undoCount ? ' — 되돌림 ' + a.undoCount + '건' : ' — 되돌릴 항목 없음';
+    if(a && a.type === 'delete_work') return ' — 삭제 ' + ((a.ids || []).length) + '건';
     if(!a || a.type !== 'batch_schedule') return '';
     var r = a.result;
     if(r && r.ok){
@@ -27525,7 +28085,8 @@ paint()})();</script>
     addMsg('sys', '<b>적용 결과</b> ' + okN + '/' + plan.length + '건 반영' +
       '<ul class="cb-plan">' + lines.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' +
       (okN < plan.length ? '<br><span class="cb-keyhint">반영되지 않은 항목은 대시보드에서 직접 등록해 주세요.</span>' : ''));
-    /* 다음 질문에서 "그거 다 됐어?" 를 알 수 있게 결과도 기억에 남긴다 */
+    /* 다음 질문에서 "그거 다 됐어?"·"방금 넣은 거 되돌려줘" 를 알 수 있게 결과·스냅샷을 남긴다 (2026-12-10 AGI 2단계) */
+    try{ rememberExec(plan, okN, lines); }catch(_){}
     histPush('m', '[적용 결과] ' + okN + '/' + plan.length + '건 반영 — ' + lines.join(' / '));
     return okN === plan.length;
   }
@@ -28425,8 +28986,20 @@ paint()})();</script>
         overlay:overlayIsOpen(), deferred:briefDeferred }; 
     }
   };
+  /* 일괄등록 창(별도 스크립트)이 채팅에서 가르친 현장 규칙을 같은 문장으로 쓰도록 내준다 (2026-12-10 AGI 2단계) */
+  try{ window.jisuChiefMemoryBlock = buildChiefMemoryPrompt; }catch(_){}
+  /* 직전 계획·실행·되돌리기 스냅샷 — 테스트·진단용 */
+  window.jisuChiefAgent = {
+    state:function(){ try{ return JSON.parse(JSON.stringify(agentStateLoad())); }catch(_){ return { plan:null, exec:null, batch:null }; } },
+    lastBatch:lastBatchSnapshot,
+    reset:function(){ lastPlan = null; lastExec = null; lastBatch = null; try{ localStorage.removeItem(CHIEF_AGENT_KEY); }catch(_){} return true; }
+  };
   window.jisuChiefTest = {
     geometry:geometry, normalizeActions:normalizeActions, baseTarget:baseTarget, describeAction:describeAction,
+    /* 2026-12-10 AGI 2단계 — 수정·이동·삭제·되돌리기·연속 지시 */
+    resolveWorkRefs:resolveWorkRefs, agentContextBlock:agentContextBlock, chiefResolveDay:chiefResolveDay,
+    agentState:function(){ try{ return JSON.parse(JSON.stringify(agentStateLoad())); }catch(_){ return { plan:null, exec:null, batch:null }; } },
+    rememberPlan:rememberPlan, rememberBatchExec:rememberBatchExec, lastBatchSnapshot:lastBatchSnapshot,
     localAnswer:localAnswer, kstDay:kstDay, isWorkItem:isWorkItem, isCarry:isCarry, zoneOf:zoneOf,
     checkProactiveAlerts:checkProactiveAlerts, parseAtToMs:parseAtToMs, validTarget:validTarget,
     /* 2026-12-07 고도화 — 테스트·진단용 */
