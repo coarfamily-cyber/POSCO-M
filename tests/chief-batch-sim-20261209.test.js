@@ -22,27 +22,32 @@ const fidb = require('fake-indexeddb');
 
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
 const html = fs.readFileSync(FILE, 'utf8');
-const TODAY = '2026-12-09';
+/* 2026-12-10 — TODAY 를 고정 날짜('2026-12-09')로 두면 다음 날부터 '5일+ 미청소'·'지난 날짜 마감'이
+   하루씩 밀려 이 파일이 날짜에 따라 실패했다. 기준일을 실행 당일(KST)로 두고 시드 날짜를 같이 옮긴다.
+   검사하는 내용(장기이월·청소지연 19일·이월 확인)은 그대로다. */
+const TODAY = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const TODAY_MD = TODAY.slice(5, 7) + '. ' + TODAY.slice(8, 10) + '.';
+const dayShift = n => new Date(Date.parse(TODAY + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const CMD = [
-  { id: 'c1', target: 'outbound:C3B', kind: 'instruction', text: 'C3B 남경 12 TON', at: '12. 09. 09:00', day: TODAY },
-  { id: 'c2', target: 'outbound:C3B', kind: 'instruction', text: 'C3B 남경 12 TON', at: '12. 09. 09:05', day: TODAY },
-  { id: 'c3', target: 'outbound:L1', kind: 'instruction', text: 'PAS-L1 8 TON', at: '12. 09. 09:10', day: TODAY, completed: true, completedAt: '12. 09. 10:00' },
-  { id: 'c4', target: 'inbound', kind: 'instruction', text: '사각박스 슬리브 960', at: '12. 09. 08:30', day: TODAY },
-  { id: 'c5', target: 'inbound', kind: 'instruction', text: '캡 640', at: '12. 09. 08:35', day: TODAY, completed: true, short: true, review: 'pending', done: 400, goal: '640' },
-  { id: 'c6', target: 'production-a', kind: 'instruction', text: '생산 A 10 TON', at: '12. 09. 07:50', day: TODAY },
-  { id: 'c7', target: 'production-b', kind: 'instruction', text: '생산 B 5 TON', at: '12. 09. 07:55', day: TODAY, completed: true, completedAt: '12. 09. 11:00' },
-  { id: 'c8', target: 'packaging', kind: 'instruction', text: '똥백 2 LOT', at: '12. 09. 08:10', day: TODAY, carried: true, carryFrom: '2026-12-08', carryCount: 3, origDay: '2026-12-08' },
-  { id: 'c9', target: 'pitch', kind: 'instruction', text: '피치 입고 4 PLT', at: '12. 09. 08:20', day: TODAY, working: true },
-  { id: 'c10', target: '*', kind: 'notice', text: '안전교육 실시', at: '12. 09. 07:00', day: TODAY },
-  { id: 'c11', target: 'environment', kind: 'instruction', text: '3,4호기 청소', at: '12. 09. 07:10', day: TODAY },
-  { id: 'c12', target: 'inbound', kind: 'instruction', text: '캡 320 이월', at: '12. 09. 08:40', day: TODAY, carried: true, carryFrom: '2026-12-08', carryCount: 1, origDay: '2026-12-08' },
-  { id: 'c13', target: 'packaging', kind: 'instruction', text: '부족 완료 판단 대기 건', at: '12. 09. 08:45', day: TODAY, carried: true, carryFrom: '2026-12-08', carryCount: 2, origDay: '2026-12-08', completed: true, short: true, review: 'pending' }
+  { id: 'c1', target: 'outbound:C3B', kind: 'instruction', text: 'C3B 남경 12 TON', at: TODAY_MD + ' 09:00', day: TODAY },
+  { id: 'c2', target: 'outbound:C3B', kind: 'instruction', text: 'C3B 남경 12 TON', at: TODAY_MD + ' 09:05', day: TODAY },
+  { id: 'c3', target: 'outbound:L1', kind: 'instruction', text: 'PAS-L1 8 TON', at: TODAY_MD + ' 09:10', day: TODAY, completed: true, completedAt: TODAY_MD + ' 10:00' },
+  { id: 'c4', target: 'inbound', kind: 'instruction', text: '사각박스 슬리브 960', at: TODAY_MD + ' 08:30', day: TODAY },
+  { id: 'c5', target: 'inbound', kind: 'instruction', text: '캡 640', at: TODAY_MD + ' 08:35', day: TODAY, completed: true, short: true, review: 'pending', done: 400, goal: '640' },
+  { id: 'c6', target: 'production-a', kind: 'instruction', text: '생산 A 10 TON', at: TODAY_MD + ' 07:50', day: TODAY },
+  { id: 'c7', target: 'production-b', kind: 'instruction', text: '생산 B 5 TON', at: TODAY_MD + ' 07:55', day: TODAY, completed: true, completedAt: TODAY_MD + ' 11:00' },
+  { id: 'c8', target: 'packaging', kind: 'instruction', text: '똥백 2 LOT', at: TODAY_MD + ' 08:10', day: TODAY, carried: true, carryFrom: dayShift(-1), carryCount: 3, origDay: dayShift(-1) },
+  { id: 'c9', target: 'pitch', kind: 'instruction', text: '피치 입고 4 PLT', at: TODAY_MD + ' 08:20', day: TODAY, working: true },
+  { id: 'c10', target: '*', kind: 'notice', text: '안전교육 실시', at: TODAY_MD + ' 07:00', day: TODAY },
+  { id: 'c11', target: 'environment', kind: 'instruction', text: '3,4호기 청소', at: TODAY_MD + ' 07:10', day: TODAY },
+  { id: 'c12', target: 'inbound', kind: 'instruction', text: '캡 320 이월', at: TODAY_MD + ' 08:40', day: TODAY, carried: true, carryFrom: dayShift(-1), carryCount: 1, origDay: dayShift(-1) },
+  { id: 'c13', target: 'packaging', kind: 'instruction', text: '부족 완료 판단 대기 건', at: TODAY_MD + ' 08:45', day: TODAY, carried: true, carryFrom: dayShift(-1), carryCount: 2, origDay: dayShift(-1), completed: true, short: true, review: 'pending' }
 ];
 const MEMOS = [
-  { id: 'm1', target: '*', text: '파렛트 파손 보고', urgent: true, at: '12. 09. 08:00', day: TODAY },
-  { id: 'm2', target: '출고', text: '도색 냄새', at: '12. 09. 09:30', day: TODAY, ack: true }
+  { id: 'm1', target: '*', text: '파렛트 파손 보고', urgent: true, at: TODAY_MD + ' 08:00', day: TODAY },
+  { id: 'm2', target: '출고', text: '도색 냄새', at: TODAY_MD + ' 09:30', day: TODAY, ack: true }
 ];
 
 let P = null;
@@ -57,7 +62,8 @@ async function load(seedExtra) {
   const seed = Object.assign({
     'jisu-commands-v1': JSON.stringify(CMD),
     'jisu-memos-v1': JSON.stringify(MEMOS),
-    'jisu-env-log-v1': JSON.stringify([{ unit: '3,4', day: '2026-11-29' }, { unit: '5,6', day: '2026-11-20' }])
+    /* 청소 이력도 기준일 기준 10일·19일 전 — '5일+ 미청소 2곳 (최대 19일)' 검사가 날마다 같다 */
+    'jisu-env-log-v1': JSON.stringify([{ unit: '3,4', day: dayShift(-10) }, { unit: '5,6', day: dayShift(-19) }])
   }, seedExtra || {});
   const dom = new JSDOM(html, {
     url: 'https://jisu.test/POSCO-M/JISU/index.html',
