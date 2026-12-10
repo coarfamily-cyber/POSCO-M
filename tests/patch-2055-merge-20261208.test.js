@@ -10,7 +10,7 @@
 //  ② 달력 일괄등록 Gemini 이미지 추출 — F규칙(월간 출하 매트릭스), 모델 4종·타임아웃 45초·리사이즈 2048/0.88
 //  ③ 지수 비서실장 Smart/Pro 라우팅·심층 추론 규칙·티어별 모델 캐시·타임아웃 60/35초
 //  ④ [이월 N] 이월 작업 창의 [확인]·[전체 확인] (수뽕 님 지시 [#42021])
-//  ⑤ 병합 회귀 — 배지 해제 · 구역 일괄 확인 · `!` 메일 4단계 · mailLinkIntent · BUG-01~09 · 일요일 파싱
+//  ⑤ 병합 회귀 — 배지 해제 · 구역 일괄 확인 제거(2026-12-10) · `!` 메일 4단계 · mailLinkIntent · BUG-01~09 · 일요일 파싱
 // 가짜 Firebase + 가짜 IndexedDB + 가짜 fetch: 운영 DB·Web Push·ntfy·Gemini 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -344,13 +344,15 @@ test('⑧ [전체 확인] 확인 창에서 취소하면 이월 작업은 그대�
 });
 
 /* ───────── 5. 병합 회귀 — 라이브 기능이 그대로 살아 있다 ───────── */
-test('⑨ 회귀: 앱 배지 자동 해제 · 구역 일괄 확인 · `!` 메일 4단계 · mailLinkIntent 가 남아 있다', async () => {
+test('⑨ 회귀: 앱 배지 자동 해제 · 구역 일괄 확인 제거 · `!` 메일 4단계 · mailLinkIntent 가 남아 있다', async () => {
   assert.match(html, /function clearJisuAppBadge\(\)/);
   assert.match(html, /function syncAppBadge\(\)/);
   assert.match(html, /document\.addEventListener\('visibilitychange',syncAppBadge\)/);
-  assert.match(html, /function batchConfirmZone\(zone\)/);
-  assert.match(html, /function batchBtnHtml\(zone(?:,zoneWorks)?\)/);
-  assert.match(html, /data-cmd-batch/);
+  /* 구역 [일괄 확인 N] 은 2026-12-10 [#43660] 로 없앴다 — 이월 모달 [확인]/[전체 확인] 은 그대로 */
+  assert.ok(html.indexOf('data-cmd-batch') < 0, '구역 일괄 확인 버튼이 남아 있다');
+  assert.ok(html.indexOf('function batchBtnHtml(') < 0, '구역 일괄 확인 렌더 함수가 남아 있다');
+  assert.match(html, /window\.jisuCarryConfirmOne=/, '이월 모달 [확인] 연결이 사라졌다');
+  assert.match(html, /window\.jisuCarryConfirmAll=/, '이월 모달 [전체 확인] 연결이 사라졌다');
   assert.match(html, /id="jisuSysInfoMailStep4"/, '! 메일 4단계 안내가 없다');
   assert.match(html, /id="jisuSysInfoCopyBridge"/, '! 연동 스크립트 복사 버튼이 없다');
   assert.match(html, /function loadBridge\(\)/);
@@ -368,9 +370,8 @@ test('⑨ 회귀: 앱 배지 자동 해제 · 구역 일괄 확인 · `!` 메일
     const step4 = w.document.getElementById('jisuSysInfoMailStep4');
     assert.ok(step4, '! 안내의 4단계 줄이 없다');
     assert.match(step4.textContent, /메일 연동했어/);
-    const btn = w.document.querySelector('#hotspot-inbound [data-cmd-batch]');
-    assert.ok(btn, '구역 일괄 확인 버튼이 사라졌다');
-    assert.equal(btn.textContent.replace(/\s+/g, ''), '일괄확인2');
+    assert.equal(w.document.querySelector('#hotspot-inbound [data-cmd-batch]'), null, '구역 일괄 확인 버튼이 남아 있다');
+    assert.match(w.document.querySelector('#hotspot-inbound .cmd-in-card-h').textContent.replace(/\s+/g, ' '), /1\/2|0\/2|2건/, '구역 헤더 건수 배지가 사라졌다');
     assert.ok(w.jisuClearAppBadge && typeof w.jisuClearAppBadge === 'function', '배지 해제 함수가 없다');
     /* 앱이 보이는 동안에는 배지를 켜지 않는다 */
     assert.equal(w.__badge.filter(x => x[0] === 'set').length, 0, '보이는데 배지를 켰다: ' + JSON.stringify(w.__badge));
