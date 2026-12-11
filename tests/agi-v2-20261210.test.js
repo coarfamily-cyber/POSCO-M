@@ -17,7 +17,7 @@ const fidb = require('fake-indexeddb');
 
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
 const html = fs.readFileSync(FILE, 'utf8');
-const BUILD = '202612111400';
+const BUILD = '202612111730';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const KST = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 const shift = n => new Date(Date.parse(KST + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
