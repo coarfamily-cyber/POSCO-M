@@ -1,4 +1,4 @@
-/* jisu-sw 202612112230 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
+/* jisu-sw 202612120125 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
    2026-12-05: icon 미지정(오른쪽 썸네일·회사 마크 중복 없음) 유지 · index.html 이 등록 직후 reg.update() 로 즉시 갱신 */
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -23,7 +23,9 @@ function tellAdminClients(message) {
     for (const client of clients) {
       try {
         if (!client.url.includes('/POSCO-M/JISU/')) continue;
-        if (new URL(client.url).searchParams.get('zone')) continue;   /* 작업자 구역 창에는 띄우지 않는다 */
+        var cu = new URL(client.url);
+        if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;     /* 관리자·가입 탭은 대시보드 창이 아니다 */
+        if (cu.searchParams.get('zone')) continue;   /* 작업자 구역 창에는 띄우지 않는다 */
         client.postMessage(message);
       } catch (_) {}
     }
@@ -114,9 +116,13 @@ self.addEventListener('notificationclick', (event) => {
   /* 알림을 눌러 들어오면 홈 화면 배지를 즉시 지운다 (2026-12-08) */
   event.waitUntil(clearAppBadgeSafe());
   const rawUrl = (event.notification.data && event.notification.data.url) || '/POSCO-M/JISU/';
-  let targetUrl = new URL(rawUrl, self.location.origin).href;
-  // 다른 사이트로 가는 알림 클릭은 막고 기본 페이지로 연다
-  if (new URL(targetUrl).origin !== self.location.origin) targetUrl = new URL('/POSCO-M/JISU/', self.location.origin).href;
+  const HOME = new URL('/POSCO-M/JISU/', self.location.origin).href;
+  let targetUrl = HOME;
+  /* 알림 data.url 이 깨져 있어도 클릭이 실패하지 않게 — 파싱 실패·다른 사이트는 기본 페이지로 */
+  try {
+    const u = new URL(String(rawUrl), self.location.origin);
+    targetUrl = (u.origin === self.location.origin) ? u.href : HOME;
+  } catch (_) { targetUrl = HOME; }
   const target = new URL(targetUrl);
   const targetZone = target.searchParams.get('zone');
   const openPhoto = target.searchParams.get('openPhoto') || '';
@@ -125,7 +131,11 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if (!client.url.includes('/POSCO-M/JISU/') || !('focus' in client)) continue;
-        const cz = new URL(client.url).searchParams.get('zone');
+        let cu = null;
+        try { cu = new URL(client.url); } catch (_) { continue; }
+        /* 관리자 승인(admin.html)·가입(signup.html) 탭을 대시보드 창으로 오인해 포커스하지 않는다 */
+        if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;
+        const cz = cu.searchParams.get('zone');
         /* 통화 알림은 관리자 화면(?zone= 없는 창)에서만 연다. 구역 작업자 창에는 띄우지 않는다. */
         if (chiefCall && !cz) return chiefCallInClient(client, targetUrl);
         /* 사진 알림은 관리자 화면(?zone= 없는 창)에서만 연다. 구역 작업자 창에는 띄우지 않는다. */

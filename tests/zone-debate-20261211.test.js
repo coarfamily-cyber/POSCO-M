@@ -102,7 +102,15 @@ async function load(opt) {
       w.scrollTo = () => { };
       w.URL.createObjectURL = () => 'blob:fake-url';
       w.URL.revokeObjectURL = () => { };
-      w.fetch = opt.fetch || (() => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') }));
+      /* 2026-12-11: 관리자 비밀번호는 서버에만 있다 — 로그인 확인(POST /api/session)을 가짜로 세운다 */
+      w.fetch = opt.fetch || ((url, init) => {
+        if (/\/api\/session$/.test(String(url))) {
+          let b = {}; try { b = JSON.parse((init && init.body) || '{}'); } catch (_) { }
+          const mode = (String(b.id) === '7777') ? 'dev' : 'admin';
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, mode: mode, uid: 'admin:' + String(b.id || '').toLowerCase(), role: 'admin', token: 'h.p.s' }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      });
       w.XMLHttpRequest = class { open() { } send() { } setRequestHeader() { } addEventListener() { } };
       w.JISU_SCHEDULE_APPLY_TIME = { hour: 23, minute: 59 };
       w.__jisuClosed = false; w.__jisuTimers = new Set();
@@ -187,7 +195,8 @@ test('② 로그인 전에는 아무것도 하지 않고(지문 0 · 말풍선 0
     assert.equal(w.document.getElementById('chiefBubble').classList.contains('is-open'), false, '로그인 전에 비서실장 창이 열렸다');
 
     /* 7777 로그인 → 관리자 창이 열려 화면은 아직 잠금(대시보드가 보이지 않는다) */
-    const r = w.JISU_LOGIN.loginAdmin('7777', '7777');
+    /* 서버 확인을 거치므로 Promise 로 온다 */
+    const r = await w.JISU_LOGIN.loginAdmin('7777', 'test-pw');
     assert.ok(r && r.ok, '개발자 로그인이 실패했다: ' + JSON.stringify(r));
     await sleep(1900);
     assert.equal(statsOf(w).started, 0, '관리자 창이 떠 있는 동안(화면 잠금) 토론이 시작됐다');

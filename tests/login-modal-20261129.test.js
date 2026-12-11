@@ -69,7 +69,17 @@ async function loadPage(opt) {
       w.ResizeObserver = w.ResizeObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.scrollTo = () => { };
-      w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      /* 2026-12-11: 관리자·개발자 비밀번호는 서버에만 있다 — 로그인 확인(POST /api/session)을 가짜로 세운다.
+         시험용 비밀번호는 test-pw 하나뿐이고, 다른 값은 401 로 돌려준다. */
+      w.fetch = (url, init) => {
+        if (/\/api\/session$/.test(String(url))) {
+          let b = {}; try { b = JSON.parse((init && init.body) || '{}'); } catch (_) { }
+          if (String(b.pw) !== 'test-pw') return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ ok: false, error: 'invalid_credentials' }) });
+          const mode = (String(b.id) === '7777') ? 'dev' : 'admin';
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, mode: mode, uid: 'admin:' + String(b.id || '').toLowerCase(), role: 'admin', token: 'h.p.s' }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      };
       w.JISU_SCHEDULE_APPLY_TIME = { hour: 23, minute: 59 };
       w.__jisuClosed = false; w.__jisuTimers = new Set();
       const _st = w.setTimeout.bind(w), _si = w.setInterval.bind(w);
@@ -114,7 +124,7 @@ test('로그인 전 첫 화면 — HS 로고 + 제목 + 아이디/비밀번호 +
 });
 
 /* ── 2. 틀린 비밀번호 / 맞는 계정 ───────────────────────────────────────── */
-test('틀린 비밀번호는 카드 안에서 막고, JISU/4321 은 (등록된 관리자 폰이 있으면) PC 승인 대기로 넘어간다', async () => {
+test('틀린 비밀번호는 카드 안에서 막고, 맞는 관리자 계정은 (등록된 관리자 폰이 있으면) PC 승인 대기로 넘어간다', async () => {
   const p = await loadPage({
     width: 1920, ua: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120', deviceId: 'dv_pc1',
     server: { 'jisu/auth_admin/phone': { deviceId: 'dv_phoneA', at: 1 } }
@@ -128,7 +138,7 @@ test('틀린 비밀번호는 카드 안에서 막고, JISU/4321 은 (등록된 �
     assert.match(w.document.getElementById('jgErr').textContent, /아이디 또는 비밀번호가 맞지 않습니다/);
     assert.equal(w.JISU_LOGIN.adminSession(), null);
 
-    w.document.getElementById('jgAdminPw').value = '4321';
+    w.document.getElementById('jgAdminPw').value = 'test-pw';
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(120);
     /* 등록된 관리자 폰이 없는 PC 는 폰 승인 대기 화면으로 간다 */
@@ -163,7 +173,7 @@ test('관리자 창 — 탭 1 가입 승인 요청 / 탭 2 구역 QR 발급 14�
   try {
     const w = p.w;
     w.document.getElementById('jgAdminId').value = '7777';
-    w.document.getElementById('jgAdminPw').value = '7777';
+    w.document.getElementById('jgAdminPw').value = 'test-pw';
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(120);
     const adm = w.document.getElementById('jgAdmin');

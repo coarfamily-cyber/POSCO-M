@@ -381,11 +381,12 @@ def split_am_pm(text, kind=None):
 
 # ---------------------------------------------------------------- 표기 규칙
 PALLET_PER = 288          # 파렛트 1대 = 288 EA
-_PALLET_WORD = re.compile(r"(?:파렛트|팔레트)")
+_PALLET_WORD = re.compile(r"(?:파렛트|파레트|팔레트)")
 _PALLET_INLINE = re.compile(
-    r"(파렛트|팔레트)([\s\]\)】:：]{0,4})(\d+(?:[.,]\d+)?)\s*(?:ea|pcs|개)(?![A-Za-z0-9가-힣])",
+    r"(파렛트|파레트|팔레트)([\s\]\)】:：]{0,4})(\d+(?:[.,]\d+)?)\s*(?:ea|pcs|개)(?![A-Za-z0-9가-힣])",
     re.IGNORECASE)
-_PALLET_HEAD = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:ea|pcs|개)(?![A-Za-z0-9가-힣])", re.IGNORECASE)
+# 앞에 숫자·쉼표·마침표가 붙은 값의 꼬리(예: "1,250 EA" 의 "250")를 잘라 읽지 않는다 (2026-12-11)
+_PALLET_HEAD = re.compile(r"(?<![0-9.,])(\d+(?:[.,]\d+)?)\s*(?:ea|pcs|개)(?![A-Za-z0-9가-힣])", re.IGNORECASE)
 
 
 def _qty_num(s: str) -> float:
@@ -404,6 +405,13 @@ def _qty_num(s: str) -> float:
 
 
 def _dae_text(n: float) -> str:
+    """EA → 파렛트(대). 반 대(0.5대 = 144 EA) 미만은 환산하지 않는다.
+
+    100 EA 처럼 반 대가 안 되는 수량을 0.35대로 적으면 현장에서 1대 미만을 셀 수 없어
+    잘못 읽힌다 — 이때는 빈 문자열을 돌려 원문(100 EA)을 그대로 둔다.
+    """
+    if n < PALLET_PER / 2:
+        return ""
     v = round(n / PALLET_PER, 2)      # 2 · 1.5 · 1.33 (끝 0 없이)
     return "" if v <= 0 else ("%g" % v)
 
@@ -520,6 +528,10 @@ def apply_schedules(sch: list, cmds: list, today: str, now_s: str, memos: list |
                 rec["urgent"] = True
             if s.get("by"):
                 rec["by"] = s["by"]
+            # 이월 이력·목표·이동 경로를 잃지 않게 그대로 승계한다 (index.html schToCmds 와 같은 규칙 · 2026-12-11)
+            for extra in ("carryFrom", "carryCount", "origGoal", "from", "to"):
+                if s.get(extra) is not None:
+                    rec[extra] = s[extra]
 
             cmds.append(rec)
             have.add(rid)

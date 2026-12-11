@@ -1,5 +1,5 @@
 // 2026-12-01 지수 대시보드 로그인·가입 승인·구역 QR 게이트 — 회귀 테스트
-//   계정: 관리자 JISU/4321 · 개발자 7777/7777 · 작업자(이름만, 구역 QR 가입 → 관리자 승인)
+//   계정: 관리자 JISU · 개발자 7777 (비밀번호는 서버에만 — POST /api/session 이 확인) · 작업자(이름만, 구역 QR 가입 → 관리자 승인)
 //   규칙: 전체 대시보드는 관리자·개발자 로그인 기기에서만 / 관리자 폰 1대 / PC는 폰 승인 + 1대만
 //   실행: NODE_PATH=<jsdom 경로> node --test tests/login-gate-20261201.test.js
 //   네트워크·운영 DB·푸시로 나가지 않는다 (가짜 Firebase + localStorage).
@@ -71,7 +71,16 @@ async function loadPage(opt) {
       w.ResizeObserver = w.ResizeObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.scrollTo = () => { };
-      w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      /* 2026-12-11: 관리자·개발자 비밀번호는 화면 코드에 없다 — 로그인 확인은 POST /api/session.
+         테스트는 그 서버를 가짜로 세운다(비밀번호 값은 서버가 보므로 여기서는 보지 않는다). */
+      w.fetch = (url, init) => {
+        if (/\/api\/session$/.test(String(url))) {
+          let b = {}; try { b = JSON.parse((init && init.body) || '{}'); } catch (_) { }
+          const mode = (b.mode === 'dev' || String(b.id) === '7777') ? 'dev' : 'admin';
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, mode: mode, uid: 'admin:' + String(b.id || '').toLowerCase(), role: 'admin', token: 'h.p.s' }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      };
       w.JISU_SCHEDULE_APPLY_TIME = { hour: 23, minute: 59 };
       /* 저장값은 스크립트가 실행되기 전(beforeParse)에 넣어야 login-gate 가 읽는다 */
       try {
@@ -138,7 +147,7 @@ test('JISU 모바일 — 처음 로그인한 폰이 등록되고, 다른 폰은 
   const p1 = await loadPage({ width: 412, ua: 'Mozilla/5.0 (Linux; Android 13; SM-S918N) Mobile', deviceId: 'dv_phoneA', fake });
   try {
     const w = p1.w;
-    put(w, 'jgAdminId', 'JISU'); put(w, 'jgAdminPw', '4321');
+    put(w, 'jgAdminId', 'JISU'); put(w, 'jgAdminPw', 'test-pw');
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(120);
     const s = w.JISU_LOGIN.adminSession();
@@ -155,7 +164,7 @@ test('JISU 모바일 — 처음 로그인한 폰이 등록되고, 다른 폰은 
 
     /* 다른 폰 */
     const p2 = await loadPage({ width: 412, ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile', deviceId: 'dv_phoneB', fake, localSeed: { 'jisu-auth-admin-v1': reg } });
-    put(p2.w, 'jgAdminId', 'JISU'); put(p2.w, 'jgAdminPw', '4321');
+    put(p2.w, 'jgAdminId', 'JISU'); put(p2.w, 'jgAdminPw', 'test-pw');
     click(p2.w, p2.w.document.getElementById('jgAdminGo'));
     await sleep(120);
     assert.equal(p2.w.JISU_LOGIN.adminSession(), null, '다른 폰에서 관리자 로그인이 됐다');
@@ -184,7 +193,7 @@ test('JISU 데스크탑 — 폰 승인 전에는 열리지 않고, 승인하면 
     /* 새 PC */
     const p = await loadPage({ width: 1920, ua: 'Mozilla/5.0 (Windows NT 10.0) Chrome/120', deviceId: 'dv_pcNew', fake, server });
     const w = p.w;
-    put(w, 'jgAdminId', 'JISU'); put(w, 'jgAdminPw', '4321');
+    put(w, 'jgAdminId', 'JISU'); put(w, 'jgAdminPw', 'test-pw');
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(200);
     assert.equal(w.JISU_LOGIN.gateMode(), 'askdesk', 'PC 승인 대기 화면이 아니다: ' + w.JISU_LOGIN.gateMode());
@@ -224,7 +233,7 @@ test('개발자 7777 — PC·모바일 모두 승인 없이 전체 대시보드,
   try {
     const w = p.w;
     assert.equal(gateOn(w), true, '잠금이 아니다');
-    put(w, 'jgAdminId', '7777'); put(w, 'jgAdminPw', '7777');
+    put(w, 'jgAdminId', '7777'); put(w, 'jgAdminPw', 'test-pw');
     click(w, w.document.getElementById('jgAdminGo'));
     await sleep(120);
     const s = w.JISU_LOGIN.adminSession();
@@ -241,7 +250,7 @@ test('개발자 7777 — PC·모바일 모두 승인 없이 전체 대시보드,
     assert.ok(w.document.getElementById('jgQrCanvas'), 'QR 캔버스가 없다');
     /* 모바일 */
     const m = await loadPage({ width: 412, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile', deviceId: 'dv_phoneDev' });
-    put(m.w, 'jgAdminId', '7777'); put(m.w, 'jgAdminPw', '7777');
+    put(m.w, 'jgAdminId', '7777'); put(m.w, 'jgAdminPw', 'test-pw');
     click(m.w, m.w.document.getElementById('jgAdminGo'));
     await sleep(120);
     assert.ok(m.w.JISU_LOGIN.adminSession() && m.w.JISU_LOGIN.adminSession().role === 'admin' && m.w.JISU_LOGIN.adminSession().id === '7777', '모바일 7777 로그인이 안 된다');

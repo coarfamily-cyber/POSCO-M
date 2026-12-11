@@ -184,7 +184,9 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({ ok: true, sent, failed, total: targets.length, cleaned: stale.length });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Push failed' });
+    /* 내부 오류 문구(DB URL·키 이름 등)는 응답에 싣지 않는다 — 서버 로그에만 남긴다 */
+    try { console.error('[push] failed:', (err && err.stack) || err); } catch (_) { }
+    return res.status(500).json({ ok: false, error: 'Push failed' });
   }
 };
 

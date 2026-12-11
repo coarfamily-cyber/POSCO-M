@@ -51,7 +51,7 @@ test('A-3 로그인 토큰은 login-gate 가 그대로 만든다 — 화면·로
     '게이트 기본값(꺼짐)이 바뀌면 화면 동작이 달라진다');
 });
 
-test('A-4 인라인 스크립트 문법 — 재연결·자율토론 블록을 포함해 68블록이 모두 정상이다', () => {
+test('A-4 인라인 스크립트 문법 — 재연결·자율토론·즉석표차트 블록을 포함해 69블록이 모두 정상이다', () => {
   const vm = require('node:vm');
   const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let m, n = 0, errors = [];
@@ -62,17 +62,18 @@ test('A-4 인라인 스크립트 문법 — 재연결·자율토론 블록을 �
     try { new vm.Script(m[2], { filename: 'inline-' + n + '.js' }); }
     catch (e) { errors.push(n + ': ' + e.message); }
   }
-  assert.equal(n, 68, '인라인 블록 수가 달라졌다');
+  assert.equal(n, 69, '인라인 블록 수가 달라졌다');
   assert.deepEqual(errors, [], '인라인 문법 오류: ' + errors.join(' / '));
 });
 
 test('A-5 관리자 폰 첫 등록은 토큰 로그인 뒤에 쓴다 — 잠긴 규칙에서 조용히 실패하지 않게', () => {
   const i = gate.indexOf("if (device === 'mobile') {");
   assert.ok(i > 0, '모바일 관리자 로그인 분기가 없다');
-  const seg = gate.slice(i, i + 1400);
-  const linkAt = seg.indexOf("var link = linkAuth({ mode: 'admin'");
+  const seg = gate.slice(i, i + 1600);
+  /* 2026-12-11: 관리자 비밀번호는 서버가 확인하고(verifyAdmin) 그 토큰으로만 로그인한다 */
+  const linkAt = seg.indexOf('var link = applyAuthToken(v);');
   const saveAt = seg.indexOf('saveAdminDev({');
-  assert.ok(linkAt > 0, 'linkAuth 호출이 없다');
+  assert.ok(linkAt > 0, '토큰 연결 호출이 없다');
   assert.ok(saveAt > linkAt, 'auth_admin/phone 쓰기가 토큰 로그인보다 먼저 나오면 잠긴 규칙에서 실패한다');
   assert.ok(seg.includes('link.then(saveReg, saveReg)'), '토큰 로그인 결과를 기다려 등록해야 한다');
 });

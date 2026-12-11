@@ -5,37 +5,44 @@
 //   · 서비스 계정 키는 Vercel 환경변수 FIREBASE_SERVICE_ACCOUNT_JSON 에만 둔다(저장소 커밋 금지).
 //
 // 요청(mode)
-//   admin         { id, pw }                     관리자 JISU/4321  (JISU_ADMIN_ID·JISU_ADMIN_PW 로 바꿀 수 있음)
-//   dev           { id, pw }                     개발자 7777/7777  (JISU_DEV_ID·JISU_DEV_PW)
+//   admin         { id, pw }                     관리자·개발자 로그인 확인 — 비밀번호는 환경변수에만 있다
+//                                                (JISU_ADMIN_ID·JISU_ADMIN_PW · JISU_DEV_ID·JISU_DEV_PW)
+//                                                화면 코드에는 평문 비밀번호가 없다(2026-12-11 "서버에 숨겨").
 //   worker        { workerId }                   승인된 작업자 → 역할 worker · 구역 zone 클레임
 //   worker_enroll { workerId, name, zone, photo, device }   구역 QR 가입 신청(승인 대기로 기록)
 //   worker_status { workerId, device }           가입·승인 상태 조회
 const crypto = require('crypto');
 const { createCustomToken, dbGet, dbPut, ZONES, httpErr } = require('../lib/jisu-auth');
 
-const ADMIN_ID = process.env.JISU_ADMIN_ID || 'JISU';
-const ADMIN_PW = process.env.JISU_ADMIN_PW || '4321';
-const DEV_ID = process.env.JISU_DEV_ID || '7777';
-const DEV_PW = process.env.JISU_DEV_PW || '7777';
+/* 평문 폴백 금지 — 환경변수가 비어 있으면 그 계정은 로그인되지 않는다(공개 저장소에 비밀번호를 두지 않는다) */
+const ADMIN_ID = String(process.env.JISU_ADMIN_ID || '');
+const ADMIN_PW = String(process.env.JISU_ADMIN_PW || '');
+const DEV_ID = String(process.env.JISU_DEV_ID || '');
+const DEV_PW = String(process.env.JISU_DEV_PW || '');
 
 const WORKER_ID_RE = /^[A-Za-z0-9_-]{2,80}$/;
 const AUTH_USERS = 'jisu/auth_users';
 const MAX_PHOTO = 120000;          /* 160×160 JPEG(약 8KB) — 여유 있게 120KB 까지 */
 
-/* 길이가 달라도 같은 시간이 걸리는 비교(비밀번호 추측 시간 차이를 없앤다) */
+/* 길이가 달라도 같은 시간이 걸리는 비교(비밀번호 추측 시간 차이를 없앤다)
+   · 문자열이 아니거나 빈 값이면 무조건 false — '' 끼리 같다고 통과하지 않게 한다. */
 function sameText(a, b) {
-  const x = Buffer.from(String(a == null ? '' : a), 'utf8');
-  const y = Buffer.from(String(b == null ? '' : b), 'utf8');
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (!a.length || !b.length) return false;
+  const x = Buffer.from(a, 'utf8');
+  const y = Buffer.from(b, 'utf8');
   if (x.length !== y.length) return false;
   try { return crypto.timingSafeEqual(x, y); } catch (_) { return false; }
 }
 
-/* 화면과 같은 규칙: JISU/4321(관리자) · 7777/7777(개발자) — 둘 다 role 은 admin */
+/* 관리자·개발자 확인 — 환경변수로만 비교한다. 환경변수가 비어 있으면 그 계정은 막힌다.
+   반환: 'admin' | 'dev' | '' */
 function checkAdmin(id, pw) {
   const i = String(id == null ? '' : id).trim();
   const p = String(pw == null ? '' : pw);
-  if (i.toUpperCase() === String(ADMIN_ID).toUpperCase() && sameText(p, ADMIN_PW)) return 'admin';
-  if (i === String(DEV_ID) && sameText(p, DEV_PW)) return 'dev';
+  if (!i || typeof pw !== 'string' || !p) return '';
+  if (ADMIN_ID && ADMIN_PW && i.toUpperCase() === ADMIN_ID.toUpperCase() && sameText(p, ADMIN_PW)) return 'admin';
+  if (DEV_ID && DEV_PW && i === DEV_ID && sameText(p, DEV_PW)) return 'dev';
   return '';
 }
 
@@ -68,10 +75,12 @@ async function session(body) {
 
   if (mode === 'admin' || mode === 'dev') {
     const id = String(body.id == null ? '' : body.id).trim();
-    if (!checkAdmin(id, body.pw)) throw httpErr(401, 'invalid_credentials');
+    /* 어느 계정으로 통과했는지는 서버가 정한다 — 화면은 mode:'admin' 하나만 보내면 된다 */
+    const kind = checkAdmin(id, body.pw);
+    if (!kind) throw httpErr(401, 'invalid_credentials');
     const uid = 'admin:' + id.toLowerCase();
     const token = createCustomToken(uid, { role: 'admin', approved: true });
-    return { ok: true, mode: mode, uid: uid, role: 'admin', token: token, expiresIn: 3600 };
+    return { ok: true, mode: kind, uid: uid, role: 'admin', token: token, expiresIn: 3600 };
   }
 
   if (mode === 'worker') {

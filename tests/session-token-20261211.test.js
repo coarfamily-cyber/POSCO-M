@@ -30,6 +30,12 @@ const SA = { client_email: 'svc-test@posco-m-jisu.iam.gserviceaccount.com', priv
 const PROJECT = 'posco-m-jisu';
 process.env.FIREBASE_PROJECT_ID = PROJECT;
 process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify(SA);
+/* 2026-12-11: 관리자·개발자 비밀번호는 서버 환경변수에만 있다(공개 코드에 평문 금지).
+   테스트는 자기 시험용 값을 환경변수로 넣는다. */
+process.env.JISU_ADMIN_ID = 'JISU';
+process.env.JISU_ADMIN_PW = 'test-admin-pw';
+process.env.JISU_DEV_ID = '7777';
+process.env.JISU_DEV_PW = 'test-dev-pw';
 
 const lib = require('../lib/jisu-auth');
 const sessionMod = require('../api/session');
@@ -135,7 +141,7 @@ test('B-1 서비스 계정 미설정 → 503 service_account_not_configured (화
   const keep = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   try {
-    for (const body of [{ mode: 'admin', id: 'JISU', pw: '4321' }, { mode: 'worker', workerId: 'u_a' }, { mode: 'worker_status', workerId: 'u_a' }]) {
+    for (const body of [{ mode: 'admin', id: 'JISU', pw: 'test-admin-pw' }, { mode: 'worker', workerId: 'u_a' }, { mode: 'worker_status', workerId: 'u_a' }]) {
       const res = await callApi(body);
       assert.equal(res.statusCode, 503);
       assert.equal(res.body.ok, false);
@@ -145,9 +151,9 @@ test('B-1 서비스 계정 미설정 → 503 service_account_not_configured (화
   } finally { process.env.FIREBASE_SERVICE_ACCOUNT_JSON = keep; }
 });
 
-test('B-2 관리자 JISU/4321 → admin 토큰 · 개발자 7777/7777 도 admin 역할', async () => {
+test('B-2 관리자 계정 → admin 토큰 · 개발자 계정도 admin 역할 (비밀번호는 환경변수)', async () => {
   reset();
-  const a = await callApi({ mode: 'admin', id: 'JISU', pw: '4321' });
+  const a = await callApi({ mode: 'admin', id: 'JISU', pw: 'test-admin-pw' });
   assert.equal(a.statusCode, 200);
   assert.equal(a.body.ok, true);
   assert.equal(a.body.uid, 'admin:jisu');
@@ -156,7 +162,7 @@ test('B-2 관리자 JISU/4321 → admin 토큰 · 개발자 7777/7777 도 admin 
   assert.deepEqual(p1.claims, { role: 'admin', approved: true });
   assert.equal(verifySig(a.body.token), true);
 
-  const d = await callApi({ mode: 'dev', id: '7777', pw: '7777' });
+  const d = await callApi({ mode: 'dev', id: '7777', pw: 'test-dev-pw' });
   assert.equal(d.statusCode, 200);
   assert.equal(d.body.uid, 'admin:7777');
   assert.equal(claimsOf(d.body.token).payload.claims.role, 'admin');
@@ -389,7 +395,7 @@ test('C-1 관리자(7777) 로그인 — 화면은 그대로, 뜨면서 /api/sess
   assert.equal(w.JISU_LOGIN.gateMode(), 'admin');
 
   setVal(w, 'jgAdminId', '7777');
-  setVal(w, 'jgAdminPw', '7777');
+  setVal(w, 'jgAdminPw', 'test-dev-pw');
   click(w, 'jgAdminGo');
   assert.ok(await waitFor(() => p.fake.log.signIn.length === 1), 'signInWithCustomToken 이 호출되지 않았다');
   assert.equal(p.fake.log.signIn[0], token);
@@ -398,31 +404,28 @@ test('C-1 관리자(7777) 로그인 — 화면은 그대로, 뜨면서 /api/sess
   assert.equal(w.JISU_LOGIN.gateMode(), '');
   const call = p.apiCalls.find(c => c.url === 'https://posco-m.test/api/session');
   assert.ok(call, '/api/session 호출이 없다');
-  assert.deepEqual(call.body, { mode: 'dev', id: '7777', pw: '7777' });
+  assert.deepEqual(call.body, { mode: 'dev', id: '7777', pw: 'test-dev-pw' });
   await sleep(50);
   assert.equal(w.JISU_LOGIN.authState().link, 'linked');
   assert.equal(p.errors.length, 0, p.errors.join(' | '));
 });
 
-test('C-2 /api/session 503(환경변수 미설정) — 로그인·대시보드는 절대 막히지 않고 경고만, 이후 재호출 없음', async () => {
+test('C-2 /api/session 503(환경변수 미설정) — 화면 코드에는 비밀번호가 없으므로 로그인은 열리지 않고 안내만, 재시도는 가능', async () => {
   const p = await loadGate({ api: () => ({ status: 503, body: { ok: false, error: 'service_account_not_configured' } }) });
   opened.push(p.w);
   const w = p.w;
   setVal(w, 'jgAdminId', '7777');
-  setVal(w, 'jgAdminPw', '7777');
+  setVal(w, 'jgAdminPw', 'test-dev-pw');
   click(w, 'jgAdminGo');
   assert.ok(await waitFor(() => p.apiCalls.length >= 1));
-  assert.equal(gateOn(w), false, '503 이면 화면·로그인은 그대로 열려야 한다');
-  assert.equal(w.JISU_LOGIN.hasAdminAccess(), true);
-  assert.equal(w.JISU_LOGIN.authState().apiOff, true, '503 뒤에는 더 부르지 않는다');
+  assert.equal(gateOn(w), true, '서버가 확인하지 못했는데 화면이 열렸다');
+  assert.equal(w.JISU_LOGIN.hasAdminAccess(), false, '서버 확인 없이 관리자 권한이 생겼다');
   assert.equal(p.fake.log.signIn.length, 0, '토큰이 없는데 signIn 을 시도했다');
-  /* 다시 로그아웃 → 로그인해도 API 를 다시 부르지 않는다 */
-  w.JISU_LOGIN.logoutAdmin();
-  setVal(w, 'jgAdminId', 'JISU');
-  setVal(w, 'jgAdminPw', '4321');
+  assert.ok(await waitFor(() => /서버/.test(String((w.document.getElementById('jgErr') || {}).textContent || ''))), '서버 확인 실패 안내가 없다');
+  /* 503 은 그 순간만의 실패다 — 다시 누르면 다시 물어본다(로그인 경로는 일회성 호출) */
   click(w, 'jgAdminGo');
   await sleep(120);
-  assert.equal(p.apiCalls.length, 1, '503 뒤 재호출: ' + p.apiCalls.length);
+  assert.ok(p.apiCalls.length >= 2, '재시도가 없다: ' + p.apiCalls.length);
   assert.equal(p.errors.length, 0, p.errors.join(' | '));
 });
 
@@ -431,7 +434,7 @@ test('C-3 signInWithCustomToken 실패 — 화면·동기화는 그대로, 예�
   opened.push(p.w);
   const w = p.w;
   setVal(w, 'jgAdminId', '7777');
-  setVal(w, 'jgAdminPw', '7777');
+  setVal(w, 'jgAdminPw', 'test-dev-pw');
   click(w, 'jgAdminGo');
   assert.ok(await waitFor(() => p.fake.log.signIn.length === 1));
   await sleep(120);
@@ -520,16 +523,22 @@ test('C-6 저장된 작업자 세션으로 재접속 — 화면 그대로, 조�
   assert.equal(p.errors.length, 0, p.errors.join(' | '));
 });
 
-test('C-7 화면·로그인 방식 불변 — 계정·QR 문구와 JISU_AUTH_GATE 기본값 그대로', () => {
-  assert.ok(/var ADMIN_ID = 'JISU', ADMIN_PW = '4321';/.test(LG), '관리자 계정이 바뀌었다');
-  assert.ok(/var DEV_ID = '7777', DEV_PW = '7777';/.test(LG), '개발자 계정이 바뀌었다');
-  assert.ok(/if \(!role\) return \{ error: '아이디 또는 비밀번호가 맞지 않습니다\.' \};/.test(LG), '로그인 실패 문구가 바뀌었다');
+test('C-7 공개 코드에 평문 비밀번호 없음 — 관리자·개발자 로그인은 서버 확인을 거친다', () => {
+  /* login-gate.js · index.html 어디에도 실제 비밀번호(4자리 숫자 계정 비번)가 남아 있지 않다 */
+  const IDX = fs.readFileSync(path.join(ROOT, 'JISU', 'index.html'), 'utf8');
+  assert.equal(/ADMIN_PW\s*=/.test(LG), false, 'login-gate 에 관리자 비밀번호 상수가 남아 있다');
+  assert.equal(/DEV_PW\s*=/.test(LG), false, 'login-gate 에 개발자 비밀번호 상수가 남아 있다');
+  assert.equal(/'4321'/.test(LG) || /'4321'/.test(IDX), false, "평문 '4321' 이 남아 있다");
+  assert.equal(/DEV_PW\s*=\s*'7777'/.test(LG), false, "평문 개발자 비밀번호가 남아 있다");
+  /* 화면은 서버 확인(POST /api/session)만 신뢰한다 */
+  assert.ok(/sessionCall\(\{ mode: mode, id: i, pw: p \}, \{ force: true, noOff: true \}\)/.test(LG), '서버 확인 호출이 없다');
+  assert.ok(/if \(r && r\.status === 401\) return \{ error: '아이디 또는 비밀번호가 맞지 않습니다\.' \};/.test(LG), '로그인 실패 문구가 바뀌었다');
   /* login-gate 는 JISU_AUTH_GATE 를 켜지 않는다(기본 꺼짐 유지) */
   assert.equal(/JISU_AUTH_GATE\s*=\s*true/.test(LG), false, 'login-gate 가 게이트를 켜고 있다');
-  /* 화면 잠금 해제 순서: 성공 시 hideGate → refreshAuthSurface 그대로 */
+  /* 성공 시 화면 처리(toast) 뒤에 토큰 연결이 온다 */
   const idx = LG.indexOf("toast('관리자(7777)로 로그인했습니다.');");
   assert.ok(idx > 0);
-  assert.ok(LG.indexOf("linkAuth({ mode: 'dev'") > idx, '토큰 연결이 화면 처리 뒤에 와야 한다');
+  assert.ok(LG.indexOf('applyAuthToken(v);', idx) > idx, '토큰 연결이 화면 처리 뒤에 와야 한다');
 });
 
 /* ══════════════════════════════════════════════════════════════════════════

@@ -2,8 +2,8 @@
    지수 통합 관제 상황실 — 로그인 · 구역 QR 가입 승인 · 관리자 창  (2026-12-01)
    ----------------------------------------------------------------------------
    · 계정
-       관리자  JISU / 4321   (사진 등록 없음)
-       개발자  7777 / 7777   (사진 등록 없음 · 기기 승인 없이 언제든)
+       관리자  JISU   (비밀번호는 서버에만 — Vercel 환경변수 JISU_ADMIN_PW · 사진 등록 없음)
+       개발자  7777   (비밀번호는 서버에만 — Vercel 환경변수 JISU_DEV_PW · 기기 승인 없이 언제든)
        작업자  이름만 (비밀번호 없음) — 관리자 화면의 구역 QR로 가입 → 관리자 승인 → 삭제 전까지 유지
    · 전체 대시보드(?zone= 없음)는 관리자·개발자로 로그인한 기기에서만 열린다(PC·모바일 공통).
      승인된 작업자는 전체 대시보드 주소로 들어와도 본인 구역(?zone=...) 화면으로 보낸다.
@@ -19,8 +19,10 @@
   'use strict';
 
   /* ── 계정 ─────────────────────────────────────────────────────────────── */
-  var ADMIN_ID = 'JISU', ADMIN_PW = '4321';
-  var DEV_ID = '7777', DEV_PW = '7777';
+  /* 2026-12-11 수뽕 님 지시: "서버에 숨겨" — 비밀번호는 공개 화면 코드에 두지 않는다.
+     아이디만 표시용으로 남기고, 관리자·개발자 로그인은 반드시 POST /api/session 이 확인한다. */
+  var ADMIN_ID = 'JISU';
+  var DEV_ID = '7777';
 
   /* ── 저장 키 ───────────────────────────────────────────────────────────── */
   var K_ADMIN = 'jisu-admin-session-v1';
@@ -318,8 +320,9 @@
   }
 
   /* /api/session 호출 — 실패해도 절대 throw 하지 않는다(화면을 막지 않기 위해서) */
-  function sessionCall(body) {
-    if (!SESSION_API || S.authApiOff) return Promise.resolve(null);
+  function sessionCall(body, opts) {
+    var force = !!(opts && opts.force);
+    if (!SESSION_API || (S.authApiOff && !force)) return Promise.resolve(null);
     var ctrl = null, timer = null;
     try {
       if (typeof AbortController === 'function') {
@@ -335,7 +338,7 @@
       signal: ctrl ? ctrl.signal : undefined
     }).then(function (r) {
       if (timer) clearTimeout(timer);
-      if (r.status === 503) S.authApiOff = true;   /* 서비스 계정 미설정 — 더 부르지 않는다 */
+      if (r.status === 503 && !(opts && opts.noOff)) S.authApiOff = true;   /* 서비스 계정 미설정 — 더 부르지 않는다 */
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j || {} }; });
     }).catch(function () {
       if (timer) clearTimeout(timer);
@@ -846,7 +849,7 @@
         '<div class="jg-waitico">' + CLOCKICO + '</div>' +
         '<div class="jg-waith">관리자 승인 대기 중입니다</div>' +
         '<div class="jg-waitp">가입 요청이 접수되었습니다.<br>관리자가 확인하면 바로 로그인됩니다.</div>' +
-        '<div class="jg-req">' + (p.photo ? '<img src="' + p.photo + '" alt="">' : '<div class="ph" style="width:46px;height:46px;border-radius:13px;background:#e7eef8;display:flex;align-items:center;justify-content:center;font-weight:900;color:#93a3b8">' + esc((p.name || '?').slice(0, 1)) + '</div>') +
+        '<div class="jg-req">' + (safePhotoUrl(p.photo) ? '<img src="' + safePhotoUrl(p.photo) + '" alt="">' : '<div class="ph" style="width:46px;height:46px;border-radius:13px;background:#e7eef8;display:flex;align-items:center;justify-content:center;font-weight:900;color:#93a3b8">' + esc((p.name || '?').slice(0, 1)) + '</div>') +
         '<div style="flex:1;min-width:0"><div class="id">' + esc(p.name || '') + '</div>' +
         '<div class="meta">' + esc(zoneLabel(p.zone)) + ' 구역 · ' + esc(kst(p.at)) + ' 신청</div></div>' +
         '<span class="jg-zone">' + esc(zoneLabel(p.zone)) + '</span></div>' +
@@ -923,8 +926,27 @@
       eye.setAttribute('aria-label', show ? '비밀번호 가리기' : '비밀번호 보기');
     });
     function submit() {
-      var r = doAdminLogin(id.value, pw.value);
-      if (r && r.error) { if (err) err.textContent = r.error; pw.value = ''; pw.focus(); }
+      if (S.busyLogin) return;
+      S.busyLogin = true;
+      if (go) go.disabled = true;
+      function done(r) {
+        S.busyLogin = false;
+        if (go) go.disabled = false;
+        if (r && r.error) {
+          /* 화면이 다시 그려져도 안내가 남도록 S.gateMsg 에도 둔다 */
+          S.gateMsg = String(r.error);
+          if (err) err.textContent = r.error;
+          /* 서버에 연결하지 못한 경우에는 입력을 지우지 않는다(다시 누르면 된다) */
+          if (/연결|서버/.test(String(r.error))) { try { pw.focus(); } catch (_) { } return; }
+          pw.value = ''; try { pw.focus(); } catch (_) { }
+        } else {
+          S.gateMsg = '';
+          if (err) err.textContent = '';
+        }
+      }
+      var p = doAdminLogin(id.value, pw.value);
+      if (p && p.then) p.then(done, function () { done({ error: '로그인 확인에 실패했습니다.' }); });
+      else done(p);
     }
     go.addEventListener('click', submit);
     [id, pw].forEach(function (el) {
@@ -975,6 +997,18 @@
     if (name) name.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); if (go) go.click(); } });
   }
 
+  /* ── 사진 주소 검증 ─────────────────────────────────────────────────────
+     DB·localStorage 에서 온 값이 그대로 <img src="…"> 로 들어가면 따옴표로 속성을 끊어
+     onerror 같은 이벤트를 심을 수 있다(XSS). 우리가 만드는 data:image 만 그대로 쓰고,
+     오래된 http 사진은 속성에 안전한 문자로만 바꿔 쓴다. */
+  function safePhotoUrl(v) {
+    var t = String(v == null ? '' : v).trim();
+    if (!t) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(t)) return t;
+    if (/^https?:\/\//i.test(t)) return t.replace(/[\s"'<>`]/g, function (ch) { return '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); });
+    return '';
+  }
+
   /* ── 사진 읽기 (160×160 JPEG) ─────────────────────────────────────────── */
   function readPhoto(file, cb) {
     try {
@@ -1003,66 +1037,96 @@
   }
 
   /* ── 로그인/가입 처리 ─────────────────────────────────────────────────── */
-  function checkAdmin(id, pw) {
-    var i = String(id || '').trim();
-    var p = String(pw || '');
-    if (i.toUpperCase() === ADMIN_ID && p === ADMIN_PW) return 'admin';
-    if (i === DEV_ID && p === DEV_PW) return 'dev';
-    return '';
+  /* 관리자·개발자 확인은 서버만 한다 — 화면 코드에는 비밀번호가 없다.
+     응답 { mode:'admin'|'dev', token, uid } 또는 { error } 를 돌려준다. */
+  function verifyAdmin(id, pw) {
+    var i = String(id == null ? '' : id).trim();
+    var p = String(pw == null ? '' : pw);
+    if (!i || !p) return Promise.resolve({ error: '아이디와 비밀번호를 입력하세요.' });
+    if (!SESSION_API) return Promise.resolve({ error: '로그인 확인 서버 주소가 없습니다.' });
+    /* 개발자 아이디(7777)일 때만 mode 를 dev 로 보낸다 — 서버는 어느 쪽으로 와도 두 계정을 모두 확인한다 */
+    var mode = (i === DEV_ID) ? 'dev' : 'admin';
+    return sessionCall({ mode: mode, id: i, pw: p }, { force: true, noOff: true }).then(function (r) {
+      if (r && (r.status === 200 || r.status === 201) && r.body && r.body.token) {
+        return {
+          mode: (r.body.mode === 'dev') ? 'dev' : 'admin',
+          token: String(r.body.token),
+          uid: String(r.body.uid || '')
+        };
+      }
+      if (r && r.status === 401) return { error: '아이디 또는 비밀번호가 맞지 않습니다.' };
+      if (r && r.status === 503) return { error: '지금은 로그인 확인 서버를 쓸 수 없습니다. 잠시 뒤 다시 시도해 주세요.' };
+      return { error: '로그인 확인 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' };
+    });
   }
 
+  /* 서버가 발급한 Custom Token 으로 뒷단 인증만 조용히 맞춘다 */
+  function applyAuthToken(v) {
+    if (!v || !v.token) return false;
+    try {
+      var info = decodePart(String(v.token).split('.')[1]) || {};
+      return signInWithToken(v.token, String(v.uid || info.uid || ''));
+    } catch (_) { return false; }
+  }
+
+  /* 관리자·개발자 로그인 — 서버 확인(POST /api/session) 뒤에만 세션을 만든다.
+     성공: { ok:true } · 대기: { ok:true, waiting:true } · 실패: { error:'…' } */
   function doAdminLogin(id, pw) {
-    var role = checkAdmin(id, pw);
-    if (!role) return { error: '아이디 또는 비밀번호가 맞지 않습니다.' };
-    var device = isMobile() ? 'mobile' : 'desktop';
-    var now = nowMs();
-
-    if (role === 'dev') {
-      setAdminSession({ role: 'admin', id: DEV_ID, sid: randId('am'), device: 'desktop', at: now });
-      hideGate(); S.gateMode = '';
-      refreshAuthSurface();
-      openPanel();
-      toast('관리자(7777)로 로그인했습니다.');
+    return verifyAdmin(id, pw).then(function (v) {
+      if (!v || v.error) return v || { error: '로그인 확인에 실패했습니다.' };
+      /* 서버가 알려 준 계정 종류 — 개발자 아이디(7777)로 통과했으면 화면도 개발자 흐름으로 */
+      var role = (v.mode === 'dev' || String(id == null ? '' : id).trim() === DEV_ID) ? 'dev' : 'admin';
+      var device = isMobile() ? 'mobile' : 'desktop';
+      var now = nowMs();
       S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
-      linkAuth({ mode: 'dev', id: String(id || ''), pw: String(pw || '') });
-      return { ok: true };
-    }
 
-    /* 관리자 JISU */
-    if (device === 'mobile') {
-      var reg = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
-      if (reg && reg.deviceId !== deviceId()) {
-        return { error: '등록된 관리자 폰이 아닙니다.' };
+      if (role === 'dev') {
+        setAdminSession({ role: 'admin', id: DEV_ID, sid: randId('am'), device: 'desktop', at: now });
+        hideGate(); S.gateMode = '';
+        refreshAuthSurface();
+        openPanel();
+        toast('관리자(7777)로 로그인했습니다.');
+        applyAuthToken(v);
+        return { ok: true };
       }
-      setAdminSession({ role: 'admin', id: ADMIN_ID, sid: randId('am'), device: 'mobile', at: now });
-      hideGate(); S.gateMode = '';
-      refreshAuthSurface();
-      openPanel();
-      S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
-      var link = linkAuth({ mode: 'admin', id: String(id || ''), pw: String(pw || '') });
-      /* 2026-12-11 DB 규칙 잠금: 첫 폰 등록(auth_admin/phone)은 관리자 토큰을 받은 뒤에 쓴다.
-         로그인 전에는 그 경로가 관리자만이라, 먼저 쓰면 조용히 실패한다(PC 승인에 필요한 값). */
-      if (!reg) {
-        var saveReg = function () { saveAdminDev({ deviceId: deviceId(), at: now, ua: (navigator.userAgent || '').slice(0, 90) }); };
-        if (link && link.then) link.then(saveReg, saveReg); else saveReg();
-      }
-      return { ok: true };
-    }
 
-    /* 데스크탑: 등록된 관리자 폰의 승인 필요 */
-    var phone = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
-    if (!phone) {
-      return { error: '등록된 관리자 모바일이 없습니다. 지수 관리자 폰에서 먼저 JISU 로그인을 해 주세요.' };
-    }
-    var req = { id: randId('ds'), dev: deviceId(), at: now, status: 'pending', ua: (navigator.userAgent || '').slice(0, 90) };
-    S.desk = S.desk || {};
-    S.desk.req = req;
-    writeJson(K_DESK, S.desk);
-    dbSet('auth_desktop/req', req);
-    S.deskWait = req.id;
-    openGateway('askdesk');
-    watchDeskRequest(req.id);
-    return { ok: true, waiting: true };
+      /* 관리자 JISU */
+      if (device === 'mobile') {
+        var reg = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
+        if (reg && reg.deviceId !== deviceId()) {
+          return { error: '등록된 관리자 폰이 아닙니다.' };
+        }
+        setAdminSession({ role: 'admin', id: ADMIN_ID, sid: randId('am'), device: 'mobile', at: now });
+        hideGate(); S.gateMode = '';
+        refreshAuthSurface();
+        openPanel();
+        var link = applyAuthToken(v);
+        /* 2026-12-11 DB 규칙 잠금: 첫 폰 등록(auth_admin/phone)은 관리자 토큰을 받은 뒤에 쓴다.
+           로그인 전에는 그 경로가 관리자만이라, 먼저 쓰면 조용히 실패한다(PC 승인에 필요한 값). */
+        if (!reg) {
+          var saveReg = function () { saveAdminDev({ deviceId: deviceId(), at: now, ua: (navigator.userAgent || '').slice(0, 90) }); };
+          if (link && link.then) link.then(saveReg, saveReg); else saveReg();
+        }
+        return { ok: true };
+      }
+
+      /* 데스크탑: 등록된 관리자 폰의 승인 필요 */
+      var phone = S.adminDev && S.adminDev.deviceId ? S.adminDev : null;
+      if (!phone) {
+        return { error: '등록된 관리자 모바일이 없습니다. 지수 관리자 폰에서 먼저 JISU 로그인을 해 주세요.' };
+      }
+      var req = { id: randId('ds'), dev: deviceId(), at: now, status: 'pending', ua: (navigator.userAgent || '').slice(0, 90) };
+      S.desk = S.desk || {};
+      S.desk.req = req;
+      writeJson(K_DESK, S.desk);
+      dbSet('auth_desktop/req', req);
+      S.deskWait = req.id;
+      openGateway('askdesk');
+      watchDeskRequest(req.id);
+      return { ok: true, waiting: true };
+    }, function () {
+      return { error: '로그인 확인에 실패했습니다. 잠시 뒤 다시 시도해 주세요.' };
+    });
   }
 
   function finishDeskLogin(rid) {
@@ -1136,6 +1200,8 @@
     if (!nm) return draggingError('이름을 입력하세요.');
     if (nm.length < 2 || nm.length > 20) return draggingError('이름은 2~20자로 입력하세요.');
     if (!photo) return draggingError('본인 사진을 등록해 주세요.');
+    photo = safePhotoUrl(photo);
+    if (!photo) return draggingError('사진 형식을 읽지 못했습니다. 다른 사진으로 다시 해 주세요.');
     var zone = (currentZone() && currentZone().k) || S.enrollZone || '';
     if (!zone) return draggingError('구역 QR로 접속해야 가입할 수 있습니다.');
     var key = b64key(nm);
@@ -1295,7 +1361,7 @@
     var name = u.name || w.name || '';
 
     /* 1) 아이콘 박스 자리에 작업자 사진 (같은 44×44 · 둥근 사각, object-fit:cover) */
-    if (badge && photo && !badge.classList.contains('jg-wbadge')) {
+    if (badge && safePhotoUrl(photo) && !badge.classList.contains('jg-wbadge')) {
       badge.classList.add('jg-wbadge');
       /* 구역 아이콘 박스의 주황/초록 그라데이션·발광은 페이지 규칙이 !important 로 세게 잡고 있어,
          사진 상자에서는 인라인 !important 로 덮어 조용한 사진 모서리만 남긴다. */
@@ -1303,7 +1369,7 @@
       badge.style.setProperty('box-shadow', '0 4px 12px rgba(2,10,24,.35), 0 0 0 1px rgba(255,255,255,.55)', 'important');
       badge.style.setProperty('border', '1px solid rgba(255,255,255,.90)', 'important');
       badge.style.setProperty('overflow', 'hidden', 'important');
-      badge.innerHTML = '<img class="jg-wph" src="' + photo + '" alt="">';
+      badge.innerHTML = '<img class="jg-wph" src="' + safePhotoUrl(photo) + '" alt="">';
       badge.title = name + ' 님 사진 · 누르면 크게 보기';
       badge.setAttribute('role', 'button');
       badge.setAttribute('tabindex', '0');
@@ -1331,7 +1397,7 @@
     var p = $('jgPhoto');
     if (!p) return;
     var img = $('jgPhotoImg');
-    if (img) img.src = src || '';
+    if (img) img.src = safePhotoUrl(src);
     var cap = $('jgPhotoCap');
     if (cap) cap.textContent = (name || '') + (name ? ' 님' : '');
     p.classList.add('on');
@@ -1465,7 +1531,7 @@
 
   function rowHtml(key, u, isPending) {
     var initial = esc(String(u.name || '?').slice(0, 1));
-    var ph = u.photo ? '<img class="ph" src="' + u.photo + '" alt="">' : '<div class="ph">' + initial + '</div>';
+    var ph = safePhotoUrl(u.photo) ? '<img class="ph" src="' + safePhotoUrl(u.photo) + '" alt="">' : '<div class="ph">' + initial + '</div>';
     var meta = isPending
       ? 'QR 접속 · ' + esc(kst(u.at)) + ' · 사진 1장'
       : '승인 ' + esc(kst(u.approvedAt || u.at)) + ' · ' + esc(kst(u.at)) + ' 신청';
