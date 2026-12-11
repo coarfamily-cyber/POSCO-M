@@ -1022,15 +1022,18 @@
       if (reg && reg.deviceId !== deviceId()) {
         return { error: '등록된 관리자 폰이 아닙니다.' };
       }
-      if (!reg) {
-        saveAdminDev({ deviceId: deviceId(), at: now, ua: (navigator.userAgent || '').slice(0, 90) });
-      }
       setAdminSession({ role: 'admin', id: ADMIN_ID, sid: randId('am'), device: 'mobile', at: now });
       hideGate(); S.gateMode = '';
       refreshAuthSurface();
       openPanel();
       S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
-      linkAuth({ mode: 'admin', id: String(id || ''), pw: String(pw || '') });
+      var link = linkAuth({ mode: 'admin', id: String(id || ''), pw: String(pw || '') });
+      /* 2026-12-11 DB 규칙 잠금: 첫 폰 등록(auth_admin/phone)은 관리자 토큰을 받은 뒤에 쓴다.
+         로그인 전에는 그 경로가 관리자만이라, 먼저 쓰면 조용히 실패한다(PC 승인에 필요한 값). */
+      if (!reg) {
+        var saveReg = function () { saveAdminDev({ deviceId: deviceId(), at: now, ua: (navigator.userAgent || '').slice(0, 90) }); };
+        if (link && link.then) link.then(saveReg, saveReg); else saveReg();
+      }
       return { ok: true };
     }
 

@@ -65,3 +65,14 @@ test('A-4 인라인 스크립트 문법 — 재연결 블록을 포함해 67블�
   assert.equal(n, 67, '인라인 블록 수가 달라졌다');
   assert.deepEqual(errors, [], '인라인 문법 오류: ' + errors.join(' / '));
 });
+
+test('A-5 관리자 폰 첫 등록은 토큰 로그인 뒤에 쓴다 — 잠긴 규칙에서 조용히 실패하지 않게', () => {
+  const i = gate.indexOf("if (device === 'mobile') {");
+  assert.ok(i > 0, '모바일 관리자 로그인 분기가 없다');
+  const seg = gate.slice(i, i + 1400);
+  const linkAt = seg.indexOf("var link = linkAuth({ mode: 'admin'");
+  const saveAt = seg.indexOf('saveAdminDev({');
+  assert.ok(linkAt > 0, 'linkAuth 호출이 없다');
+  assert.ok(saveAt > linkAt, 'auth_admin/phone 쓰기가 토큰 로그인보다 먼저 나오면 잠긴 규칙에서 실패한다');
+  assert.ok(seg.includes('link.then(saveReg, saveReg)'), '토큰 로그인 결과를 기다려 등록해야 한다');
+});
