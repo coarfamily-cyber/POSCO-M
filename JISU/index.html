@@ -31981,6 +31981,58 @@ paint()})();</script>
   var obsDebounce = null;
   var stats = { started:0, played:0, fallbacks:0, blocked:0, scheduled:0, obsHits:0 };
 
+  /* 토론 시간대: 오전 8시~오후 8시(로컬 시간)에만 대화한다. 밖에서 트리거가 오면 보류하고 8시에 시작한다. */
+  var DEBATE_START_HOUR = 8;
+  var DEBATE_END_HOUR = 20;
+  var pendingAfterHours = false;
+  function inDebateHours(){
+    var h = new Date().getHours();
+    return h >= DEBATE_START_HOUR && h < DEBATE_END_HOUR;
+  }
+
+  /* 오래 이월된 구역: 텍스트에 '이월'이 있거나 일수가 7일 이상이면 해당 */
+  var OVERDUE_NOTIFY_FP_KEY = 'jisu-zone-debate-last-overdue-fp-v1';
+  function longOverdueZones(state){
+    var out = [];
+    (state.list || []).forEach(function(z){
+      if(z.level !== 'warn' && z.level !== 'danger') return;
+      var txt = ((z.text || '') + ' ' + (z.badge || ''));
+      var days = 0;
+      var re = /(\d+)\s*일/g, m;
+      while((m = re.exec(txt)) !== null){ days = Math.max(days, parseInt(m[1], 10) || 0); }
+      if(txt.indexOf('이월') >= 0 || days >= 7){
+        out.push({ key: z.key, name: z.name, text: z.text, badge: z.badge, days: days });
+      }
+    });
+    return out;
+  }
+  function overdueFp(zones){
+    return zones.map(function(z){ return z.key + ':' + (z.badge || ''); }).sort().join('|');
+  }
+  function lastOverdueFp(){
+    try{ return String(localStorage.getItem(OVERDUE_NOTIFY_FP_KEY) || ''); }catch(_){ return ''; }
+  }
+  function rememberOverdueFp(fp){
+    try{ localStorage.setItem(OVERDUE_NOTIFY_FP_KEY, String(fp || '')); }catch(_){}
+  }
+  /* 오래 이월된 건이 있으면 지수에게 알림(ntfy + 웹푸시)으로 해결을 독촉한다. 같은 이월 상태로는 한 번만 보낸다. */
+  function maybeNotifyOverdue(state){
+    if(typeof window.jisuSendNtfy !== 'function') return;
+    var zones = longOverdueZones(state);
+    if(!zones.length) return;
+    var fp = overdueFp(zones);
+    if(fp && fp === lastOverdueFp()) return;
+    rememberOverdueFp(fp);
+    var detail = zones.map(function(z){ return z.name + ' ' + (z.text || z.badge || ''); }).join(' / ');
+    try{
+      window.jisuSendNtfy({
+        target: '*',
+        urgent: true,
+        text: '오래 이월된 작업이 있습니다. ' + detail + ' — 빠른 해결이 필요합니다. 비서실장 결론을 확인해 주세요.'
+      });
+    }catch(_){}
+  }
+
   function clearAllTimers(){
     while(timers.length){
       var t = timers.pop();
@@ -32092,9 +32144,15 @@ paint()})();</script>
       var p = ZONE_PERSONA[z.key] || { type: '', style: '' };
       return '- ' + z.key + '(' + z.name + '): ' + p.type + ' - ' + p.style;
     }).join('\n');
+    var overdue = longOverdueZones(state);
+    var overdueText = overdue.length
+      ? ('오래 이월된 구역: ' + overdue.map(function(z){ return z.name + ' ' + (z.text || z.badge || ''); }).join(' / '))
+      : '';
     var triggerDesc = triggerType === 'batch'
       ? ('방금 작업 ' + (batchCount || 1) + '건이 일괄등록되었습니다.')
-      : '현재 대시보드에 구역별 경고(이월·지연·긴급)가 감지되었습니다.';
+      : (triggerType === 'morning'
+        ? '아침 8시입니다. 오늘 해결해야 할 구역별 경고 현황입니다.'
+        : '현재 대시보드에 구역별 경고(이월·지연·긴급)가 감지되었습니다.');
 
     return [
       '너는 POSCO-M 2공장 현장 대시보드의 구역 캐릭터 토론 시나리오와 지수 비서실장의 최종 결론을 생성하는 엔진이다.',
@@ -32105,12 +32163,15 @@ paint()})();</script>
       '구역별 성격 (7명은 모두 친구라 편하게 반말로 대화하되, 각자 성격에 맞는 말투로 말한다):',
       persona,
       '',
+      overdueText,
+      '',
       '규칙:',
       '1. turns 배열에 5~6개의 짧은 대화를 작성한다. 구역 캐릭터끼리 서로 반박·협조하며 2~3라운드 티키타카한다.',
       '2. 구역 캐릭터 7명은 모두 친구라 편하게 반말로 대화한다. 단, 각자 위에 적힌 성격대로 말투가 달라진다. 주도형은 단호하게, 사교형은 신나게, 안정형은 느긋하게, 분석형은 숫자와 근거로, 창의형은 엉뚱한 아이디어로, 공감형은 다독이며, 실용형은 짧고 행동 위주로. 가벼운 비속어/투덜거림("웃기고 있네", "장난하냐?", "헛소리 말고" 등)을 자연스럽게 섞는다. 단, 과도한 욕설은 금지.',
       '3. 이슈가 있는 구역이 먼저 문제를 제기하고, 대기(idle) 중인 구역이 지원·조율 의견을 낸다.',
       '4. verdict(지수 비서실장)는 반드시 정중한 존댓말("~보고드립니다", "~하겠습니다")로 핵심 결론 1문장과 우선순위 실행안 3개를 정리한다.',
-      '5. 아래 JSON 형식만 순수 출력한다(코드블록·설명 금지):',
+      '5. 오래 이월된 구역이 있으면(위에 "오래 이월된 구역"이 적혀 있거나 상태에 "이월"·"최대 N일"처럼 오래된 지연이 보이면), 캐릭터들이 자연스럽게 비서실장에게 따지듯이 말한다. "비서실장, 이거 이월된 지 며칠째야? 언제 해결되는 거야?" 식으로 해결을 독촉한다. 비서실장 결론에도 해당 이월 건의 해결 방안을 우선순위에 넣는다.',
+      '6. 아래 JSON 형식만 순수 출력한다(코드블록·설명 금지):',
       '{"turns":[{"zone":"outbound","text":"..."}],"verdict":{"headline":"...","actions":["1순위: ...","2순위: ...","3순위: ..."]}}'
     ].join('\n');
   }
@@ -32378,6 +32439,13 @@ paint()})();</script>
       if(triggerType === 'batch') pendingBatch += (batchCount || 1);
       return;
     }
+    /* 토론 시간대(08:00~20:00)가 아니면 보류하고, 8시에 시작한다. 지문은 남기지 않아 8시에 다시 뜬다. */
+    if(!inDebateHours()){
+      pendingAfterHours = true;
+      if(triggerType === 'batch') pendingBatch += (batchCount || 1);
+      stats.blocked++;
+      return;
+    }
     var state = collectZoneState();
     if(!state) return;
 
@@ -32385,6 +32453,10 @@ paint()})();</script>
     if(triggerType === 'warning'){
       if(!state.alerts.length) return;
       if(lastFp() === state.fp) return;
+    }
+    /* 아침 시작(morning)은 지문과 무관하게 1회 실행 — 오래 이월된 건의 아침 독촉 포함 */
+    if(triggerType === 'morning'){
+      if(!state.alerts.length) return;
     }
 
     running = true;
@@ -32398,6 +32470,8 @@ paint()})();</script>
       if(payload && Array.isArray(payload.turns) && payload.turns.length){
         startedPlay = true;
         playDebate(payload);
+        /* 오래 이월된 건이 있으면 지수에게 알림으로 해결을 독촉한다 (같은 이월 상태로는 한 번만) */
+        maybeNotifyOverdue(state);
       }
     }catch(_){
       /* 예외 발생 시 아래 finally에서 running을 안전하게 해제 */
@@ -32459,8 +32533,22 @@ paint()})();</script>
     window.addEventListener('load', function(){ if(isAdminDashOpen()) scheduleWarningCheck(1500); });
   }catch(_){}
 
-  /* 6) 안전망: 60초마다 새 지문만 비교 (같은 상태면 아무 일도 안 함 · 주기 리마인드 아님) */
-  setInterval(function(){ watchCmdList(); maybeRunDebate('warning', 0); }, 60000);
+  /* 6) 안전망: 60초마다 새 지문만 비교 (같은 상태면 아무 일도 안 함 · 주기 리마인드 아님).
+        시간대 밖에서 보류된 토론이 있으면 8시가 되는 대로 아침 토론으로 1회 시작한다. */
+  setInterval(function(){
+    watchCmdList();
+    if(pendingAfterHours && inDebateHours()){
+      pendingAfterHours = false;
+      var queued = pendingBatch;
+      pendingBatch = 0;
+      var st = collectZoneState();
+      if(st && (st.alerts.length || queued > 0)){
+        maybeRunDebate(queued > 0 ? 'batch' : 'morning', queued);
+      }
+      return;
+    }
+    maybeRunDebate('warning', 0);
+  }, 60000);
 
   /* 시험·진단용 (화면·동작에는 영향 없음) */
   window.__jisuZoneDebate = {
@@ -32472,6 +32560,10 @@ paint()})();</script>
     overlayBusy: overlayBusy,
     openChiefBubble: openChiefBubble,
     scheduleWarningCheck: scheduleWarningCheck,
+    inDebateHours: inDebateHours,
+    longOverdueZones: longOverdueZones,
+    maybeNotifyOverdue: maybeNotifyOverdue,
+    pendingAfterHours: function(){ return pendingAfterHours; },
     knownZones: KNOWN_ZONES,
     fpKey: FP_KEY,
     deadlineMs: DEADLINE_MS,
