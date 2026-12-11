@@ -559,6 +559,8 @@ test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, 계정 관�
   assert.ok(rules.v2.$part['.read'].includes("auth.token.zone === $part"));
   assert.ok(rules.photos.$zone['.write'].includes('approved'));
   assert.ok(rules.push_subs.$key['.write'].includes('approved'));
+  /* 2026-12-11: 관리자(구역 클레임 없음)도 자기 구독(전체 '*')을 저장·삭제할 수 있어야 알림이 계속 온다 */
+  assert.ok(rules.push_subs.$key['.write'].includes("auth.token.role === 'admin'"));
   /* 2026-12-11 보완: 구역 복사본(zones·notices·zonesRev)은 승인자가 읽는다(쓰기는 관리자만 — 루트 규칙) */
   for (const k of ['zones', 'notices', 'zonesRev']) {
     assert.ok(rules[k], k + ' 규칙이 없다');

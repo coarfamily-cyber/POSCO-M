@@ -119,7 +119,14 @@ test('작업자(피치): 사진은 자기 구역만', async () => {
   await assertFails(db.ref('jisu/photos/outbound/ph9').set({ id: 'ph9', data: 'x', ts: 2 }));
 });
 
-test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {
+test('관리자: 알림 구독은 구역 제한 없이 저장(전체 '*')·삭제', async () => {
+  const db = admin();
+  await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: '*', sub: { endpoint: 'x' }, at: 1 }));
+  await assertSucceeds(db.ref('jisu/push_subs/sub_o').set(null));
+  await assertSucceeds(db.ref('jisu/push_subs').once('value'));
+});
+
+test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {
   const db = pitch();
   await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: 'pitch', sub: { endpoint: 'x' } }));
   await assertFails(db.ref('jisu/push_subs/sub_bad').set({ zone: 'outbound', sub: { endpoint: 'x' } }));
