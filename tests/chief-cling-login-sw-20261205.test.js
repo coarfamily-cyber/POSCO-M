@@ -85,13 +85,13 @@ test('말풍선 크기가 바뀌면 종이(클립패스)를 다시 그린다', (
 /* ── ④ 알림: 오른쪽 회사 마크 없음 + 접속 즉시 sw.js 갱신 ──────────────────── */
 test('알림은 icon 없이 badge 만 — 페이지가 직접 띄우는 알림도 같다', () => {
   assert.ok(!/await reg\.showNotification\(title,\{body,icon:/.test(html), '페이지 알림에 icon 이 남아 오른쪽 마크가 또 뜬다');
-  assert.match(html, /await reg\.showNotification\(title,\{body,badge:'\.\/icon-192\.png\?v=/, '페이지 알림 badge 가 없다');
+  assert.match(html, /await reg\.showNotification\(title,\{body,badge:'\.\/badge-hs\.png\?v=/, '페이지 알림 badge 가 없다');
   assert.ok(!/new Notification\(title,\{body,icon:/.test(html), 'new Notification 폴백에 icon 이 남아 있다');
   assert.ok(!/icon:\s*payload\.icon/.test(swjs), 'sw.js 가 payload icon 을 그린다');
   assert.match(swjs, /^\/\* jisu-sw \d{12} /, 'sw.js 버전 주석이 없다');
   const v = Number((swjs.match(/^\/\* jisu-sw (\d{12}) /) || [])[1]);
   assert.ok(v >= 202612051832, 'sw.js 버전 주석이 옛 값이다: ' + v);
-  assert.equal((swjs.match(/icon-192\.png\?v=/g) || []).length, 1, 'sw.js 에 icon-192 참조가 2곳 이상이다');
+  assert.equal((swjs.match(/badge-hs\.png\?v=/g) || []).length, 1, 'sw.js 의 상태줄 badge 참조가 1곳이 아니다');
 });
 
 test('접속하면 reg.update() 로 sw.js 를 즉시 갱신하고, 화면 복귀 때도 확인한다', () => {

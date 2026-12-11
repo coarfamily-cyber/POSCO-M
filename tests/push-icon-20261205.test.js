@@ -34,14 +34,15 @@ test('showNotification 에 icon 을 넣지 않는다 — 왼쪽 중복 HS 마크
   const shown = await runPush({ title: '지수 통합 관제 알림', body: '새 작업지시', url: '/POSCO-M/JISU/' });
   assert.equal(shown.o.icon, undefined, 'icon 이 남아 알림에 회사 마크가 두 번 그려진다');
   assert.ok(shown.o.badge, 'badge(상태줄 마크)까지 사라졌다');
-  assert.match(String(shown.o.badge), /icon-192\.png/, 'badge 가 회사 마크가 아니다');
+  assert.match(String(shown.o.badge), /badge-hs\.png/, 'badge 가 회사 마크(HS 실루엣)가 아니다');
 });
 
 test('통화·사진 알림도 같다 — 종류와 상관없이 icon 없이 badge 만', async () => {
   const shown = await runPush({ title: '📞 지수 비서실장', body: '보고 2건', url: '/POSCO-M/JISU/?chiefCall=1', tag: 'jisu-chief-call', badge: 2 });
   assert.equal(shown.o.icon, undefined, '통화 알림에 icon 이 남아 있다');
   assert.ok(shown.o.badge, '통화 알림 badge 가 없다');
-  assert.equal((swjs.match(/icon-192\.png\?v=/g) || []).length, 1, 'sw.js 에 icon-192 참조가 아직 2곳 이상이다');
+  assert.equal((swjs.match(/badge-hs\.png\?v=/g) || []).length, 1, 'sw.js 의 상태줄 badge 참조가 1곳이 아니다');
+  assert.equal((swjs.match(/icon-192\.png/g) || []).length, 0, '상태줄 badge 에 네이비 판 아이콘(icon-192)이 남아 있다');
 });
 
 test('서비스워커 버전 주석을 최신 시각으로 올렸다', () => {
