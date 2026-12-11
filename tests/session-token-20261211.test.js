@@ -535,23 +535,36 @@ test('C-7 화면·로그인 방식 불변 — 계정·QR 문구와 JISU_AUTH_GAT
 /* ══════════════════════════════════════════════════════════════════════════
    D. database.rules.json (배포하지 않음 — 파일 내용만 확인)
    ══════════════════════════════════════════════════════════════════════════ */
-test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, auth_* 는 관리자만, config 는 로그인만 읽기', () => {
+test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, 계정 관리는 관리자만, config 는 로그인만 읽기', () => {
   const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'database.rules.json'), 'utf8')).rules.jisu;
   assert.equal(rules['.read'], "auth != null && auth.token.role === 'admin'");
   assert.equal(rules['.write'], "auth != null && auth.token.role === 'admin'");
   assert.equal(rules.state['.read'], "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)");
   assert.equal(rules.state['.write'], "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)");
-  for (const k of ['auth_users', 'auth_admin', 'auth_desktop']) {
-    assert.ok(rules[k], k + ' 규칙이 없다');
-    assert.equal(rules[k]['.read'], "auth != null && auth.token.role === 'admin'", k + ' 읽기');
-    assert.equal(rules[k]['.write'], "auth != null && auth.token.role === 'admin'", k + ' 쓰기');
-  }
+  /* 2026-12-11 12-11 규칙 잠금: 작업자 이름·사진이 있는 auth_users 는 관리자만 */
+  assert.equal(rules.auth_users['.read'], "auth != null && auth.token.role === 'admin'");
+  assert.equal(rules.auth_users['.write'], "auth != null && auth.token.role === 'admin'");
+  /* PC 승인 우편함(auth_admin·auth_desktop)은 로그인 전에도 읽힌다 — PC 로그인은 비밀번호를 넣은 뒤
+     지수 폰의 승인을 받아야 열리므로, 그 왕복에만 쓰이는 기기ID·요청ID·시각만 담긴다(작업·사진·이름 없음). */
+  assert.equal(rules.auth_admin['.read'], true);
+  assert.equal(rules.auth_admin['.write'], "auth != null && auth.token.role === 'admin'");
+  assert.equal(rules.auth_desktop['.read'], true);
+  assert.equal(rules.auth_desktop['.write'], true);
+  assert.ok(rules.auth_desktop.req['.validate'].includes("hasChildren(['id', 'dev', 'at', 'status'])"));
+  assert.ok(rules.auth_desktop.req['.validate'].includes("'pending'"));
+  assert.ok(rules.auth_desktop.active['.validate'].includes("hasChildren(['id', 'at'])"));
   assert.equal(rules.config['.read'], 'auth != null');
   assert.equal(rules.config['.write'], undefined, 'config 는 읽기만 연다');
   /* v2·photos·push_subs 기존 규칙은 그대로 */
   assert.ok(rules.v2.$part['.read'].includes("auth.token.zone === $part"));
   assert.ok(rules.photos.$zone['.write'].includes('approved'));
   assert.ok(rules.push_subs.$key['.write'].includes('approved'));
+  /* 2026-12-11 보완: 구역 복사본(zones·notices·zonesRev)은 승인자가 읽는다(쓰기는 관리자만 — 루트 규칙) */
+  for (const k of ['zones', 'notices', 'zonesRev']) {
+    assert.ok(rules[k], k + ' 규칙이 없다');
+    assert.ok(rules[k]['.read'].includes('approved'), k + ' 읽기');
+    assert.equal(rules[k]['.write'], undefined, k + ' 쓰기는 관리자만');
+  }
 });
 
 test('D-2 index.html — 게이트가 꺼져 있어도 연결된 Firebase 로그인 토큰을 DB 직접 요청에 쓴다', () => {
