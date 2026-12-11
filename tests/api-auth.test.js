@@ -40,8 +40,11 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (url.endsWith('/accounts:lookup')) {
     const b = JSON.parse(init.body);
-    const u = [...users.values()].find(x => x.email === b.email[0]);
-    return jsonRes({ users: u ? [{ localId: u.localId, customAttributes: JSON.stringify(u.claims), disabled: u.disabled, displayName: u.displayName }] : [] });
+    /* 실제 Admin API 처럼 email[] · localId[] 둘 다 받는다 (M-6: 이메일 없는 토큰은 sub 로 조회) */
+    let u = null;
+    if (Array.isArray(b.localId) && b.localId.length) u = [...users.values()].find(x => x.localId === b.localId[0]);
+    else if (Array.isArray(b.email) && b.email.length) u = [...users.values()].find(x => x.email === b.email[0]);
+    return jsonRes({ users: u ? [{ localId: u.localId, email: u.email, customAttributes: JSON.stringify(u.claims), disabled: u.disabled, displayName: u.displayName, validSince: u.validSince }] : [] });
   }
   if (url.endsWith('/accounts:delete')) {
     const b = JSON.parse(init.body);
@@ -54,6 +57,7 @@ globalThis.fetch = async (url, init = {}) => {
     if (!u) return jsonRes({ error: { message: 'USER_NOT_FOUND' } }, 400);
     if (b.customAttributes !== undefined) u.claims = JSON.parse(b.customAttributes);
     if (b.disableUser !== undefined) u.disabled = b.disableUser;
+    if (b.validSince !== undefined) u.validSince = b.validSince;
     u.lastUpdate = b;
     return jsonRes({ localId: u.localId });
   }

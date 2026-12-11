@@ -1,5 +1,5 @@
 const webpush = require('web-push');
-const { verifyIdToken, dbAccessToken } = require('../lib/jisu-auth');
+const { verifyIdToken, checkTokenAccount, dbAccessToken } = require('../lib/jisu-auth');
 
 // 구독 목록 읽기: 서비스 계정 토큰이 있으면 붙이고, 없거나 거부되면 기존처럼 인증 없이 다시 시도
 async function readDb(url, tok) {
@@ -78,6 +78,19 @@ module.exports = async function handler(req, res) {
       let caller;
       try { caller = await verifyIdToken(m[1]); } catch (e) { return res.status(e.status || 401).json({ ok: false, error: '인증 실패' }); }
       if (!(caller.role === 'admin' || caller.approved === true)) return res.status(403).json({ ok: false, error: '승인된 사용자만 가능합니다' });
+      /* M-6: 관리자가 사용을 중지해도 기존 토큰(최대 1시간)으로 푸시를 보낼 수 있었다.
+         계정을 다시 조회해 disabled · 권한 회수(validSince) 를 확인한다.
+         서비스 계정이 아직 없으면(마이그레이션 전) 조회할 수 없으므로 지금과 같이 진행한다. */
+      try {
+        const st = await checkTokenAccount(caller);
+        if (st.disabled) return res.status(403).json({ ok: false, error: '사용이 중지된 계정입니다' });
+        if (st.stale) return res.status(403).json({ ok: false, error: '권한이 변경되었습니다. 다시 로그인해 주세요' });
+      } catch (e) {
+        if (!/service account not configured/i.test(String(e && e.message))) {
+          return res.status(502).json({ ok: false, error: '계정 상태를 확인하지 못했습니다' });
+        }
+        console.warn('[push] 서비스 계정이 없어 사용 중지 여부를 확인하지 못했습니다 (M-6)');
+      }
     }
   }
   // 클라이언트는 { target, payload:{title,body,url,tag,badge} } 형식으로 보낸다.

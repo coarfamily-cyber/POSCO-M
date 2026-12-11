@@ -1,6 +1,6 @@
 // 관리자 전용: 승인 / 구역 변경 / 사용 중지·해제 / 계정 목록
 // 호출자는 Firebase ID 토큰(Bearer)으로 인증하고, 토큰의 role 클레임이 admin이어야 함
-const { verifyIdToken, lookupByEmail, setAccount, listAccounts, ZONES, httpErr } = require('../lib/jisu-auth');
+const { verifyIdToken, lookupByEmail, checkTokenAccount, setAccount, listAccounts, ZONES, httpErr } = require('../lib/jisu-auth');
 
 const SABUN_RE = /^[0-9A-Za-z]{2,20}$/;
 
@@ -12,12 +12,12 @@ async function approve(req, body) {
   if (caller.role !== 'admin') throw httpErr(403, '관리자만 가능합니다');
   // 토큰은 서명·만료만 검증하므로, 사용 중지된 계정의 기존 토큰(최대 1시간)도 즉시 막는다
   // 조회가 실패했을 때 null 로 넘기면(fail-open) 중지된 계정이 그대로 통과하므로, 이때는 502 로 막는다
-  if (caller.email) {
-    let me;
-    try { me = await lookupByEmail(String(caller.email)); }
-    catch (_) { throw httpErr(502, '관리자 계정 상태를 확인하지 못했습니다'); }
-    if (me && me.disabled) throw httpErr(403, '사용이 중지된 계정입니다');
-  }
+  // M-6: 이메일 클레임이 없는 토큰도 sub(로컬 ID)로 조회하고, 권한 회수(validSince) 이후 발급된 토큰만 받는다
+  let me;
+  try { me = await checkTokenAccount(caller); }
+  catch (_) { throw httpErr(502, '관리자 계정 상태를 확인하지 못했습니다'); }
+  if (me && me.disabled) throw httpErr(403, '사용이 중지된 계정입니다');
+  if (me && me.stale) throw httpErr(403, '권한이 변경되었습니다. 다시 로그인해 주세요');
 
   const action = String(body.action || '');
   if (action === 'list') {

@@ -21338,16 +21338,22 @@ paint()})();</script>
     if(!Array.isArray(inc)) return null;
     var cur=[]; try{ cur=JSON.parse(lsGet(k)||'[]'); }catch(_){ cur=[]; }
     if(!Array.isArray(cur)) cur=[];
-    var ids={}; inc.forEach(function(x){ if(x&&x.id!=null) ids[String(x.id)]=1; });
-    var out=[], qi=0;
+    /* H-3: 항목은 id 로 맞춘다. 예전에는 서버 묶음에서 '순서대로' 꺼내 넣어서,
+       로컬 목록과 서버 순서가 다르면 다른 작업지시가 그 자리에 들어갔다. */
+    var byId={};
+    inc.forEach(function(x){ if(x&&x.id!=null) byId[String(x.id)]=x; });
+    var out=[];
     cur.forEach(function(x){
       if(x&&x.id==='demo_dispatch_1'){ out.push(x); return; }
       var isObj=!!(x&&typeof x==='object');
-      if(isObj&&(v2BucketOf(x)===pt||(x.id!=null&&ids[String(x.id)]))){ if(qi<inc.length) out.push(inc[qi++]); return; }
+      var mine=(x&&x.id!=null)?byId[String(x.id)]:null;
+      if(mine){ out.push(mine); delete byId[String(x.id)]; return; }   /* 같은 id 의 서버 값으로 바꾼다 */
+      if(isObj&&v2BucketOf(x)===pt) return;                          /* 이 묶음에서 사라진 항목(서버 삭제) */
       if(isObj&&!partVisible(v2BucketOf(x))) return;   /* 이 기기 권한 밖 구역 항목은 남기지 않음 */
       out.push(x);
     });
-    while(qi<inc.length) out.push(inc[qi++]);
+    /* 이 기기에 없던 서버 항목(다른 기기가 새로 넣은 것)은 뒤에 붙인다 */
+    Object.keys(byId).forEach(function(id){ out.push(byId[id]); });
     return JSON.stringify(out);
   }
   function switchSyncMode(m){
@@ -21359,7 +21365,7 @@ paint()})();</script>
   function watchSyncConfig(){
     if(cfgWatching) return; cfgWatching=true;
     try{
-      db.ref(ROOT+'/config/syncMode').on('value',function(snap){
+      listenDb(db.ref(ROOT+'/config/syncMode'),'value',function(snap){
         var m=(snap&&snap.val()==='v2')?'v2':'state';
         if(m!==SYNC_MODE) switchSyncMode(m);
       },function(){ cfgWatching=false; });
@@ -21400,6 +21406,11 @@ paint()})();</script>
   }
   /* SYNC-V2-END */
   var readyKey={}, dirtyKey={}, lastSent={}, suppressDepth=0, pushTimer=null, suppressTimer=null;
+  /* H-4: 로그아웃하면 실시간 구독을 모두 해제한다 — 해제할 수 있게 구독을 한 곳에 모아 둔다 */
+  var syncSubs=[], syncOn=false;
+  function listenDb(ref,ev,cb,errCb){
+    try{ ref.on(ev,cb,errCb); syncSubs.push({ref:ref,ev:ev,cb:cb}); }catch(_){}
+  }
 
   function userName(){ try{ return lsGet('jisu-user')||''; }catch(_){ return ''; } }
   function todayKST(){ try{ return window.jisuKstYmd(new Date()); }catch(_){ return ''; } }
@@ -21412,9 +21423,12 @@ paint()})();</script>
   var lastRemote={};     // 이 기기가 마지막으로 서버에서 받은 원본 JSON
   var pushing={}, again={}, conflicts={}, errRetry={};
   var clockOffset=0;
-  try{
-    db.ref('.info/serverTimeOffset').on('value',function(s){ var o=s.val(); if(typeof o==='number'&&isFinite(o)) clockOffset=o; },function(){});
-  }catch(_){}
+  function startClockSync(){
+    try{
+      listenDb(db.ref('.info/serverTimeOffset'),'value',function(s){ var o=s.val(); if(typeof o==='number'&&isFinite(o)) clockOffset=o; },function(){});
+    }catch(_){}
+  }
+  startClockSync();
   function nowStamp(){ return Date.now()+clockOffset; }
   /* 다른 화면(자정 이월 등)도 기기 시계 대신 서버 시각을 쓸 수 있게 노출한다 (2026-12-02) */
   window.jisuServerNow=nowStamp;
@@ -22053,7 +22067,7 @@ paint()})();</script>
   function startUnit(k){
     var seen=false;
     try{
-      db.ref(pathOf(k)).on('value',function(snap){
+      listenDb(db.ref(pathOf(k)),'value',function(snap){
         var d=snap.val();
         if(SYNC_MODE==='state' && d && d.mode==='v2'){ switchSyncMode('v2'); return; }   // 전환 표시를 보면 v2로 새로고침
         var remote=(d&&typeof d.v==='string')?d.v:null;
@@ -22105,7 +22119,19 @@ paint()})();</script>
     }catch(e){ console.warn('[jisu-db] 구독 예외('+k+'):',e); }
   }
   var syncStarted=false;
-  function startSyncAll(){ if(syncStarted) return; syncStarted=true; UNITS.forEach(startUnit); startPhotoSync(); }
+  function startSyncAll(){ if(syncStarted) return; syncStarted=true; syncOn=true; UNITS.forEach(startUnit); startPhotoSync(); }
+  /* 로그아웃 시 구독·폴링·대기 중인 저장을 모두 멈춘다. 아직 못 올린 변경은 기기 백업에 보관한다. */
+  function stopSyncAll(){
+    try{ Object.keys(dirtyKey).forEach(function(k){ if(dirtyKey[k]) keepLocalBackup(k); }); }catch(_){}
+    syncSubs.forEach(function(s){ try{ s.ref.off(s.ev,s.cb); }catch(_){} });
+    syncSubs.length=0;
+    try{ if(pushTimer){ clearTimeout(pushTimer); pushTimer=null; } }catch(_){}
+    try{ if(recheckTimer){ clearTimeout(recheckTimer); recheckTimer=null; } }catch(_){}
+    try{ if(purgeTimer){ clearInterval(purgeTimer); purgeTimer=null; } }catch(_){}
+    UNITS=[]; readyKey={}; syncStarted=false; syncOn=false; cfgWatching=false;
+    try{ paint('none'); }catch(_){}
+    console.warn('[jisu-db] 로그아웃 — 실시간 동기화를 멈췄습니다.');
+  }
   /* 로그인 게이트(JISU_AUTH_GATE)를 켜면 state 모드라도 로그인 전에는 동기화를 시작하지 않는다.
      지금은 게이트가 꺼져 있어(false) 예전과 똑같이 바로 시작한다. */
   if(SYNC_MODE==='v2' || window.JISU_AUTH_GATE===true){
@@ -22113,9 +22139,14 @@ paint()})();</script>
     else if(window.firebase && window.firebase.auth){
       var gateStarted=false;
       firebase.auth().onAuthStateChanged(function(u){
-        if(!u) return;
+        if(!u){
+          /* H-4: 로그아웃하면 구독이 계속 돌며 토큰 만료 뒤에도 동기화하는 문제 — 모두 멈추고,
+             다시 로그인하면 새로 시작한다. */
+          if(gateStarted){ gateStarted=false; stopSyncAll(); }
+          return;
+        }
         if(gateStarted) return; gateStarted=true;
-        UNITS=STATE_KEYS.slice(); startSyncAll();
+        UNITS=STATE_KEYS.slice(); startSyncAll(); startClockSync();
       });
     } else { UNITS=STATE_KEYS.slice(); startSyncAll(); }
   }
@@ -22125,6 +22156,7 @@ paint()})();</script>
 
   /* ---------- 2-1) 잠들었다 깬 기기: 최신 서버 상태로 즉시 맞춘 뒤 조작을 받는다 ---------- */
   var recheckTimer=null;
+  var purgeTimer=null;
   function recheckServer(){
     UNITS.forEach(function(k){
       if(!readyKey[k]||pushing[k]||dirtyKey[k]) return;
@@ -22155,7 +22187,7 @@ paint()})();</script>
   try{
     /* 첫 접속 직후에는 잠시 '연결중'으로 두고, 8초 동안 계속 끊겨 있을 때만 '오프라인'으로 표시 */
     var everConnected=false, offTimer=null;
-    db.ref('.info/connected').on('value',function(s){
+    listenDb(db.ref('.info/connected'),'value',function(s){
       var on=s.val()===true;
       if(on){ everConnected=true; if(offTimer){ clearTimeout(offTimer); offTimer=null; } paint('on'); return; }
       if(everConnected){ paint('off'); return; }
@@ -22423,18 +22455,19 @@ paint()})();</script>
   }
 
   function startPhotoSync(){ setTimeout(function(){
+    if(!syncOn) return;   /* H-4: 기다리는 사이 로그아웃했으면 구독하지 않는다 */
     try{
       photoZones().forEach(function(zone){
         var zr=db.ref(ROOT+'/photos/'+zone);
-        zr.on('child_added',function(ps){ insertPhoto(zone,ps.val()); });
-        zr.on('child_changed',function(ps){ insertPhoto(zone,ps.val()); });
-        zr.on('child_removed',function(ps){ removePhotoLocal(zone,ps.key); });
+        listenDb(zr,'child_added',function(ps){ insertPhoto(zone,ps.val()); });
+        listenDb(zr,'child_changed',function(ps){ insertPhoto(zone,ps.val()); });
+        listenDb(zr,'child_removed',function(ps){ removePhotoLocal(zone,ps.key); });
       });
     }catch(e){ console.warn('[jisu-db] 사진 구독 실패:',e); }
     /* 순서: 로컬 사진을 먼저 색인·시드한 뒤 원격을 당긴다 — 당기기가 먼저면 오프라인 로컬 사진이 지워진다 (2026-12-01) */
     indexLocalZonePhotos().then(function(){ return seedLocalPhotos(); }).then(function(){ return pullPhotos(); }).catch(function(e){ console.warn('[jisu-db] 사진 동기화 실패:',e&&e.message); });
     purgeExpired();
-    setInterval(purgeExpired,10*60*1000);
+    purgeTimer=setInterval(purgeExpired,10*60*1000);
   },1500); }
 
   /* SYNC-V2-TOOLS-BEGIN (관리자 콘솔 도구) ----------------------------------------------------
@@ -22560,6 +22593,7 @@ paint()})();</script>
   /* SYNC-V2-TOOLS-END */
   window.jisuDb={ root:ROOT, ref:function(p){ return db.ref(ROOT+'/'+p); }, push:pushAny, pull:pullPhotos, purge:purgeExpired, status:paint,
     sync:{ mode:function(){ return SYNC_MODE; }, units:function(){ return UNITS.slice(); }, role:function(){ return {all:ROLE.all, zone:ROLE.zone}; },
+      subs:function(){ return syncSubs.length; },   /* 살아 있는 실시간 구독 수 (H-4: 로그아웃하면 0) */
       debug:function(){ var f=function(o){ return Object.keys(o).filter(function(k){ return o[k]; }); }; return {ready:f(readyKey).length, pushing:f(pushing), dirty:f(dirtyKey), again:f(again)}; } } };
   /* ---------- 4-9) 알림에서 사진 바로 보기용 연결고리 (JISU_OPEN_PHOTO) ---------- */
   function photoItemsOf(zone){

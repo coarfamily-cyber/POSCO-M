@@ -63,8 +63,13 @@
 
   var $ = function (id) { return document.getElementById(id); };
   function setErr(id, msg) { $(id).textContent = msg || ''; }
+  /* H-7: 로그인이 풀린 경우는 그 사실을, 그 밖의 실패는 네트워크 오류로 안내 */
+  function errText(e) { return (e && e.message === '로그인이 필요합니다.') ? e.message : '네트워크 오류입니다.'; }
 
   function callApi(body) {
+    /* H-7: 로그아웃·토큰 만료로 currentUser 가 null 이면 동기 예외로 터져 load()/act() 의 .catch() 가 못 잡는다.
+       거부된 프로미스를 돌려줘 화면에 "로그인이 필요합니다" 안내가 뜨게 한다. */
+    if (!auth.currentUser) return Promise.reject(new Error('로그인이 필요합니다.'));
     return auth.currentUser.getIdToken().then(function (t) {
       return fetch(API, {
         method: 'POST',
@@ -130,7 +135,7 @@
       render(res.j.users.map(function (u) {
         return { sabun: u.sabun, name: u.name, role: u.role, zone: u.zone, approved: u.approved, disabled: u.disabled };
       }));
-    }).catch(function () { setErr('err', '네트워크 오류입니다.'); });
+    }).catch(function (e) { setErr('err', errText(e)); });
   }
 
   var acting = false;
@@ -145,7 +150,7 @@
     callApi(body).then(function (res) {
       if (!res.ok) { setErr('err', res.j.error || '처리하지 못했습니다.'); return; }
       load();
-    }).catch(function () { setErr('err', '네트워크 오류입니다.'); })
+    }).catch(function (e) { setErr('err', errText(e)); })
       .then(function () { acting = false; lockBtns(false); });
   }
 
