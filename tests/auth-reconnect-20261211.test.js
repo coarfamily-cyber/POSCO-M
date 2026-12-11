@@ -76,3 +76,13 @@ test('A-5 관리자 폰 첫 등록은 토큰 로그인 뒤에 쓴다 — 잠긴 
   assert.ok(saveAt > linkAt, 'auth_admin/phone 쓰기가 토큰 로그인보다 먼저 나오면 잠긴 규칙에서 실패한다');
   assert.ok(seg.includes('link.then(saveReg, saveReg)'), '토큰 로그인 결과를 기다려 등록해야 한다');
 });
+
+test('A-6 화면 로그아웃은 Firebase 세션도 끝낸다 — 잠근 규칙에서 로그아웃한 기기가 DB 를 계속 읽지 않게', () => {
+  assert.ok(gate.includes('function signOutFirebase()'), 'signOutFirebase 헬퍼가 없다');
+  const adminOut = gate.slice(gate.indexOf('function logoutAdmin()'), gate.indexOf('function logoutAdmin()') + 600);
+  assert.ok(adminOut.includes('signOutFirebase()'), '관리자 로그아웃에 세션 종료가 없다');
+  const workerOut = gate.slice(gate.indexOf('function logoutWorker()'), gate.indexOf('function logoutWorker()') + 500);
+  assert.ok(workerOut.includes('signOutFirebase()'), '작업자 로그아웃에 세션 종료가 없다');
+  const other = gate.slice(gate.indexOf('function logoutByOtherDesktop()'), gate.indexOf('function logoutByOtherDesktop()') + 400);
+  assert.ok(other.includes('signOutFirebase()'), '다른 PC 로그인으로 밀려날 때도 세션을 끝내야 한다');
+});

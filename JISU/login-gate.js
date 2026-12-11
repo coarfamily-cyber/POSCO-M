@@ -279,6 +279,18 @@
   var warnedOnce = {};
   function warnOnce(key, msg) { if (warnedOnce[key]) return; warnedOnce[key] = true; try { console.warn(msg); } catch (_) { } }
 
+  /* 2026-12-11 DB 규칙 잠금: 화면 로그아웃과 함께 Firebase 세션도 끝낸다.
+     토큰을 남겨 두면 잠근 규칙 아래에서도 그 브라우저가 계속 DB 를 읽고 쓸 수 있다. */
+  function signOutFirebase() {
+    try {
+      var a = firebaseAuth();
+      if (a && a.currentUser && a.signOut) {
+        var p = a.signOut();
+        if (p && p.catch) p.catch(function () { });
+      }
+    } catch (_) { }
+  }
+
   function ensureFirebaseApp() {
     try {
       if (typeof window.firebase === 'undefined') return false;
@@ -1171,12 +1183,14 @@
     }
     clearAdminSession();
     closePanel();
+    signOutFirebase();
     openGateway('admin');
   }
   function logoutWorker() {
     var w = workerSession();
     clearWorkerSession();
     try { localStorage.removeItem('jisu-user'); } catch (_) { }
+    signOutFirebase();
     paintWorkerCard();
     if (currentZone()) openGateway('worker');
     else openGateway('admin');
@@ -1702,6 +1716,7 @@
 
   function logoutByOtherDesktop() {
     clearAdminSession();
+    signOutFirebase();
     closePanel();
     openGateway('admin', '다른 기기에서 로그인되어 로그아웃되었습니다.');
     toast('다른 기기에서 로그인되어 로그아웃되었습니다.');
