@@ -46,7 +46,7 @@ self.addEventListener('push', (event) => {
         body: payload.body,
         /* icon 은 넣지 않는다 — 안드로이드가 왼쪽 앱 마크(HS)와 오른쪽 썸네일(HS)에 같은 회사 마크를
            두 번 그리던 문제(2026-12-05 수뽕 님 지시). badge(상태줄 작은 마크)만 남긴다. */
-        badge: './icon-192.png?v=202612120030',
+        badge: './icon-192.png?v=202612120055',
         vibrate: [150, 70, 150, 70, 260],
         data: { url: payload.url || '/POSCO-M/JISU/' },
         tag: payload.tag || 'jisu-work-alert',
