@@ -452,10 +452,13 @@
   };
   window.JISU_DB_ROOT = "jisu";   // Realtime DB 루트 노드 (보안 규칙도 /jisu 기준)
   window.JISU_ZONE_MIRROR = true;
-  /* 로그인 게이트가 켜져 있고 로그인 상태면 {token, claims}, 아니면 null (DB 직접 요청에 ?auth= 를 붙일 때 사용) */
+  /* 로그인 상태면 {token, claims}, 아니면 null (DB 직접 요청에 ?auth= 를 붙일 때 사용)
+     2026-12-11 뒷단 자동 토큰 연결: 게이트(JISU_AUTH_GATE)가 꺼져 있어도 login-gate 가 조용히 연결해 둔
+     Firebase 로그인(관리자·개발자·승인 작업자)이 있으면 그 토큰을 쓴다 — 규칙을 잠근 뒤 사진·구독 요청이
+     401 로 빠지지 않게. 로그인이 없으면 예전과 똑같이 null(공개 모드)이다. */
   window.jisuAuthInfo = function(){
     try{
-      if(window.JISU_AUTH_GATE!==true||!window.firebase||!firebase.auth) return Promise.resolve(null);
+      if(!window.firebase||!firebase.auth) return Promise.resolve(null);
       var u=firebase.auth().currentUser; if(!u) return Promise.resolve(null);
       return u.getIdTokenResult().then(function(r){ return {token:(r&&r.token)||'', claims:(r&&r.claims)||{}}; }).catch(function(){ return null; });
     }catch(_){ return Promise.resolve(null); }

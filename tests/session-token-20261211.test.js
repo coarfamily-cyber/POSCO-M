@@ -553,3 +553,14 @@ test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, auth_* 는 �
   assert.ok(rules.photos.$zone['.write'].includes('approved'));
   assert.ok(rules.push_subs.$key['.write'].includes('approved'));
 });
+
+test('D-2 index.html — 게이트가 꺼져 있어도 연결된 Firebase 로그인 토큰을 DB 직접 요청에 쓴다', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'JISU', 'index.html'), 'utf8');
+  const fn = html.slice(html.indexOf('window.jisuAuthInfo = function(){'));
+  assert.ok(fn.length > 0, 'jisuAuthInfo 가 없다');
+  const body = fn.slice(0, 600);
+  assert.ok(!/JISU_AUTH_GATE!==true&&\s*!window\.firebase|if\(window\.JISU_AUTH_GATE!==true\|\|/.test(body),
+    'jisuAuthInfo 가 아직 JISU_AUTH_GATE 를 요구한다(연결된 토큰을 못 쓴다)');
+  assert.match(body, /firebase\.auth\(\)\.currentUser/, '로그인이 없을 때 null 로 떨어지는 경로가 사라졌다');
+  assert.match(body, /Promise\.resolve\(null\)/, '로그인 없음(null) 폴백이 사라졌다');
+});
