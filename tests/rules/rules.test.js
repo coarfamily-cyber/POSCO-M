@@ -66,14 +66,15 @@ test('작업자(피치): 형식이 틀린 값은 거부', async () => {
   await assertFails(db.ref('jisu/v2/pitch/jisu-commands-v1').set({ v: 1, t: 1 }));
 });
 
-test('작업자(피치): 다른 구역·관리자 묶음·원본 접근 불가', async () => {
+test('작업자(피치): 다른 구역·관리자 묶음 접근 불가 (state 모드는 승인 작업자 읽기·쓰기 허용)', async () => {
   const db = pitch();
   await assertFails(db.ref('jisu/v2/outbound/jisu-commands-v1').once('value'));
   await assertFails(db.ref('jisu/v2/outbound/jisu-commands-v1').set(item([])));
   await assertFails(db.ref('jisu/v2/_admin/jisu-schedule-v1').once('value'));
   await assertFails(db.ref('jisu/v2').once('value'));
-  await assertFails(db.ref('jisu/state/jisu-commands-v1').once('value'));
-  await assertFails(db.ref('jisu/state/jisu-commands-v1').set(item([])));
+  /* 2026-12-11: 라이브가 state 모드 — 승인 작업자는 jisu/state 를 읽고 쓴다(대시보드가 state 에 저장) */
+  await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').once('value'));
+  await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').set(item([])));
   await assertFails(db.ref('jisu/zones/pitch').once('value'));
   await assertFails(db.ref('jisu').once('value'));
 });
@@ -123,7 +124,22 @@ test('승인 전·권한 없는 계정: 설정 읽기 외에는 모두 불가', 
     await assertFails(db.ref('jisu/photos/pitch').once('value'));
     await assertFails(db.ref('jisu/push_subs/sub_x').set({ zone: 'pitch', sub: { endpoint: 'x' } }));
     await assertFails(db.ref('jisu/state').once('value'));
+    await assertFails(db.ref('jisu/state/jisu-commands-v1').set(item([])));
+    /* 계정 관리는 관리자만 — 작업자 가입 신청은 API(서비스 계정)가 처리한다 */
+    await assertFails(db.ref('jisu/auth_users/u_x').once('value'));
+    await assertFails(db.ref('jisu/auth_users/u_x').set({ name: 'x', status: 'pending' }));
+    await assertFails(db.ref('jisu/auth_admin/phone').once('value'));
+    await assertFails(db.ref('jisu/auth_desktop').once('value'));
   }
+});
+
+test('관리자: 계정 관리 경로(auth_users·auth_admin·auth_desktop) 읽기·쓰기', async () => {
+  const db = admin();
+  await assertSucceeds(db.ref('jisu/auth_users/u_x').set({ name: 'x', zone: 'pitch', status: 'pending', at: 1 }));
+  await assertSucceeds(db.ref('jisu/auth_users').once('value'));
+  await assertSucceeds(db.ref('jisu/auth_admin/phone').set({ deviceId: 'dv1', at: 1 }));
+  await assertSucceeds(db.ref('jisu/auth_desktop/req').set({ id: 'ds1', status: 'pending' }));
+  await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').once('value'));
 });
 
 test('로그인하지 않은 접속: 모두 불가', async () => {

@@ -320,7 +320,8 @@ test('⑥ AI items 병합 7케이스 — 구어체·긴급은 보완하고 1공�
       assert.equal(r.reason, reason, JSON.stringify(raw) + ' 사유: ' + r.reason);
     }
     /* 병합 — 파서 결과를 기준으로 빠진 항목만 더하고, 중복은 버린다 */
-    const base = api.parse('12/11 캡 640', 'inbound');
+    /* 날짜를 박아 두면 다음 날 테스트가 깨진다(12-11 실행에서 실제로 깨졌다) — 기준은 '내일(D1)' */
+    const base = api.parse(D1.slice(5).replace('-', '/') + ' 캡 640', 'inbound');
     const merged = plain(api.mergeAi(base, [
       { date: D1, target: 'inbound', kind: 'instruction', text: '캡 640' },              /* 파서와 같은 글 → 중복 */
       { date: D1, target: 'pitch', kind: 'instruction', text: '오전 12.345 TON' }        /* 빠진 항목 → 보완 */

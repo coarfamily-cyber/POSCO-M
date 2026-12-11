@@ -37,6 +37,11 @@
     try { return location.origin + location.pathname.replace(/index\.html$/, ''); } catch (_) { return './'; }
   })();
 
+  /* 뒷단 자동 토큰 연결 API (2026-12-11). 화면·로그인 방식은 그대로이고, 실패해도 조용히 건너뛴다. */
+  var SESSION_API = (function () {
+    try { return String(window.JISU_SESSION_API || 'https://posco-m.vercel.app/api/session'); } catch (_) { return ''; }
+  })();
+
   var ZONES = [
     { k: 'outbound', label: '출고', en: 'OUTBOUND' },
     { k: 'inbound', label: '입고', en: 'INBOUND' },
@@ -131,7 +136,14 @@
     lastFocus: null,
     remote: { users: false, admin: false, desk: false },
     deskWait: null,                               /* 데스크탑 승인 대기 중인 요청 id */
-    booted: false
+    booted: false,
+    /* ── 뒷단 자동 토큰 연결 (2026-12-11) ── */
+    authLink: '',                                 /* '' | 'linked' | 'skipped' — 이번 화면에서의 마지막 결과 */
+    authApiOff: false,                            /* API 가 503(환경변수 미설정) → 더 부르지 않는다 */
+    dbDenied: false,                              /* RTDB 직접 접근이 권한 거부 → API 로 갈아탄다 */
+    adminCreds: null,                             /* 관리자 비밀번호는 메모리에만 둔다(저장 안 함) */
+    statusTimer: null,
+    syncAttached: false
   };
 
   /* ── Firebase / REST ──────────────────────────────────────────────────── */
@@ -151,13 +163,30 @@
   }
   function restUrl(path) { return dbUrl() + '/' + ROOT + '/' + path + '.json'; }
   function restGet(path) {
-    if (!dbUrl()) return Promise.resolve(null);
-    return fetch(restUrl(path), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    return restGetR(path).then(function (r) { return r.value; });
+  }
+  /* 상태 코드까지 돌려주는 읽기(권한 거부 401/403 을 구분해야 API 로 갈아탈 수 있다) */
+  function restGetR(path) {
+    if (!dbUrl()) return Promise.resolve({ status: 0, value: null });
+    return fetch(restUrl(path), { cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (v) {
+        return { status: r.status, value: r.ok ? v : null };
+      });
+    }).catch(function () { return { status: -1, value: null }; });
   }
   function restPut(path, v) {
-    if (!dbUrl()) return Promise.resolve(null);
+    return restPutR(path, v).then(function (r) { return r.ok; });
+  }
+  function restPutR(path, v) {
+    if (!dbUrl()) return Promise.resolve({ ok: true, status: 0 });
     return fetch(restUrl(path), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v == null ? null : v) })
-      .then(function (r) { return r.ok; }).catch(function () { return false; });
+      .then(function (r) { return { ok: r.ok, status: r.status }; })
+      .catch(function () { return { ok: false, status: -1 }; });
+  }
+  function dbDeniedStatus(st) { return st === 401 || st === 403; }
+  function dbErrStatus(e) {
+    var code = String((e && (e.code || e.message)) || '');
+    return /PERMISSION_DENIED|permission_denied/i.test(code) ? 403 : 0;
   }
   var dbFailWarned = false;
   function dbFail() {
@@ -166,24 +195,46 @@
     dbFailWarned = true;
     try { toast('DB 저장에 실패했습니다. 이 기기에는 저장됐지만 다른 기기로는 전달되지 않을 수 있습니다.'); } catch (_) { }
   }
-  function dbSet(path, v) {
-    if (DB) { try { DB.ref(ROOT + '/' + path).set(v).catch(dbFail); } catch (_) { dbFail(); } }
-    else restPut(path, v).then(function (ok) { if (ok === false) dbFail(); });
+  function dbSet(path, v, opts) {
+    var quiet = !!(opts && opts.quiet);
+    if (DB) {
+      try {
+        return DB.ref(ROOT + '/' + path).set(v).then(function () { return { ok: true, status: 200 }; }, function (e) {
+          if (!quiet) dbFail();
+          return { ok: false, status: dbErrStatus(e) };
+        });
+      } catch (e) {
+        if (!quiet) dbFail();
+        return Promise.resolve({ ok: false, status: dbErrStatus(e) });
+      }
+    }
+    return restPutR(path, v).then(function (r) { if (!r.ok && !quiet) dbFail(); return r; });
   }
-  function dbRemove(path) {
-    if (DB) { try { DB.ref(ROOT + '/' + path).remove().catch(dbFail); } catch (_) { dbFail(); } }
-    else restPut(path, null).then(function (ok) { if (ok === false) dbFail(); });
+  function dbRemove(path, opts) {
+    var quiet = !!(opts && opts.quiet);
+    if (DB) {
+      try {
+        return DB.ref(ROOT + '/' + path).remove().then(function () { return { ok: true, status: 200 }; }, function (e) {
+          if (!quiet) dbFail();
+          return { ok: false, status: dbErrStatus(e) };
+        });
+      } catch (e) {
+        if (!quiet) dbFail();
+        return Promise.resolve({ ok: false, status: dbErrStatus(e) });
+      }
+    }
+    return restPutR(path, null).then(function (r) { if (!r.ok && !quiet) dbFail(); return r; });
   }
 
   /* ── 사용자(작업자) ───────────────────────────────────────────────────── */
   function saveUsersLocal() { writeJson(K_USERS, S.users); }
-  function saveUser(key, u) {
+  function saveUser(key, u, opts) {
     S.users[key] = u; saveUsersLocal();
-    dbSet('auth_users/' + key, u);
+    return dbSet('auth_users/' + key, u, opts);
   }
-  function dropUser(key) {
+  function dropUser(key, opts) {
     delete S.users[key]; saveUsersLocal();
-    dbRemove('auth_users/' + key);
+    return dbRemove('auth_users/' + key, opts);
   }
   function pendingList() {
     return Object.keys(S.users).map(function (k) { return { key: k, u: S.users[k] }; })
@@ -217,6 +268,188 @@
   function setWorkerSession(s) { writeJson(K_WORKER, s); }
   function clearWorkerSession() { dropKey(K_WORKER); }
   function hasAdminAccess() { return !!adminSession(); }
+
+  /* ── 뒷단 자동 토큰 연결 (2026-12-11) ───────────────────────────────────────
+     수뽕 님 선택 「2번: 기존 로그인 100% 유지 + 뒷단 자동 토큰 연결」
+       · 화면(로그인 폼·QR 가입·승인 창)은 하나도 바꾸지 않는다.
+       · 로그인에 성공하면 조용히 /api/session 에서 Custom Token 을 받아
+         setPersistence(LOCAL) → signInWithCustomToken 으로 뒤쪽 Firebase 인증만 맞춘다.
+       · 환경변수 미설정(503)·네트워크 오류·SDK 없음 → 경고 로그만 남기고 화면·동기화는 그대로.
+       · DB 규칙을 잠근 뒤에는 작업자 가입 신청·승인 확인을 worker_enroll·worker_status 로 잇는다. */
+  var warnedOnce = {};
+  function warnOnce(key, msg) { if (warnedOnce[key]) return; warnedOnce[key] = true; try { console.warn(msg); } catch (_) { } }
+
+  function ensureFirebaseApp() {
+    try {
+      if (typeof window.firebase === 'undefined') return false;
+      if (!firebase.apps || !firebase.apps.length) {
+        if (!window.JISU_FIREBASE_CONFIG) return false;
+        firebase.initializeApp(window.JISU_FIREBASE_CONFIG);
+      }
+      return true;
+    } catch (_) { warnOnce('fbinit', '[jisu-login] Firebase 초기화 실패 — 뒷단 토큰 연결을 건너뜁니다.'); return false; }
+  }
+  function firebaseAuth() {
+    try {
+      if (!ensureFirebaseApp() || !firebase.auth) return null;
+      return firebase.auth();
+    } catch (_) { return null; }
+  }
+  function decodePart(s) {
+    try {
+      var t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (t.length % 4) t += '=';
+      var bin = atob(t), out = '';
+      for (var i = 0; i < bin.length; i++) out += '%' + ('00' + bin.charCodeAt(i).toString(16)).slice(-2);
+      return JSON.parse(decodeURIComponent(out));
+    } catch (_) { return null; }
+  }
+
+  /* /api/session 호출 — 실패해도 절대 throw 하지 않는다(화면을 막지 않기 위해서) */
+  function sessionCall(body) {
+    if (!SESSION_API || S.authApiOff) return Promise.resolve(null);
+    var ctrl = null, timer = null;
+    try {
+      if (typeof AbortController === 'function') {
+        ctrl = new AbortController();
+        timer = setTimeout(function () { try { ctrl.abort(); } catch (_) { } }, 8000);
+      }
+    } catch (_) { }
+    return fetch(SESSION_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (r.status === 503) S.authApiOff = true;   /* 서비스 계정 미설정 — 더 부르지 않는다 */
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j || {} }; });
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return null;
+    });
+  }
+
+  /* Custom Token 으로 조용히 로그인 (실패는 경고만) */
+  function signInWithToken(token, uid) {
+    var auth = firebaseAuth();
+    if (!auth || !token || !auth.signInWithCustomToken) {
+      warnOnce('noauth', '[jisu-login] Firebase Auth 가 없어 뒷단 토큰 연결을 건너뜁니다.');
+      return Promise.resolve(false);
+    }
+    try { if (auth.currentUser && uid && auth.currentUser.uid === uid) { S.authLink = 'linked'; return Promise.resolve(true); } } catch (_) { }
+    function go() { return auth.signInWithCustomToken(token); }
+    var p = null;
+    try {
+      var P = window.firebase.auth && window.firebase.auth.Auth;
+      if (auth.setPersistence && P && P.Persistence) {
+        var keep = auth.setPersistence(P.Persistence.LOCAL);
+        if (keep && keep.then) p = keep.then(go, go);   /* 저장 방식 설정 실패해도 로그인은 계속 */
+      }
+    } catch (_) { p = null; }
+    if (!p) { try { p = go(); } catch (_) { p = null; } }
+    if (!p || !p.then) return Promise.resolve(false);
+    return p.then(function () {
+      S.authLink = 'linked';
+      attachSync();            /* 로그인 전 권한 거부로 끊긴 실시간 구독을 다시 붙인다 */
+      return true;
+    }).catch(function (e) {
+      warnOnce('signin', '[jisu-login] 뒷단 토큰 로그인 실패 — 화면은 그대로 사용합니다: ' + ((e && e.code) || (e && e.message) || e));
+      S.authLink = 'skipped';
+      return false;
+    });
+  }
+
+  /* 로그인 성공 시 조용히 호출 — 관리자/개발자 {id,pw} · 작업자 {workerId} */
+  function linkAuth(spec) {
+    if (!SESSION_API || S.authApiOff) return Promise.resolve(false);
+    spec = spec || {};
+    var body = null;
+    if (spec.mode === 'admin' || spec.mode === 'dev') {
+      if (!spec.id || spec.pw == null) return Promise.resolve(false);
+      body = { mode: spec.mode, id: spec.id, pw: spec.pw };
+    } else if (spec.mode === 'worker') {
+      if (!spec.workerId) return Promise.resolve(false);
+      body = { mode: 'worker', workerId: spec.workerId, device: deviceId() };
+    }
+    if (!body) return Promise.resolve(false);
+    return sessionCall(body).then(function (r) {
+      if (!r || r.status !== 200 || !r.body || !r.body.token) {
+        warnOnce('link-' + spec.mode, '[jisu-login] 뒷단 토큰 연결을 건너뜁니다 (HTTP ' + (r ? r.status : 'network') + ') — 화면·로그인은 그대로입니다.');
+        S.authLink = 'skipped';
+        return false;
+      }
+      var info = decodePart(String(r.body.token).split('.')[1]) || {};
+      return signInWithToken(r.body.token, String(r.body.uid || info.uid || ''));
+    }).catch(function () { return false; });
+  }
+
+  /* 작업자 가입 신청 — RTDB 직접 쓰기가 권한 거부면 API 로 (화면 흐름은 그대로) */
+  function enrollViaApi(key, u) {
+    if (!SESSION_API || S.authApiOff) return Promise.resolve(false);
+    return sessionCall({
+      mode: 'worker_enroll', workerId: key, name: u.name, zone: u.zone,
+      photo: u.photo || '', device: u.device || deviceId()
+    }).then(function (r) {
+      if (r && (r.status === 200 || r.status === 201)) return true;
+      warnOnce('enroll', '[jisu-login] 가입 신청을 서버에 전달하지 못했습니다 (HTTP ' + (r ? r.status : 'network') + ')');
+      return false;
+    }).catch(function () { return false; });
+  }
+
+  function myAuthKey() {
+    var w = workerSession();
+    return (S.pending && S.pending.key) || (w && w.key) || '';
+  }
+
+  /* 승인 대기·세션 작업자의 상태를 API 에서 확인 (DB 규칙이 잠겨 직접 읽을 수 없을 때) */
+  function syncMyStatusFromApi() {
+    var key = myAuthKey();
+    if (!key || !SESSION_API || S.authApiOff) return Promise.resolve(false);
+    return sessionCall({ mode: 'worker_status', workerId: key, device: deviceId() }).then(function (r) {
+      if (!r || r.status !== 200 || !r.body || r.body.ok !== true) return false;
+      var st = String(r.body.status || '');
+      var cur = S.users[key] || {};
+      if (st === 'none') {
+        if (S.users[key]) { delete S.users[key]; saveUsersLocal(); }
+        if (S.pending && S.pending.key === key) { S.pending = null; dropKey(K_PENDING); }
+        enforceSessions();
+        if (S.gateMode === 'pending') { S.gateMode = 'worker'; S.gateMsg = '가입 요청이 취소되었습니다. 다시 신청해 주세요.'; renderGate(); }
+        paintBadge(); paintWorkerCard();
+        return true;
+      }
+      if (st !== 'approved' && st !== 'pending') return false;
+      var next = {
+        name: r.body.name || cur.name || '', zone: r.body.zone || cur.zone || '',
+        photo: r.body.photo || cur.photo || '', status: st,
+        at: Number(r.body.at) || cur.at || nowMs()
+      };
+      if (st === 'approved') next.approvedAt = Number(r.body.approvedAt) || cur.approvedAt || nowMs();
+      S.users[key] = next; saveUsersLocal();
+      S.remote.users = true;
+      enforceSessions();
+      paintBadge(); paintWorkerCard();
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function startStatusPoll() {
+    if (S.statusTimer || !SESSION_API) return;
+    S.statusTimer = setInterval(function () {
+      if (!alive()) { clearInterval(S.statusTimer); S.statusTimer = null; return; }
+      if (S.authApiOff) { clearInterval(S.statusTimer); S.statusTimer = null; return; }
+      if (!myAuthKey()) { clearInterval(S.statusTimer); S.statusTimer = null; return; }
+      syncMyStatusFromApi();
+    }, 5000);
+  }
+
+  /* RTDB 직접 읽기가 권한 거부(PERMISSION_DENIED)되면 API 경로로 갈아탄다 */
+  function onUsersDenied() {
+    S.dbDenied = true;
+    syncMyStatusFromApi();
+    if (S.pending || workerSession()) startStatusPoll();
+  }
 
   /* ── 토스트 ───────────────────────────────────────────────────────────── */
   var toastTimer = null;
@@ -778,6 +1011,8 @@
       refreshAuthSurface();
       openPanel();
       toast('관리자(7777)로 로그인했습니다.');
+      S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
+      linkAuth({ mode: 'dev', id: String(id || ''), pw: String(pw || '') });
       return { ok: true };
     }
 
@@ -794,6 +1029,8 @@
       hideGate(); S.gateMode = '';
       refreshAuthSurface();
       openPanel();
+      S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
+      linkAuth({ mode: 'admin', id: String(id || ''), pw: String(pw || '') });
       return { ok: true };
     }
 
@@ -819,6 +1056,10 @@
     hideGate(); S.gateMode = ''; S.deskWait = null;
     refreshAuthSurface();
     openPanel();
+    /* 데스크탑은 폰 승인이 끝나는 순간이 관리자 로그인 성공 시점 — 그때 받아 둔 입력으로 토큰을 연결한다 */
+    if (S.adminCreds && S.adminCreds.id && S.adminCreds.pw != null) {
+      linkAuth({ mode: 'admin', id: S.adminCreds.id, pw: S.adminCreds.pw });
+    }
   }
   function finishDeskReject() {
     clearInterval(S._deskTimer);
@@ -871,6 +1112,7 @@
     hideGate(); S.gateMode = '';
     refreshAuthSurface();
     toast(u.name + ' 님, 로그인되었습니다.');
+    linkAuth({ mode: 'worker', workerId: key });   /* 뒷단 토큰 연결(실패해도 화면은 그대로) */
     return { ok: true };
   }
 
@@ -886,7 +1128,11 @@
     if (old && old.status === 'approved') return draggingError('이미 승인된 이름입니다. 로그인해 주세요.');
     if (old && old.status === 'pending') return draggingError('이미 승인 요청 중입니다. 관리자 승인을 기다려 주세요.');
     var u = { name: nm, zone: zone, photo: photo, status: 'pending', at: nowMs(), device: deviceId() };
-    saveUser(key, u);
+    /* RTDB 직접 쓰기가 권한 거부(규칙 잠금)면 서버 API(worker_enroll)로 신청한다 — 화면 흐름은 같다 */
+    var w = saveUser(key, u, { quiet: true });
+    if (w && w.then) w.then(function (r) {
+      if (r && !r.ok && dbDeniedStatus(r.status)) enrollViaApi(key, u);
+    });
     S.pending = { key: key, name: nm, zone: zone, photo: photo, at: u.at };
     writeJson(K_PENDING, S.pending);
     S.enrollPhoto = '';
@@ -1458,17 +1704,40 @@
     toast('다른 기기에서 로그인되어 로그아웃되었습니다.');
   }
 
+  /* ── 실시간 구독(재)연결 ─────────────────────────────────────────────────
+     DB 규칙을 잠그면 로그인 전 구독이 PERMISSION_DENIED 로 끝난다(Firebase는 그 구독을 멈춘다).
+     뒷단 토큰 로그인에 성공하면 attachSync() 로 다시 붙여 승인·PC요청 변동을 계속 받는다. */
+  var syncRefs = [];
+  function detachSync() {
+    for (var i = 0; i < syncRefs.length; i++) {
+      try { syncRefs[i].ref.off('value', syncRefs[i].cb); } catch (_) { }
+    }
+    syncRefs = [];
+  }
+  function attachSync() {
+    if (!DB) return;
+    detachSync();
+    var specs = [
+      ['auth_users', function (v) { applyUsers(v); }, function () { onUsersDenied(); }],
+      ['auth_admin', function (v) { applyAdminDev((v && v.phone) || null); }, function () { }],
+      ['auth_desktop', function (v) { applyDesk(v || null); }, function () { }]
+    ];
+    for (var i = 0; i < specs.length; i++) {
+      try {
+        var sp = specs[i];
+        var cb = (function (fn) { return function (snap) { fn(snap.val()); }; })(sp[1]);
+        var ref = DB.ref(ROOT + '/' + sp[0]);
+        ref.on('value', cb, sp[2]);
+        syncRefs.push({ ref: ref, cb: cb });
+      } catch (_) { }
+    }
+    S.syncAttached = true;
+  }
+
   function initSync() {
     DB = initDb();
     if (DB) {
-      try {
-        DB.ref(ROOT + '/auth_users').on('value', function (snap) { applyUsers(snap.val()); }, function () { });
-        DB.ref(ROOT + '/auth_admin').on('value', function (snap) {
-          var v = snap.val() || {};
-          applyAdminDev(v.phone || null);
-        }, function () { });
-        DB.ref(ROOT + '/auth_desktop').on('value', function (snap) { applyDesk(snap.val() || null); }, function () { });
-      } catch (_) { }
+      attachSync();
       /* DB 첫 응답 전에 로컬 값으로 판단하지 않도록 잠시 여유를 준다 */
       setTimeout(function () {
         if (!S.remote.users) { S.remote.users = true; }
@@ -1478,9 +1747,12 @@
     /* SDK 없음: REST 8초 폴링(설정이 있을 때) + 같은 브라우저 다른 탭 동기화 */
     if (dbUrl()) {
       function poll() {
-        restGet('auth_users').then(function (v) { if (v !== null) applyUsers(v); });
-        restGet('auth_admin').then(function (v) { if (v !== null) applyAdminDev((v && v.phone) || null); });
-        restGet('auth_desktop').then(function (v) { if (v !== null) applyDesk(v); });
+        restGetR('auth_users').then(function (r) {
+          if (r.value !== null) applyUsers(r.value);
+          else if (dbDeniedStatus(r.status)) onUsersDenied();   /* 규칙 잠금 → API 로 */
+        });
+        restGetR('auth_admin').then(function (r) { if (r.value !== null) applyAdminDev((r.value && r.value.phone) || null); });
+        restGetR('auth_desktop').then(function (r) { if (r.value !== null) applyDesk(r.value); });
       }
       setTimeout(poll, 900);
       setInterval(poll, 8000);
@@ -1511,6 +1783,13 @@
     var admin = adminSession();
     var worker = workerSession();
     var zone = currentZone();
+
+    /* 뒷단 토큰 연결 (2026-12-11) — 화면은 그대로, 저장된 세션으로 다시 들어올 때만 조용히 맞준다.
+       · 관리자·개발자: Firebase 로그인(LOCAL)이 기기에 남아 있으면 그대로 쓰고(재로그인 없음), 없으면 입력이
+         필요한데 비밀번호를 저장하지 않으므로 이때는 건너뛴다(실패 아님 — 화면은 그대로).
+       · 작업자: 이름만으로 승인 상태를 서버에 물을 수 있어 항상 조용히 다시 맞춘다. */
+    if (!admin && worker) linkAuth({ mode: 'worker', workerId: worker.key });
+    if (S.pending && S.pending.key) { syncMyStatusFromApi(); startStatusPoll(); }
 
     /* 관리자·개발자: 전체 대시보드 */
     if (admin) {
@@ -1600,6 +1879,15 @@
     refresh: function () { paintBadge(); applyLock(); paintWorkerCard(); },
     workerCard: paintWorkerCard,
     hasAdminAccess: hasAdminAccess,
-    gateMode: function () { return S.gateMode; }
+    gateMode: function () { return S.gateMode; },
+    /* 뒷단 자동 토큰 연결 (2026-12-11) — 화면·로그인 흐름은 그대로이고 아래는 시험·점검용 */
+    sessionApi: sessionCall,
+    linkAuth: linkAuth,
+    syncMyStatus: syncMyStatusFromApi,
+    attachSync: attachSync,
+    authState: function () {
+      return { link: S.authLink, apiOff: S.authApiOff, dbDenied: S.dbDenied, sessionApi: SESSION_API };
+    },
+    firebaseUser: function () { var a = firebaseAuth(); try { return a && a.currentUser ? a.currentUser.uid : ''; } catch (_) { return ''; } }
   };
 })();
