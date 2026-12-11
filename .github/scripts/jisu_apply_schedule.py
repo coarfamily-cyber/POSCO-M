@@ -43,12 +43,15 @@ DB 구조가 v2(구역 묶음, jisu/config/syncMode = "v2")면 자동으로 v2 �
 """
 from __future__ import annotations
 
+import base64
+import glob
 import json
 import os
 import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -94,35 +97,132 @@ def at_of_midnight(day: str) -> str:
     return ""
 
 
-# ---------------------------------------------------------------- 선택적 인증 (5단계 준비)
-# GitHub Secret FIREBASE_SERVICE_ACCOUNT_JSON 이 있으면 서비스 계정으로 인증해 쓴다.
-# 없거나 인증에 실패하면 지금과 같이 인증 없이 동작한다 (보안 규칙을 닫기 전까지는 그대로 동작).
+# ---------------------------------------------------------------- 서비스 계정 인증
+# DB 보안 규칙을 잠근 뒤에는 인증 없는 요청이 401 로 막히므로, 이 스크립트는 서비스 계정으로 인증한다.
+#   1순위  환경변수 FIREBASE_SERVICE_ACCOUNT_JSON (GitHub Secret · 예약작업 환경변수)
+#   2순위  워크스페이스의 키 파일  .secrets/posco-m-service-account.json
+#          → attachments/*/posco-m-jisu-firebase-adminsdk-*.json (최신 것)
+#   ※ 키 JSON 은 저장소(repos/POSCO-M) 안에 절대 두지 않는다. 저장소 밖 워크스페이스에만 둔다.
+#   google-auth 가 있으면 그것으로, 없으면 cryptography 로 RS256 JWT 를 직접 서명해 토큰을 받는다.
+#   키가 없거나 인증에 실패하면 예전처럼 인증 없이 진행한다(그 경우 잠긴 규칙에서는 401 로 막힌다).
 _AUTH_CACHE: dict = {}
+RTDB_SCOPE = ("https://www.googleapis.com/auth/firebase.database "
+              "https://www.googleapis.com/auth/userinfo.email")
+KEY_GLOB = "posco-m-jisu-firebase-adminsdk-*.json"
 
 
-def _auth_suffix() -> str:
+def _service_account_info():
+    """서비스 계정 키(딕셔너리) 또는 None. 환경변수 → 워크스페이스 키 파일 순서."""
     raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
-    if not raw or _AUTH_CACHE.get("failed"):
-        return ""
-    if _AUTH_CACHE.get("token") and _AUTH_CACHE.get("exp", 0) > time.time() + 60:
-        return "?access_token=" + _AUTH_CACHE["token"]
+    if raw:
+        try:
+            info = json.loads(raw)
+            if isinstance(info, dict) and info.get("client_email") and info.get("private_key"):
+                return info
+        except Exception:
+            pass
+        return None
+    if os.environ.get("JISU_SERVICE_ACCOUNT_NO_FILE", "").strip() == "1":
+        return None                      # 테스트·점검용 킬 스위치(키 파일 자동 탐색 끄기)
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        roots = []
+        p = here
+        for _ in range(4):                      # 스크립트 위치 기준 위쪽 폴더들(예약작업·저장소 사본 모두)
+            p = os.path.dirname(p)
+            if p and p not in roots:
+                roots.append(p)
+        if os.getcwd() not in roots:
+            roots.append(os.getcwd())
+        cands = []
+        env_file = os.environ.get("JISU_SERVICE_ACCOUNT_FILE", "").strip()
+        for base in roots:
+            if env_file:
+                cands.append(env_file if os.path.isabs(env_file) else os.path.join(base, env_file))
+            cands.append(os.path.join(base, ".secrets", "posco-m-service-account.json"))
+            cands.extend(sorted(glob.glob(os.path.join(base, "attachments", "*", KEY_GLOB)), reverse=True))
+        for path in cands:
+            try:
+                if not path or not os.path.isfile(path):
+                    continue
+                with open(path, "r", encoding="utf-8") as f:
+                    info = json.load(f)
+                if isinstance(info, dict) and info.get("client_email") and info.get("private_key"):
+                    return info
+            except Exception:
+                continue
+    except Exception:
+        return None
+    return None
+
+
+def _fetch_access_token(info: dict):
+    """(access_token, 만료 epoch). google-auth 가 있으면 쓰고, 없으면 RS256 JWT 를 직접 서명한다."""
     try:
         from google.oauth2 import service_account  # type: ignore
         import google.auth.transport.requests  # type: ignore
-        creds = service_account.Credentials.from_service_account_info(
-            json.loads(raw),
-            scopes=["https://www.googleapis.com/auth/firebase.database",
-                    "https://www.googleapis.com/auth/userinfo.email"])
+        creds = service_account.Credentials.from_service_account_info(info, scopes=RTDB_SCOPE.split())
         creds.refresh(google.auth.transport.requests.Request())
-        _AUTH_CACHE["token"] = creds.token
-        _AUTH_CACHE["exp"] = time.time() + 3000
-        print("[jisu] 서비스 계정 인증 사용")
-        return "?access_token=" + creds.token
-    except Exception as e:  # 라이브러리 없음·키 오류 등 → 인증 없이 진행
-        # 한 번 실패하면 이 실행에서는 다시 시도하지 않는다(요청마다 같은 예외·로그를 반복하지 않도록)
+        return creds.token, time.time() + 3000
+    except ImportError:
+        pass
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    def b64(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+    now = int(time.time())
+    header = b64(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    claim = b64(json.dumps({
+        "iss": info["client_email"], "scope": RTDB_SCOPE,
+        "aud": "https://oauth2.googleapis.com/token",
+        "iat": now, "exp": now + 3600,
+    }, separators=(",", ":")).encode())
+    key = serialization.load_pem_private_key(info["private_key"].encode(), password=None)
+    sig = key.sign((header + "." + claim).encode(), padding.PKCS1v15(), hashes.SHA256())
+    body = urllib.parse.urlencode({
+        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        "assertion": header + "." + claim + "." + b64(sig),
+    }).encode()
+    req = urllib.request.Request("https://oauth2.googleapis.com/token", data=body, method="POST",
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        j = json.loads(r.read().decode("utf-8"))
+    return j["access_token"], time.time() + int(j.get("expires_in") or 3600)
+
+
+def _auth_token() -> str:
+    """서비스 계정 Bearer 토큰(없으면 ""). 한 번 실패하면 이 실행에서는 다시 시도하지 않는다."""
+    if _AUTH_CACHE.get("failed"):
+        return ""
+    if _AUTH_CACHE.get("token") and _AUTH_CACHE.get("exp", 0) > time.time() + 60:
+        return _AUTH_CACHE["token"]
+    info = _AUTH_CACHE.get("info")
+    if info is None:
+        info = _service_account_info()
+        if not info:
+            _AUTH_CACHE["failed"] = True
+            print("[warn] 서비스 계정 키가 없어 인증 없이 진행합니다(잠긴 규칙에서는 401 로 막힙니다).")
+            return ""
+        _AUTH_CACHE["info"] = info
+    try:
+        token, exp = _fetch_access_token(info)
+        if not token:
+            raise ValueError("empty token")
+    except Exception as e:  # 라이브러리 없음·키 오류·네트워크 → 인증 없이 진행
         _AUTH_CACHE["failed"] = True
         print(f"[warn] 서비스 계정 인증 실패, 인증 없이 진행: {type(e).__name__}")
         return ""
+    _AUTH_CACHE["token"] = token
+    _AUTH_CACHE["exp"] = exp
+    print("[jisu] 서비스 계정 인증 사용")
+    return token
+
+
+def _auth_suffix() -> str:
+    tok = _auth_token()
+    return "?access_token=" + tok if tok else ""
 
 
 # ---------------------------------------------------------------- DB I/O

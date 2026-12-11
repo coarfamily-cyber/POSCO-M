@@ -1,0 +1,67 @@
+// 2026-12-11 DB 보안 규칙 잠금 — 로그인 전에 끊긴 실시간 동기화를 로그인 뒤 다시 붙이는지 확인
+// 실행: node --test tests/auth-reconnect-20261211.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'JISU', 'index.html'), 'utf8');
+const gate = fs.readFileSync(path.join(ROOT, 'JISU', 'login-gate.js'), 'utf8');
+
+function block(startMarker, len) {
+  const i = html.indexOf(startMarker);
+  assert.ok(i >= 0, startMarker + ' 를 찾지 못했습니다');
+  return html.slice(i, i + (len || 1400));
+}
+
+test('A-1 권한 거부를 기억한다 — 구독 실패·저장 실패 콜백이 markDbDenied 를 부른다', () => {
+  assert.ok(/var dbDeniedOnce=false, authRestartDone=false;/.test(html), '상태 변수가 없다');
+  assert.ok(/function markDbDenied\(err\)\{/.test(html), 'markDbDenied 가 없다');
+  const listenErr = html.indexOf("구독 실패('+k+')");
+  assert.ok(listenErr > 0);
+  const line = html.slice(html.lastIndexOf('\n', listenErr) + 1, html.indexOf('\n', listenErr));
+  assert.ok(line.includes('markDbDenied(err)'), '구독 실패 콜백에 markDbDenied 가 없다: ' + line);
+  const saveErr = html.indexOf("저장 실패('+k+')");
+  assert.ok(saveErr > 0);
+  const after = html.slice(saveErr, saveErr + 260);
+  assert.ok(after.includes('markDbDenied(err)'), '저장 실패 콜백에 markDbDenied 가 없다');
+});
+
+test('A-2 로그인(onAuthStateChanged) 뒤 한 번만, 거부가 있었을 때만 다시 붙인다', () => {
+  const b = block('DB 규칙이 잠긴 뒤(2026-12-11)', 1500);
+  assert.ok(b.includes('firebase.auth().onAuthStateChanged(function(u){'), '로그인 감지가 없다');
+  assert.ok(b.includes('if(!u) return;'), '로그아웃은 건너뛰어야 한다');
+  assert.ok(b.includes("if(window.JISU_AUTH_GATE===true) return;"), '게이트가 켜져 있으면 게이트 경로가 맡는다');
+  assert.ok(b.includes('if(authRestartDone) return;'), '한 번만 다시 붙여야 한다(반복 방지)');
+  assert.ok(b.includes('if(authRestartDone||!dbDeniedOnce) return;'), '거부가 없었으면 다시 붙이지 않는다');
+  assert.ok(b.includes('authRestartDone=true; dbDeniedOnce=false;'), '재연결 표시');
+  assert.ok(b.includes('stopSyncAll()') && b.includes('startSyncAll()'), '끊고→다시 붙이는 순서가 아니다');
+  assert.ok(b.includes('setTimeout(restart,2000)'), '거부 응답이 늦게 와도 한 번은 맞춰야 한다');
+  /* 화면을 새로고침하지 않는다 — 작업 중인 화면이 날아가면 안 된다 */
+  const tail = html.slice(html.indexOf('DB 규칙이 잠긴 뒤(2026-12-11)'), html.indexOf('DB 규칙이 잠긴 뒤(2026-12-11)') + 1600);
+  assert.ok(!/location\.reload/.test(tail), '재연결에 새로고침을 쓰면 안 된다');
+});
+
+test('A-3 로그인 토큰은 login-gate 가 그대로 만든다 — 화면·로그인 방식은 바뀌지 않았다', () => {
+  assert.ok(gate.includes("signInWithCustomToken"), '뒷단 토큰 로그인이 그대로 있어야 한다');
+  assert.ok(gate.includes("attachSync();"), '로그인 뒤 login-gate 구독 재연결이 그대로 있어야 한다');
+  assert.ok(!/localStorage\.setItem\([^)]*pw/i.test(gate), '비밀번호를 저장하면 안 된다');
+  assert.ok(html.includes('window.JISU_AUTH_GATE') && !/window\.JISU_AUTH_GATE\s*=\s*true/.test(html),
+    '게이트 기본값(꺼짐)이 바뀌면 화면 동작이 달라진다');
+});
+
+test('A-4 인라인 스크립트 문법 — 재연결 블록을 포함해 67블록이 모두 정상이다', () => {
+  const vm = require('node:vm');
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let m, n = 0, errors = [];
+  while ((m = re.exec(html))) {
+    if (/\bsrc\s*=/.test(m[1] || '')) continue;
+    if (!m[2].trim()) continue;
+    n++;
+    try { new vm.Script(m[2], { filename: 'inline-' + n + '.js' }); }
+    catch (e) { errors.push(n + ': ' + e.message); }
+  }
+  assert.equal(n, 67, '인라인 블록 수가 달라졌다');
+  assert.deepEqual(errors, [], '인라인 문법 오류: ' + errors.join(' / '));
+});

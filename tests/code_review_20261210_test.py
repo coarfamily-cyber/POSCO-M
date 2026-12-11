@@ -26,6 +26,7 @@ def load_module(path, name):
 class T(unittest.TestCase):
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         self.mods = [(p, load_module(p, "sched_%d" % i)) for i, p in enumerate(SCRIPTS) if os.path.exists(p)]
 
     def test_both_copies_present_and_same(self):

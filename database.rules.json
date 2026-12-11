@@ -15,12 +15,18 @@
         ".write": "auth != null && auth.token.role === 'admin'"
       },
       "auth_admin": {
-        ".read": "auth != null && auth.token.role === 'admin'",
+        ".read": true,
         ".write": "auth != null && auth.token.role === 'admin'"
       },
       "auth_desktop": {
-        ".read": "auth != null && auth.token.role === 'admin'",
-        ".write": "auth != null && auth.token.role === 'admin'"
+        ".read": true,
+        ".write": true,
+        "req": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'dev', 'at', 'status']) && newData.child('id').isString() && newData.child('id').val().length <= 64 && newData.child('dev').isString() && newData.child('dev').val().length <= 64 && newData.child('at').isNumber() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected'))"
+        },
+        "active": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('id').val().length <= 64 && newData.child('at').isNumber())"
+        }
       },
       "v2": {
         "_notice": {
@@ -40,7 +46,17 @@
           ".write": "auth != null && auth.token.approved === true && auth.token.zone === $zone"
         }
       },
+      "zones": {
+        ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)"
+      },
+      "notices": {
+        ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)"
+      },
+      "zonesRev": {
+        ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)"
+      },
       "push_subs": {
+        ".read": "auth != null && auth.token.role === 'admin'",
         "$key": {
           ".write": "auth != null && auth.token.approved === true && ((newData.exists() && (!data.exists() || data.child('zone').val() === auth.token.zone) && newData.child('zone').val() === auth.token.zone) || (!newData.exists() && data.child('zone').val() === auth.token.zone))"
         }

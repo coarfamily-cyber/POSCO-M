@@ -21504,6 +21504,12 @@ paint()})();</script>
   }
   /* SYNC-V2-END */
   var readyKey={}, dirtyKey={}, lastSent={}, suppressDepth=0, pushTimer=null, suppressTimer=null;
+  /* 2026-12-11 DB 규칙 잠금: 로그인 전에 붙은 구독·저장이 PERMISSION_DENIED 로 끊겼는지 기억한다.
+     뒷단 토큰 로그인이 끝나면(login-gate) 그때 한 번 다시 붙인다(아래 onAuthStateChanged). */
+  var dbDeniedOnce=false, authRestartDone=false;
+  function markDbDenied(err){
+    try{ if(String((err&&(err.code||err.message))||'')) dbDeniedOnce=true; }catch(_){}
+  }
   /* H-4: 로그아웃하면 실시간 구독을 모두 해제한다 — 해제할 수 있게 구독을 한 곳에 모아 둔다 */
   var syncSubs=[], syncOn=false;
   function listenDb(ref,ev,cb,errCb){
@@ -21804,6 +21810,7 @@ paint()})();</script>
         var cur=snap&&snap.val();
         if(err){
           console.warn('[jisu-db] 저장 실패('+k+'):',err&&err.code||err);
+          markDbDenied(err);
           paint('off');
           errRetry[k]=(errRetry[k]||0)+1;
           if(errRetry[k]<=5) setTimeout(function(){ pushKey(k,{force:true}); },1500*errRetry[k]);
@@ -22213,7 +22220,7 @@ paint()})();</script>
         }
         if(payloadOf(k)===remote){ lastSent[k]=remote; return; }
         applyRemote(k,remote,false);
-      },function(err){ console.warn('[jisu-db] 구독 실패('+k+'):',err&&err.code); paint('off'); });
+      },function(err){ console.warn('[jisu-db] 구독 실패('+k+'):',err&&err.code); markDbDenied(err); paint('off'); });
     }catch(e){ console.warn('[jisu-db] 구독 예외('+k+'):',e); }
   }
   var syncStarted=false;
@@ -22251,6 +22258,26 @@ paint()})();</script>
   else { UNITS=STATE_KEYS.slice(); startSyncAll(); }
   watchSyncConfig();   /* 전환 신호(config/syncMode) 감시. 거부되면(보안 규칙) 로그인 뒤 다시 시도 */
   try{ if(window.JISU_AUTH_GATE===true&&window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ if(u) watchSyncConfig(); }); }catch(_){}
+  /* DB 규칙이 잠긴 뒤(2026-12-11) — 게이트가 꺼져 있어도 화면은 예전처럼 바로 동기화를 시작하므로,
+     아직 Firebase 로그인이 없을 때 붙은 구독은 PERMISSION_DENIED 로 끊긴다. 로그인 게이트가 뒷단 토큰
+     로그인(signInWithCustomToken)을 마치면 그 구독을 새 토큰으로 한 번 다시 붙인다 — 새로고침 없이 화면이 살아난다. */
+  try{
+    if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){
+      if(!u) return;
+      try{ watchSyncConfig(); }catch(_){}
+      if(window.JISU_AUTH_GATE===true) return;        /* 게이트 경로가 직접 시작·중지한다 */
+      if(authRestartDone) return;
+      var restart=function(){
+        if(authRestartDone||!dbDeniedOnce) return;
+        authRestartDone=true; dbDeniedOnce=false;
+        try{ stopSyncAll(); }catch(_){}
+        if(SYNC_MODE==='v2'){ ROLE={all:true,zone:''}; UNITS=buildUnits(); }
+        else { UNITS=STATE_KEYS.slice(); }
+        try{ startSyncAll(); startClockSync(); console.info('[jisu-db] 로그인 뒤 실시간 동기화를 다시 연결했습니다.'); }catch(_){}
+      };
+      if(dbDeniedOnce) restart(); else setTimeout(restart,2000);   /* 거부 응답이 조금 늦게 와도 한 번은 맞춘다 */
+    });
+  }catch(_){}
 
   /* ---------- 2-1) 잠들었다 깬 기기: 최신 서버 상태로 즉시 맞춘 뒤 조작을 받는다 ---------- */
   var recheckTimer=null;

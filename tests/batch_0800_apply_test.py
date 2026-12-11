@@ -42,6 +42,7 @@ def batch_schedule():
 class T(unittest.TestCase):
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         sched._AUTH_CACHE.clear()
         self._orig_push = sched.PUSH_API_URL
         sched.PUSH_API_URL = "https://posco-m.vercel.app/api/push"

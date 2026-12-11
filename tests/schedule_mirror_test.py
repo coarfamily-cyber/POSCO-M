@@ -152,6 +152,7 @@ def _no_network(*a, **k):
 class T(unittest.TestCase):
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
@@ -491,6 +492,7 @@ def make_v2_db(interfere=None, pitch_extra=None, inbound=None):
 class V2(unittest.TestCase):
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
@@ -615,10 +617,12 @@ class Regressions20261201(unittest.TestCase):
 
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         sched._AUTH_CACHE.clear()
 
     def tearDown(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         sched._AUTH_CACHE.clear()
 
     def test_at_of_midnight_guards_bad_date(self):

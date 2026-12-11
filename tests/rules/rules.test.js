@@ -50,6 +50,11 @@ test('관리자: 전체 읽기·쓰기', async () => {
   await assertSucceeds(db.ref('jisu/v2/_notice/jisu-commands-v1').set(item([])));
   // 전환 도구와 같은 다중 경로 쓰기
   await assertSucceeds(db.ref('jisu').update({ 'v2/pitch/jisu-memos-v1': item([]), 'state/jisu-commands-v1/mode': 'v2', 'config/syncMode': 'v2' }));
+  // 구역 복사본(2026-12-11): 화면 mirrorZones() 와 같은 다중 경로 쓰기
+  await assertSucceeds(db.ref('jisu').update({ 'zones/pitch/commands': { p1: { id: 'p1' } }, 'notices': { n1: { id: 'n1' } }, 'zonesRev': 7 }));
+  await assertSucceeds(db.ref('jisu/zones').once('value'));
+  await assertSucceeds(db.ref('jisu/notices').once('value'));
+  await assertSucceeds(db.ref('jisu/zonesRev').once('value'));
 });
 
 test('작업자(피치): 자기 구역 묶음 읽기·쓰기, 트랜잭션', async () => {
@@ -75,7 +80,14 @@ test('작업자(피치): 다른 구역·관리자 묶음 접근 불가 (state �
   /* 2026-12-11: 라이브가 state 모드 — 승인 작업자는 jisu/state 를 읽고 쓴다(대시보드가 state 에 저장) */
   await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').once('value'));
   await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').set(item([])));
-  await assertFails(db.ref('jisu/zones/pitch').once('value'));
+  /* 2026-12-11 규칙 보완: 구역 복사본(zones·notices·zonesRev)은 승인된 사용자가 읽는다(쓰기는 관리자만).
+     state 와 같은 내용을 구역별로 나눠 둔 사본이라 새로 노출되는 정보는 없다. */
+  await assertSucceeds(db.ref('jisu/zones/pitch').once('value'));
+  await assertSucceeds(db.ref('jisu/notices').once('value'));
+  await assertSucceeds(db.ref('jisu/zonesRev').once('value'));
+  await assertFails(db.ref('jisu/zones/pitch/commands').set({}));
+  await assertFails(db.ref('jisu/zonesRev').set(1));
+  await assertFails(db.ref('jisu/notices').set(null));
   await assertFails(db.ref('jisu').once('value'));
 });
 
@@ -128,8 +140,13 @@ test('승인 전·권한 없는 계정: 설정 읽기 외에는 모두 불가', 
     /* 계정 관리는 관리자만 — 작업자 가입 신청은 API(서비스 계정)가 처리한다 */
     await assertFails(db.ref('jisu/auth_users/u_x').once('value'));
     await assertFails(db.ref('jisu/auth_users/u_x').set({ name: 'x', status: 'pending' }));
-    await assertFails(db.ref('jisu/auth_admin/phone').once('value'));
-    await assertFails(db.ref('jisu/auth_desktop').once('value'));
+    /* 2026-12-11: PC 승인 우편함(auth_admin·auth_desktop)은 로그인 전에도 읽힌다 — PC 로그인은
+       비밀번호를 넣은 뒤 지수 폰의 승인을 받아야 열리기 때문이다(내용은 기기ID·요청ID·시각뿐). */
+    await assertSucceeds(db.ref('jisu/auth_admin/phone').once('value'));
+    await assertSucceeds(db.ref('jisu/auth_desktop').once('value'));
+    /* 그 우편함에 쓰는 것은 관리자만(승인) — 승인 전 계정은 못 쓴다 */
+    await assertFails(db.ref('jisu/auth_desktop/req').set({ id: 'ds1', dev: 'dv', at: 1, status: 'approved' }));
+    await assertFails(db.ref('jisu/auth_admin/phone').set({ deviceId: 'dv1', at: 1 }));
   }
 });
 
@@ -138,15 +155,32 @@ test('관리자: 계정 관리 경로(auth_users·auth_admin·auth_desktop) 읽�
   await assertSucceeds(db.ref('jisu/auth_users/u_x').set({ name: 'x', zone: 'pitch', status: 'pending', at: 1 }));
   await assertSucceeds(db.ref('jisu/auth_users').once('value'));
   await assertSucceeds(db.ref('jisu/auth_admin/phone').set({ deviceId: 'dv1', at: 1 }));
-  await assertSucceeds(db.ref('jisu/auth_desktop/req').set({ id: 'ds1', status: 'pending' }));
+  await assertSucceeds(db.ref('jisu/auth_desktop/req').set({ id: 'ds1', dev: 'dv1', at: 1, status: 'pending' }));
   await assertSucceeds(db.ref('jisu/state/jisu-commands-v1').once('value'));
 });
 
-test('로그인하지 않은 접속: 모두 불가', async () => {
+test('로그인하지 않은 접속: 대시보드 데이터는 모두 불가, PC 승인 우편함만 허용', async () => {
   const db = anon();
   await assertFails(db.ref('jisu/config/syncMode').once('value'));
   await assertFails(db.ref('jisu/state/jisu-commands-v1').once('value'));
   await assertFails(db.ref('jisu/state/jisu-commands-v1').set(item([])));
   await assertFails(db.ref('jisu/photos').once('value'));
   await assertFails(db.ref('jisu/push_subs/k').set({ zone: '*' }));
+  /* 2026-12-11 규칙 보완 경로도 비인증은 모두 막힌다 */
+  await assertFails(db.ref('jisu/zones').once('value'));
+  await assertFails(db.ref('jisu/zones/pitch/commands').set({}));
+  await assertFails(db.ref('jisu/notices').once('value'));
+  await assertFails(db.ref('jisu/zonesRev').once('value'));
+  await assertFails(db.ref('jisu/push_subs').once('value'));
+  await assertFails(db.ref('jisu').once('value'));
+  await assertFails(db.ref('jisu/v2/pitch/jisu-commands-v1').once('value'));
+  /* PC 로그인(비밀번호 → 지수 폰 승인)에만 쓰는 우편함은 로그인 전에도 열린다. 데이터는 없다. */
+  await assertSucceeds(db.ref('jisu/auth_admin').once('value'));
+  await assertSucceeds(db.ref('jisu/auth_desktop/req').set({ id: 'ds9', dev: 'dv9', at: 1, status: 'pending', ua: 'x' }));
+  await assertSucceeds(db.ref('jisu/auth_desktop').once('value'));
+  /* 우편함이라도 모양이 틀리면 거부 — 비인증 접속이 아무 값이나 쌓을 수 없다 */
+  await assertFails(db.ref('jisu/auth_desktop/req').set({ evil: 'x' }));
+  await assertFails(db.ref('jisu/auth_desktop/req').set({ id: 'ds9', dev: 'dv9', at: 'now', status: 'pending' }));
+  await assertFails(db.ref('jisu/auth_desktop/req').set({ id: 'ds9', dev: 'dv9', at: 1, status: 'ok' }));
+  await assertFails(db.ref('jisu/auth_admin/phone').set({ deviceId: 'dv1', at: 1 }));
 });

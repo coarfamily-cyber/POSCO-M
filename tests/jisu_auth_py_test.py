@@ -79,6 +79,7 @@ class AuthBase(unittest.TestCase):
 
     def setUp(self):
         self.keep = os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"   # 2026-12-11: 키 파일 자동 탐색 끄기(워크스페이스 .secrets)
         self.orig = urllib.request.urlopen
         self.mod._AUTH.clear()
 
@@ -89,6 +90,7 @@ class AuthBase(unittest.TestCase):
         else:
             os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
         self.mod._AUTH.clear()
+        os.environ.pop("JISU_SERVICE_ACCOUNT_NO_FILE", None)
 
 
 class CloseAuth(AuthBase):

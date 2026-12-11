@@ -29,6 +29,7 @@ def pushes(db):
 class H2(unittest.TestCase):
     def setUp(self):
         os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+        os.environ["JISU_SERVICE_ACCOUNT_NO_FILE"] = "1"
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
