@@ -51,7 +51,7 @@ test('A-3 로그인 토큰은 login-gate 가 그대로 만든다 — 화면·로
     '게이트 기본값(꺼짐)이 바뀌면 화면 동작이 달라진다');
 });
 
-test('A-4 인라인 스크립트 문법 — 재연결 블록을 포함해 67블록이 모두 정상이다', () => {
+test('A-4 인라인 스크립트 문법 — 재연결·자율토론 블록을 포함해 68블록이 모두 정상이다', () => {
   const vm = require('node:vm');
   const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let m, n = 0, errors = [];
@@ -62,7 +62,7 @@ test('A-4 인라인 스크립트 문법 — 재연결 블록을 포함해 67블�
     try { new vm.Script(m[2], { filename: 'inline-' + n + '.js' }); }
     catch (e) { errors.push(n + ': ' + e.message); }
   }
-  assert.equal(n, 67, '인라인 블록 수가 달라졌다');
+  assert.equal(n, 68, '인라인 블록 수가 달라졌다');
   assert.deepEqual(errors, [], '인라인 문법 오류: ' + errors.join(' / '));
 });
 
