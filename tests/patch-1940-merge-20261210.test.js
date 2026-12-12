@@ -21,7 +21,7 @@ const FILE = path.join(ROOT, 'JISU', 'index.html');
 const SW = path.join(ROOT, 'JISU', 'sw.js');
 const html = fs.readFileSync(FILE, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612121740';
+const BUILD = '202612121900';
 const KST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 let P = null;

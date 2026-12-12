@@ -360,7 +360,10 @@ test('⑦ 특이사항 3건 → 1건 높이 롤링 트랙(복제 1개)·3초 인
     assert.ok(clone, '첫 항목 복제본이 없다(마지막→처음이 끊긴다)');
     assert.equal(clone.getAttribute('aria-hidden'), 'true', '복제본이 스크린리더에 노출된다');
     [...clone.querySelectorAll('button')].forEach(b => assert.equal(b.getAttribute('tabindex'), '-1', '복제본 버튼이 포커스를 받는다'));
-    assert.ok(list.style.height, '1건 높이가 지정되지 않았다');
+    /* 2026-12-12 memoRoll 개선: 레이아웃이 없는 jsdom(offsetHeight 0)에서는 0px 로 붕괴시키지 않고 비워 둔다 */
+    assert.notEqual(list.style.height, '0px', '높이가 0px 로 붕괴했다');
+    assert.ok(list.style.height === '' || /^\d+px$/.test(list.style.height), '높이 지정이 이상하다: ' + list.style.height);
+    assert.match(list.style.transition, /^height (\.35s|0\.35s) ease$/, '높이 전환(.35s)이 없다: ' + list.style.transition);
     const rollTimers = () => [...w.__iv.values()].filter(ms => ms === 3000).length;
     assert.equal(rollTimers(), 1, '3초 타이머가 1개가 아니다: ' + rollTimers());
     /* 재렌더(확인 눌러 다시 그리기) 후에도 트랙은 1개, 타이머는 1개 */

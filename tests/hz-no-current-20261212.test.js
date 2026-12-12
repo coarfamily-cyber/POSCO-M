@@ -280,7 +280,9 @@ test('⑥ 미확인 특이사항 — 박스 높이/안여백·양 캐릭터·글
     assert.ok(track, '롤링 트랙이 없다');
     assert.equal(track.querySelectorAll('.hm-item').length, 3, '본문 2건 + 클론 1건이 아니다');
     assert.ok(track.querySelector('.hm-item.hm-clone'), '이어붙일 클론 항목이 없다');
-    assert.ok(list.style.height && /^\d+px$/.test(list.style.height), '1건 높이 고정값이 없다: ' + list.style.height);
+    /* 2026-12-12 memoRoll 개선: 레이아웃이 없는 jsdom(offsetHeight 0)에서는 0px 붕괴 대신 비워 둔다 */
+    assert.notEqual(list.style.height, '0px', '높이가 0px 로 붕괴했다');
+    assert.ok(list.style.height === '' || /^\d+px$/.test(list.style.height), '1건 높이 고정값이 이상하다: ' + list.style.height);
     /* [확인] 버튼은 본문 버튼과 형제로 그대로 — 누르면 그 건만 목록에서 빠진다 */
     const acks = [...card.querySelectorAll('.hm-item:not(.hm-clone) .hm-ack')];
     assert.equal(acks.length, 2, '[확인] 버튼이 2개가 아니다');

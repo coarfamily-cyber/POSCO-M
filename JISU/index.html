@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612121740">
+  <meta name="jisu-build" content="202612121900">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -466,9 +466,9 @@
     }catch(_){ return Promise.resolve(null); }
   };   // 4a: 작업 목록을 구역별 경로(jisu/zones, jisu/notices)에도 복사. 끄려면 false
   </script>
-  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121740" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121740" />
-  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121740" />
+  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121900" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121900" />
+  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121900" />
   <title>지수 통합 관제 상황실</title>
   <style id="tailwind-static-utils">
     *, ::before, ::after { box-sizing: border-box; }
@@ -5033,7 +5033,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612121740, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612121900, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -5944,7 +5944,7 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     /* 높이는 스크립트(place)가 --cb-h 로 넣는다 — 데스크탑은 지도 '1동·환경' 버튼 바로 위까지
        늘리고(2026-12-02 수뽕 님 "분홍색 선 그은데까지 내려줘"), 좁은 화면은 겹치지 않게 줄인다.
        값이 없으면 예전 고정 높이 404px. (모바일 규칙 height:430px 이 뒤에서 그대로 이긴다) */
-    width:436px; height:var(--cb-h, 404px);
+    width:436px; max-width:calc(100vw - 24px); height:var(--cb-h, 404px);
     font-family:'Noto Sans KR',-apple-system,sans-serif; color:#E9F0F8;
     -webkit-tap-highlight-color:transparent;
   }
@@ -10724,6 +10724,110 @@ body.worker-zone-only .enscape-close-x{
   .expand-card .enscape-title{ font-size: 18px !important; }
 }
 </style>
+<style id="jisu-uiux-polish-css">
+/* ==========================================================================
+   지수대시보드 UI/UX 완성도 보강 (2026-12-12)
+   1) 100dvh 안전 뷰포트 폴백
+   2) 7~9.5px 초소형 라벨 가독성 바닥선(10.5px)
+   3) 모바일 iOS Safari 입력 자동확대 방지(16px)
+   4) 모바일 초소형 터치 타깃(<=28px) 최소 36px 확보
+   5) 모바일 터치 기기 backdrop-filter GPU 부하 경량화
+   ========================================================================== */
+
+/* 1. 모바일 브라우저 주소창 대응 100dvh 폴백 */
+@supports (height: 100dvh) {
+  .min-h-screen { min-height: 100dvh; }
+  .map-stage { max-height: calc(100dvh - 128px); }
+  #jisuSysInfoPop { max-height: calc(100dvh - 80px) !important; }
+}
+
+/* 2. 7~9.5px 초소형 폰트 가독성 바닥선 (계근 이력·달력 칩·보조 힌트) */
+body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-hist,
+body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-btn.is-reweighed .inb-kg-edit,
+body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-cancel,
+body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
+.inbound-tbl .inb-kg-edit,
+.inbound-tbl .inb-kg-hist,
+.inbound-tbl .inb-kg-save,
+.inbound-tbl .inb-kg-cancel,
+.inbound-sum-item small,
+.cal-chip,
+.pitch-eyebrow,
+.ob-sub-hint,
+.ob-card-hint,
+.ob-item time {
+  font-size: 10.5px !important;
+  line-height: 1.35;
+}
+
+/* 3. 모바일 iOS Safari 입력창 자동 확대 방지 + 터치 타깃 확장 */
+@media (max-width: 900px), (pointer: coarse) {
+  .cmd-side select,
+  .cmd-side textarea,
+  .cmd-move-row select,
+  body:not(#z1#z2#z3#z4#z5) #hdrSearchInput,
+  body:not(#z1#z2#z3#z4#z5) .inbound-tbl tr.inb-entry-row input,
+  body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-form input.inb-kg,
+  .expand-card .work-done-num input,
+  .expand-card .memo-input,
+  .cz-add textarea,
+  .cal-side .cz-add textarea,
+  .memo-input,
+  .gem-key-box input {
+    font-size: 16px !important;
+  }
+
+  /* 4. 초소형 버튼 터치 영역 확장 (모바일 오터치 방지) */
+  #chiefBubble .cb-close,
+  body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-del-btn,
+  .expand-card .enscape-close-x {
+    min-width: 36px !important;
+    min-height: 36px !important;
+    width: 36px !important;
+    height: 36px !important;
+  }
+
+  .ob-chip,
+  .ob-card-chip,
+  .expand-card .ob-card-chip {
+    min-height: 34px !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+
+  html:not(.kiosk) body:not(.worker-zone-only) > header #loginBtn,
+  html:not(.kiosk) body:not(.worker-zone-only) > header #jisuSysInfoBtn {
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+}
+
+/* 5. 모바일 터치 기기 GPU 블러 경량화 (스크롤·모달 프레임 드랍 완화) */
+@media (max-width: 900px) and (pointer: coarse) {
+  #chiefBubble .cb-glass,
+  #jisuSysInfoPop {
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+}
+
+/* 6. 명시도 보강 — 같은 값(16px)을 앱에 이미 있는 더 센 `!important` 규칙으로도 이기게 한다.
+      실측(격리 Chromium 412×915 · 360×800, 2026-12-12):
+        · html.pastel-ui body:not(#z1…z5) #hotspot-inbound .memo-box .memo-input  ← 13.5px 유지됨
+        · html.pastel-ui body:not(#z1…z5) #hotspot-inbound .inbound-tbl tr.inb-entry-row input ← 13px 유지됨
+        · html:not(.kiosk) body:not(.worker-zone-only):not(#z1…z5) #hdrSearchInput ← 13px 유지됨
+      값·대상은 위 ③ 과 같고, 새로 정하는 디자인은 없다(스코프만 앱과 같은 두 겹 `:not(#…)` 로 올렸다). */
+@media (max-width: 900px), (pointer: coarse) {
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) .memo-input,
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) .expand-card .memo-input,
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) .inbound-tbl tr.inb-entry-row input,
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) #inboundTbody .inb-kg-form input.inb-kg,
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) #inboundTbody .inb-kg-form input.inb-kg-input,
+  html:not(.kiosk) body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#z6#z7#z8#z9#za) #hdrSearchInput {
+    font-size: 16px !important;
+  }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between text-slate-100">
 
@@ -10731,7 +10835,7 @@ body.worker-zone-only .enscape-close-x{
   <header class="w-full px-3 sm:px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40 overflow-x-auto">
     <div class="flex items-center gap-3 flex-shrink-0">
       <div class="hs-logo w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0" style="background:transparent;padding:0;border:none;box-shadow:none;">
-        <img src="./hs-logo.png?v=202612121740" alt="HS" class="w-full h-full object-contain" />
+        <img src="./hs-logo.png?v=202612121900" alt="HS" class="w-full h-full object-contain" />
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
@@ -10776,7 +10880,7 @@ body.worker-zone-only .enscape-close-x{
   <div id="jisuSysInfoPop" hidden style="position:fixed;top:56px;left:16px;z-index:9999;width:min(320px,calc(100vw - 32px));max-height:calc(100vh - 80px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border-radius:14px;background:rgba(15,23,42,0.96);border:1px solid rgba(255,255,255,0.2);box-shadow:0 18px 40px rgba(0,0,0,0.55);color:#f1f5f9;font-size:12px;line-height:1.55;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);">
     <div style="font-weight:800;font-size:12.5px;color:#7dd3fc;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">
       <span>시스템 자동 운영 안내</span>
-      <button type="button" id="jisuSysInfoClose" style="background:none;border:none;color:#94a3b8;font-size:13px;cursor:pointer;padding:0 2px;">✕</button>
+      <button type="button" id="jisuSysInfoClose" aria-label="시스템 운영 안내 닫기" title="닫기" style="background:none;border:none;color:#94a3b8;font-size:14px;cursor:pointer;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;">✕</button>
     </div>
     <div style="margin-bottom:4px;">• <b>실시간 동기화</b>: PC 관리자 ↔ 모바일 작업자 1초 이내 자동 반영</div>
     <div style="margin-bottom:4px;">• <b>매일 08:00 · 18:00 최종 확정 및 초기화</b>: 마감 전엔 언제든 수정·취소 가능하며, 정각에 최종 완료 내역을 DB 확정 → 주간·월간 실적 및 자동 엑셀 반영 → 화면 초기화</div>
@@ -10817,7 +10921,7 @@ body.worker-zone-only .enscape-close-x{
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121740" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121900" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10928,7 +11032,7 @@ body.worker-zone-only .enscape-close-x{
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612121740" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612121900" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11385,7 +11489,7 @@ body.worker-zone-only .enscape-close-x{
     <div class="adm-card" role="dialog" aria-modal="true" aria-labelledby="admLoginTitle" aria-describedby="admLoginSub">
       <button type="button" id="admLoginClose" class="adm-close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div class="adm-brand">
-        <img class="adm-logo" src="./hs-logo.png?v=202612121740" alt="HS">
+        <img class="adm-logo" src="./hs-logo.png?v=202612121900" alt="HS">
         <div>
           <div class="adm-title" id="admLoginTitle">지수 통합 관제 상황실</div>
           <div class="adm-sub" id="admLoginSub">POSCO-M · 관리자 로그인 (단일 계정)</div>
@@ -11895,14 +11999,27 @@ body.worker-zone-only .enscape-close-x{
        · 3000ms 마다 다음 항목이 위로 부드럽게 올라오고, 마지막 다음에는 첫 항목 복제본으로 이어 붙여 끊김 없이 순환한다.
        · [확인] 은 복제본이 아닌 실제 항목에서 그대로 동작하고, 마우스를 올리거나 포커스가 들어오면 잠깐 멈춘다.
        · 재렌더마다 타이머를 정리해 중복 타이머가 쌓이지 않는다. 왼쪽 양 캐릭터 모션은 건드리지 않는다. */
-    var hmRollTimer=null, hmRollRedraw=null;
-    function memoRollStop(){ if(hmRollTimer){ clearInterval(hmRollTimer); hmRollTimer=null; } hmRollRedraw=null; }
+    var hmRollTimer=null, hmRollWrapTimer=null, hmRollRedraw=null;
+    function memoRollStop(){
+      if(hmRollTimer){ clearInterval(hmRollTimer); hmRollTimer=null; }
+      if(hmRollWrapTimer){ clearTimeout(hmRollWrapTimer); hmRollWrapTimer=null; }
+      hmRollRedraw=null;
+    }
     function memoRollArm(){
       const list=document.querySelector('.home-memo .hm-list');
       if(!list){ memoRollStop(); return; }
       if(hmRollTimer && list.classList.contains('hm-roll') && list.querySelector('.hm-track')) return;   /* 이미 돌고 있다 */
       memoRollStop();
-      const oldTrack=list.querySelector('.hm-track'); if(oldTrack){ list.classList.remove('hm-roll'); oldTrack.remove(); }
+      const oldTrack=list.querySelector('.hm-track');
+      if(oldTrack){
+        /* 재진입 시 실제 항목(.hm-item)은 복원하고 복제본(.hm-clone)만 제거해 DOM 소실 방지 */
+        [...oldTrack.children].forEach(ch=>{
+          if(ch.classList&&ch.classList.contains('hm-item')&&!ch.classList.contains('hm-clone')) list.appendChild(ch);
+        });
+        list.classList.remove('hm-roll');
+        list.style.height='';
+        oldTrack.remove();
+      }
       const items=[...list.children].filter(n=>n.classList&&n.classList.contains('hm-item'));
       if(items.length<2) return;
       const track=document.createElement('div'); track.className='hm-track';
@@ -11915,32 +12032,47 @@ body.worker-zone-only .enscape-close-x{
       clone.querySelectorAll('button,[tabindex]').forEach(b=>b.setAttribute('tabindex','-1'));
       track.appendChild(clone);
       list.classList.add('hm-roll');
-      let idx=0, wrapTimer=null, paused=false;
-      let offs=[], cloneOff=0, oneH=0;
+      list.style.transition='height .35s ease';
+      let idx=0, paused=false;
+      let offs=[], cloneOff=0;
+      const applyHeight=(curIdx)=>{
+        const target=items[curIdx%items.length];
+        const h=target?target.offsetHeight:0;
+        if(h>0) list.style.height=Math.round(h)+'px';
+      };
       const measure=()=>{
+        const firstH=items[0].offsetHeight;
+        if(firstH<=0) return false; /* 숨김 상태(0px) 붕괴 방지 */
         const base=items[0].offsetTop;
         offs=items.map(it=>it.offsetTop-base);
-        oneH=items[0].offsetHeight;
         cloneOff=offs[offs.length-1]+items[items.length-1].offsetHeight+6;
-        list.style.height=Math.round(oneH)+'px';
+        applyHeight(idx);
         track.style.transform='translateY(-'+Math.round(offs[Math.min(idx,offs.length-1)]||0)+'px)';
+        return true;
       };
       measure();
       hmRollRedraw=measure;
       const advance=()=>{
         if(paused) return;
         if(!list.isConnected){ memoRollStop(); return; }
+        if(!offs.length && !measure()) return;
         idx++;
         const y=(idx<offs.length)?offs[idx]:cloneOff;
+        applyHeight(idx);
         track.style.transition='transform .55s cubic-bezier(.4,0,.2,1)';
         track.style.transform='translateY(-'+Math.round(y)+'px)';
         if(idx>=items.length){
-          clearTimeout(wrapTimer);
-          wrapTimer=setTimeout(()=>{
+          if(hmRollWrapTimer) clearTimeout(hmRollWrapTimer);
+          hmRollWrapTimer=setTimeout(()=>{
+            hmRollWrapTimer=null;
+            if(!list.isConnected) return;
             track.style.transition='none';
             track.style.transform='translateY(0)';
             idx=0;
-            requestAnimationFrame(()=>requestAnimationFrame(()=>{ track.style.transition='transform .55s cubic-bezier(.4,0,.2,1)'; }));
+            applyHeight(0);
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+              if(track.isConnected) track.style.transition='transform .55s cubic-bezier(.4,0,.2,1)';
+            }));
           }, 620);
         }
       };
@@ -12281,7 +12413,7 @@ body.worker-zone-only .enscape-close-x{
       /* 그림(243×288)의 두 눈 중심 px 98.7·145.2 / 141.3·144.8 을 40칸 좌표계로 옮긴 값 —
          imgBox(0.6,0.6,38.8,38.8 · xMidYMid meet)에서 그림이 세로를 채우고(배율 38.8/288) 좌우 여백 3.03칸이 생긴다. */
       ex:[16.9,22.7], ey:20.1,
-      img:'./assets/inbound-character.png?v=202612121740', imgBox:[0.6,0.6,38.8,38.8],
+      img:'./assets/inbound-character.png?v=202612121900', imgBox:[0.6,0.6,38.8,38.8],
       /* 2026-12-11 수뽕 님 지시 — 알림 상태에서는 그림의 눈 위에 민트 패치(그림 몸 색 #4faf94)를 얹고
          같은 자리에 상태별 눈·눈썹·입을 다시 그린다(calm 은 원본 PNG 그대로). [패치색, 가로반지름, 세로반지름] */
       patch:['#4faf94',6.0,3.9] };
@@ -12725,7 +12857,7 @@ body.worker-zone-only .enscape-close-x{
         const d=String(m.at||'').match(/^(\d{1,2}\.\s*\d{1,2}\.)\s*\d{1,2}:\d{2}/); if(d) return d[1]+' '+h;
         const p=String(m.day||'').split('-'); if(p.length===3) return (+p[1])+'. '+(+p[2])+'. '+h;
         return h; };
-      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121740" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
+      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121900" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
     }
     /* 이동작업 TON 목표·완료 합계 — 사이드바 HOME 과 달력 '기록' 이 같은 함수를 쓴다 (2026-11-22 기준 통일) */
     function tonSum(items){
@@ -21093,7 +21225,7 @@ paint()})();</script>
        크롬은 매니페스트가 '설치 가능' 조건(같은 출처·start_url·display)을 갖춰야
        beforeinstallprompt(📱 앱 설치 버튼)를 띄우는데, 예전처럼 data: URI 로 만들면 같은 출처가
        아니라서 설치 대상으로 인정되지 않는다. */
-    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121740':'./manifest-zone-'+z+'.webmanifest?v=202612121740');
+    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121900':'./manifest-zone-'+z+'.webmanifest?v=202612121900');
     /* 설치 안내 배너(#jisuPwaBanner)는 아래 공용 스크립트가 관리자 화면·전 구역 공통으로 만든다. */
     window.__jisuPwaCtx={zone:z,title:zTitle};
   }catch(e){}
@@ -21390,7 +21522,7 @@ paint()})();</script>
       if(reg&&reg.showNotification){
         /* icon 은 넣지 않는다(2026-12-05 수뽕 님 "알림창 오른쪽은 아예 없애줘") — badge 만.
            2026-12-12: 앱 아이콘은 네이비 판 위 HS 라 상태줄용 HS 실루엣(badge-hs.png)을 따로 쓴다 */
-        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121740',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
+        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121900',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
         return;
       }
     }catch(_){}
@@ -21732,8 +21864,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612121740"></script>
-<script src="./login-gate.js?v=202612121740"></script>
+<script src="./qr-gen.js?v=202612121900"></script>
+<script src="./login-gate.js?v=202612121900"></script>
 <script>
 (function(){
   'use strict';
@@ -23477,9 +23609,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612121740        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612121740   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612121740   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612121900        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612121900   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612121900   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -23494,7 +23626,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121740', rain:'./assets/plant-map-rain.webp?v=202612121740', snow:'./assets/plant-map-snow.webp?v=202612121740' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121900', rain:'./assets/plant-map-rain.webp?v=202612121900', snow:'./assets/plant-map-snow.webp?v=202612121900' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
