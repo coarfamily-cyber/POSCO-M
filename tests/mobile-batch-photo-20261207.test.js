@@ -21,7 +21,7 @@ const swjs = fs.readFileSync(path.join(path.dirname(FILE), 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SCHED = 'jisu-schedule-v1';
 const CHAT_KEY = 'jisu-chief-gemini-key';
-const BUILD = '202612120310';
+const BUILD = '202612121110';
 const DATA_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z';
 
 const opened = [];
