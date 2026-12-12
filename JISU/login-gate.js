@@ -376,6 +376,47 @@
     });
   }
 
+  /* 2026-12-12 — 저장된 관리자 세션으로 다시 들어올 때의 뒷단 인증 복구.
+     기기에는 `jisu-admin-session-v1`(아이디·세션ID)만 남고 Firebase 로그인(LOCAL)이 없으면
+     예전에는 아무 것도 하지 않아 잠근 규칙 아래에서 로컬 수정이 조용히 동기화되지 않았다.
+       ① Firebase 가 저장해 둔 로그인을 먼저 기다린다(onAuthStateChanged 첫 응답).
+       ② 이번 화면에서 비밀번호를 받아 둔 경우(S.adminCreds, 메모리에만 있음)에만 /api/session 으로 다시 발급받는다.
+       ③ 둘 다 없으면 화면에 한 번만 알리고 `jisu:auth-missing` 이벤트를 보낸다 — 조용한 실패를 만들지 않는다.
+     비밀번호를 저장하지 않으므로 서버 토큰을 혼자 다시 발급할 수는 없다(발급 권한은 로그인 확인만). */
+  var resumeWarned = false;
+  function resumeAdminAuth() {
+    var auth = firebaseAuth();
+    if (!auth) { S.authLink = 'skipped'; return Promise.resolve(false); }
+    try { if (auth.currentUser) { S.authLink = 'linked'; attachSync(); return Promise.resolve(true); } } catch (_) { }
+    var waitRestore = new Promise(function (resolve) {
+      var done = false;
+      function finish(v) { if (done) return; done = true; resolve(v); }
+      if (typeof auth.onAuthStateChanged !== 'function') { finish(false); return; }
+      var un = null;
+      try {
+        un = auth.onAuthStateChanged(function (u) {
+          try { if (typeof un === 'function') un(); } catch (_) { }
+          if (u) { S.authLink = 'linked'; attachSync(); finish(true); }
+          else finish(false);
+        });
+      } catch (_) { finish(false); return; }
+      setTimeout(function () { finish(false); }, 1500);
+    });
+    return waitRestore.then(function (ok) {
+      if (ok) return true;
+      if (S.adminCreds && S.adminCreds.id && S.adminCreds.pw != null) {
+        return linkAuth({ mode: (String(S.adminCreds.id) === DEV_ID ? 'dev' : 'admin'), id: S.adminCreds.id, pw: S.adminCreds.pw });
+      }
+      S.authLink = 'needs-login';
+      if (!resumeWarned) {
+        resumeWarned = true;
+        try { toast('동기화 인증이 만료되었습니다. 한 번만 다시 로그인해 주세요.'); } catch (_) { }
+      }
+      try { window.dispatchEvent(new CustomEvent('jisu:auth-missing')); } catch (_) { }
+      return false;
+    }).catch(function () { return false; });
+  }
+
   /* 로그인 성공 시 조용히 호출 — 관리자/개발자 {id,pw} · 작업자 {workerId} */
   function linkAuth(spec) {
     if (!SESSION_API || S.authApiOff) return Promise.resolve(false);
@@ -857,7 +898,7 @@
   }
 
   function brandHtml(sub) {
-    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612121900" alt="HS">' +
+    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612122240" alt="HS">' +
       '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
   }
 
@@ -1542,7 +1583,7 @@
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
 
-    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612121900" alt="HS"><div>' +
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612122240" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
       '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';
@@ -1962,6 +2003,8 @@
     /* 관리자·개발자: 전체 대시보드 */
     if (admin) {
       hideGate();
+      /* 2026-12-12 — 저장된 세션만으로 들어온 기기에서 뒷단 Firebase 토큰을 조용히 복구/확인한다. */
+      try { resumeAdminAuth(); } catch (_) { }
       if (admin.role === 'admin' && admin.device === 'desktop') {
         /* 원격 active 확인은 applyDesk 에서 한다 */
       }
@@ -2053,6 +2096,7 @@
     linkAuth: linkAuth,
     syncMyStatus: syncMyStatusFromApi,
     attachSync: attachSync,
+    resumeAuth: function () { try { return resumeAdminAuth(); } catch (_) { return Promise.resolve(false); } },
     authState: function () {
       return { link: S.authLink, apiOff: S.authApiOff, dbDenied: S.dbDenied, sessionApi: SESSION_API };
     },

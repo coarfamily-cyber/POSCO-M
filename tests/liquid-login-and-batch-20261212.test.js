@@ -127,7 +127,7 @@ test('ⓔ 패치 10건이 모두 파일에 정확히 들어가 있다', () => {
   assert.match(html, /let clean=stripBatchLead\(withTailUrgent\(String\(raw\|\|''\)\)\)/, 'addLineItem 이 withTailUrgent 를 거치지 않는다');
   /* 7. 1공장 단독 제외 + 복합작업 분리 */
   assert.match(html, /1\\s\*공장\/\.test\(clean\) && !\/\(\?:세종\\s\*\)\?2\\s\*공장/, '1공장 단독 제외가 없다');
-  assert.match(html, /const conjParts=clean\.split\(/, '복합작업 분리가 없다');
+  assert.match(html, /let conjParts=clean\.split\(/, '복합작업 분리가 없다');
   /* 8. AI 가드 */
   assert.match(html, /const AI_GREET_ONLY=\/\^\(\?:안녕하세요\|안녕하십니까\|수고\\s\*\(\?:많으십니다\|하십니다\|하세요\)/);
   assert.match(html, /const AI_ADDR_LINE=\/\^\(\?:\(\?:주소/, 'AI_ADDR_LINE 보강이 없다');

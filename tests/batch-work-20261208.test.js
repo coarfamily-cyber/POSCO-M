@@ -24,7 +24,7 @@ const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.
 const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612121900';
+const BUILD = '202612122240';
 const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 const opened = [];
@@ -158,13 +158,13 @@ test('BUG-04 구역 제목 줄은 그 날짜 안에서만 유효하다 — 다�
   const p = await load();
   try {
     const b = p.w.jisuChiefBridge;
-    const parsed = b.parseBatch('12/8\n금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다.\n12/9\nA라인 점검', 'outbound');
+    const parsed = b.parseBatch('12/8\n금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다.\n12/9\n통로 점검', 'outbound');
     const rows = items(parsed);
     assert.deepEqual(targets(parsed), ['inbound', 'inbound', 'outbound'], '구역: ' + JSON.stringify(rows));
-    assert.equal(rows[2].text, 'A라인 점검');
+    assert.equal(rows[2].text, '통로 점검');
     /* 요일 목록·기간 헤더에서도 구역 제목은 끊긴다 */
-    const rg = items(b.parseBatch('금일 소모품 입고내역\n캡 640\n12/8~12/9\nA라인 점검', 'outbound'));
-    assert.ok(rg.filter(x => x.text === 'A라인 점검').every(x => x.target === 'outbound'), '기간 헤더 뒤 구역: ' + JSON.stringify(rg));
+    const rg = items(b.parseBatch('금일 소모품 입고내역\n캡 640\n12/8~12/9\n통로 점검', 'outbound'));
+    assert.ok(rg.filter(x => x.text === '통로 점검').every(x => x.target === 'outbound'), '기간 헤더 뒤 구역: ' + JSON.stringify(rg));
     assert.deepEqual(p.errors, []);
   } finally { softClose(p.w); }
 });

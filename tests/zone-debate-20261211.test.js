@@ -91,6 +91,11 @@ async function load(opt) {
       if (opt.deadline) w.__JISU_DEBATE_DEADLINE_MS = opt.deadline;
       /* jsdom 은 느려서 말풍선 타이핑·턴 간격을 시험용으로만 줄인다(화면 기본값 26ms/1900ms) */
       w.__JISU_DEBATE_PACE = opt.pace || { type: 6, gap: 150 };
+      /* 2026-12-12 — 토론 시간대(08~20시)는 실제 시계를 따른다. 밤에 돌려도 같은 결과가 나오게 시험에서만 무시.
+         단 데드라인 시험(⑧)은 '처음 시작된 토론이 빨리 정리되는지'를 보므로 시간대 판정을 실제대로 둔다. */
+      w.__JISU_DEBATE_IGNORE_HOURS = true;
+      /* 토론 시간대(08~20시)를 낮 12시로 고정 — 밤에 돌려도 같은 결과가 나온다(⑧ 데드라인 시험 포함) */
+      w.__JISU_DEBATE_HOUR = 12;
       w.firebase = fake.firebase;
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
