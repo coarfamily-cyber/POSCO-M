@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612121348">
+  <meta name="jisu-build" content="202612121400">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -466,9 +466,9 @@
     }catch(_){ return Promise.resolve(null); }
   };   // 4a: 작업 목록을 구역별 경로(jisu/zones, jisu/notices)에도 복사. 끄려면 false
   </script>
-  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121348" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121348" />
-  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121348" />
+  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121400" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121400" />
+  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121400" />
   <title>지수 통합 관제 상황실</title>
   <style id="tailwind-static-utils">
     *, ::before, ::after { box-sizing: border-box; }
@@ -5022,7 +5022,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612121348, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612121400, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10633,6 +10633,86 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
   transform: scale(0.94) !important;
 }
 </style>
+
+<style id="zone-close-x-css">
+/* ==========================================================================
+   지도 구역 창 X 닫기 버튼 — 2026-12-12 수뽕 님 지시
+   · 14개 구역 카드(생산A~H·환경·출고·입고·포장 2동·3동·피치) 헤더 오른쪽 끝에 둔다.
+   · 밝은 파스텔·글래스 헤더에 어울리는 둥근 반투명 유리 버튼(32×32 터치 영역).
+   · 작업자 전용 화면(?zone= / html.worker-zone-only)은 창이 상시 열려 있어야 하므로 숨긴다.
+   · 헤더의 아이콘(.enscape-logo-badge)·제목(.enscape-title)·아래 요소 배치는 건드리지 않는다.
+   ========================================================================== */
+.expand-card .enscape-close-x{
+  flex: 0 0 auto !important;
+  margin: 0 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(255, 255, 255, .78) !important;
+  border-radius: 11px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .86) 0%, rgba(255, 255, 255, .48) 55%, rgba(255, 255, 255, .34) 100%) !important;
+  color: #1e293b !important;                       /* 진한 슬레이트 ✕ */
+  font-family: inherit !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  text-shadow: none !important;
+  cursor: pointer !important;
+  position: relative;
+  z-index: 5;
+  box-shadow: 0 2px 7px rgba(31, 31, 29, .16), inset 0 1px 0 rgba(255, 255, 255, .92) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(1.05);
+  backdrop-filter: blur(6px) saturate(1.05);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background .15s ease, box-shadow .15s ease, transform .1s ease !important;
+}
+/* 앱 전체 버튼 hover 규칙(scale 1.12 · 위로 2px)은 카드 모서리 밖으로 삐져나오므로
+   이 버튼만 제자리에서 아주 살짝만 커지게 한다 */
+.expand-card .enscape-close-x:hover,
+.expand-card .enscape-close-x:focus-visible,
+.expand-card .enscape-close-x:active{
+  scale: 1 !important;
+  translate: 0 0 !important;
+}
+.expand-card .enscape-close-x:hover{
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .98) 0%, rgba(255, 255, 255, .74) 100%) !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 12px rgba(31, 31, 29, .22), inset 0 1px 0 #ffffff !important;
+  transform: scale(1.03);
+}
+.expand-card .enscape-close-x:active{
+  background: rgba(226, 232, 240, .92) !important;
+  color: #0f172a !important;
+  transform: scale(.94);
+  box-shadow: inset 0 1px 3px rgba(31, 31, 29, .22) !important;
+}
+.expand-card .enscape-close-x:focus-visible{
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px;
+  box-shadow: 0 4px 12px rgba(31, 31, 29, .22), inset 0 1px 0 #ffffff !important;
+}
+/* 작업자 전용 화면: 구역 창은 항상 열려 있어야 한다 → X 를 감춘다 */
+html.worker-zone-only .expand-card .enscape-close-x,
+html.worker-zone-only .enscape-close-x,
+body.worker-zone-only .expand-card .enscape-close-x,
+body.worker-zone-only .enscape-close-x{
+  display: none !important;
+}
+/* 아주 좁은 폰(≤360px)에서도 제목과 겹치지 않게 간격만 조인다 (터치 영역 32×32 는 그대로) */
+@media (max-width: 360px){
+  .expand-card .enscape-header{ gap: 8px !important; }
+  .expand-card .enscape-title{ font-size: 18px !important; }
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col justify-between text-slate-100">
 
@@ -10640,7 +10720,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
   <header class="w-full px-3 sm:px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40 overflow-x-auto">
     <div class="flex items-center gap-3 flex-shrink-0">
       <div class="hs-logo w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0" style="background:transparent;padding:0;border:none;box-shadow:none;">
-        <img src="./hs-logo.png?v=202612121348" alt="HS" class="w-full h-full object-contain" />
+        <img src="./hs-logo.png?v=202612121400" alt="HS" class="w-full h-full object-contain" />
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
@@ -10726,7 +10806,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121348" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121400" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10837,7 +10917,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612121348" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612121400" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -10885,6 +10965,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION A</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-a"></div>
         </div>
@@ -10901,6 +10982,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION B</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-b"></div>
         </div>
@@ -10917,6 +10999,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION C</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-c"></div>
         </div>
@@ -10933,6 +11016,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION D</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-d"></div>
         </div>
@@ -10949,6 +11033,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION E</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-e"></div>
         </div>
@@ -10965,6 +11050,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION F</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-f"></div>
         </div>
@@ -10981,6 +11067,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION G</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-g"></div>
         </div>
@@ -10997,6 +11084,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PRODUCTION H</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="production-h"></div>
         </div>
@@ -11019,6 +11107,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">ENVIRONMENT</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="environment"></div>
           <section class="env-units" data-env-units>
@@ -11071,6 +11160,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">OUTBOUND</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
             <div class="ob-cmd-wrap">
               <div class="cmd-slot" data-cmd-slot="outbound"></div>
@@ -11107,6 +11197,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">INBOUND</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="ob-cmd-wrap">
             <div class="cmd-slot" data-cmd-slot="inbound"></div>
@@ -11203,6 +11294,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PACKAGING · 2</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="packaging"></div>
         </div>
@@ -11223,6 +11315,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
             <div class="enscape-title-group min-w-0 flex-1">
               <h3 class="enscape-title">PACKAGING · 3</h3>
             </div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button>
           </div>
           <div class="cmd-slot" data-cmd-slot="packaging-d"></div>
         </div>
@@ -11235,7 +11328,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
           <span>피치</span>
           
         </button>
-        <div class="expand-card p-3.5"><div class="enscape-header"><div class="enscape-logo-badge" style="background:linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);box-shadow:0 4px 14px rgba(109,40,217,0.40) !important;" title="피치"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="enscape-title-group min-w-0 flex-1"><h3 class="enscape-title">PITCH</h3></div></div><div class="ob-cmd-wrap"><div class="cmd-slot" data-cmd-slot="pitch"></div><button type="button" class="ob-stack-btn" id="pitchStackBtn" title="저장된 피치 사진 바로 보기" aria-label="저장된 피치 사진 바로 보기"><span class="ob-stack-card c3"></span><span class="ob-stack-card c2"></span><span class="ob-stack-card c1"><svg class="ob-stack-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span></button><button type="button" class="ob-photo-sq-btn" id="pitchTopPhotoBtn" title="피치 사진 촬영·첨부">PHOTO</button></div><div class="pitch-scroll-body"><section class="pitch-log" id="pitchLog"><div class="pitch-head"><div class="pitch-title-row" style="margin-top:0;"><time id="pitchDate"></time><button type="button" id="pitchPhotoBtn" class="pitch-photo-btn" style="display:none;">PHOTO</button></div></div><div class="pitch-section"><div class="pitch-section-title">부원료 투입 현황</div><div class="pitch-repeat" data-pitch-repeat="add1"><div class="pitch-repeat-head"><b>1호기</b></div><div class="pitch-list" data-pitch-list="add1"></div></div><div class="pitch-repeat" data-pitch-repeat="add2"><div class="pitch-repeat-head"><b>2호기</b></div><div class="pitch-list" data-pitch-list="add2"></div></div></div><div class="pitch-section"><div class="pitch-section-title">분쇄 현황</div><label class="pitch-row"><span>1호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind1" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="4" autocomplete="off"><b>BAG</b></span></label><label class="pitch-row"><span>2호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind2" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="3" autocomplete="off"><b>BAG</b></span></label></div><div class="pitch-section"><div class="pitch-section-title">원료 이동</div><div class="pitch-repeat" data-pitch-repeat="move"><div class="pitch-repeat-head"><b>이동 목록</b></div><div class="pitch-list" data-pitch-list="move"></div></div></div><div class="pitch-workflow"><div class="pitch-work-actions"><button type="button" id="pitchSaveBtn" class="pitch-work-btn">임시저장</button><button type="button" id="pitchCompleteBtn" class="pitch-work-btn">작업완료</button></div><button type="button" id="pitchDownloadAgain" class="pitch-download-again" hidden>완료 파일 다시 받기</button></div><div class="pitch-photo"><input id="pitchPhotoInput" type="file" accept="image/*" capture="environment" multiple hidden><div id="pitchPhotoThumbs" class="pitch-photo-thumbs"></div></div></section></div></div>
+        <div class="expand-card p-3.5"><div class="enscape-header"><div class="enscape-logo-badge" style="background:linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);box-shadow:0 4px 14px rgba(109,40,217,0.40) !important;" title="피치"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div><div class="enscape-title-group min-w-0 flex-1"><h3 class="enscape-title">PITCH</h3></div>
+            <button type="button" class="enscape-close-x" aria-label="창 닫기" title="창 닫기">✕</button></div><div class="ob-cmd-wrap"><div class="cmd-slot" data-cmd-slot="pitch"></div><button type="button" class="ob-stack-btn" id="pitchStackBtn" title="저장된 피치 사진 바로 보기" aria-label="저장된 피치 사진 바로 보기"><span class="ob-stack-card c3"></span><span class="ob-stack-card c2"></span><span class="ob-stack-card c1"><svg class="ob-stack-empty-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span></button><button type="button" class="ob-photo-sq-btn" id="pitchTopPhotoBtn" title="피치 사진 촬영·첨부">PHOTO</button></div><div class="pitch-scroll-body"><section class="pitch-log" id="pitchLog"><div class="pitch-head"><div class="pitch-title-row" style="margin-top:0;"><time id="pitchDate"></time><button type="button" id="pitchPhotoBtn" class="pitch-photo-btn" style="display:none;">PHOTO</button></div></div><div class="pitch-section"><div class="pitch-section-title">부원료 투입 현황</div><div class="pitch-repeat" data-pitch-repeat="add1"><div class="pitch-repeat-head"><b>1호기</b></div><div class="pitch-list" data-pitch-list="add1"></div></div><div class="pitch-repeat" data-pitch-repeat="add2"><div class="pitch-repeat-head"><b>2호기</b></div><div class="pitch-list" data-pitch-list="add2"></div></div></div><div class="pitch-section"><div class="pitch-section-title">분쇄 현황</div><label class="pitch-row"><span>1호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind1" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="4" autocomplete="off"><b>BAG</b></span></label><label class="pitch-row"><span>2호기</span><span class="pitch-num-wrap"><input class="pitch-input pitch-num" data-pitch-field="grind2" type="text" inputmode="decimal" pattern="[0-9]*([.][0-9]{0,3})?" placeholder="3" autocomplete="off"><b>BAG</b></span></label></div><div class="pitch-section"><div class="pitch-section-title">원료 이동</div><div class="pitch-repeat" data-pitch-repeat="move"><div class="pitch-repeat-head"><b>이동 목록</b></div><div class="pitch-list" data-pitch-list="move"></div></div></div><div class="pitch-workflow"><div class="pitch-work-actions"><button type="button" id="pitchSaveBtn" class="pitch-work-btn">임시저장</button><button type="button" id="pitchCompleteBtn" class="pitch-work-btn">작업완료</button></div><button type="button" id="pitchDownloadAgain" class="pitch-download-again" hidden>완료 파일 다시 받기</button></div><div class="pitch-photo"><input id="pitchPhotoInput" type="file" accept="image/*" capture="environment" multiple hidden><div id="pitchPhotoThumbs" class="pitch-photo-thumbs"></div></div></section></div></div>
       </div>
 
     </div>
@@ -11280,7 +11374,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     <div class="adm-card" role="dialog" aria-modal="true" aria-labelledby="admLoginTitle" aria-describedby="admLoginSub">
       <button type="button" id="admLoginClose" class="adm-close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div class="adm-brand">
-        <img class="adm-logo" src="./hs-logo.png?v=202612121348" alt="HS">
+        <img class="adm-logo" src="./hs-logo.png?v=202612121400" alt="HS">
         <div>
           <div class="adm-title" id="admLoginTitle">지수 통합 관제 상황실</div>
           <div class="adm-sub" id="admLoginSub">POSCO-M · 관리자 로그인 (단일 계정)</div>
@@ -12115,7 +12209,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
       /* 그림(243×288)의 두 눈 중심 px 98.7·145.2 / 141.3·144.8 을 40칸 좌표계로 옮긴 값 —
          imgBox(0.6,0.6,38.8,38.8 · xMidYMid meet)에서 그림이 세로를 채우고(배율 38.8/288) 좌우 여백 3.03칸이 생긴다. */
       ex:[16.9,22.7], ey:20.1,
-      img:'./assets/inbound-character.png?v=202612121348', imgBox:[0.6,0.6,38.8,38.8],
+      img:'./assets/inbound-character.png?v=202612121400', imgBox:[0.6,0.6,38.8,38.8],
       /* 2026-12-11 수뽕 님 지시 — 알림 상태에서는 그림의 눈 위에 민트 패치(그림 몸 색 #4faf94)를 얹고
          같은 자리에 상태별 눈·눈썹·입을 다시 그린다(calm 은 원본 PNG 그대로). [패치색, 가로반지름, 세로반지름] */
       patch:['#4faf94',6.0,3.9] };
@@ -12556,7 +12650,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
         const d=String(m.at||'').match(/^(\d{1,2}\.\s*\d{1,2}\.)\s*\d{1,2}:\d{2}/); if(d) return d[1]+' '+h;
         const p=String(m.day||'').split('-'); if(p.length===3) return (+p[1])+'. '+(+p[2])+'. '+h;
         return h; };
-      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121348" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
+      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121400" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
     }
     /* 이동작업 TON 목표·완료 합계 — 사이드바 HOME 과 달력 '기록' 이 같은 함수를 쓴다 (2026-11-22 기준 통일) */
     function tonSum(items){
@@ -13750,11 +13844,46 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-pitch .cmd-item .work-ctrl .cm
     const clk=document.getElementById('liveClock'); if(cur){ const s=document.createElement('span'); s.className='jisu-ver'; s.textContent='v'+cur; (document.getElementById('cmdSide')||document.querySelector('body > header')).appendChild(s); }
   })();
   </script>
+
+  <script id="zone-close-x-js">
+  /* 지도 구역 창 X 닫기 — 2026-12-12 수뽕 님 지시
+     · 헤더의 .enscape-close-x 클릭은 카드 안 다른 버튼·지도 핀으로 번지지 않게 막고,
+       기존 지도 배경 클릭 닫기와 똑같은 상태 정리(열린 창 닫기 · 생산/창고 선택 해제 · chevron 되돌리기)를 한다.
+     · 작업자 전용 화면(html/body.worker-zone-only)에서는 CSS 로 숨겨 두고, 여기서도 한 번 더 막는다. */
+  (function(){
+    function workerView(){
+      try{ return document.documentElement.classList.contains('worker-zone-only') ||
+                   document.body.classList.contains('worker-zone-only'); }catch(_){ return false; }
+    }
+    function closeZoneWindows(){
+      const open = document.querySelectorAll('.hotspot-wrapper.is-open');
+      if(!open.length) return false;
+      open.forEach(w => w.classList.remove('is-open'));
+      document.querySelectorAll('[data-production-btn],[data-warehouse-btn]').forEach(b => {
+        b.classList.remove('is-selected'); b.setAttribute('aria-pressed', 'false');
+      });
+      document.querySelectorAll('.chevron').forEach(c => { c.style.transform = 'rotate(0deg)'; });
+      return true;
+    }
+    document.addEventListener('click', function(e){
+      const t = e.target;
+      if(!t || !t.closest) return;
+      const btn = t.closest('.enscape-close-x');
+      if(!btn) return;
+      e.preventDefault();
+      e.stopPropagation();      /* 카드 헤더·지도 핀 쪽 리스너로 번지지 않게 */
+      if(workerView()) return;
+      closeZoneWindows();
+    }, true);
+    window.jisuCloseZoneWindows = closeZoneWindows;
+  })();
+  </script>
   <script>
 
   (function(){
     document.querySelectorAll('.expand-card .enscape-header').forEach(h => {
       if(h.querySelector('.mobile-card-close')) return;
+      if(h.querySelector('.enscape-close-x')) return; /* 2026-12-12: 헤더에 진짜 X 닫기 버튼이 있으면 숨은 옛 버튼은 넣지 않는다 */
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mobile-card-close';
@@ -20843,7 +20972,7 @@ paint()})();</script>
        크롬은 매니페스트가 '설치 가능' 조건(같은 출처·start_url·display)을 갖춰야
        beforeinstallprompt(📱 앱 설치 버튼)를 띄우는데, 예전처럼 data: URI 로 만들면 같은 출처가
        아니라서 설치 대상으로 인정되지 않는다. */
-    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121348':'./manifest-zone-'+z+'.webmanifest?v=202612121348');
+    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121400':'./manifest-zone-'+z+'.webmanifest?v=202612121400');
     /* 설치 안내 배너(#jisuPwaBanner)는 아래 공용 스크립트가 관리자 화면·전 구역 공통으로 만든다. */
     window.__jisuPwaCtx={zone:z,title:zTitle};
   }catch(e){}
@@ -21140,7 +21269,7 @@ paint()})();</script>
       if(reg&&reg.showNotification){
         /* icon 은 넣지 않는다(2026-12-05 수뽕 님 "알림창 오른쪽은 아예 없애줘") — badge 만.
            2026-12-12: 앱 아이콘은 네이비 판 위 HS 라 상태줄용 HS 실루엣(badge-hs.png)을 따로 쓴다 */
-        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121348',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
+        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121400',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
         return;
       }
     }catch(_){}
@@ -21482,8 +21611,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612121348"></script>
-<script src="./login-gate.js?v=202612121348"></script>
+<script src="./qr-gen.js?v=202612121400"></script>
+<script src="./login-gate.js?v=202612121400"></script>
 <script>
 (function(){
   'use strict';
@@ -23226,9 +23355,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612121348        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612121348   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612121348   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612121400        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612121400   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612121400   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -23243,7 +23372,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121348', rain:'./assets/plant-map-rain.webp?v=202612121348', snow:'./assets/plant-map-snow.webp?v=202612121348' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121400', rain:'./assets/plant-map-rain.webp?v=202612121400', snow:'./assets/plant-map-snow.webp?v=202612121400' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
