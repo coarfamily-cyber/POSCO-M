@@ -65,13 +65,13 @@ function readPng(file) {
 }
 
 /* ── 1. 투명 로고 ───────────────────────────────────────────────────────── */
-test('hs-logo.png — 기존 그린(#14333a) 판이 꽉 차고 가운데에 HS 가 있다', () => {
+test('hs-logo.png — 기존 그린(#14333a) 반투명(50%) 판이고 가운데에 HS 가 있다', () => {
   const f = path.join(ROOT, 'hs-logo.png');
   const p = readPng(f);
   assert.ok(p.w >= 256 && p.w === p.h, 'hs-logo.png 는 256 이상 정사각이어야 한다: ' + p.w + 'x' + p.h);
   for (const [x, y] of [[0, 0], [p.w - 1, 0], [0, p.h - 1], [p.w - 1, p.h - 1]]) {
     const c = p.px(x, y);
-    assert.equal(c[3], 255, 'hs-logo 모서리가 투명하다(배경색이 없다)');
+    assert.ok(Math.abs(c[3]-128)<=6, 'hs-logo 모서리 알파가 반투명 50%(약 128)가 아니다: ' + c[3]);
     assert.ok(Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12, '모서리가 기존 그린 #14333a 계열이 아니다: ' + c.join(','));
   }
   // 가운데 가로줄에 불투명 픽셀(HS 본체)이 있어야 한다
@@ -86,7 +86,7 @@ test('hs-logo.png — 기존 그린(#14333a) 판이 꽉 차고 가운데에 HS �
   assert.ok(blue > p.w * 0.05, '파란 S 가 보이지 않는다: ' + blue);
   // 테두리 1px 띠는 전부 기존 그린 판이어야 한다(흰 배경 조각 잔여 없음)
   let edgeBad = 0;
-  const isNavy = c => c[3] === 255 && Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12;
+  const isNavy = c => Math.abs(c[3]-128)<=6 && Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12;
   for (let x = 0; x < p.w; x++) for (const yy of [0, p.h - 1]) if (!isNavy(p.px(x, yy))) edgeBad++;
   for (let y2 = 0; y2 < p.h; y2++) for (const xx of [0, p.w - 1]) if (!isNavy(p.px(xx, y2))) edgeBad++;
   assert.equal(edgeBad, 0, '테두리에 기존 그린이 아닌 픽셀이 있다: ' + edgeBad + 'px');
