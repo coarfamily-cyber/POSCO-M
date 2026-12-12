@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta name="jisu-build" content="202612121400">
+  <meta name="jisu-build" content="202612121515">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -466,9 +466,9 @@
     }catch(_){ return Promise.resolve(null); }
   };   // 4a: 작업 목록을 구역별 경로(jisu/zones, jisu/notices)에도 복사. 끄려면 false
   </script>
-  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121400" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121400" />
-  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121400" />
+  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612121515" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612121515" />
+  <link rel="apple-touch-icon" href="./icon-192.png?v=202612121515" />
   <title>지수 통합 관제 상황실</title>
   <style id="tailwind-static-utils">
     *, ::before, ::after { box-sizing: border-box; }
@@ -3527,11 +3527,17 @@
     .home-zones{width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;margin:0 0 10px;padding:11px 12px 7px;border-radius:14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05);}
     .home-zones .hs-h{font-size:12px;font-weight:800;color:#cbd5e1;margin-bottom:5px;display:flex;align-items:center;gap:2px;}
     .home-zones .hs-h span{display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;height:1.5em;margin-left:4px;padding:0 .4em;border-radius:9999px;background:#38bdf8;color:#06283d;font-size:11px;font-weight:900;}
-    .hz-row{display:flex;align-items:center;gap:9px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;margin:0;padding:5px 4px;border:0;border-top:1px solid rgba(255,255,255,.06);border-radius:9px;background:transparent;text-align:left;cursor:pointer;font-family:inherit;}
+    /* 2026-12-12 수뽕 님 지시 — 구역별 알림 줄은 '순수 모니터링' 전용: 누를 수 없다(클릭·터치·hover 반응 없음).
+       커서·hover 배경·확대·그림자 어느 것도 뜨지 않고, 목록 스클롤은 부모(.cmd-side)가 그대로 받는다. */
+    .hz-row{display:flex;align-items:center;gap:9px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;margin:0;padding:5px 4px;border:0;border-top:1px solid rgba(255,255,255,.06);border-radius:9px;background:transparent;text-align:left;cursor:default;pointer-events:none;user-select:none;font-family:inherit;}
     .hz-row:first-of-type{border-top:0;}
-    .hz-row:hover{background:rgba(255,255,255,.055);}
-    .hz-row:active{background:rgba(255,255,255,.10);}
-    .hz-row:focus-visible{outline:2px solid rgba(56,189,248,.75);outline-offset:1px;}
+    /* 2026-12-12 수뽕 님 지시 — 이 줄은 .home-zones 카드를 꽉 채우고 있어서, 앱 전체 버튼 hover 확대(scale 1.12)가
+       있으면 카드(overflow:hidden) 좌우 밖으로 12% 삐져나와 잘렸다. 이제 줄은 순수 모니터링용이라 hover/포커스/누름
+       반응 자체가 없다: 크기·위치 고정, 바깥 그림자 없음(배경 피드백도 없음).
+       '지금 보는 구역(is-current)'·'토론 중(is-debate-speaking)' 안쪽 표시는 상태 표시라 그대로 둔다. */
+    .hz-row:hover,.hz-row:focus-visible,.hz-row:active{scale:1 !important;translate:0 0 !important;box-shadow:none !important;}
+    .hz-row.is-current:hover,.hz-row.is-current:focus-visible{box-shadow:inset 0 0 0 1px rgba(56,189,248,.30) !important;}
+    .hz-row.is-debate-speaking:hover,.hz-row.is-debate-speaking:focus-visible{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16) !important;}
     .hz-char{flex:0 0 auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45));pointer-events:none;}
     .hz-char svg{display:block;width:44px;height:44px;overflow:visible;}
     /* 구역 캐릭터 감정 애니메이션 (2026-12-09 · 배경 오라 없음 · 표정/김구름/레이더/땀방울만) */
@@ -5022,7 +5028,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612121400, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612121515, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -10720,7 +10726,7 @@ body.worker-zone-only .enscape-close-x{
   <header class="w-full px-3 sm:px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40 overflow-x-auto">
     <div class="flex items-center gap-3 flex-shrink-0">
       <div class="hs-logo w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0" style="background:transparent;padding:0;border:none;box-shadow:none;">
-        <img src="./hs-logo.png?v=202612121400" alt="HS" class="w-full h-full object-contain" />
+        <img src="./hs-logo.png?v=202612121515" alt="HS" class="w-full h-full object-contain" />
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
@@ -10806,7 +10812,7 @@ body.worker-zone-only .enscape-close-x{
               <span class="jcb-float">
                 <span class="jcb-tilt">
                   <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612061340" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121400" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612121515" alt="" draggable="false" />
                   <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612061340" alt="" draggable="false" />
                 </span>
               </span>
@@ -10917,7 +10923,7 @@ body.worker-zone-only .enscape-close-x{
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map.webp?v=202612121400" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map.webp?v=202612121515" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
       <div class="veh-lights" aria-hidden="true">
         <i class="vl vl-truck" style="left:34.619%;top:74.103%;--r:180deg"></i>
@@ -11374,7 +11380,7 @@ body.worker-zone-only .enscape-close-x{
     <div class="adm-card" role="dialog" aria-modal="true" aria-labelledby="admLoginTitle" aria-describedby="admLoginSub">
       <button type="button" id="admLoginClose" class="adm-close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div class="adm-brand">
-        <img class="adm-logo" src="./hs-logo.png?v=202612121400" alt="HS">
+        <img class="adm-logo" src="./hs-logo.png?v=202612121515" alt="HS">
         <div>
           <div class="adm-title" id="admLoginTitle">지수 통합 관제 상황실</div>
           <div class="adm-sub" id="admLoginSub">POSCO-M · 관리자 로그인 (단일 계정)</div>
@@ -12209,7 +12215,7 @@ body.worker-zone-only .enscape-close-x{
       /* 그림(243×288)의 두 눈 중심 px 98.7·145.2 / 141.3·144.8 을 40칸 좌표계로 옮긴 값 —
          imgBox(0.6,0.6,38.8,38.8 · xMidYMid meet)에서 그림이 세로를 채우고(배율 38.8/288) 좌우 여백 3.03칸이 생긴다. */
       ex:[16.9,22.7], ey:20.1,
-      img:'./assets/inbound-character.png?v=202612121400', imgBox:[0.6,0.6,38.8,38.8],
+      img:'./assets/inbound-character.png?v=202612121515', imgBox:[0.6,0.6,38.8,38.8],
       /* 2026-12-11 수뽕 님 지시 — 알림 상태에서는 그림의 눈 위에 민트 패치(그림 몸 색 #4faf94)를 얹고
          같은 자리에 상태별 눈·눈썹·입을 다시 그린다(calm 은 원본 PNG 그대로). [패치색, 가로반지름, 세로반지름] */
       patch:['#4faf94',6.0,3.9] };
@@ -12619,10 +12625,12 @@ body.worker-zone-only .enscape-close-x{
         const text=info.text==null?'':String(info.text);
         const mood=String(info.mood||(lvl==='danger'?'detect':lvl==='warn'?'angry':lvl==='late'?'late':lvl==='ok'?'ok':'calm'));
         const isCur=r.key===curZone;
-        return '<button type="button" class="hz-row is-'+lvl+(isCur?' is-current':'')+'"'+(isCur?' aria-current="true"':'')+' data-zone-goto="'+esc(r.key)+'" title="누르면 '+esc(r.name)+' 목록으로 이동">'
+        /* 2026-12-12 수뽕 님 지시 "그냥 구역별 알림 클릭안되게해줘 모니터링용으로"
+           — 줄은 <div> 로 그리고 클릭·이동 기능을 두지 않는다(포인터 반응도 CSS 에서 차단). */
+        return '<div class="hz-row is-'+lvl+(isCur?' is-current':'')+'"'+(isCur?' aria-current="true"':'')+' data-zone-goto="'+esc(r.key)+'">'
           +'<span class="hz-char">'+zoneCharSvg(r.shape,'',mood)+'</span>'
           +'<span class="hz-main"><span class="hz-top"><b class="hz-name">'+esc(r.name)+'</b><i class="hz-badge">'+esc(badge)+'</i></span>'
-          +'<span class="hz-text">'+esc(text)+'</span></span></button>';
+          +'<span class="hz-text">'+esc(text)+'</span></span></div>';
       }).join('');
       return '<div class="home-zones"><div class="hs-h">구역별 알림 · 상태 <span>'+(alertCnt>0?alertCnt+'/'+ZONE_ROWS.length:ZONE_ROWS.length)+'</span></div>'+rows+'</div>';
     }
@@ -12650,7 +12658,7 @@ body.worker-zone-only .enscape-close-x{
         const d=String(m.at||'').match(/^(\d{1,2}\.\s*\d{1,2}\.)\s*\d{1,2}:\d{2}/); if(d) return d[1]+' '+h;
         const p=String(m.day||'').split('-'); if(p.length===3) return (+p[1])+'. '+(+p[2])+'. '+h;
         return h; };
-      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121400" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
+      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612121515" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
     }
     /* 이동작업 TON 목표·완료 합계 — 사이드바 HOME 과 달력 '기록' 이 같은 함수를 쓴다 (2026-11-22 기준 통일) */
     function tonSum(items){
@@ -13159,7 +13167,8 @@ body.worker-zone-only .enscape-close-x{
             return '<div class="all-notice-h">'+esc(NAMES[z]||z)+' <span>'+its.length+'</span></div>'+its.map(x=>itemHtml(x,false,true)).join(''); }).join('');
           /* 통합 목록 아래에도 '구역별 알림 · 상태' 를 그대로 둔다 (2026-12-09 [#42805]) — 생산 줄만 is-current */
           setHtmlIfChanged(list,'<div class="zone-group-h">생산 A~H 통합 · <b>'+all.length+'</b>건<button type="button" class="zone-group-home" data-zone-home="1" title="HOME 으로 돌아가기">HOME</button></div>'
-            +(body||'<div class="cmd-empty">생산 라인에 등록된 내용이 없습니다.</div>')+homeZones('production'));
+            /* 2026-12-12: 구역을 눌러 들어가도 '미확인 특이사항' 박스가 사라지지 않게 구역별 알림 아래에 그대로 붙인다 */
+            +(body||'<div class="cmd-empty">생산 라인에 등록된 내용이 없습니다.</div>')+homeZones('production')+homeMemos());
           return;
         }
         const liveN=loadRead().filter(x=>!x.closed&&x.kind==='notice'&&x.id!=='demo_dispatch_1').reverse();
@@ -13172,8 +13181,10 @@ body.worker-zone-only .enscape-close-x{
       const rank=x=>(x.completed?0:((x.kind==='notice'?2:0)+(x.urgent?1:0)));
       const items=loadRead().filter(x=>!x.closed&&x.id!=='demo_dispatch_1'&&targetHits(x,t)).reverse().sort((a,b)=>rank(b)-rank(a));
       /* 구역 안에서도 '구역별 알림 · 상태' 를 목록 아래에 그대로 유지한다 (2026-12-09 수뽕 님 [#42805])
-         — 다른 구역 줄을 누르면 이 화면에서 바로 그 구역으로 옮겨 간다(openZoneFromSidebar). */
-      setHtmlIfChanged(list,(items.length?items.map(x=>itemHtml(x,false,true)).join(''):'<div class="cmd-empty">등록된 내용이 없습니다.</div>')+homeZones(normZoneRowKey(t)));
+         — 줄은 2026-12-12 부터 모니터링 전용(누를 수 없음)이고, 구역 이동은 상단 대상 버튼·드롭다운·지도 핀으로 한다. */
+      /* 2026-12-12 수뽕 님 지시 — 구역을 눌러 들어가도 '미확인 특이사항' 박스는 '구역별 알림 · 상태' 바로 아래에 그대로 둔다
+         (오늘 전체 현황 homeWork() 는 HOME 에만 — homeSummary() 안에서만 그린다). */
+      setHtmlIfChanged(list,(items.length?items.map(x=>itemHtml(x,false,true)).join(''):'<div class="cmd-empty">등록된 내용이 없습니다.</div>')+homeZones(normZoneRowKey(t))+homeMemos());
     }
     function updateSubmitLabel(){if(kind==='notice'){ const nt=getTarget(); submit.disabled=false; submit.innerHTML='<span class="cmd-submit-target">'+esc(nt?(NAMES[nt]||nt):'모든 버튼')+'</span>에 공지사항 등록'; return; }const t=getTarget();if(!t){ submit.disabled=true;submit.textContent='대상 버튼을 먼저 선택하세요';return;} submit.disabled=false; const nm=NAMES[t]||t; submit.innerHTML='<span class="cmd-submit-target">'+esc(nm)+'</span>에 금일작업 내용 등록';}
     function setKind(k){kind=k;document.querySelectorAll('[data-cmd-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cmdKind===k)));updateSubmitLabel();text.placeholder=k==='notice'?'공지사항을 입력하세요':'금일작업 내용을 입력하세요 (예: A- 75 TON · 앞에 ! 붙이면 긴급)';}
@@ -13358,10 +13369,9 @@ body.worker-zone-only .enscape-close-x{
     window.jisuOpenZoneFromSidebar=openZoneFromSidebar;
     list.addEventListener('click',e=>{
       if(e.target.closest&&e.target.closest('[data-zone-home]')){ groupTarget=''; setTarget(''); render(); return; }
+      /* 2026-12-12 수뽕 님 지시 — '구역별 알림 · 상태' 줄(.hz-row)은 모니터링 전용이라 누를 수 없다.
+         줄을 눌러 구역으로 이동하던 길은 없앴다(구역 이동은 상단 대상 버튼·드롭다운·지도 핀). */
       if(e.target.closest&&e.target.closest('[data-memo-goto]')) return;
-      const b=e.target.closest&&e.target.closest('[data-zone-goto]'); if(!b) return;
-      e.preventDefault();
-      openZoneFromSidebar(b.getAttribute('data-zone-goto')||'');
     });
     /* 사이드바 HOME '미확인 특이사항' [확인] (2026-11-22): 구역 창으로 가지 않고 그 자리에서 확인 처리.
        구역 카드 [확인] 과 완전히 같은 경로 — localStorage jisu-memos-v1 의 m.ack/ackAt/ackBy (RTDB 동기화는
@@ -20972,7 +20982,7 @@ paint()})();</script>
        크롬은 매니페스트가 '설치 가능' 조건(같은 출처·start_url·display)을 갖춰야
        beforeinstallprompt(📱 앱 설치 버튼)를 띄우는데, 예전처럼 data: URI 로 만들면 같은 출처가
        아니라서 설치 대상으로 인정되지 않는다. */
-    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121400':'./manifest-zone-'+z+'.webmanifest?v=202612121400');
+    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612121515':'./manifest-zone-'+z+'.webmanifest?v=202612121515');
     /* 설치 안내 배너(#jisuPwaBanner)는 아래 공용 스크립트가 관리자 화면·전 구역 공통으로 만든다. */
     window.__jisuPwaCtx={zone:z,title:zTitle};
   }catch(e){}
@@ -21269,7 +21279,7 @@ paint()})();</script>
       if(reg&&reg.showNotification){
         /* icon 은 넣지 않는다(2026-12-05 수뽕 님 "알림창 오른쪽은 아예 없애줘") — badge 만.
            2026-12-12: 앱 아이콘은 네이비 판 위 HS 라 상태줄용 HS 실루엣(badge-hs.png)을 따로 쓴다 */
-        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121400',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
+        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612121515',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
         return;
       }
     }catch(_){}
@@ -21611,8 +21621,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612121400"></script>
-<script src="./login-gate.js?v=202612121400"></script>
+<script src="./qr-gen.js?v=202612121515"></script>
+<script src="./login-gate.js?v=202612121515"></script>
 <script>
 (function(){
   'use strict';
@@ -21627,7 +21637,7 @@ paint()})();</script>
     return (Date.now()>=today18Utc)?today18Utc:(today18Utc-DAY);
   }
   function isPhotoExpired(ts){ return Boolean(ts&&ts<photoCutoffMs()); }
-  var STATE_KEYS=['jisu-commands-v1','jisu-memos-v1','jisu-pitch-records-v1','jisu-inbound-records-v1','jisu-schedule-v1','jisu-schedules-v1','jisu-env-v1','jisu-env-log-v1','jisu-maint-log-v1','jisu-chief-briefing-v1'];
+  var STATE_KEYS=['jisu-commands-v1','jisu-memos-v1','jisu-pitch-records-v1','jisu-inbound-records-v1','jisu-schedule-v1','jisu-schedules-v1','jisu-env-v1','jisu-env-log-v1','jisu-maint-log-v1','jisu-chief-briefing-v1','jisu-overdue-ntfy-fp-v1'];   /* 2026-12-12: 오래 이월 알림 지문을 기기 간 공유(중복 푸시 방지) */
   var PHOTO_DB={outbound:{db:'jisu-photos',store:'outbound'},inbound:{db:'jisu-inbound-photos',store:'inbound'},pitch:{db:'jisu-pitch-photos',store:'pitch'}};
   var ZONE_STORE={db:'jisu-zone-photos-v1',store:'photos'};
   var ALL_ZONES=['outbound','inbound','pitch','packaging','packaging-d','environment','warehouse','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h'];
@@ -21734,7 +21744,7 @@ paint()})();</script>
   var V2_ZONES=['outbound','inbound','pitch','packaging','packaging-d','environment','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h'];
   var V2_PARTS=V2_ZONES.concat(['_admin','_notice']);
   var V2_SPLIT={'jisu-commands-v1':1,'jisu-memos-v1':1};
-  var V2_WHOLE={'jisu-pitch-records-v1':'pitch','jisu-inbound-records-v1':'inbound','jisu-env-v1':'environment','jisu-env-log-v1':'environment','jisu-schedule-v1':'_admin','jisu-schedules-v1':'_admin','jisu-maint-log-v1':'_admin','jisu-chief-briefing-v1':'_admin'};
+  var V2_WHOLE={'jisu-pitch-records-v1':'pitch','jisu-inbound-records-v1':'inbound','jisu-env-v1':'environment','jisu-env-log-v1':'environment','jisu-schedule-v1':'_admin','jisu-schedules-v1':'_admin','jisu-maint-log-v1':'_admin','jisu-chief-briefing-v1':'_admin','jisu-overdue-ntfy-fp-v1':'_admin'};
   var SYNC_MODE=(function(){ try{ return lsGet('jisu-sync-mode')==='v2'?'v2':'state'; }catch(_){ return 'state'; } })();
   var ROLE={all:true,zone:''};
   var UNITS=[];
@@ -23355,9 +23365,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     clear/그 밖  ./assets/plant-map.webp?v=202612121400        (효과 없음·애니메이션 정지 = CPU 0)
-     rain        ./assets/plant-map-rain.webp?v=202612121400   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-     snow        ./assets/plant-map-snow.webp?v=202612121400   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     clear/그 밖  ./assets/plant-map.webp?v=202612121515        (효과 없음·애니메이션 정지 = CPU 0)
+     rain        ./assets/plant-map-rain.webp?v=202612121515   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+     snow        ./assets/plant-map-snow.webp?v=202612121515   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -23372,7 +23382,7 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121400', rain:'./assets/plant-map-rain.webp?v=202612121400', snow:'./assets/plant-map-snow.webp?v=202612121400' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612121515', rain:'./assets/plant-map-rain.webp?v=202612121515', snow:'./assets/plant-map-snow.webp?v=202612121515' };
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -32307,6 +32317,13 @@ paint()})();</script>
 
   /* 오래 이월된 구역: 텍스트에 '이월'이 있거나 일수가 7일 이상이면 해당 */
   var OVERDUE_NOTIFY_FP_KEY = 'jisu-zone-debate-last-overdue-fp-v1';
+  /* 2026-12-12 수뽕 님 지시 — 이 기기 localStorage 지문만 보던 탓에 새 기기·새 브라우저로 로그인할 때마다
+     같은 이월 상태로 전체 긴급 푸시가 다시 나갔다. ① 페이지를 연 직후(로그인 직후 10초)에는 DB 상태를 그대로
+     읽어오는 중이라 쏘지 않고, ② STATE_KEYS 로 모든 기기에 동기화되는 공유 지문(jisu/state/jisu-overdue-ntfy-fp-v1)을
+     함께 보아 같은 이월 상태는 기기가 달라도 한 번만 보낸다. */
+  var OVERDUE_NOTIFY_FP_SYNC_KEY = 'jisu-overdue-ntfy-fp-v1';
+  var OVERDUE_NOTIFY_WARMUP_MS = 10000;
+  var OVERDUE_NOTIFY_BOOT_AT = Date.now();
   function longOverdueZones(state){
     var out = [];
     (state.list || []).forEach(function(z){
@@ -32330,14 +32347,31 @@ paint()})();</script>
   function rememberOverdueFp(fp){
     try{ localStorage.setItem(OVERDUE_NOTIFY_FP_KEY, String(fp || '')); }catch(_){}
   }
+  /* 모든 기기가 함께 쓰는 지문 — STATE_KEYS('jisu-overdue-ntfy-fp-v1')로 동기화된다. 값은 JSON({fp, at}). */
+  function sharedOverdueFp(){
+    try{
+      var raw = localStorage.getItem(OVERDUE_NOTIFY_FP_SYNC_KEY);
+      if(!raw) return '';
+      var v = JSON.parse(raw);
+      return (v && typeof v === 'object') ? String(v.fp || '') : '';
+    }catch(_){ return ''; }
+  }
+  function rememberSharedOverdueFp(fp){
+    try{ localStorage.setItem(OVERDUE_NOTIFY_FP_SYNC_KEY, JSON.stringify({ fp:String(fp || ''), at:Date.now() })); }catch(_){}
+  }
   /* 오래 이월된 건이 있으면 지수에게 알림(ntfy + 웹푸시)으로 해결을 독촉한다. 같은 이월 상태로는 한 번만 보낸다. */
   function maybeNotifyOverdue(state){
     if(typeof window.jisuSendNtfy !== 'function') return;
     var zones = longOverdueZones(state);
     if(!zones.length) return;
     var fp = overdueFp(zones);
-    if(fp && fp === lastOverdueFp()) return;
+    if(!fp) return;
+    /* ① 페이지 로드·로그인 직후에는 기존 DB 상태를 그대로 읽어오는 중 — 새로 생긴 이월이 아니므로 쏘지 않는다 */
+    if(Date.now() - OVERDUE_NOTIFY_BOOT_AT < OVERDUE_NOTIFY_WARMUP_MS) return;
+    /* ② 같은 이월 상태면 이 기기 기억 + 공유 지문 중 하나라도 같으면 보내지 않는다(기기가 달라도 한 번만) */
+    if(fp === lastOverdueFp() || fp === sharedOverdueFp()){ rememberOverdueFp(fp); return; }
     rememberOverdueFp(fp);
+    rememberSharedOverdueFp(fp);
     var detail = zones.map(function(z){ return z.name + ' ' + (z.text || z.badge || ''); }).join(' / ');
     try{
       window.jisuSendNtfy({

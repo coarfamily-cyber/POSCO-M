@@ -121,6 +121,9 @@ async function load(opt) {
 const rows = w => [...w.document.querySelectorAll('#cmdList .hz-row')];
 const rowOf = (w, k) => w.document.querySelector('#cmdList .hz-row[data-zone-goto="' + k + '"]');
 const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+/* 2026-12-12 수뽕 님 지시 — '구역별 알림 · 상태' 줄은 모니터링 전용(누를 수 없음). 이동은 드롭다운·지도 핀으로. */
+const gotoZone = (w, k) => { const s = w.document.getElementById('cmdTarget'); s.value = k; s.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const gotoProduction = w => w.jisuOpenZoneFromSidebar('production');
 const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 
 /* ───────── 1. 인라인 SVG — 외부 이미지 파일 없이 7종 ───────── */
@@ -204,8 +207,9 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       const z = ZONES[i];
       const mood = w.jisuGetZoneAlertInfo(z.key).mood;
       moods.push(mood);
-      assert.equal(r.tagName, 'BUTTON', z.key + ' 행이 button 이 아니다');
-      assert.equal(r.getAttribute('type'), 'button', z.key + ' 행 type 이 button 이 아니다');
+      /* 2026-12-12 수뽕 님 지시 — 줄은 모니터링 전용이라 button 이 아닌 div 로 그리고 포인터 반응이 없다 */
+      assert.equal(r.tagName, 'DIV', z.key + ' 행이 div 가 아니다(버튼이면 눌린다)');
+      assert.equal(w.getComputedStyle(r).pointerEvents, 'none', z.key + ' 행에 pointer-events:none 이 없다');
       const svg = r.querySelector('.hz-char svg');
       assert.ok(svg, z.key + ' 행에 인라인 SVG 캐릭터가 없다');
       /* 2026-12-09 액세서리: 좌표계를 -3 -3 46 46 으로 넓혀 헤드셋 밴드·이어컵이 44px 밖으로 잘리지 않게 했다 */
@@ -233,7 +237,8 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       assert.equal(txt(r.querySelector('.hz-badge')), ex[1], z.key + ' 상태 배지가 다르다');
       if (ex[2] == null) assert.match(txt(r.querySelector('.hz-text')), /^5일\+ 미청소 1곳 \(최대 \d+일\)$/, z.key + ' 문구가 다르다: ' + txt(r.querySelector('.hz-text')));
       else assert.equal(txt(r.querySelector('.hz-text')), ex[2], z.key + ' 문구가 다르다');
-      assert.match(r.getAttribute('title'), /누르면 .* 목록으로 이동/, z.key + ' 행 title 안내가 없다');
+      /* 2026-12-12 — 누를 수 없는 줄이라 '누르면 … 이동' 안내(title)를 두지 않는다 */
+      assert.equal(r.getAttribute('title'), null, z.key + ' 행에 누르기 안내(title)가 남아 있다');
       /* 표정 — 2026-12-09 1935 패치 mood(calm|ok|late|angry|detect) 가 svg 클래스로 들어간다.
          calm(대기)일 때만 2안 '밝고 귀여운 표정 믹스' 눈(zc-eyes[data-eye]) 이 나온다. */
       assert.equal(svg.getAttribute('class'), 'zc-svg' + (z.key === 'inbound' ? ' zc-has-img' : '') + ' mood-' + mood, z.key + ' 캐릭터 mood 클래스가 다르다: ' + svg.getAttribute('class'));
@@ -310,13 +315,19 @@ test('④ getZoneAlertInfo — 작업 없는 구역은 idle(등록된 작업 없
   } finally { softClose(w); }
 });
 
-/* ───────── 5. 클릭 — 일반 구역은 그 구역 목록으로 ───────── */
-test('⑤ 출고 행 클릭 → 사이드바가 출고 목록으로 (cmdTarget=outbound, 라벨 · 출고)', async () => {
+/* ───────── 5. 줄은 모니터링 전용 — 눌러도 이동하지 않는다 (2026-12-12 수뽕 님 지시) ───────── */
+test('⑤ 출고 행을 눌러도 아무 일도 없다(모니터링 전용) · 이동은 드롭다운으로 (cmdTarget=outbound, 라벨 · 출고)', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
+    /* 줄은 div 이고 pointer-events:none — 눌러도 구역 이동이 일어나지 않는다 */
+    assert.equal(rowOf(w, 'outbound').tagName, 'DIV', '구역 줄이 div 가 아니다(버튼이면 눌린다)');
+    assert.equal(w.getComputedStyle(rowOf(w, 'outbound')).pointerEvents, 'none', '구역 줄에 pointer-events:none 이 없다');
     click(w, rowOf(w, 'outbound'));
+    await sleep(120);
+    assert.equal(w.document.getElementById('cmdTarget').value === 'outbound', false, '줄을 눌렀는데 출고로 이동했다');
+    gotoZone(w, 'outbound');
     await sleep(120);
     assert.equal(w.document.getElementById('cmdTarget').value, 'outbound', '구역 선택이 출고로 바뀌지 않았다');
     assert.equal(txt(w.document.getElementById('cmdTargetLabel')), '· 출고', '사이드바 라벨이 다르다: ' + txt(w.document.getElementById('cmdTargetLabel')));
@@ -327,13 +338,13 @@ test('⑤ 출고 행 클릭 → 사이드바가 출고 목록으로 (cmdTarget=o
 });
 
 /* ───────── 6. 클릭 — 생산은 A~H 통합 목록 ───────── */
-test('⑥ 생산 행 클릭 → 생산 A~H 통합 목록(구역별 머리말) · HOME 버튼으로 되돌아온다', async () => {
+test('⑥ 생산 통합 보기 → 생산 A~H 통합 목록(구역별 머리말) · HOME 버튼으로 되돌아온다', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
     const before = (rowOf(w, 'production').querySelector('linearGradient') || {}).id;
-    click(w, rowOf(w, 'production'));
+    gotoProduction(w);
     await sleep(120);
     const head = w.document.querySelector('#cmdList .zone-group-h');
     assert.ok(head, '생산 통합 머리말이 없다');
@@ -358,11 +369,11 @@ test('⑥ 생산 행 클릭 → 생산 A~H 통합 목록(구역별 머리말) ·
     assert.match(txt(w.document.getElementById('cmdList')), /오늘 전체 현황/);
     assert.equal(txt(w.document.getElementById('cmdTargetLabel')), '· HOME');
     /* 통합 보기는 HOME 으로 나간 뒤 다른 구역을 고르면 깨끗하게 꺼진다 */
-    click(w, rowOf(w, 'production'));
+    gotoProduction(w);
     await sleep(80);
     click(w, w.document.querySelector('#cmdList [data-zone-home]'));
     await sleep(80);
-    click(w, rowOf(w, 'inbound'));
+    gotoZone(w, 'inbound');
     await sleep(120);
     assert.equal(w.document.querySelector('#cmdList .zone-group-h'), null, '구역 이동 뒤에도 생산 통합이 남았다');
     assert.match(txt(w.document.getElementById('cmdList')), /입고 SH 8 TON/, '입고 목록이 보이지 않는다');

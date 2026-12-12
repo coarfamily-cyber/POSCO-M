@@ -110,6 +110,11 @@ const rows = w => [...listEl(w).querySelectorAll('.hz-row')];
 const rowOf = (w, k) => listEl(w).querySelector('.hz-row[data-zone-goto="' + k + '"]');
 const curRow = w => listEl(w).querySelector('.hz-row.is-current');
 const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+/* 2026-12-12 수뽕 님 지시 — '구역별 알림 · 상태' 줄(.hz-row)은 모니터링 전용이라 눌러서 이동하지 않는다.
+   이동은 상단 대상 드롭다운(#cmdTarget change)과 지도 핀·대상 버튼으로 하고, 생산 A~H 통합 보기는
+   앱 내부 진입(jisuOpenZoneFromSidebar('production'))만 남았다. */
+const gotoZone = (w, k) => { const s = w.document.getElementById('cmdTarget'); s.value = k; s.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const gotoProduction = w => w.jisuOpenZoneFromSidebar('production');
 const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 const label = w => txt(w.document.getElementById('cmdTargetLabel'));
 
@@ -139,10 +144,10 @@ test('① renderRest — 구역 목록·생산 A~H 통합 목록 아래에 homeZ
   assert.match(html, /const curZone=String\(activeKey\|\|''\);/, 'homeZones 의 현재 구역 계산이 없다');
   assert.match(html, /isCur\?' is-current':''/, '지금 보는 구역 줄(is-current) 표시가 없다');
   assert.ok(html.indexOf('aria-current="true"') >= 0, '지금 보는 구역 줄에 aria-current 가 없다');
-  /* 구역 분기 — 목록(또는 빈 안내) 뒤에 homeZones(normZoneRowKey(t)) */
-  assert.match(html, /\+homeZones\(normZoneRowKey\(t\)\)\);/, '구역 목록 아래에 homeZones 가 붙어 있지 않다');
-  /* 생산 A~H 통합 분기 — 통합 목록 뒤에 homeZones('production') */
-  assert.match(html, /생산 라인에 등록된 내용이 없습니다\.<\/div>'\)\+homeZones\('production'\)\);/, '생산 통합 보기 아래에 homeZones 가 붙어 있지 않다');
+  /* 구역 분기 — 목록(또는 빈 안내) 뒤에 homeZones(normZoneRowKey(t))+homeMemos() (2026-12-12: 미확인 특이사항 유지) */
+  assert.match(html, /\+homeZones\(normZoneRowKey\(t\)\)\+homeMemos\(\)\);/, '구역 목록 아래에 homeZones(+미확인 특이사항) 가 붙어 있지 않다');
+  /* 생산 A~H 통합 분기 — 통합 목록 뒤에 homeZones('production')+homeMemos() */
+  assert.match(html, /생산 라인에 등록된 내용이 없습니다\.<\/div>'\)\+homeZones\('production'\)\+homeMemos\(\)\);/, '생산 통합 보기 아래에 homeZones(+미확인 특이사항) 가 붙어 있지 않다');
   /* HOME 은 예전 그대로 homeSummary(homeZones+homeMemos+homeWork — 2026-12-12 오늘 전체 현황을 미확인 특이사항 밑으로) */
   assert.match(html, /function homeSummary\(\)\{ return homeZones\(\)\+homeMemos\(\)\+homeWork\(\); \}/, 'HOME 요약 구성이 바뀌었다');
   /* 현재 구역 표시는 기존 배치·글자 크기를 건드리지 않는 은은한 스타일 */
@@ -154,10 +159,17 @@ test('① renderRest — 구역 목록·생산 A~H 통합 목록 아래에 homeZ
   assert.match(html, /function buildZoneAlertSnapshot\(\)/, 'buildZoneAlertSnapshot 이 없다');
   assert.match(html, /function getZoneAlertInfo\(zoneKey,snap\)/, 'getZoneAlertInfo 가 없다');
   assert.match(html, /if\(k==='production'\)\{ setTarget\(''\); groupTarget='production'; render\(\); return; \}/, '생산 통합 보기 진입이 바뀌었다');
+  /* 2026-12-12 수뽕 님 지시 — 줄은 <button> 이 아니라 <div> 이고, 포인터 반응(확대·테두리·커서)이 없다 */
+  assert.match(html, /return '<div class="hz-row is-'\+lvl/, '구역 줄이 div 로 그려지지 않는다(버튼이면 눌린다)');
+  assert.match(html, /\.hz-row\{[^}]*cursor:default;pointer-events:none/, '구역 줄에 cursor:default·pointer-events:none 이 없다');
+  assert.match(html, /\.hz-row:hover,\.hz-row:focus-visible,\.hz-row:active\{scale:1 !important;translate:0 0 !important;box-shadow:none !important;\}/,
+    '구역 줄 hover/active 무반응 규칙이 없다');
+  assert.doesNotMatch(html, /\.hz-row:hover\{background/, '구역 줄에 hover 배경 하이라이트가 남아 있다');
+  assert.doesNotMatch(html, /closest\('\[data-zone-goto\]'\)/, '구역 줄 클릭 이동 리스너가 남아 있다');
 });
 
 /* ───────── 2. HOME → 출고 이동: 출고 내역 아래에 7줄 유지 + 출고 줄 is-current ───────── */
-test('② HOME → 출고(outbound) 클릭: 출고 내역이 보이고 그 아래에 구역별 알림 · 상태 7줄이 그대로 · 출고 줄 is-current', async () => {
+test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이고 그 아래에 구역별 알림 · 상태 7줄이 그대로 · 출고 줄 is-current', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -166,7 +178,7 @@ test('② HOME → 출고(outbound) 클릭: 출고 내역이 보이고 그 아�
     assert.equal(curRow(w), null, 'HOME 에서는 is-current 줄이 없어야 한다');
     const homeBadges = rows(w).map(r => txt(r.querySelector('.hz-badge')));
 
-    click(w, rowOf(w, 'outbound'));
+    gotoZone(w, 'outbound');
     await sleep(150);
     assert.equal(w.document.getElementById('cmdTarget').value, 'outbound', '출고로 이동하지 않았다');
     assert.equal(label(w), '· 출고', '라벨이 다르다: ' + label(w));
@@ -191,14 +203,14 @@ test('② HOME → 출고(outbound) 클릭: 출고 내역이 보이고 그 아�
 });
 
 /* ───────── 3. 출고 → 생산: 생산 A~H 통합 목록 아래에도 7줄 유지 ───────── */
-test('③ 출고 상태에서 생산(production) 클릭: 생산 A~H 통합 목록 아래에도 7줄 유지 · 생산 줄 is-current · HOME 버튼 동작', async () => {
+test('③ 출고 상태에서 생산(production) 통합 보기: 생산 A~H 통합 목록 아래에도 7줄 유지 · 생산 줄 is-current · HOME 버튼 동작', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
-    click(w, rowOf(w, 'outbound'));
+    gotoZone(w, 'outbound');
     await sleep(120);
-    click(w, rowOf(w, 'production'));
+    gotoProduction(w);
     await sleep(150);
     assert.equal(label(w), '· 생산 (PRODUCTION)', '라벨이 다르다: ' + label(w));
     const head = listEl(w).querySelector('.zone-group-h');
@@ -233,9 +245,8 @@ test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·
       ['environment', '등록된 내용이 없습니다.', '· 환경']
     ];
     for (const [k, text, lab] of seq) {
-      const row = rowOf(w, k);
-      assert.ok(row, k + ' 줄이 없다 — 이동할 수 없다');
-      click(w, row);
+      assert.ok(rowOf(w, k), k + ' 줄이 없다');
+      gotoZone(w, k);
       await sleep(150);
       assertPersist(w, k + ' 이동 후');
       assert.equal(curRow(w), rowOf(w, k), k + ' 로 이동했는데 is-current 가 그 줄이 아니다');
@@ -243,7 +254,7 @@ test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·
       assert.ok(listEl(w).textContent.indexOf(text) >= 0, k + ' 화면에 ' + text + ' 가 없다');
     }
     /* 환경 화면에서 출고로 되돌아오기 — 한 번 더 재이동 */
-    click(w, rowOf(w, 'outbound'));
+    gotoZone(w, 'outbound');
     await sleep(150);
     assertPersist(w, '환경 → 출고');
     assert.equal(curRow(w), rowOf(w, 'outbound'), '재이동 뒤 is-current 가 출고가 아니다');
@@ -302,7 +313,7 @@ test('⑦ 구역 화면의 카드 배지 = HOME 과 같은 실시간 계산(긴�
     const headHome = txt(listEl(w).querySelector('.home-zones .hs-h'));
     assert.match(headHome, /^구역별 알림 · 상태 1\/7$/, 'HOME 카드 배지가 다르다: ' + headHome);
     assert.ok(rowOf(w, 'pitch').classList.contains('is-danger'), '긴급(피치) 줄이 danger 가 아니다');
-    click(w, rowOf(w, 'inbound'));
+    gotoZone(w, 'inbound');
     await sleep(150);
     assert.equal(txt(listEl(w).querySelector('.home-zones .hs-h')), headHome, '구역 화면 카드 배지가 HOME 과 다르다');
     assert.ok(rowOf(w, 'pitch').classList.contains('is-danger'), '구역 화면에서 긴급 줄 계산이 달라졌다');
