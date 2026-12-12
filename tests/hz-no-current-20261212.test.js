@@ -249,7 +249,7 @@ test('④ 드롭다운 이동(출고→입고→포장3동→피치→환경)·�
   } finally { softClose(w); }
 });
 
-/* ───────── ⑥ 미확인 특이사항 박스 — 캐릭터·박스 위아래 한 단계 축소(78px·72px·80px), 롤링·[확인]은 그대로 ───────── */
+/* ───────── ⑥ 미확인 특이사항 박스 — 캐릭터만 한 단계 더 축소(78px·60px·68px), 롤링·[확인]은 그대로 ───────── */
 test('⑥ 미확인 특이사항 — 박스 높이/안여백·양 캐릭터·글자 시작선이 축소값이고, 2건 롤링과 [확인]이 그대로 동작한다', async () => {
   const memos = [
     { id: 'm1', target: 'pitch', text: '피치 롤러 소음', at: NOW, day: today, ack: false },
@@ -268,9 +268,9 @@ test('⑥ 미확인 특이사항 — 박스 높이/안여백·양 캐릭터·글
     assert.equal(cs.paddingLeft, '12px', '박스 좌우 여백이 12px 이 아니다: ' + cs.paddingLeft);
     const char = card.querySelector('.hm-char');
     assert.ok(char, '양 캐릭터 이미지가 없다');
-    assert.equal(w.getComputedStyle(char).width, '72px', '양 캐릭터 폭이 72px 이 아니다');
+    assert.equal(w.getComputedStyle(char).width, '60px', '양 캐릭터 폭이 60px 이 아니다');
     assert.equal(w.getComputedStyle(char).position, 'absolute', '양 캐릭터 위치 방식이 바뀌었다');
-    assert.equal(w.getComputedStyle(card.querySelector('.hs-h')).marginLeft, '80px', '제목줄 시작선이 80px 이 아니다');
+    assert.equal(w.getComputedStyle(card.querySelector('.hs-h')).marginLeft, '68px', '제목줄 시작선이 68px 이 아니다');
     /* 2건 이상 — 3초 롤링 장치가 그대로 붙는다(트랙 + 1건 높이 고정 + 클론) */
     const list = card.querySelector('.hm-list');
     assert.ok(list, '특이사항 목록이 없다');

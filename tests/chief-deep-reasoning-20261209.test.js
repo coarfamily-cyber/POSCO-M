@@ -25,7 +25,7 @@ const KEY = 'jisu-commands-v1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
 const NOW = '12. 09. 09:30';
-const BUILD = '202612122240';
+const BUILD = '202612130030';
 
 const opened = [];
 function softClose(w) {

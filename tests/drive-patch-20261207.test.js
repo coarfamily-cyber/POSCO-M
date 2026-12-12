@@ -22,7 +22,7 @@ const swPath = path.join(path.dirname(FILE), 'sw.js');
 const sw = fs.readFileSync(swPath, 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const BUILD = '202612122240';
+const BUILD = '202612130030';
 
 async function load(opts = {}) {
   const errors = [];

@@ -898,7 +898,7 @@
   }
 
   function brandHtml(sub) {
-    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612122240" alt="HS">' +
+    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612130030" alt="HS">' +
       '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
   }
 
@@ -1583,7 +1583,7 @@
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
 
-    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612122240" alt="HS"><div>' +
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612130030" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
       '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';

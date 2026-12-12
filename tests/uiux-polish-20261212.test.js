@@ -17,7 +17,7 @@ const { JSDOM } = require('jsdom');
 const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.argv[2] : path.join(__dirname, '..', 'JISU', 'index.html');
 const JISU = path.dirname(FILE);
 const html = fs.readFileSync(FILE, 'utf8');
-const BUILD = '202612122240';
+const BUILD = '202612130030';
 
 const pick = (tag) => {
   const i = html.indexOf(tag);

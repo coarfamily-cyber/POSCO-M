@@ -155,12 +155,12 @@ test('ⓖ 롤링 CSS — 2건 이상 규칙은 .hm-list.hm-roll 한정, 양 캐�
   assert.match(html, /\.hm-list\.hm-roll > \.hm-track\{display:grid;gap:6px;transition:transform \.55s/, '트랙 전환 규칙이 없다');
   /* 기본(0·1건)은 예전 그대로 — overflow:auto */
   assert.match(html, /\.hm-list\{display:grid;gap:6px;max-height:38vh;overflow:auto;\}/, '기본 목록 규칙이 바뀌었다');
-  /* 캐릭터 규칙 — 2026-12-12 수뽕 님 지시로 84→72px(한 단계 축소), 위치·모션·마스크는 그대로 */
-  assert.match(html, /\.hm-char\{position:absolute;left:0;bottom:0;width:72px;height:auto;pointer-events:none;/, '양 캐릭터 규칙이 바뀌었다');
-  /* 박스 위아래도 한 단계 축소 — min-height 78px · padding 8px 12px · 글자 시작선 80px */
+  /* 캐릭터 규칙 — 2026-12-12 수뽕 님 지시로 84→72→60px(두 단계 축소), 위치·모션·마스크는 그대로 */
+  assert.match(html, /\.hm-char\{position:absolute;left:0;bottom:0;width:60px;height:auto;pointer-events:none;/, '양 캐릭터 규칙이 바뀌었다');
+  /* 박스 위아래는 78px·padding 8px 12px 그대로 — 글자 시작선만 캐릭터 폭에 맞춰 72+8=80 → 60+8=68px */
   assert.match(html, /\.home-memo\{position:relative;overflow:hidden;min-height:78px;box-sizing:border-box;margin:0 0 10px;padding:8px 12px;/, '특이사항 박스 높이·안여백이 사양과 다르다');
-  assert.match(html, /\.home-memo \.hs-h\{[^}]*margin:0 0 4px 80px;/, '특이사항 제목줄 시작선이 80px 이 아니다');
-  assert.match(html, /\.home-memo \.hm-list\{margin-left:80px;\}/, '특이사항 목록 시작선이 80px 이 아니다');
+  assert.match(html, /\.home-memo \.hs-h\{[^}]*margin:0 0 4px 68px;/, '특이사항 제목줄 시작선이 68px 이 아니다');
+  assert.match(html, /\.home-memo \.hm-list\{margin-left:68px;\}/, '특이사항 목록 시작선이 68px 이 아니다');
   assert.match(html, /sheep-memo'\+\(open\.length\?'-fast':''\)\+'\.webp/, '양 캐릭터 이미지 선택 로직이 바뀌었다');
 });
 

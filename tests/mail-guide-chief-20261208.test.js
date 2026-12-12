@@ -24,7 +24,7 @@ const sw = fs.readFileSync(path.join(ROOT, 'JISU', 'sw.js'), 'utf8');
 const bridgeTxt = fs.readFileSync(path.join(ROOT, 'JISU', 'gmail-bridge.txt'), 'utf8');
 const guideMd = fs.readFileSync(path.join(ROOT, 'JISU', 'mail-guide.md'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612122240';
+const BUILD = '202612130030';
 
 const opened = [];
 function softClose(w) {
