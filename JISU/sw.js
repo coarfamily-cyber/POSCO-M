@@ -1,4 +1,4 @@
-/* jisu-sw 202612121209 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
+/* jisu-sw 202612121213 — 알림 클릭: ?openPhoto=구역:사진id 는 사진 확대창, ?chiefCall=1 은 비서실장 통화 알림 팝업.
    2026-12-05: icon 미지정(오른쪽 썸네일·회사 마크 중복 없음) 유지 · index.html 이 등록 직후 reg.update() 로 즉시 갱신 */
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -50,7 +50,7 @@ self.addEventListener('push', (event) => {
            두 번 그리던 문제(2026-12-05 수뽕 님 지시). badge(상태줄 작은 마크)만 남긴다.
            2026-12-12: 앱 아이콘이 네이비 판 위 HS 로 바뀌어, 상태줄에는 판 없이 HS 실루엣만 흰색으로
            그리는 badge-hs.png 를 쓴다(아이콘을 그대로 쓰면 상태줄에 네이비 사각형이 찍힌다). */
-        badge: './badge-hs.png?v=202612121209',
+        badge: './badge-hs.png?v=202612121213',
         vibrate: [150, 70, 150, 70, 260],
         data: { url: payload.url || '/POSCO-M/JISU/' },
         tag: payload.tag || 'jisu-work-alert',

@@ -24,7 +24,7 @@ const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.
 const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612121209';
+const BUILD = '202612121213';
 const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
 const opened = [];
