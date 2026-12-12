@@ -104,7 +104,14 @@ function overdueSandbox(store) {
   assert.ok(start > 0 && end > start, 'maybeNotifyOverdue 블록을 찾지 못했다');
   const block = html.slice(start, end);
   const sent = [];
-  const windowStub = { jisuSendNtfy: rec => sent.push(rec) };
+  /* 2026-12-13 — maybeNotifyOverdue 가 'Firebase 로그인 + 서버 동기화'를 확인하므로 샌드박스에도 정상 세션을 준다.
+     (그 판정 자체는 tests/overdue-push-guard-20261213.test.js 가 따로 검사한다) */
+  const windowStub = {
+    jisuSendNtfy: rec => sent.push(rec),
+    firebase: { auth: () => ({ currentUser: { uid: 'sb' }, onAuthStateChanged: () => () => { } }) },
+    JISU_SYNC_STATE: { at: 1, denied: 0, units: 3, ready: 3, keys: { 'jisu-commands-v1': 1, 'jisu-env-v1': 1, 'jisu-env-log-v1': 1 } },
+    addEventListener: () => { }
+  };
   const clock = { t: 0 };
   const DateStub = { now: () => clock.t };
   const ls = {
