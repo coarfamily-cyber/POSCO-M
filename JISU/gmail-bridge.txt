@@ -1079,12 +1079,89 @@ var JISU_MAIL_PARSER = (function () {
     return true;
   }
 
+
+  /* ---------------- 출하 일정표(HTML 표) 날짜별 합계 추출 ----------------
+   * "음극재 ○월 출하 일정 공유" 메일처럼 본문에 날짜(열)×거래처(행) 표가 있고
+   * 합계 행이 있으면, 날짜별 합계만 "M/D 출하 합계 V TON" 줄로 바꿔 돌려준다.
+   * (평문 본문으로 펼친 표는 줄 파서가 읽지 못하므로 HTML 표를 직접 읽는다)
+   * - 날짜 행: M/D 칸이 5개 이상인 행. 합계 행: 그 뒤 3행 안에서 '합계' 칸이 있는 행.
+   * - 값 개수가 날짜 개수와 같거나 1개 많을 때(맨 끝 월 합계)만 짝짓는다. 아니면 포기.
+   * - 오늘 이전 날짜와 0·빈 칸은 제외한다. */
+  function cellText_(html) {
+    return String(html || '')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function extractScheduleTotals(html, todayYmd) {
+    var out = [], seen = {};
+    var src = String(html || '');
+    if (!src || src.indexOf('<') < 0) return out;
+    src = src.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ');
+    var rows = [];
+    var trRe = /<tr[\s>][\s\S]*?<\/tr>/gi, tr;
+    while ((tr = trRe.exec(src)) !== null) {
+      var cells = [], tdRe = /<t[dh][\s>][\s\S]*?<\/t[dh]>/gi, td;
+      while ((td = tdRe.exec(tr[0])) !== null) cells.push(cellText_(td[0]));
+      if (cells.length) rows.push(cells);
+    }
+    var today = String(todayYmd || '');
+    var ty = parseInt(today.slice(0, 4), 10) || new Date().getFullYear();
+    function ymdOf(mo, d) {
+      function fmt(y) { return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d; }
+      var c = fmt(ty);
+      /* 연말 메일에 다음 해 1월 날짜가 섞인 경우 등 — 오늘과 반년 이상 차이 나면 연도를 옮긴다 */
+      var diff = (Date.parse(c) - Date.parse(today)) / 86400000;
+      if (diff < -180) c = fmt(ty + 1);
+      else if (diff > 180) c = fmt(ty - 1);
+      return c;
+    }
+    for (var i = 0; i < rows.length; i++) {
+      var dates = [];
+      rows[i].forEach(function (c) {
+        var m = c.match(/^(\d{1,2})\/(\d{1,2})$/);
+        if (m) dates.push({ mo: +m[1], d: +m[2] });
+      });
+      if (dates.length < 5) continue;
+      var vals = null;
+      for (var j = i + 1; j <= i + 3 && j < rows.length; j++) {
+        var li = -1;
+        for (var k = 0; k < rows[j].length; k++) {
+          if (/^합\s*계$/.test(rows[j][k])) { li = k; break; }
+        }
+        if (li < 0) continue;
+        var rest = rows[j].slice(li + 1);
+        var numeric = rest.every(function (c) { return c === '' || /^[\d,]+(\.\d+)?$/.test(c); });
+        if (!numeric) continue;
+        if (rest.length === dates.length + 1) rest = rest.slice(0, dates.length);
+        if (rest.length !== dates.length) continue;
+        vals = rest;
+        break;
+      }
+      if (!vals) continue;
+      for (var n = 0; n < dates.length; n++) {
+        var raw = String(vals[n] || '').replace(/,/g, '');
+        var v = parseFloat(raw);
+        if (!raw || !(v > 0)) continue;
+        if (today && ymdOf(dates[n].mo, dates[n].d) < today) continue;
+        var line = dates[n].mo + '/' + dates[n].d + ' 출하 합계 ' + raw + ' TON';
+        if (seen[line]) continue;
+        seen[line] = 1;
+        out.push(line);
+      }
+    }
+    return out;
+  }
+
   return {
     parse: parseMail,
     build: build,
     withIds: withIds,
     dedupe: dedupe,
     shouldProcess: shouldProcess,
+    extractScheduleTotals: extractScheduleTotals,
     sectionTarget: sectionTarget,
     parseLine: parseLine,
     leadDates: leadDates,
@@ -1309,6 +1386,15 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   var body = '';
   try { body = msg.getPlainBody() || ''; } catch (e) { body = msg.getBody() || ''; }
   if (body.length > 30000) body = body.slice(0, 30000);
+
+  /* 본문 HTML 표(출하 일정표)가 있으면 날짜별 합계 줄을 앞에 붙여 함께 파싱한다 */
+  try {
+    var totalLines = JISU_MAIL_PARSER.extractScheduleTotals(msg.getBody() || '', kstToday_());
+    if (totalLines.length) {
+      log_('[표] 출하 합계 ' + totalLines.length + '건 추출: ' + totalLines.slice(0, 3).join(' / ') + (totalLines.length > 3 ? ' 외' : ''));
+      body = totalLines.join('\n') + '\n' + body;
+    }
+  } catch (e3) { log_('[표] 합계 추출 실패(본문만 파싱): ' + e3); }
 
   var okToProcess = JISU_MAIL_PARSER.shouldProcess(
     { from: from, subject: subject, body: body, hasSrcLabel: hasSrcLabel },
