@@ -155,8 +155,8 @@ test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산�
 });
 
 /* ───────── 2. 소스 구조 — homeEnv 는 남기고 HOME 출력에서만 뺀다 ───────── */
-test('② homeSummary = homeWork + homeZones + homeMemos (homeEnv 제외) · homeEnv·jisuEnvAck 는 그대로', () => {
-  assert.match(html, /function homeSummary\(\)\{ return homeWork\(\)\+homeZones\(\)\+homeMemos\(\); \}/, 'homeSummary 구성이 사양과 다르다');
+test('② homeSummary = homeZones + homeMemos + homeWork (homeEnv 제외, 오늘 전체 현황은 미확인 특이사항 밑) · homeEnv·jisuEnvAck 는 그대로', () => {
+  assert.match(html, /function homeSummary\(\)\{ return homeZones\(\)\+homeMemos\(\)\+homeWork\(\); \}/, 'homeSummary 구성이 사양과 다르다');
   assert.doesNotMatch(html, /function homeSummary\(\)\{ return homeWork\(\)\+homeEnv\(\)/, 'homeSummary 가 아직 homeEnv 를 부른다');
   assert.match(html, /function homeEnv\(\)/, 'homeEnv() 함수가 사라졌다 — 다른 곳에서 쓰므로 남겨야 한다');
   assert.match(html, /window\.jisuEnvAck=ackAlert;/, '환경 청소 알림 [확인](jisuEnvAck) 연결이 사라졌다');

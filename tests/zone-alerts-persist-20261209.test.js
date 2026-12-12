@@ -143,8 +143,8 @@ test('① renderRest — 구역 목록·생산 A~H 통합 목록 아래에 homeZ
   assert.match(html, /\+homeZones\(normZoneRowKey\(t\)\)\);/, '구역 목록 아래에 homeZones 가 붙어 있지 않다');
   /* 생산 A~H 통합 분기 — 통합 목록 뒤에 homeZones('production') */
   assert.match(html, /생산 라인에 등록된 내용이 없습니다\.<\/div>'\)\+homeZones\('production'\)\);/, '생산 통합 보기 아래에 homeZones 가 붙어 있지 않다');
-  /* HOME 은 예전 그대로 homeSummary(homeWork+homeZones+homeMemos) */
-  assert.match(html, /function homeSummary\(\)\{ return homeWork\(\)\+homeZones\(\)\+homeMemos\(\); \}/, 'HOME 요약 구성이 바뀌었다');
+  /* HOME 은 예전 그대로 homeSummary(homeZones+homeMemos+homeWork — 2026-12-12 오늘 전체 현황을 미확인 특이사항 밑으로) */
+  assert.match(html, /function homeSummary\(\)\{ return homeZones\(\)\+homeMemos\(\)\+homeWork\(\); \}/, 'HOME 요약 구성이 바뀌었다');
   /* 현재 구역 표시는 기존 배치·글자 크기를 건드리지 않는 은은한 스타일 */
   assert.match(html, /\.hz-row\.is-current\{background:rgba\(56,189,248,\.10\);box-shadow:inset 0 0 0 1px rgba\(56,189,248,\.30\);\}/, 'is-current 스타일이 사양과 다르다');
   assert.match(html, /\.hz-row\.is-current \.hz-name\{color:#e0f2fe;\}/, 'is-current 구역명 색이 없다');
