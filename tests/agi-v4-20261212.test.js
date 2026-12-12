@@ -59,8 +59,10 @@ async function load(seed) {
   return p;
 }
 if (typeof test.after === 'function') test.after(async () => {
+  /* 창을 닫은 뒤 늦게 도는 타이머가 예외를 던져 파일 단위 실패로 보이지 않게 충분히 정리한다 */
+  /* 창을 닫지 않고 타이머만 끈다 — 닫으면 늦게 도는 약속이 document 없이 돌아 소음이 된다(quiet-window 규칙). */
   opened.forEach(p => { try { p.w.__jisuClosed = true; } catch (_) { } quietWindow.stop(p.w); });
-  await sleep(150); quietWindow.closeAll(); await sleep(200);
+  await sleep(800);
 });
 
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -281,7 +283,7 @@ test('⑧ 공정 흐름 — 입고→피치→생산→포장→출고 잔여와
     assert.match(brief, /\[공정 흐름 · 병목\]/);
     /* 연계 위험이 없을 때는 지어내지 않는다 */
     assert.ok(!/병목 없음/.test(F.text) || F.bottleneck === null);
-  } finally { quietWindow.stop(w); }
+  } finally { try { w.__jisuClosed = true; } catch (_) { } }
 });
 
 test('⑨ 내일 아침 계획 — 달력 예약·이월·가장 급한 구역만으로 순서를 만든다', async () => {
@@ -301,7 +303,7 @@ test('⑨ 내일 아침 계획 — 달력 예약·이월·가장 급한 구역�
     /* 예약이 없으면 0건이라고 말한다 */
     const empty = T.buildChiefTomorrowPlan({ day: KST, plans: { today: [], tomorrow: [], upcomingCount: 0, upcomingDays: [] }, work: { zones: [] } });
     assert.match(empty.text, /예약은 0건/);
-  } finally { quietWindow.stop(w); }
+  } finally { try { w.__jisuClosed = true; } catch (_) { } }
 });
 
 test('⑩ 응답 스키마 검증 — 빈 답·잘못된 형식은 실패로 돌리고 배열·길이를 정리한다', async () => {
@@ -322,7 +324,7 @@ test('⑩ 응답 스키마 검증 — 빈 답·잘못된 형식은 실패로 돌
     const long = N({ reply: '가'.repeat(5000) });
     assert.equal(long.reply.length, 2400, '긴 답 길이 제한');
     assert.equal(N({ reply: '제어\u0001문자\u0007답' }).reply, '제어 문자 답');
-  } finally { quietWindow.stop(w); }
+  } finally { try { w.__jisuClosed = true; } catch (_) { } }
 });
 
 /* ───────────────────────── ⑪ 즉석 비교표 ───────────────────────── */
@@ -352,5 +354,5 @@ test('⑪ 구역 2곳 비교 질문이면 표를 자동으로 — 전체·완료
     w.document.body.appendChild(plainHost);
     w.jisuRenderChiefVisual(plainHost, null, '출고 몇 건 남았어?', null, null);
     assert.equal(plainHost.querySelector('.cb-vis'), null, '단건 질문에 표가 붙었다');
-  } finally { quietWindow.stop(w); }
+  } finally { try { w.__jisuClosed = true; } catch (_) { } }
 });
