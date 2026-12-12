@@ -12,6 +12,9 @@
  *    설치 순서는 같은 폴더의 posco-m-gmail-auto-guide.md 를 보세요.
  *
  *  ── 안전 장치 (실수로 광고·개인 메일이 등록되지 않게) ─────────────────
+ *   0) GitHub·Vercel·Firebase·Netlify 같은 개발·배포 서비스가 보내는 봇 알림
+ *      메일은 라벨 유무·제목 키워드(출하·출고·일정표 …)와 **무관하게 무시**합니다.
+ *      (PR 알림 제목에 '출하' 가 들어와 확인 알림이 오던 문제, 2026-12-12)
  *   1) 전용 라벨(CFG.SRC_LABEL, 기본 'POSCO-M-자동등록')이 붙은 메일만 처리.
  *      (라벨이 없으면 아무것도 하지 않고 로그만 남깁니다 — 안전)
  *   2) 라벨이 없는 경우를 대비해 발신자·제목 키워드 검사 + 광고 문구 차단을
@@ -1055,12 +1058,47 @@ var JISU_MAIL_PARSER = (function () {
   var AD_RE = /(?:수신\s*거부|수신거부|unsubscribe|광고|프로모션|promotion|이벤트|쿠폰|coupon|뉴스레터|newsletter|배송\s*조회|청구|영수증|결제\s*안내|할인|세일|sale|구독|설문|마케팅|웰컴|추천\s*상품)/i;
   var WORK_RE = /(?:출고|출하|입고|포장|운송|이송|배차|피치|소모품|상차|하차|물류|→|⇒|->)/;
 
+  /* ---------------- 개발·배포·봇 알림 메일 차단 --------------------------
+   * GitHub PR·이슈 알림은 제목에 저장소 이름과 작업 설명이 들어 있어
+   * ('[coarfamily-cyber/POSCO-M] 메일 연동: 출하를 출고 구역으로 분류 (PR #22)')
+   * 현장 작업 메일로 잘못 읽힌다. 라벨·제목 키워드와 무관하게 먼저 걸러낸다.
+   * 실제 한비로·사내 작업 메일(hansungpm·hanbiro)은 걸리지 않도록
+   *   · 발신 도메인 = 개발·배포 서비스 도메인, 또는
+   *   · 발신 이름에 [bot]·github-actions, 또는
+   *   · 제목이 GitHub 알림 형식('Re: [owner/repo] …' · '(PR #22)')
+   * 세 가지만 본다. 본문 속 링크(회사 메일이 인용한 GitHub 주소)는 보지 않는다. */
+  var SYSTEM_BOT_FROM_RE = new RegExp(
+    '(?:' +
+    '\\[bot\\]' +                                                   /* vercel[bot] · github-actions[bot] · dependabot[bot] */
+    '|github-actions' +                                             /* GitHub Actions 알림 발신 이름 */
+    '|@(?:[a-z0-9-]+\\.)*(?:github\\.com|githubusercontent\\.com|githubapp\\.com' +
+    '|vercel\\.com|vercel\\.app|firebase\\.com|firebaseio\\.com|firebaseapp\\.com' +
+    '|netlify\\.com|netlify\\.app|heroku\\.com|herokuapp\\.com|sentry\\.io' +
+    '|gitlab\\.com|bitbucket\\.org|supabase\\.co|npmjs\\.com|railway\\.app)' +   /* 개발·배포 서비스 발신 도메인 */
+    '|(?:firebase[-a-z]*|no-?reply)@google\\.com' +                  /* Firebase·Google 시스템 알림 */
+    ')', 'i');
+  /* 제목 앞머리의 Re:/Fwd:/답장:/전달: 는 걷어내고 본다 */
+  var REPLY_PREFIX_RE = /^\s*(?:(?:re|fw|fwd|답장|전달)\s*:\s*)+/i;
+  var SYSTEM_BOT_SUBJECT_RE = new RegExp(
+    '^(?:\\[\\s*[A-Za-z0-9][A-Za-z0-9_.-]*\\s*\\/\\s*[A-Za-z0-9_.-]+\\s*\\])' +  /* [owner/repo] … */
+    '|\\((?:PR|Issue|Pull\\s*request|Run|Workflow)\\s*#?\\d+\\)', 'i');   /* … (PR #22) */
+
+  function isSystemBotMail(from, subject) {
+    var f = String(from == null ? '' : from);
+    var s = String(subject == null ? '' : subject).replace(REPLY_PREFIX_RE, '');
+    if (SYSTEM_BOT_FROM_RE.test(f)) return true;
+    if (SYSTEM_BOT_SUBJECT_RE.test(s)) return true;
+    return false;
+  }
+
   function shouldProcess(m, cfg) {
     m = m || {};
     cfg = cfg || {};
     var from = String(m.from || ''), subject = String(m.subject || ''), body = String(m.body || '');
     var senders = cfg.allowSenders || [];
     var keywords = cfg.subjectKeywords || [];
+    /* 개발·배포 봇 알림은 라벨이 붙어 있어도, 제목에 출하·출고·일정표가 있어도 무시 */
+    if (isSystemBotMail(from, subject)) return false;
     if (m.hasSrcLabel) {
       /* 전용 라벨은 사용자가 필터로 직접 붙인 표시 — 다만 제목이 노골적인 광고면 막는다 */
       if (AD_RE.test(subject) && !WORK_RE.test(subject + '\n' + body)) return false;
@@ -1162,6 +1200,7 @@ var JISU_MAIL_PARSER = (function () {
     withIds: withIds,
     dedupe: dedupe,
     shouldProcess: shouldProcess,
+    isSystemBotMail: isSystemBotMail,
     extractScheduleTotals: extractScheduleTotals,
     sectionTarget: sectionTarget,
     parseLine: parseLine,
@@ -1386,8 +1425,11 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   if (!okToProcess) {
     /* 라벨은 붙이지 않고 기억도 하지 않는다 — 나중에 필터를 고쳐 이 메일이 다시 대상이 되면 그때 읽힌다.
        (검색은 라벨 기준이라 매 5분 다시 보는 메일 수는 몇 통 안 된다) */
-    log_('[skip] 광고·개인 메일로 보여 건너뜀: ' + subject);
-    return { skipped: true, reason: 'irrelevant' };
+    var botMail = JISU_MAIL_PARSER.isSystemBotMail ? JISU_MAIL_PARSER.isSystemBotMail(from, subject) : false;
+    log_('[skip] ' + (botMail
+      ? 'GitHub·Vercel 등 개발·배포 알림 메일로 보여 무시: '
+      : '광고·개인 메일로 보여 건너뜀: ') + subject);
+    return { skipped: true, reason: botMail ? 'bot' : 'irrelevant' };
   }
 
   var parsed = JISU_MAIL_PARSER.parse(body, kstToday_());
@@ -1650,6 +1692,11 @@ function testAll_() {
 
   t('광고 메일 차단', JISU_MAIL_PARSER.shouldProcess({ from: 'promo@shop.com', subject: '[광고] 연말 할인 최대 70%', body: '지금 구매하세요 수신거부' }, {}) === false, '');
   t('한비로 메일 통과', JISU_MAIL_PARSER.shouldProcess({ from: 'coar1004@hansungpm.com', subject: '운송 요청', body: '세종음극재2공장 → 포항인조음극재' }, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === true, '');
+
+  /* GitHub·Vercel 봇 알림은 라벨이 붙어 있어도 무시 (2026-12-12) */
+  var prMail = { from: 'POSCO-M <notifications@github.com>', subject: 'Re: [coarfamily-cyber/POSCO-M] 메일 연동: 출하를 출고 구역으로 분류 (PR #22)', body: 'coarfamily-cyber merged pull request #22', hasSrcLabel: true };
+  t('GitHub PR 알림 차단(라벨 있어도)', JISU_MAIL_PARSER.shouldProcess(prMail, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === false, '');
+  t('Vercel 봇 알림 차단', JISU_MAIL_PARSER.shouldProcess({ from: 'vercel[bot] <notifications@github.com>', subject: 'Re: [coarfamily-cyber/POSCO-M] 출하 일정표에서 날짜별 합계 등록 (PR #23)', body: '' }, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === false, '');
 
   Logger.log('\n===== 테스트 결과 =====');
   cases.forEach(function (c) { Logger.log(c); });
