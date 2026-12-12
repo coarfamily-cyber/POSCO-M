@@ -59,9 +59,9 @@ test('① CSS·마크업 — .hz-row 는 div + pointer-events:none·cursor:defau
   assert.doesNotMatch(html, /\.hz-row:hover\{background/, '구역 줄에 hover 배경 하이라이트가 남아 있다');
   assert.doesNotMatch(html, /\.hz-row:active\{background/, '구역 줄에 active 배경 하이라이트가 남아 있다');
   assert.doesNotMatch(html, /\.hz-row:focus-visible\{outline/, '구역 줄에 focus 테두리가 남아 있다');
-  /* 지금 보는 구역 표시는 상태 표시라 그대로 유지 */
-  assert.match(html, /\.hz-row\.is-current\{background:rgba\(56,189,248,\.10\);box-shadow:inset 0 0 0 1px rgba\(56,189,248,\.30\);\}/,
-    'is-current 표시가 사양과 다르다');
+  /* 지금 보는 구역 표시는 2026-12-12 에 없앴다 — is-current 규칙이 하나도 남지 않는다 */
+  assert.doesNotMatch(html, /\.hz-row\.is-current\b/, 'is-current 표시 규칙이 남아 있다');
+  assert.doesNotMatch(html, /aria-current=/, 'aria-current 표시가 남아 있다');
   /* 줄을 눌러 이동하던 리스너·누르기 안내(title) 제거 */
   assert.doesNotMatch(html, /closest\('\[data-zone-goto\]'\)/, '구역 줄 클릭 이동 리스너가 남아 있다');
   assert.doesNotMatch(html, /title="누르면 '\+esc\(r\.name\)\+' 목록으로 이동"/, '구역 줄에 누르기 안내(title)가 남아 있다');
@@ -277,7 +277,7 @@ test('⑨ 출고 → 생산(통합 보기): 생산 A~H 목록 아래에도 구�
     assert.ok(listEl(w).querySelector('.home-zones'), '생산 통합 보기에서 구역별 알림이 사라졌다');
     assert.ok(listEl(w).querySelector('.home-memo'), '생산 통합 보기에서 미확인 특이사항이 사라졌다');
     assert.equal(listEl(w).querySelectorAll('.home-zones').length, 1, '구역별 알림 카드가 중복된다');
-    assert.ok(listEl(w).querySelector('.hz-row.is-current[data-zone-goto="production"]'), '생산 줄에 is-current 가 없다');
+    assert.equal(listEl(w).querySelectorAll('.hz-row.is-current').length, 0, '생산 통합 보기에 현재 구역 강조(is-current)가 생겼다');
     assert.equal(listEl(w).querySelectorAll('.home-sum').length, 0, '생산 통합 보기에 오늘 전체 현황이 붙었다');
     /* 다른 구역으로 나가도 계속 유지 */
     gotoZone(w, 'pitch');
@@ -322,6 +322,6 @@ test('⑪ 줄(.hz-row)을 눌러도 아무 동작이 없다 — div·pointer-eve
     gotoZone(w, 'outbound');
     await sleep(150);
     assert.equal(w.document.getElementById('cmdTarget').value, 'outbound', '드롭다운 이동이 동작하지 않는다');
-    assert.ok(listEl(w).querySelector('.hz-row.is-current[data-zone-goto="outbound"]'), '출고 줄이 is-current 가 아니다');
+    assert.equal(listEl(w).querySelectorAll('.hz-row.is-current').length, 0, '출고 줄에 현재 구역 강조(is-current)가 생겼다');
   } finally { softClose(w); }
 });

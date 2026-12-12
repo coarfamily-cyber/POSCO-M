@@ -5,6 +5,9 @@
 //     · 특정 구역(출고·입고·포장2동·포장3동·피치·환경 및 출고/입고 하위품목) 목록 아래에도,
 //     · 생산 A~H 통합 보기(groupTarget==='production') 아래에도
 //     그대로 남고, 지금 보고 있는 구역 줄만 은은하게 is-current 로 표시된다.
+// 2026-12-12 수뽕 님 지시 "지도에서 버튼누르면 구역별알림에 표시되던데 표시안나오게해줘 모니터링만 되게할거야"
+//   → is-current·aria-current(현재 구역 하이라이트)를 없앴다. 지도·드롭다운·통합 보기 어느 진입로로 들어가도
+//     '구역별 알림 · 상태' 7줄은 HOME 과 완전히 같은 모습(순수 모니터링)이다. 카드 유지·알림 계산은 그대로.
 //   기존 기능(구역 이동 openZoneFromSidebar · 생산 통합 HOME 버튼 · 실시간 알림 계산)은 그대로.
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 운영 DB·Web Push·ntfy 로 나가지 않는다(실제 알림 금지).
 const fs = require('fs');
@@ -108,7 +111,25 @@ const listEl = w => w.document.getElementById('cmdList');
 const zones = w => [...listEl(w).querySelectorAll('.home-zones')];
 const rows = w => [...listEl(w).querySelectorAll('.hz-row')];
 const rowOf = (w, k) => listEl(w).querySelector('.hz-row[data-zone-goto="' + k + '"]');
-const curRow = w => listEl(w).querySelector('.hz-row.is-current');
+const curRow = w => listEl(w).querySelector('.hz-row.is-current'); /* 2026-12-12 부터는 항상 null 이어야 한다 */
+/* 현재 구역 표시가 어디에도 없다 — is-current 0개 · aria-current 0개 · HOME 과 배경·테두리·모서리 동일 */
+function assertNoCurrent(w, where, homeStyle) {
+  assert.equal(listEl(w).querySelectorAll('.hz-row.is-current').length, 0, where + ': is-current 줄이 남아 있다');
+  assert.equal(listEl(w).querySelectorAll('.hz-row[aria-current]').length, 0, where + ': aria-current 가 붙은 줄이 있다');
+  assert.equal(curRow(w), null, where + ': is-current 줄이 있다');
+  if (homeStyle) {
+    rows(w).forEach(r => {
+      const cs = w.getComputedStyle(r), k = r.getAttribute('data-zone-goto');
+      assert.equal(cs.backgroundColor, homeStyle.bg, where + ': ' + k + ' 줄 배경이 HOME 과 다르다');
+      assert.equal(cs.boxShadow, homeStyle.shadow, where + ': ' + k + ' 줄 테두리·그림자가 HOME 과 다르다');
+      assert.equal(cs.borderRadius, homeStyle.radius, where + ': ' + k + ' 줄 모서리가 HOME 과 다르다');
+    });
+  }
+}
+const rowStyle = w => {
+  const cs = w.getComputedStyle([...listEl(w).querySelectorAll('.hz-row')][0]);
+  return { bg: cs.backgroundColor, shadow: cs.boxShadow, radius: cs.borderRadius };
+};
 const click = (w, el) => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 /* 2026-12-12 수뽕 님 지시 — '구역별 알림 · 상태' 줄(.hz-row)은 모니터링 전용이라 눌러서 이동하지 않는다.
    이동은 상단 대상 드롭다운(#cmdTarget change)과 지도 핀·대상 버튼으로 하고, 생산 A~H 통합 보기는
@@ -141,19 +162,19 @@ test('① renderRest — 구역 목록·생산 A~H 통합 목록 아래에 homeZ
   assert.ok(BUILD, 'jisu-build 를 찾지 못했다');
   assert.match(sw, new RegExp('jisu-sw ' + BUILD), 'sw.js 머리말이 이번 빌드가 아니다');
   assert.match(html, /function homeZones\(activeKey\)\{/, 'homeZones(activeKey) 시그니처가 아니다');
-  assert.match(html, /const curZone=String\(activeKey\|\|''\);/, 'homeZones 의 현재 구역 계산이 없다');
-  assert.match(html, /isCur\?' is-current':''/, '지금 보는 구역 줄(is-current) 표시가 없다');
-  assert.ok(html.indexOf('aria-current="true"') >= 0, '지금 보는 구역 줄에 aria-current 가 없다');
+  /* 2026-12-12 — 현재 구역 하이라이트(is-current·aria-current)는 완전히 빠졌다 (주석을 뺀 코드에서 본다) */
+  const CODE = html.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(CODE, /isCur/, 'homeZones 에 isCur 계산이 남아 있다');
+  assert.equal(CODE.indexOf('is-current'), -1, 'is-current 클래스·CSS 규칙이 남아 있다');
+  assert.equal(html.indexOf('aria-current="true"'), -1, '지금 보는 구역 줄에 aria-current 가 남아 있다');
   /* 구역 분기 — 목록(또는 빈 안내) 뒤에 homeZones(normZoneRowKey(t))+homeMemos() (2026-12-12: 미확인 특이사항 유지) */
   assert.match(html, /\+homeZones\(normZoneRowKey\(t\)\)\+homeMemos\(\)\);/, '구역 목록 아래에 homeZones(+미확인 특이사항) 가 붙어 있지 않다');
   /* 생산 A~H 통합 분기 — 통합 목록 뒤에 homeZones('production')+homeMemos() */
   assert.match(html, /생산 라인에 등록된 내용이 없습니다\.<\/div>'\)\+homeZones\('production'\)\+homeMemos\(\)\);/, '생산 통합 보기 아래에 homeZones(+미확인 특이사항) 가 붙어 있지 않다');
   /* HOME 은 예전 그대로 homeSummary(homeZones+homeMemos+homeWork — 2026-12-12 오늘 전체 현황을 미확인 특이사항 밑으로) */
   assert.match(html, /function homeSummary\(\)\{ return homeZones\(\)\+homeMemos\(\)\+homeWork\(\); \}/, 'HOME 요약 구성이 바뀌었다');
-  /* 현재 구역 표시는 기존 배치·글자 크기를 건드리지 않는 은은한 스타일 */
-  assert.match(html, /\.hz-row\.is-current\{background:rgba\(56,189,248,\.10\);box-shadow:inset 0 0 0 1px rgba\(56,189,248,\.30\);\}/, 'is-current 스타일이 사양과 다르다');
-  assert.match(html, /\.hz-row\.is-current \.hz-name\{color:#e0f2fe;\}/, 'is-current 구역명 색이 없다');
-  assert.doesNotMatch(html, /\.hz-row\.is-current\{[^}]*font-size/, 'is-current 가 글자 크기를 바꾼다(배치가 흔들린다)');
+  /* 현재 구역 표시는 없어졌다 — 그 자리에 선택/현재 구역 배경·테두리 규칙이 하나도 없다 */
+  assert.doesNotMatch(html, /\.hz-row\.is-current\b/, 'is-current 스타일 규칙이 남아 있다');
   /* 구역 행 클릭·HOME 버튼·실시간 계산은 그대로 */
   assert.match(html, /function openZoneFromSidebar\(k\)\{/, 'openZoneFromSidebar 가 없다');
   assert.match(html, /function buildZoneAlertSnapshot\(\)/, 'buildZoneAlertSnapshot 이 없다');
@@ -169,7 +190,7 @@ test('① renderRest — 구역 목록·생산 A~H 통합 목록 아래에 homeZ
 });
 
 /* ───────── 2. HOME → 출고 이동: 출고 내역 아래에 7줄 유지 + 출고 줄 is-current ───────── */
-test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이고 그 아래에 구역별 알림 · 상태 7줄이 그대로 · 출고 줄 is-current', async () => {
+test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이고 그 아래에 구역별 알림 · 상태 7줄이 그대로 · 출고 줄도 강조 없음', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -177,6 +198,7 @@ test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이
     assertPersist(w, 'HOME');
     assert.equal(curRow(w), null, 'HOME 에서는 is-current 줄이 없어야 한다');
     const homeBadges = rows(w).map(r => txt(r.querySelector('.hz-badge')));
+    const homeStyle = rowStyle(w);
 
     gotoZone(w, 'outbound');
     await sleep(150);
@@ -189,12 +211,8 @@ test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이
     assert.ok(body.textContent.indexOf('출고 RAS-2 10 TON') >= 0, '출고 작업이 보이지 않는다');
     assert.ok(body.textContent.indexOf('출고 RAS-2 2 LOT') >= 0, '출고 하위품목 작업이 보이지 않는다');
     assert.ok(firstZoneRow && body.textContent.indexOf('출고 RAS-2 10 TON') < body.textContent.indexOf('구역별 알림 · 상태'), '구역별 알림 카드가 목록보다 위에 있다');
-    /* 지금 보는 구역만 is-current */
-    assert.equal(curRow(w), rowOf(w, 'outbound'), 'is-current 줄이 출고가 아니다');
-    assert.equal(rowOf(w, 'outbound').getAttribute('aria-current'), 'true', '출고 줄에 aria-current 가 없다');
-    ['inbound', 'production', 'packaging', 'packaging-d', 'pitch', 'environment'].forEach(k => {
-      assert.equal(rowOf(w, k).classList.contains('is-current'), false, k + ' 줄에 is-current 가 잘못 붙었다');
-    });
+    /* 지도·드롭다운으로 출고에 들어가도 현재 구역 강조는 없다 (2026-12-12) */
+    assertNoCurrent(w, '출고', homeStyle);
     /* 상태 배지는 HOME 과 같은 실시간 값 — 구역에 들어와도 알림 계산이 그대로 */
     assert.deepEqual(rows(w).map(r => txt(r.querySelector('.hz-badge'))), homeBadges, '구역 이동 뒤 알림 배지가 달라졌다');
     /* 다른 구역 작업은 섞이지 않는다 */
@@ -203,7 +221,7 @@ test('② HOME → 출고(outbound) 드롭다운 이동: 출고 내역이 보이
 });
 
 /* ───────── 3. 출고 → 생산: 생산 A~H 통합 목록 아래에도 7줄 유지 ───────── */
-test('③ 출고 상태에서 생산(production) 통합 보기: 생산 A~H 통합 목록 아래에도 7줄 유지 · 생산 줄 is-current · HOME 버튼 동작', async () => {
+test('③ 출고 상태에서 생산(production) 통합 보기: 생산 A~H 통합 목록 아래에도 7줄 유지 · 생산 줄 강조 없음 · HOME 버튼 동작', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -217,7 +235,7 @@ test('③ 출고 상태에서 생산(production) 통합 보기: 생산 A~H 통�
     assert.ok(head, '생산 통합 머리말이 없다');
     assert.match(txt(head), /생산 A~H 통합 · 2건/, '통합 건수가 다르다: ' + txt(head));
     assertPersist(w, '생산 통합');
-    assert.equal(curRow(w), rowOf(w, 'production'), '생산 줄이 is-current 가 아니다');
+    assertNoCurrent(w, '생산 통합');
     const body = listEl(w).textContent;
     assert.ok(body.indexOf('생산A 성형 20 TON') >= 0 && body.indexOf('생산H 소성 6 TON') >= 0, '생산 A~H 작업이 보이지 않는다');
     assert.ok(body.indexOf('생산 A~H 통합') < body.indexOf('구역별 알림 · 상태'), '통합 목록 아래에 카드가 있지 않다');
@@ -232,7 +250,7 @@ test('③ 출고 상태에서 생산(production) 통합 보기: 생산 A~H 통�
 });
 
 /* ───────── 4. 구역 사이 재이동 — 매번 7줄 유지 + is-current 가 따라간다 ───────── */
-test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·포장3동·피치·환경 각각 is-current, 작업도 그 구역 것만', async () => {
+test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·포장3동·피치·환경 어디서나 강조 없음, 작업도 그 구역 것만', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -249,7 +267,7 @@ test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·
       gotoZone(w, k);
       await sleep(150);
       assertPersist(w, k + ' 이동 후');
-      assert.equal(curRow(w), rowOf(w, k), k + ' 로 이동했는데 is-current 가 그 줄이 아니다');
+      assertNoCurrent(w, k + ' 이동 후');
       assert.equal(label(w), lab, k + ' 라벨이 다르다: ' + label(w));
       assert.ok(listEl(w).textContent.indexOf(text) >= 0, k + ' 화면에 ' + text + ' 가 없다');
     }
@@ -257,12 +275,12 @@ test('④ 구역 사이를 계속 옮겨도 7줄 유지 — 입고·포장2동·
     gotoZone(w, 'outbound');
     await sleep(150);
     assertPersist(w, '환경 → 출고');
-    assert.equal(curRow(w), rowOf(w, 'outbound'), '재이동 뒤 is-current 가 출고가 아니다');
+    assert.equal(curRow(w), null, '재이동 뒤 is-current 줄이 생겼다');
   } finally { softClose(w); }
 });
 
-/* ───────── 5. 하위품목(출고:RAS-2·입고:SH)에서도 카드 유지 · 상위 구역 줄이 is-current ───────── */
-test('⑤ 출고 하위품목(outbound:RAS-2) · 입고 하위품목(inbound:SH)에서도 7줄 유지, 상위 구역(출고·입고) 줄이 is-current', async () => {
+/* ───────── 5. 하위품목(출고:RAS-2·입고:SH)에서도 카드 유지 · 현재 구역 강조는 없음 ───────── */
+test('⑤ 출고 하위품목(outbound:RAS-2) · 입고 하위품목(inbound:SH)에서도 7줄 유지, 강조 없음', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -271,19 +289,19 @@ test('⑤ 출고 하위품목(outbound:RAS-2) · 입고 하위품목(inbound:SH)
     await sleep(150);
     assert.equal(w.document.getElementById('cmdTarget').value, 'outbound', '하위품목 선택이 출고로 잡히지 않았다');
     assertPersist(w, '출고:RAS-2');
-    assert.equal(curRow(w), rowOf(w, 'outbound'), '하위품목에서 상위 출고 줄이 is-current 가 아니다');
+    assert.equal(curRow(w), null, '하위품목(출고) 화면에 is-current 줄이 생겼다');
     assert.ok(listEl(w).textContent.indexOf('출고 RAS-2 2 LOT') >= 0, '하위품목 작업이 보이지 않는다');
 
     w.jisuSetTarget('inbound:SH');
     await sleep(150);
     assertPersist(w, '입고:SH');
-    assert.equal(curRow(w), rowOf(w, 'inbound'), '하위품목에서 상위 입고 줄이 is-current 가 아니다');
+    assert.equal(curRow(w), null, '하위품목(입고) 화면에 is-current 줄이 생겼다');
     assert.ok(listEl(w).textContent.indexOf('입고 SH 3 LOT') >= 0, '입고 하위품목 작업이 보이지 않는다');
   } finally { softClose(w); }
 });
 
 /* ───────── 6. 상단 구역 버튼/dropdown 으로 이동해도 유지 (다른 진입로) ───────── */
-test('⑥ 드롭다운(#cmdTarget change)·구역 버튼으로 이동해도 7줄 유지 · is-current 갱신', async () => {
+test('⑥ 드롭다운(#cmdTarget change)·구역 버튼으로 이동해도 7줄 유지 · 현재 구역 강조 없음', async () => {
   const p = await load();
   const w = p.w;
   try {
@@ -293,7 +311,7 @@ test('⑥ 드롭다운(#cmdTarget change)·구역 버튼으로 이동해도 7줄
     sel.dispatchEvent(new w.Event('change', { bubbles: true }));
     await sleep(150);
     assertPersist(w, '드롭다운 → 피치');
-    assert.equal(curRow(w), rowOf(w, 'pitch'), '드롭다운으로 이동한 구역이 is-current 가 아니다');
+    assert.equal(curRow(w), null, '드롭다운으로 이동한 구역에 is-current 가 붙었다');
     assert.equal(label(w), '· 피치', '라벨이 다르다: ' + label(w));
     /* 전체(*) 칩/빈 값 → HOME */
     sel.value = '';
