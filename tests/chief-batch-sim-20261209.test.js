@@ -159,8 +159,11 @@ test('④ 기존 일괄처리 규칙은 그대로 — 섹션 분배·월간 4종
   assert.deepEqual(sec[0].items.map(i => [i.target, i.text]), [['inbound', '사각박스 슬리브 960'], ['inbound', '캡 640']], JSON.stringify(sec));
   const four = parse(w, 'C3B 12 TON\nCP3K 5 TON\nPAS-L1 8 TON\nCN19G1 6 TON');
   assert.deepEqual(four[0].items.map(i => i.target), ['outbound:C3B', 'outbound:CP3K', 'outbound:L1', 'outbound:RAS-2'], JSON.stringify(four));
+  /* 2026-12-12 Patch 7 — 1공장 단독 행(2공장 언급·이송 화살표 없음)은 세종2공장 작업이 아니므로 카드로 만들지 않는다.
+     조용히 사라지지 않도록 batchWarnings 에 "1공장 배차 N건 자동 제외" 를 남긴다. */
   const one = parse(w, '1공장 C3B 12 TON');
-  assert.equal(one[0].items[0].target, 'inbound', '1공장 단독 행을 2공장 출고로 분배했다: ' + JSON.stringify(one));
+  assert.equal(one.length, 0, '1공장 단독 행이 카드가 됐다: ' + JSON.stringify(one));
+  assert.ok(w.jisuBatchApi.warnings().some(t => /1공장 배차 1건/.test(t)), '1공장 제외 안내가 없다: ' + JSON.stringify(w.jisuBatchApi.warnings()));
   const dd = parse(w, '12/10 똥백?');
   assert.deepEqual([dd[0].date, dd[0].items[0].target], ['2026-12-10', 'packaging'], JSON.stringify(dd));
   const tb = parse(w, '| 12/9 | 출고 | 20 TON |\n| 12/10 | 입고 | 5 TON |');

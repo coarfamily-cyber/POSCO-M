@@ -107,14 +107,17 @@ test('로그인 전 첫 화면 — HS 로고 + 제목 + 아이디/비밀번호 +
     assert.ok(shown(w), '로그인 화면이 떠 있지 않다');
     assert.match(c.querySelector('.jg-bt').textContent, /지수 통합 관제 상황실/);
     assert.match(c.querySelector('.jg-bs').textContent, /POSCO-M · 관리자 로그인/);
-    assert.ok(/hs-logo\.png/.test(c.querySelector('.jg-brand img').getAttribute('src')));
+    assert.ok(/hs-logo(-clear)?\.png/.test(c.querySelector('.jg-brand img').getAttribute('src')));
     const id = w.document.getElementById('jgAdminId'), pw = w.document.getElementById('jgAdminPw');
     assert.equal(id.type, 'text');
     assert.equal(pw.type, 'password');
     assert.ok(w.document.getElementById('jgAdminEye'), '비밀번호 눈 아이콘이 없다');
     const go = w.document.getElementById('jgAdminGo');
     assert.equal(go.textContent.trim(), '로그인');
-    assert.match(w.getComputedStyle(go).backgroundColor, /rgb\(15,\s*23,\s*42\)/, '로그인 버튼이 진한 검정이 아니다');
+    /* 2026-12-12 파트 A — 가이드의 Action Blue(#2563EB~#1D4ED8) 그라데이션 버튼 */
+    const goCss = w.getComputedStyle(go);
+    assert.match((goCss.backgroundImage || '') + ' ' + goCss.backgroundColor, /37,\s*99,\s*235|41,\s*78,\s*216|2563EB|1D4ED8/i,
+      '로그인 버튼이 Action Blue 가 아니다: ' + goCss.backgroundImage + ' / ' + goCss.backgroundColor);
     assert.match(w.getComputedStyle(go).borderRadius, /999|50%/);
     assert.match(txt(w), /가입이 필요하신가요\? 관리자 화면의 구역 QR로 가입/);
     assert.equal(c.querySelectorAll('a').length, 0, '카드 안에 링크(a)가 있다');

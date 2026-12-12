@@ -661,6 +661,90 @@
       '#jgDeskPill{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:2147483000;display:none;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:#0f172a;color:#f8fafc;font-size:12px;font-weight:800;border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 34px -16px rgba(0,0,0,.9);cursor:pointer;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;}',
       '#jgDeskPill.on{display:inline-flex;}',
       '#jgDeskPill .d{width:7px;height:7px;border-radius:999px;background:#DEFF3B;box-shadow:0 0 0 3px rgba(222,255,59,.22);}',
+      /* ── 2026-12-12 수뽕 님 지시(파트 A): 리퀴드 글래스 로그인 — 첨부 가이드 §3① 그대로 ──
+         카드는 반투명 다크 유리(블러 20·채도 160·24px·흰 테두리 .35) 위에 HSV 밝은 글자, 주요 버튼은 Action Blue.
+         기존 흰 카드 규칙은 지우지 않고 덮어쓴다(되돌릴 때 이 블록만 빼면 된다). */
+      '#jgGate .jg-card{background:linear-gradient(135deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.08) 100%);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.35);border-radius:24px;box-shadow:0 20px 40px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.45);}',
+      '#jgGate .jg-card::before{background:linear-gradient(118deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.08) 30%,rgba(255,255,255,0) 60%);opacity:1;}',
+      /* 로고: 네모 배지·테두리·그림자 없이 투명 누끼만 + 가이드의 drop-shadow */
+      '.jg-brand img{width:42px;height:42px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 12px rgba(15,23,42,.45));}',
+      '.jg-abrand img{width:36px;height:36px;border-radius:0;background:none;box-shadow:none;filter:drop-shadow(0 4px 12px rgba(15,23,42,.45));}',
+      '.jg-bt{color:#f8fafc;}',
+      '.jg-bs{color:rgba(226,232,240,.66);}',
+      '.jg-lb{color:#e2e8f0;}',
+      '.jg-inp{border:1px solid rgba(255,255,255,.26);background:rgba(15,23,42,.34);color:#f8fafc;box-shadow:inset 0 1px 2px rgba(2,8,20,.34);}',
+      '.jg-inp::placeholder{color:rgba(226,232,240,.48);}',
+      '.jg-inp:focus{border-color:rgba(147,197,253,.75);box-shadow:0 0 0 4px rgba(37,99,235,.28),inset 0 1px 2px rgba(2,8,20,.34);}',
+      '.jg-eye{color:rgba(226,232,240,.66);}',
+      '.jg-eye:hover{background:rgba(255,255,255,.10);color:#fff;}',
+      '.jg-hint{color:rgba(226,232,240,.58);}',
+      '.jg-err{color:#fda4af;}',
+      '.jg-btn{background:linear-gradient(135deg,#2563EB 0%,#1D4ED8 100%);color:#fff;box-shadow:0 14px 26px -10px rgba(29,78,216,.80),inset 0 1px 0 rgba(255,255,255,.28);}',
+      '.jg-btn:disabled{opacity:.55;}',
+      '.jg-ghost{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);color:#e8eef8;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);}',
+      '.jg-link{color:#fff;}',
+      '.jg-foot{border-top:1px solid rgba(255,255,255,.18);color:rgba(226,232,240,.70);}',
+      '.jg-foot b{color:#fff;}',
+      '.jg-foot svg{opacity:.85;stroke:#cbd5e1;}',
+      '.jg-title{color:#f8fafc;}',
+      '.jg-sub{color:rgba(226,232,240,.70);}',
+      '.jg-zbadge{background:linear-gradient(160deg,rgba(16,185,129,.32),rgba(5,150,105,.18));border:1px solid rgba(52,211,153,.55);color:#bbf7d0;box-shadow:inset 0 1px 0 rgba(255,255,255,.20);}',
+      '.jg-up{background:rgba(15,23,42,.26);border:1px dashed rgba(203,213,225,.42);box-shadow:none;}',
+      '.jg-up-txt .t1{color:#f1f5f9;}',
+      '.jg-up-txt .t2{color:rgba(226,232,240,.62);}',
+      '.jg-up-txt .re{color:#bfdbfe;}',
+      '.jg-up-thumb{background:rgba(15,23,42,.42);box-shadow:0 6px 14px rgba(2,8,20,.42),0 0 0 1px rgba(255,255,255,.24);}',
+      '.jg-chip{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.24);color:#e8eef8;box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}',
+      '.jg-chip svg{stroke:#e8eef8;}',
+      '.jg-note{color:rgba(226,232,240,.60);}',
+      '.jg-waitico{background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.30);}',
+      '.jg-waitico svg{stroke:#dbeafe;}',
+      '.jg-waith{color:#f8fafc;}',
+      '.jg-waitp{color:rgba(226,232,240,.70);}',
+      '.jg-req{background:rgba(15,23,42,.28);border:1px solid rgba(255,255,255,.18);box-shadow:none;}',
+      '.jg-req .id{color:#f1f5f9;}',
+      '.jg-req .meta{color:rgba(226,232,240,.60);}',
+      '.jg-step{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:#cbd5e1;}',
+      '.jg-step.done{background:rgba(37,99,235,.28);color:#dbeafe;}',
+      '.jg-step.now{background:linear-gradient(135deg,#2563EB,#1D4ED8);color:#fff;border-color:rgba(191,219,254,.62);box-shadow:0 8px 16px -8px rgba(29,78,216,.85);}',
+      '.jg-zone{background:rgba(37,99,235,.24);color:#bfdbfe;border:1px solid rgba(96,165,250,.45);}',
+      /* 관리자 창(#jgAdmin)도 같은 유리 계열로 맞춘다 — QR 카드만 종이처럼 흰색 유지(스캔용) */
+      '#jgAdmin .jg-adm{background:linear-gradient(135deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.07) 100%);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.35);border-radius:24px;box-shadow:0 20px 40px rgba(0,0,0,.35),inset 0 1px 1px rgba(255,255,255,.45);}',
+      '.jg-abrand .bt{color:#f8fafc;}',
+      '.jg-abrand .bs{color:rgba(226,232,240,.62);}',
+      '.jg-out{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.26);color:#e2e8f0;}',
+      '.jg-x{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.26);color:#e2e8f0;}',
+      '.jg-tabs{background:rgba(15,23,42,.30);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 16px -14px rgba(2,8,20,.7);}',
+      '.jg-tab{color:#cbd5e1;}',
+      '.jg-tab .tc{background:rgba(255,255,255,.16);color:#f1f5f9;}',
+      '.jg-tab.on{background:linear-gradient(135deg,#2563EB,#1D4ED8);color:#fff;box-shadow:0 12px 22px -12px rgba(29,78,216,.95),inset 0 1px 0 rgba(255,255,255,.28);}',
+      '.jg-tab.on .tc{background:rgba(255,255,255,.26);color:#fff;}',
+      '.jg-tab.on svg{stroke:#fff;}',
+      '.jg-psub{color:rgba(226,232,240,.70);}',
+      '.jg-row{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}',
+      '.jg-row .ph{background:rgba(15,23,42,.42);color:rgba(226,232,240,.60);box-shadow:0 6px 14px rgba(2,8,20,.42),0 0 0 1px rgba(255,255,255,.22);}',
+      '.jg-id{color:#f8fafc;}',
+      '.jg-meta{color:rgba(226,232,240,.60);}',
+      '.jg-empty{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.28);color:rgba(226,232,240,.64);}',
+      '.jg-gtitle{color:rgba(226,232,240,.55);}',
+      '.jg-afoot{border-top:1px solid rgba(255,255,255,.16);color:rgba(226,232,240,.68);}',
+      '.jg-afoot b{color:#fff;}',
+      '.jg-afoot svg{stroke:#cbd5e1;}',
+      '.jg-del{background:rgba(244,63,94,.16);border:1px solid rgba(251,113,133,.48);color:#fecdd3;box-shadow:none;}',
+      '.jg-zlabel{color:rgba(226,232,240,.60);}',
+      '.jg-zchip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.20);color:#e2e8f0;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}',
+      '.jg-zchip .zd{background:rgba(226,232,240,.45);}',
+      '.jg-zchip.on{background:linear-gradient(135deg,#2563EB,#1D4ED8);border-color:rgba(191,219,254,.62);color:#fff;}',
+      '.jg-zchip.on .zd{background:#DEFF3B;box-shadow:0 0 0 3px rgba(222,255,59,.24);}',
+      '.jg-gd{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}',
+      '.jg-gd .n{background:linear-gradient(135deg,#2563EB,#1D4ED8);color:#fff;}',
+      '.jg-gd .t{color:#f1f5f9;}',
+      '.jg-gd .d{color:rgba(226,232,240,.64);}',
+      '.jg-gnote{background:rgba(222,255,59,.12);border:1px solid rgba(222,255,59,.32);color:#e9f3c2;}',
+      '.jg-gnote svg{stroke:#DEFF3B;}',
+      '.jg-qrcard{background:#fff;border:1px solid #fff;}',
+      '.jg-qt1{color:#0b1526;}',
+      '.jg-qt2{color:rgba(35,52,74,.58);}',
       /* 좁은 화면 */
       '@media (max-width:900px){',
       '  #jgGate{padding:16px;align-items:flex-start;}',
@@ -773,7 +857,7 @@
   }
 
   function brandHtml(sub) {
-    return '<div class="jg-brand"><img src="./hs-logo-login.png?v=202612121515" alt="HS">' +
+    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612121800" alt="HS">' +
       '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
   }
 
@@ -1458,7 +1542,7 @@
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
 
-    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-login.png?v=202612121515" alt="HS"><div>' +
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612121800" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
       '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';

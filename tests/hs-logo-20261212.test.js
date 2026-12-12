@@ -93,15 +93,31 @@ test('hs-logo.png — 딥 네이비 그라데이션(#0f172a~#0b1120) 반투명(5
 });
 
 /* ── 2. 앱 아이콘 ───────────────────────────────────────────────────────── */
-test('icon-192 / icon-512 — 털 판 네이비 배경이 꽉 차고 가운데에 HS (흰 테두리 없음)', () => {
+test('icon-192 / icon-512 — 딥 네이비 글래스 그라데이션(#1E293B→#0B1120) + 유리 광택 림 위에 가운데 HS', () => {
   for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512]]) {
     const p = readPng(path.join(ROOT, name));
     assert.equal(p.w, size, name + ' 가로'); assert.equal(p.h, size, name + ' 세로');
+    /* 2026-12-12 파트 A: 가이드 §3④ — 배경은 라디얼 그라데이션(중앙 #1E293B → 외곽 #0B1120), 모서리는 불투명 */
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
       const c = p.px(x, y);
       assert.equal(c[3], 255, name + ' 모서리가 투명하다(홈 화면에서 검게 보인다)');
-      assert.ok(Math.abs(c[0]-33)<=28 && Math.abs(c[1]-54)<=28 && Math.abs(c[2]-85)<=28, name + ' 모서리가 털 판 네이비 계열이 아니다(흰 테두리 잔여?): ' + c.join(','));
+      assert.ok(Math.abs(c[0] - 11) <= 12 && Math.abs(c[1] - 17) <= 12 && Math.abs(c[2] - 32) <= 14,
+        name + ' 모서리가 외곽 #0B1120 계열이 아니다: ' + c.join(','));
     }
+    /* 안쪽(중앙에서 30% 떨어진 곳)은 외곽보다 밝다 — 그라데이션이 실제로 걸려 있다 */
+    const inner = p.px(Math.round(size * 0.30), Math.round(size * 0.30));
+    const corner = p.px(1, 1);
+    assert.ok((inner[0] + inner[1] + inner[2]) > (corner[0] + corner[1] + corner[2]) + 6,
+      name + ' 안쪽이 외곽보다 밝지 않다(그라데이션 없음): ' + inner.join(',') + ' vs ' + corner.join(','));
+    /* 유리 광택 림: 위쪽 테두리 안쪽 띠(3~9%)에서 가장 밝은 픽셀이 외곽 모서리보다 확실히 밝다 */
+    let rimMax = 0, rimAt = -1;
+    for (let y2 = Math.round(size * 0.03); y2 <= Math.round(size * 0.09); y2++) {
+      const c = p.px(Math.round(size * 0.5), y2);
+      const l = c[0] + c[1] + c[2];
+      if (l > rimMax) { rimMax = l; rimAt = y2; }
+    }
+    assert.ok(rimMax > (corner[0] + corner[1] + corner[2]) + 60,
+      name + ' 위쪽 유리 광택 림이 없다(y=' + rimAt + ', 합=' + rimMax + ')');
     let bright = 0;
     for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {
       const [r, g, b] = p.px(x, y);
@@ -132,7 +148,7 @@ test('빌드 태그가 있고, 헤더·파비콘·애플터치 아이콘이 그 
   assert.match(html, new RegExp('rel="icon"[^>]*href="\\./icon-192\\.png\\?v=' + BUILD + '"'), '파비콘 꼬리표');
   assert.match(html, new RegExp('rel="apple-touch-icon" href="\\./icon-192\\.png\\?v=' + BUILD + '"'), '애플터치 아이콘 꼬리표');
   const gate = fs.readFileSync(path.join(ROOT, 'login-gate.js'), 'utf8');
-  const brand = gate.match(/src="\.\/hs-logo-login\.png\?v=(\d+)"/g) || [];
+  const brand = gate.match(/src="\.\/hs-logo-clear\.png\?v=(\d+)"/g) || [];
   assert.equal(brand.length, 2, '로그인 게이트의 로고가 2곳(게이트·상단)이 아니다: ' + brand.length);
   brand.forEach(s => assert.ok(s.includes('v=' + BUILD), '로그인 게이트 로고 꼬리표가 옛 값이다: ' + s));
   assert.equal((gate + html).includes('202612120055'), false, '옛 로고 꼬리표(202612120055)가 남아 있다');
@@ -158,7 +174,7 @@ test('알림은 상태줄 배지만 badge-hs.png 로 — 네이비 아이콘을 
 });
 
 test('로고 파일이 배포 대상(JISU/)에 있고 4개 모두 읽힌다', () => {
-  for (const f of ['hs-logo.png', 'hs-logo-login.png', 'icon-192.png', 'icon-512.png', 'badge-hs.png']) {
+  for (const f of ['hs-logo.png', 'hs-logo-clear.png', 'hs-logo-login.png', 'icon-192.png', 'icon-512.png', 'badge-hs.png']) {
     const st = fs.statSync(path.join(ROOT, f));
     assert.ok(st.size > 2000, f + ' 가 너무 작다: ' + st.size);
   }

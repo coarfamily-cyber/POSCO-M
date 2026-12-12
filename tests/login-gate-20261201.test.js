@@ -123,8 +123,9 @@ test('전체 대시보드 주소(PC) — 로그인 전에는 밝은 글래스 �
     assert.ok(/아이디/.test(t) && /비밀번호/.test(t), '관리자 로그인 카드(아이디·비밀번호)가 아니다: ' + t);
     assert.ok(/가입이 필요하신가요/.test(t), '하단 QR 가입 안내가 없다');
     const card = w.document.querySelector('#jgCard');
-    assert.equal(w.getComputedStyle(card).borderRadius, '28px', '카드 둥근 모서리가 28px 이 아니다');
-    assert.ok(/backdrop-filter:blur\(38px\)/.test(html) || /backdrop-filter:blur\(38px\)/.test(String(w.document.getElementById('jgStyle').textContent)), '프로스트 글래스가 없다');
+    /* 2026-12-12 파트 A — 첨부 가이드의 리퀴드 글래스 카드는 24px 이다(옛 28px) */
+    assert.equal(w.getComputedStyle(card).borderRadius, '24px', '카드 둥근 모서리가 24px 이 아니다');
+    assert.ok(/backdrop-filter:blur\(20px\) saturate\(160%\)/.test(String(w.document.getElementById('jgStyle').textContent)), '리퀴드 글래스(blur 20 · saturate 160)가 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }
 });
