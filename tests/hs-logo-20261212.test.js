@@ -1,7 +1,7 @@
 // 실행: node --test tests/hs-logo-20261212.test.js
 // 2026-12-12 수뽕 님 지시 — 새 HS 털실 로고 사진(2048×2048 흰 배경)을 "로고 모두 이걸로 교체해줘".
-//   · JISU/hs-logo.png      = 흰 배경을 걷어낸 투명 누끼(모서리 알파 0, 가운데에 HS 있음)
-//   · JISU/icon-192/512.png = 어두운 네이비(#0f172a) 판 위에 HS (모서리가 판 색으로 꽉 참 — 홈 화면 아이콘)
+//   · JISU/hs-logo.png      = 딥 네이비(#0b2a5b) 판 위에 HS (2026-12-12 수뽕 님 지시: 투명은 이상하게 보일 때가 많아 배경색을 넣음)
+//   · JISU/icon-192/512.png = 딥 네이비(#0b2a5b) 판 위에 HS (모서리가 판 색으로 꽉 참 — 홈 화면 아이콘)
 //   · JISU/badge-hs.png     = 상태줄용 흰색 실루엣(네이비 판을 그대로 쓰면 상태줄에 사각형이 찍힌다)
 //   · 모든 로고 참조가 같은 빌드 꼬리표(?v=BUILD)를 쓰고 옛 꼬리표(202612120055)가 남지 않는다.
 // 이 테스트는 파일과 HTML만 읽는다 — 네트워크·운영 DB·푸시에 아무것도 쓰지 않는다.
@@ -65,14 +65,15 @@ function readPng(file) {
 }
 
 /* ── 1. 투명 로고 ───────────────────────────────────────────────────────── */
-test('hs-logo.png — 투명 누끼(모서리 알파 0)이고 가운데에 HS 가 있다', () => {
+test('hs-logo.png — 딥 네이비(#0b2a5b) 판이 꽉 차고 가운데에 HS 가 있다', () => {
   const f = path.join(ROOT, 'hs-logo.png');
   const p = readPng(f);
   assert.ok(p.w >= 256 && p.w === p.h, 'hs-logo.png 는 256 이상 정사각이어야 한다: ' + p.w + 'x' + p.h);
-  assert.equal(p.px(0, 0)[3], 0, '왼쪽 위 모서리가 투명하지 않다(흰 배경이 남았다)');
-  assert.equal(p.px(p.w - 1, 0)[3], 0, '오른쪽 위 모서리가 투명하지 않다');
-  assert.equal(p.px(0, p.h - 1)[3], 0, '왼쪽 아래 모서리가 투명하지 않다');
-  assert.equal(p.px(p.w - 1, p.h - 1)[3], 0, '오른쪽 아래 모서리가 투명하지 않다');
+  for (const [x, y] of [[0, 0], [p.w - 1, 0], [0, p.h - 1], [p.w - 1, p.h - 1]]) {
+    const c = p.px(x, y);
+    assert.equal(c[3], 255, 'hs-logo 모서리가 투명하다(배경색이 없다)');
+    assert.deepEqual(c.slice(0, 3), [11, 42, 91], 'hs-logo 모서리가 딥 네이비 #0b2a5b 가 아니다: ' + c.join(','));
+  }
   // 가운데 가로줄에 불투명 픽셀(HS 본체)이 있어야 한다
   let solid = 0, blue = 0;
   const y = Math.floor(p.h / 2);
@@ -83,22 +84,23 @@ test('hs-logo.png — 투명 누끼(모서리 알파 0)이고 가운데에 HS �
   }
   assert.ok(solid > p.w * 0.2, '가운데 줄에 HS 본체가 거의 없다(누끼가 날아갔다): ' + solid);
   assert.ok(blue > p.w * 0.05, '파란 S 가 보이지 않는다: ' + blue);
-  // 흰 배경 잔여물: 테두리 1px 띠에 불투명 픽셀이 거의 없어야 한다
-  let edgeOpaque = 0;
-  for (let x = 0; x < p.w; x++) for (const yy of [0, p.h - 1]) if (p.px(x, yy)[3] > 40) edgeOpaque++;
-  for (let y2 = 0; y2 < p.h; y2++) for (const xx of [0, p.w - 1]) if (p.px(xx, y2)[3] > 40) edgeOpaque++;
-  assert.equal(edgeOpaque, 0, '테두리에 흰 배경 조각이 남아 있다: ' + edgeOpaque + 'px');
+  // 테두리 1px 띠는 전부 딥 네이비 판이어야 한다(흰 배경 조각 잔여 없음)
+  let edgeBad = 0;
+  const isNavy = c => c[3] === 255 && c[0] === 11 && c[1] === 42 && c[2] === 91;
+  for (let x = 0; x < p.w; x++) for (const yy of [0, p.h - 1]) if (!isNavy(p.px(x, yy))) edgeBad++;
+  for (let y2 = 0; y2 < p.h; y2++) for (const xx of [0, p.w - 1]) if (!isNavy(p.px(xx, y2))) edgeBad++;
+  assert.equal(edgeBad, 0, '테두리에 딥 네이비가 아닌 픽셀이 있다: ' + edgeBad + 'px');
 });
 
 /* ── 2. 앱 아이콘 ───────────────────────────────────────────────────────── */
-test('icon-192 / icon-512 — 네이비(#0f172a) 판이 꽉 차고 가운데에 HS', () => {
+test('icon-192 / icon-512 — 딥 네이비(#0b2a5b) 판이 꽉 차고 가운데에 HS', () => {
   for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512]]) {
     const p = readPng(path.join(ROOT, name));
     assert.equal(p.w, size, name + ' 가로'); assert.equal(p.h, size, name + ' 세로');
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
       const c = p.px(x, y);
       assert.equal(c[3], 255, name + ' 모서리가 투명하다(홈 화면에서 검게 보인다)');
-      assert.deepEqual(c.slice(0, 3), [15, 23, 42], name + ' 모서리가 #0f172a 가 아니다: ' + c.join(','));
+      assert.deepEqual(c.slice(0, 3), [11, 42, 91], name + ' 모서리가 #0b2a5b 가 아니다: ' + c.join(','));
     }
     let bright = 0;
     for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {
