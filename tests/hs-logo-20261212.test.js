@@ -1,7 +1,7 @@
 // 실행: node --test tests/hs-logo-20261212.test.js
 // 2026-12-12 수뽕 님 지시 — 새 HS 털실 로고 사진(2048×2048 흰 배경)을 "로고 모두 이걸로 교체해줘".
-//   · JISU/hs-logo.png      = 기존 그린(#14333a) 판 위에 HS (2026-12-12 수뽕 님 지시: 투명은 이상하게 보일 때가 많아 배경색을 넣음)
-//   · JISU/icon-192/512.png = 기존 그린(#14333a) 판 위에 HS (모서리가 판 색으로 꽉 참 — 홈 화면 아이콘)
+//   · JISU/hs-logo.png      = 딥 네이비 그라데이션(#0f172a~#0b1120) 판 위에 HS (2026-12-12 수뽕 님 지시: 투명은 이상하게 보일 때가 많아 배경색을 넣음)
+//   · JISU/icon-192/512.png = 딥 네이비 그라데이션(#0f172a~#0b1120) 판 위에 HS (모서리가 판 색으로 꽉 참 — 홈 화면 아이콘)
 //   · JISU/badge-hs.png     = 상태줄용 흰색 실루엣(네이비 판을 그대로 쓰면 상태줄에 사각형이 찍힌다)
 //   · 모든 로고 참조가 같은 빌드 꼬리표(?v=BUILD)를 쓰고 옛 꼬리표(202612120055)가 남지 않는다.
 // 이 테스트는 파일과 HTML만 읽는다 — 네트워크·운영 DB·푸시에 아무것도 쓰지 않는다.
@@ -65,14 +65,14 @@ function readPng(file) {
 }
 
 /* ── 1. 투명 로고 ───────────────────────────────────────────────────────── */
-test('hs-logo.png — 기존 그린(#14333a) 반투명(50%) 판이고 가운데에 HS 가 있다', () => {
+test('hs-logo.png — 딥 네이비 그라데이션(#0f172a~#0b1120) 반투명(50%) 판이고 가운데에 HS 가 있다', () => {
   const f = path.join(ROOT, 'hs-logo.png');
   const p = readPng(f);
   assert.ok(p.w >= 256 && p.w === p.h, 'hs-logo.png 는 256 이상 정사각이어야 한다: ' + p.w + 'x' + p.h);
   for (const [x, y] of [[0, 0], [p.w - 1, 0], [0, p.h - 1], [p.w - 1, p.h - 1]]) {
     const c = p.px(x, y);
     assert.ok(Math.abs(c[3]-128)<=6, 'hs-logo 모서리 알파가 반투명 50%(약 128)가 아니다: ' + c[3]);
-    assert.ok(Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12, '모서리가 기존 그린 #14333a 계열이 아니다: ' + c.join(','));
+    assert.ok(Math.abs(c[0]-13)<=12 && Math.abs(c[1]-20)<=12 && Math.abs(c[2]-37)<=14, '모서리가 딥 네이비 그라데이션 #0f172a~#0b1120 계열이 아니다: ' + c.join(','));
   }
   // 가운데 가로줄에 불투명 픽셀(HS 본체)이 있어야 한다
   let solid = 0, blue = 0;
@@ -84,23 +84,23 @@ test('hs-logo.png — 기존 그린(#14333a) 반투명(50%) 판이고 가운데�
   }
   assert.ok(solid > p.w * 0.2, '가운데 줄에 HS 본체가 거의 없다(누끼가 날아갔다): ' + solid);
   assert.ok(blue > p.w * 0.05, '파란 S 가 보이지 않는다: ' + blue);
-  // 테두리 1px 띠는 전부 기존 그린 판이어야 한다(흰 배경 조각 잔여 없음)
+  // 테두리 1px 띠는 전부 딥 네이비 그라데이션 판이어야 한다(흰 배경 조각 잔여 없음)
   let edgeBad = 0;
-  const isNavy = c => Math.abs(c[3]-128)<=6 && Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12;
+  const isNavy = c => Math.abs(c[3]-128)<=6 && Math.abs(c[0]-13)<=12 && Math.abs(c[1]-20)<=12 && Math.abs(c[2]-37)<=14;
   for (let x = 0; x < p.w; x++) for (const yy of [0, p.h - 1]) if (!isNavy(p.px(x, yy))) edgeBad++;
   for (let y2 = 0; y2 < p.h; y2++) for (const xx of [0, p.w - 1]) if (!isNavy(p.px(xx, y2))) edgeBad++;
-  assert.equal(edgeBad, 0, '테두리에 기존 그린이 아닌 픽셀이 있다: ' + edgeBad + 'px');
+  assert.equal(edgeBad, 0, '테두리에 딥 네이비 그라데이션이 아닌 픽셀이 있다: ' + edgeBad + 'px');
 });
 
 /* ── 2. 앱 아이콘 ───────────────────────────────────────────────────────── */
-test('icon-192 / icon-512 — 기존 그린(#14333a) 판이 꽉 차고 가운데에 HS', () => {
+test('icon-192 / icon-512 — 딥 네이비 그라데이션(#0f172a~#0b1120) 판이 꽉 차고 가운데에 HS', () => {
   for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512]]) {
     const p = readPng(path.join(ROOT, name));
     assert.equal(p.w, size, name + ' 가로'); assert.equal(p.h, size, name + ' 세로');
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
       const c = p.px(x, y);
       assert.equal(c[3], 255, name + ' 모서리가 투명하다(홈 화면에서 검게 보인다)');
-      assert.ok(Math.abs(c[0]-20)<=12 && Math.abs(c[1]-51)<=12 && Math.abs(c[2]-58)<=12, name + ' 모서리가 기존 그린 #14333a 계열이 아니다: ' + c.join(','));
+      assert.ok(Math.abs(c[0]-13)<=12 && Math.abs(c[1]-20)<=12 && Math.abs(c[2]-37)<=14, name + ' 모서리가 딥 네이비 그라데이션 #0f172a~#0b1120 계열이 아니다: ' + c.join(','));
     }
     let bright = 0;
     for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {

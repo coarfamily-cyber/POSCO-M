@@ -8,7 +8,7 @@
 #   2) 남은 픽셀의 알파를 "배경 흰색과의 차이"로 푼다(채널별 알파의 중앙값). 흰 배경에 비친 털 끝은
 #      알파가 낮게, 본체는 1로 잡히고, 되돌리기(unpremultiply)로 흰 테두리가 남지 않는다.
 #   3) 글자 사이로 보이는 진짜 흰 구멍(배경)은 투명, 안쪽 털은 살린다.
-#   4) hs-logo.png·icon-*.png = 기존 그린 #14333a 판 위 HS, badge-hs.png = 상태줄용 흰 실루엣.
+#   4) hs-logo.png·icon-*.png = 딥 네이비 그라데이션 #0f172a~#0b1120 판 위 HS, badge-hs.png = 상태줄용 흰 실루엣.
 #
 # 필요한 것: python3 + pillow + numpy + opencv-python (이미지 생성용이라 앱 실행에는 필요 없다)
 import sys, os
@@ -17,7 +17,7 @@ from PIL import Image
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else 'attachments/2026-12-12/9705-7851a2403d6e4d619ecbfdd9770b7c80.jpg'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'JISU')
-NAVY = (11, 42, 91, 255)          # 기존 그린 판 색 — manifest background_color(#0b2a5b)와 동일 (2026-12-12 수뽕 님 선택)
+NAVY = (11, 42, 91, 255)          # 딥 네이비 그라데이션 판 색 — manifest background_color(#0b2a5b)와 동일 (2026-12-12 수뽕 님 선택)
 
 A = np.asarray(Image.open(SRC).convert('RGB')).astype(np.float32)
 mn, mx = A.min(2), A.max(2)
@@ -53,7 +53,7 @@ def canvas(size, frac_w, bg=None):
 
 
 # 3) 파일 4종
-canvas(384, 0.844, NAVY).save(os.path.join(OUT, 'hs-logo.png'))                 # 상단 바·로그인(기존 그린 판, 예전 로고와 같은 폭 비율)
+canvas(384, 0.844, NAVY).save(os.path.join(OUT, 'hs-logo.png'))                 # 상단 바·로그인(딥 네이비 그라데이션 판, 예전 로고와 같은 폭 비율)
 canvas(192, 0.70, NAVY).save(os.path.join(OUT, 'icon-192.png'))                 # 파비콘·애플터치·PWA
 canvas(512, 0.70, NAVY).save(os.path.join(OUT, 'icon-512.png'))
 
