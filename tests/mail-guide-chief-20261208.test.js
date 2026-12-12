@@ -22,6 +22,7 @@ const FILE = process.argv[2] && !process.argv[2].endsWith('.test.js') ? process.
 const html = fs.readFileSync(FILE, 'utf8');
 const sw = fs.readFileSync(path.join(ROOT, 'JISU', 'sw.js'), 'utf8');
 const bridgeTxt = fs.readFileSync(path.join(ROOT, 'JISU', 'gmail-bridge.txt'), 'utf8');
+const guideMd = fs.readFileSync(path.join(ROOT, 'JISU', 'mail-guide.md'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const BUILD = '202612120310';
 
@@ -139,6 +140,25 @@ test('A-3 `!` 팝업: 기존 [📋 연동 스크립트 복사] 버튼과 gmail-b
     assert.ok(bridgeTxt.length > 10000, 'gmail-bridge.txt 가 비정상적으로 짧다: ' + bridgeTxt.length);
     /* 스크립트 사본은 팝업 안내문과 같은 파일을 쓴다 */
     assert.ok(html.includes('jisuSysInfoMail') && html.includes('jisuSysInfoCopyBridge'), '팝업 마크업이 깨졌다');
+    assert.deepEqual(p.errors, []);
+  } finally { softClose(p.w); }
+});
+
+test('A-4 `!` 팝업: [📖 연동 가이드] 링크가 JISU/mail-guide.md 를 가리키고 가이드에 비밀값 단계가 있다', async () => {
+  const p = await load();
+  try {
+    const w = p.w;
+    const link = w.document.getElementById('jisuSysInfoGuideLink');
+    assert.ok(link, '연동 가이드 링크(#jisuSysInfoGuideLink)가 없다');
+    assert.match(link.getAttribute('href') || '', /JISU\/mail-guide\.md$/, '가이드 링크 주소가 다르다: ' + link.getAttribute('href'));
+    assert.match(norm(link.textContent), /연동 가이드/);
+    /* 가이드 본문: 포워딩·필터·비밀값 양쪽·재배포·트리거·테스트 순서가 모두 있다 */
+    ['포워딩', 'POSCO-M-자동등록', 'PUSH_TOKEN', 'JISU_PUSH_AUTH_TOKEN', '재배포', 'installTrigger5Min', 'checkMail5Min'].forEach(k => {
+      assert.ok(guideMd.includes(k), '가이드에 ' + k + ' 안내가 없다');
+    });
+    /* 팝업 2단계 키워드에 출하·피치·포장이 들어 있다 */
+    const mail = w.document.getElementById('jisuSysInfoMail');
+    assert.match(norm(mail.textContent), /출하 OR 피치 OR 포장/, '팝업 키워드에 출하·피치·포장이 없다');
     assert.deepEqual(p.errors, []);
   } finally { softClose(p.w); }
 });
