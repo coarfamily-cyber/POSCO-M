@@ -67,6 +67,7 @@ var CFG = {
 
   /* ── Web Push ─────────────────────────────────────────────────── */
   PUSH_URL: 'https://posco-m.vercel.app/api/push',
+  BRIDGE_URL: 'https://posco-m.vercel.app/api/mail-bridge', // DB 읽기·쓰기 통로(서버가 서비스 계정으로 대신 접근)
   PUSH_TOKEN: '',               // Vercel 에 PUSH_REQUIRE_AUTH 를 켠 경우에만 입력
   PUSH_ZONE: 'master',          // 지수 주임님(관리자) 기기
   PUSH_LINK: 'https://coarfamily-cyber.github.io/POSCO-M/JISU/',
@@ -1227,27 +1228,14 @@ function dbGet_(key) {
   var lastErr = null;
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
-      var res = UrlFetchApp.fetch(dbUrl_(key), {
-        method: 'get',
-        headers: { 'X-Firebase-ETag': 'true' },
-        muteHttpExceptions: true
-      });
-      var code = res.getResponseCode();
-      if (code >= 300) throw new Error('HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
-      var txt = res.getContentText() || 'null';
-      var etag = '';
-      var h = res.getAllHeaders() || {};
-      for (var k in h) {
-        if (String(k).toLowerCase() === 'etag') etag = String(h[k]).trim();
-      }
-      var val = null;
-      try { val = JSON.parse(txt); } catch (e) { val = null; }
+      var out = bridgeCall_({ op: 'get', key: key });
+      var val = out.value || null;
       var arr = [];
       if (val && typeof val.v === 'string') {
         try { arr = JSON.parse(val.v); } catch (e2) { arr = []; }
       }
       if (!Array.isArray(arr)) arr = [];
-      return { arr: arr, etag: etag, raw: txt };
+      return { arr: arr, etag: String(out.etag || ''), raw: JSON.stringify(val) };
     } catch (e) {
       lastErr = e;
       Utilities.sleep(800 * attempt);
@@ -1256,36 +1244,31 @@ function dbGet_(key) {
   throw new Error('DB 읽기 실패(' + key + '): ' + lastErr);
 }
 
-/* 성공 true / 충돌(412)은 {conflict:true} / 그 밖의 오류는 throw
-   ETag 표기(따옴표 포함/미포함)가 서버·문서마다 달라 두 가지를 순서대로 시도한다.
-   412는 쓰기가 일어나지 않았다는 뜻이므로 다른 표기로 다시 보내도 안전하다. */
+/* 성공 {ok:true} / 충돌(412)은 {ok:false, conflict:true} / 그 밖의 오류는 throw
+   DB 규칙이 잠겨 있어 RTDB 직접 접근 대신 서버 통로(api/mail-bridge)로 읽고 쓴다.
+   인증은 푸시와 같은 서버 토큰(CFG.PUSH_TOKEN), ETag 조건부 쓰기는 서버가 전달한다. */
+function bridgeCall_(req) {
+  req.token = CFG.PUSH_TOKEN;
+  var res = UrlFetchApp.fetch(CFG.BRIDGE_URL, {
+    method: 'post',
+    contentType: 'application/json; charset=utf-8',
+    payload: JSON.stringify(req),
+    muteHttpExceptions: true
+  });
+  var code = res.getResponseCode();
+  var out = null;
+  try { out = JSON.parse(res.getContentText() || 'null'); } catch (e) { out = null; }
+  if (code >= 300 || !out) {
+    throw new Error('HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
+  }
+  return out;
+}
 function dbPut_(key, arr, etag) {
   var payload = { by: CFG.WRITER, t: Date.now(), v: JSON.stringify(arr) };
-  var forms = [''];
-  if (etag) {
-    var raw = String(etag).trim();
-    var bare = raw.replace(/^W\//, '').replace(/^"/, '').replace(/"$/, '');
-    forms = [raw, '"' + bare + '"', bare];
-    var uniq = [];
-    forms.forEach(function (f) { if (uniq.indexOf(f) < 0) uniq.push(f); });
-    forms = uniq;
-  }
-  var last = { ok: false, conflict: true, code: 412 };
-  for (var fi = 0; fi < forms.length; fi++) {
-    var headers = { 'Content-Type': 'application/json; charset=utf-8' };
-    if (forms[fi]) headers['if-match'] = forms[fi];
-    var res = UrlFetchApp.fetch(dbUrl_(key), {
-      method: 'put',
-      payload: JSON.stringify(payload),
-      headers: headers,
-      muteHttpExceptions: true
-    });
-    var code = res.getResponseCode();
-    if (code < 300) return { ok: true, code: code };
-    if (code !== 412) throw new Error('DB 쓰기 실패(' + key + ') HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
-    last = { ok: false, conflict: true, code: code };
-  }
-  return last;
+  var out = bridgeCall_({ op: 'put', key: key, value: payload, etag: etag || '' });
+  if (out.ok) return { ok: true, code: 200 };
+  if (out.conflict) return { ok: false, conflict: true, code: 412 };
+  throw new Error('DB 쓰기 실패(' + key + ') ' + JSON.stringify(out).slice(0, 200));
 }
 
 /* ------------- Web Push ------------- */
