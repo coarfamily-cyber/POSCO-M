@@ -26,7 +26,7 @@ const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SCHED = 'jisu-schedule-v1';
 const CHAT_KEY = 'jisu-chief-gemini-key';
-const BUILD = '202612131600';
+const BUILD = '202612131800';
 const INPUT = '금일 소모품 입고내역\n사각박스 슬리브 960\n캡 640입니다.';
 /* 오늘(KST) — 파서는 날짜 없는 줄을 오늘로 등록한다 */
 const kstToday = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -269,5 +269,5 @@ test('⑧ jisu-build · sw.js 머리말 · 보조 스크립트·지도 캐시 �
   assert.match(sw, new RegExp('^/\\* jisu-sw ' + BUILD), 'sw.js 머리말 버전이 이번 빌드가 아니다');
   assert.ok(html.includes('qr-gen.js?v=' + build), 'qr-gen.js 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('login-gate.js?v=' + build), 'login-gate.js 캐시 버스팅이 빌드와 다르다');
-  assert.ok(html.includes('src="./assets/plant-map.webp?v=' + build + '"'), '지도 캐시 버스팅이 빌드와 다르다');
+  assert.ok(html.includes('src="./assets/plant-map-hextech.webp?v=' + build + '"'), '지도 1안(기본) 캐시 버스팅이 빌드와 다르다');
 });

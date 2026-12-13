@@ -24,7 +24,7 @@ const sw = fs.readFileSync(path.join(ROOT, 'JISU', 'sw.js'), 'utf8');
 const bridgeTxt = fs.readFileSync(path.join(ROOT, 'JISU', 'gmail-bridge.txt'), 'utf8');
 const guideMd = fs.readFileSync(path.join(ROOT, 'JISU', 'mail-guide.md'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const BUILD = '202612131600';
+const BUILD = '202612131800';
 
 const opened = [];
 function softClose(w) {
@@ -286,7 +286,7 @@ test('빌드 — jisu-build · sw.js 머리말 · 보조 스크립트·지도 �
   assert.match(sw, new RegExp('^/\\* jisu-sw ' + BUILD), 'sw.js 머리말 버전이 이번 빌드가 아니다');
   assert.ok(html.includes('qr-gen.js?v=' + build), 'qr-gen.js 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('login-gate.js?v=' + build), 'login-gate.js 캐시 버스팅이 빌드와 다르다');
-  assert.ok(html.includes('src="./assets/plant-map.webp?v=' + build + '"'), '지도 캐시 버스팅이 빌드와 다르다');
+  assert.ok(html.includes('src="./assets/plant-map-hextech.webp?v=' + build + '"'), '지도 1안(기본) 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('plant-map-rain.webp?v=' + build), '비 지도 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('plant-map-snow.webp?v=' + build), '눈 지도 캐시 버스팅이 빌드와 다르다');
 });

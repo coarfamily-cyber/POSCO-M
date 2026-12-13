@@ -28,7 +28,7 @@ function wttrJson(code, desc, mm) {
 
 // weather: 'met:<symbol>:<mm>' | 'metfail' | null(응답 없음)
 // wttr:   'wttr:<code>:<desc>:<mm>' | 'wttrfail' | null(응답 없음)
-async function loadPage({ weather, wttr, wait = 1600, url = 'https://jisu.test/POSCO-M/JISU/index.html' }) {
+async function loadPage({ weather, wttr, wait = 1600, url = 'https://jisu.test/POSCO-M/JISU/index.html', mapStyle = '1' }) {
   const errors = [], calls = [];
   const vc = new VirtualConsole();
   const envOnly = m => /Not implemented: HTMLCanvasElement\.prototype\.getContext/.test(m);
@@ -49,6 +49,8 @@ async function loadPage({ weather, wttr, wait = 1600, url = 'https://jisu.test/P
       w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
       w.scrollTo = () => {};
+      /* 지도 1안(마법공학·기본) / 2안(기존) — 2026-12-13 */
+      try { w.localStorage.setItem('jisu-map-style', mapStyle); } catch (_) {}
       const reply = body => Promise.resolve({ ok: true, json: () => Promise.resolve(body), text: () => Promise.resolve('') });
       w.fetch = (u) => {
         const s = String(u); calls.push(s);
@@ -84,7 +86,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'met:cloudy:0.0', wttr: 'wttr:332:Moderate snow:0.2' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('1 met.no clear + wttr Moderate snow(332, 0.2mm) → snow', () => assert.equal(fx.state(), 'snow'));
-    ok('1 눈이면 조감도 snow 사진', () => assert.ok(/plant-map-snow\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('1 눈 · 1안(기본)은 마법공학 지도 한 장', () => assert.ok(/plant-map-hextech\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('1 눈이면 조감도 판에 weather-snow 캡슐 클래스', () => {
       const stage = w.document.getElementById('mapStage');
       assert.ok(stage.classList.contains('weather-snow'), 'class=' + stage.className);
@@ -103,7 +105,7 @@ function ok(name, fn) {
     const w = p.w, fx = w.jisuWeatherFx;
     ok('2 met.no clear + wttr Patchy heavy snow(335, 0.3mm) → clear (오탐 차단)', () => assert.equal(fx.state(), 'clear'));
     ok('2 맑음이면 기본 조감도 · 캡슐 클래스 없음', () => {
-      assert.ok(/plant-map\.webp/.test(fx.photo()), 'photo=' + fx.photo());
+      assert.ok(/plant-map-hextech\.webp/.test(fx.photo()), 'photo=' + fx.photo());
       assert.equal(w.document.getElementById('mapStage').classList.contains('weather-snow'), false);
     });
     ok('2 JS 오류 0', () => assert.deepEqual(p.errors, []));
@@ -125,7 +127,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'metfail', wttr: 'wttr:296:Light rain:0.5' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('4 met.no 실패 + wttr Light rain(296, 0.5mm) → rain', () => assert.equal(fx.state(), 'rain'));
-    ok('4 비면 조감도 rain 사진', () => assert.ok(/plant-map-rain\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('4 비 · 1안(기본)은 마법공학 지도 한 장', () => assert.ok(/plant-map-hextech\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('4 JS 오류 0', () => assert.deepEqual(p.errors, []));
     quietWindow.stop(p.dom.window);
   }
@@ -160,6 +162,22 @@ function ok(name, fn) {
     ok('7 강제값일 때는 날씨 API 를 부르지 않는다', () => assert.equal(p.calls.filter(u => MET_URL.test(u) || WTTR_URL.test(u)).length, 0));
     ok('7 JS 오류 0', () => assert.deepEqual(p.errors, []));
     quietWindow.stop(p.dom.window);
+  }
+
+  // 8) 2안(기존 지도) — 비·눈·맑음이면 기존 날씨별 사진으로 돌아간다 (2026-12-13 지도 1안/2안)
+  {
+    const snow = await loadPage({ weather: 'met:lightsnow:0.5', wttr: null, mapStyle: '2' });
+    ok('8 2안 눈 — 기존 snow 사진', () => assert.ok(/plant-map-snow\.webp/.test(snow.w.jisuWeatherFx.photo()), 'photo=' + snow.w.jisuWeatherFx.photo()));
+    quietWindow.stop(snow.dom.window);
+
+    const rain = await loadPage({ weather: 'metfail', wttr: 'wttr:296:Light rain:0.5', mapStyle: '2' });
+    ok('8 2안 비 — 기존 rain 사진', () => assert.ok(/plant-map-rain\.webp/.test(rain.w.jisuWeatherFx.photo()), 'photo=' + rain.w.jisuWeatherFx.photo()));
+    quietWindow.stop(rain.dom.window);
+
+    const clear = await loadPage({ weather: 'met:cloudy:0.0', wttr: 'wttr:113:Clear:0.0', mapStyle: '2' });
+    ok('8 2안 맑음 — 기존 clear 사진', () => assert.ok(/\/assets\/plant-map\.webp/.test(clear.w.jisuWeatherFx.photo()), 'photo=' + clear.w.jisuWeatherFx.photo()));
+    ok('8 2안 JS 오류 0', () => assert.deepEqual(clear.errors, []));
+    quietWindow.stop(clear.dom.window);
   }
 
   console.log(results.join('\n'));

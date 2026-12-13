@@ -133,7 +133,7 @@ test('지도 3종(맑음·비·눈) — 새 공장 사진 2048×1143 + 전용 CS
   assert.match(html, /DPR=Math\.min\(3, window\.devicePixelRatio\|\|1\);/, 'DPR 상한이 3이 아니다');
   const build = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
   assert.ok(build, 'jisu-build 메타가 없다');
-  assert.ok(html.includes('src="./assets/plant-map.webp?v=' + build + '"'), '지도 캐시 버스팅이 빌드와 다르다: ' + build);
+  assert.ok(html.includes('src="./assets/plant-map-hextech.webp?v=' + build + '"'), '지도 1안(기본) 캐시 버스팅이 빌드와 다르다: ' + build);
   assert.ok(html.includes("clear:'./assets/plant-map.webp?v=" + build + "'") &&
             html.includes("rain:'./assets/plant-map-rain.webp?v=" + build + "'") &&
             html.includes("snow:'./assets/plant-map-snow.webp?v=" + build + "'"),
