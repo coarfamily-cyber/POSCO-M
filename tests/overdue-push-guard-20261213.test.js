@@ -60,7 +60,10 @@ test('① 소스 — 동기화 계층이 서버 스냅샷 시각을 남기고, m
   ['overdueNotifyAllowed: overdueNotifyAllowed,', 'overdueSyncConfirmed: overdueSyncConfirmed,', 'syncState: function(){ return window.JISU_SYNC_STATE; },'].forEach(s => {
     assert.ok(html.includes(s), '__jisuZoneDebate 진단에 없다: ' + s);
   });
-  assert.match(html, /202612131800/, '빌드 꼬리표가 갱신되지 않았다');
+  const swTag = (require('fs').readFileSync(require('path').join(__dirname, '..', 'JISU', 'sw.js'), 'utf8').match(/jisu-sw (\d{12})/) || [])[1];
+  const metaTag = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
+  assert.ok(/^\d{12}$/.test(metaTag || ''), '빌드 꼬리표(meta)가 없다');
+  assert.equal(metaTag, swTag, 'index.html 과 sw.js 빌드 꼬리표가 다르다');
 });
 
 /* ───────── ② 샌드박스: 차단/허용 판정 ───────── */

@@ -58,7 +58,8 @@ test('다운로드된 WebP 자산은 RIFF·WEBP 형식과 애니메이션을 유
   }
   /* 2026-12-06 수뽕 님 지시 "이월 없을때 지수캐릭터 및 모션": 평소(이월 0건) 캐릭터를
      안경 올리는 모션(280×280 · 12프레임 · 6초 대기 → 1.4초 톡 올리기 반복)으로 교체했다. */
-  assert.equal(normal.length, 135718);
+  /* 2026-12-13 수뽕 님 지시 — 구릿빛 피부 보정본으로 교체(프레임 12개 유지). 바이트 수는 고정하지 않는다. */
+  assert.ok(normal.length > 100000 && normal.length < 400000, '평소 캐릭터 WebP 크기: ' + normal.length);
   let normalFrames = 0;
   for (let i = 0; i < normal.length - 4; i++) if (normal.toString('ascii', i, i + 4) === 'ANMF') normalFrames++;
   assert.equal(normalFrames, 12, '평소 캐릭터가 12프레임 애니메이션 WebP 가 아니다(프레임 ' + normalFrames + ')');

@@ -17,21 +17,27 @@ const RULES = [...doc.styleSheets].flatMap(s => { try { return [...s.cssRules]; 
 const decl = r => { const m = r.match(/\{([\s\S]*)\}/); return m ? m[1] : ''; };
 const inner = () => doc.querySelector('#chiefBubble .cb-inner');
 
-test('한 화면 — 오렌지 캐릭터·칩·대화창·입력창·알약 2개가 말풍선 안에 같이 있다', () => {
+test('한 화면 — 테리어 비서실장·칩·대화창·입력창·🔊·📞 2버튼이 말풍선 안에 같이 있다', () => {
   const order = [...inner().children].map(el => el.id + ' ' + el.className);
   const pick = k => order.findIndex(x => x.split(' ').indexOf(k) > -1 || x.indexOf(k) > -1);
-  assert.ok(pick('cbLiveStage') > -1, '오렌지 캐릭터 영역(#cbLiveStage)이 말풍선 안에 없다');
+  assert.ok(pick('cbLiveStage') > -1, '비서실장 캐릭터 영역(#cbLiveStage)이 말풍선 안에 없다');
   assert.ok(pick('cbMsgs') > -1, '대화창(#cbMsgs)이 없다');
-  assert.ok(pick('cbCallRow') > -1, '하단 알약 줄(#cbCallRow)이 없다');
+  /* 2026-12-13 수뽕 님 지시(#47084) — 🔊 스피커·📞 전화 버튼은 하단 알약에서 창 상단 우측 32×32 원형 2버튼으로 이동.
+     버튼 줄 자체(#cbCallRow)와 두 버튼은 그대로 말풍선 안에 있다. */
+  const row = doc.getElementById('cbCallRow');
+  assert.ok(row, '스피커·전화 버튼 줄(#cbCallRow)이 없다');
+  assert.ok(row.closest('.cb-head-right') && row.closest('.cb-head'), '#cbCallRow 가 창 상단 우측(.cb-head)으로 옮겨지지 않았다');
+  assert.ok(doc.getElementById('cbCallSpk') && doc.getElementById('cbCallStart'), '🔊·📞 두 버튼이 없다');
+  assert.equal(inner().children[0], doc.querySelector('#chiefBubble .cb-head'), '버튼 줄이 있는 상단 줄이 창 맨 위에 있지 않다');
   assert.ok(pick('cbLiveStage') < pick('cb-chips'), '캐릭터가 빠른 질문 칩보다 위에 있어야 한다');
   assert.ok(pick('cb-chips') < pick('cbMsgs'), '칩이 대화창 위에 있어야 한다');
   assert.ok(pick('cbMsgs') < pick('cbForm'), '대화창이 입력창 위에 있어야 한다');
-  assert.ok(pick('cbForm') < pick('cbCallRow'), '알약이 입력창 아래에 있어야 한다');
-  assert.ok(pick('cbCallRow') < pick('foot'), '알약이 [새 대화·음성 설정·키 설정] 줄 위에 있어야 한다');
-  assert.ok(doc.getElementById('cbLiveOrb'), '오렌지 캐릭터(#cbLiveOrb)가 없다');
+  assert.ok(pick('cbForm') < pick('foot'), '입력창이 [새 대화·음성 설정·키 설정] 줄 위에 있어야 한다');
+  assert.ok(doc.getElementById('cbLiveOrb'), '비서실장 캐릭터(#cbLiveOrb)가 없다');
   assert.ok(doc.getElementById('cbLiveSt'), '상태 한 줄(#cbLiveSt)이 없다');
   assert.match(RULES.filter(r => /#chiefBubble \.cb-live-orb\s*\{/.test(r)).map(decl)[0] || '', /width:\s*58px; height:\s*58px/i, '캐릭터 크기가 컴팩트(58px)하지 않다');
-  assert.match(html, /chief-live-orange\.png/, '오렌지 캐릭터 이미지를 쓰지 않는다');
+  // 2026-12-13 — 오렌지 PNG → 테리어(투명 누끼) WebP
+  assert.match(html, /chief-terrier\.webp/, '비서실장 테리어 이미지를 쓰지 않는다');
 });
 
 test('없앤 것 — 🎧 실시간 통화 줄 · 별도 통화 화면 · 파란 🎙️ 마이크(Sulafat) 줄', () => {

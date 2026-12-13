@@ -1,7 +1,7 @@
 // 실행: node --test tests/hs-logo-20261212.test.js
 // 2026-12-12 수뽕 님 지시 — 새 HS 털실 로고 사진(2048×2048 흰 배경)을 "로고 모두 이걸로 교체해줘".
-//   · JISU/hs-logo.png      = 딥 네이비 그라데이션(#0f172a~#0b1120) 판 위에 HS (2026-12-12 수뽕 님 지시: 투명은 이상하게 보일 때가 많아 배경색을 넣음)
-//   · JISU/icon-192/512.png = 딥 네이비 그라데이션(#0f172a~#0b1120) 판 위에 HS (모서리가 판 색으로 꽉 참 — 홈 화면 아이콘)
+//   · 2026-12-13 수뽕 님 "흰색테두리 빼고 이걸로해" — 남색 털실 둥근 사각형 바깥의 흰 배경만 투명으로.
+//     JISU/hs-logo.png · icon-192/512.png · apple-touch-icon.png = 같은 털실 HS(투명 PNG), 흰 H 는 그대로.
 //   · JISU/badge-hs.png     = 상태줄용 흰색 실루엣(네이비 판을 그대로 쓰면 상태줄에 사각형이 찍힌다)
 //   · 모든 로고 참조가 같은 빌드 꼬리표(?v=BUILD)를 쓰고 옛 꼬리표(202612120055)가 남지 않는다.
 // 이 테스트는 파일과 HTML만 읽는다 — 네트워크·운영 DB·푸시에 아무것도 쓰지 않는다.
@@ -64,67 +64,55 @@ function readPng(file) {
   return { w: ihdr.width, h: ihdr.height, px, buf };
 }
 
-/* ── 1. 투명 로고 ───────────────────────────────────────────────────────── */
-test('hs-logo.png — 딥 네이비 그라데이션(#0f172a~#0b1120) 반투명(50%) 판이고 가운데에 HS 가 있다', () => {
-  const f = path.join(ROOT, 'hs-logo.png');
-  const p = readPng(f);
-  assert.ok(p.w >= 256 && p.w === p.h, 'hs-logo.png 는 256 이상 정사각이어야 한다: ' + p.w + 'x' + p.h);
-  for (const [x, y] of [[0, 0], [p.w - 1, 0], [0, p.h - 1], [p.w - 1, p.h - 1]]) {
-    const c = p.px(x, y);
-    assert.ok(Math.abs(c[3]-128)<=6, 'hs-logo 모서리 알파가 반투명 50%(약 128)가 아니다: ' + c[3]);
-    assert.ok(Math.abs(c[0]-13)<=12 && Math.abs(c[1]-20)<=12 && Math.abs(c[2]-37)<=14, '모서리가 딥 네이비 그라데이션 #0f172a~#0b1120 계열이 아니다: ' + c.join(','));
-  }
-  // 가운데 가로줄에 불투명 픽셀(HS 본체)이 있어야 한다
-  let solid = 0, blue = 0;
-  const y = Math.floor(p.h / 2);
-  for (let x = 0; x < p.w; x++) {
-    const [r, g, b, a] = p.px(x, y);
-    if (a > 240) solid++;
-    if (a > 200 && b > 120 && b - r > 60) blue++;
-  }
-  assert.ok(solid > p.w * 0.2, '가운데 줄에 HS 본체가 거의 없다(누끼가 날아갔다): ' + solid);
-  assert.ok(blue > p.w * 0.05, '파란 S 가 보이지 않는다: ' + blue);
-  // 테두리 1px 띠는 전부 딥 네이비 그라데이션 판이어야 한다(흰 배경 조각 잔여 없음)
-  let edgeBad = 0;
-  const isNavy = c => Math.abs(c[3]-128)<=6 && Math.abs(c[0]-13)<=12 && Math.abs(c[1]-20)<=12 && Math.abs(c[2]-37)<=14;
-  for (let x = 0; x < p.w; x++) for (const yy of [0, p.h - 1]) if (!isNavy(p.px(x, yy))) edgeBad++;
-  for (let y2 = 0; y2 < p.h; y2++) for (const xx of [0, p.w - 1]) if (!isNavy(p.px(xx, y2))) edgeBad++;
-  assert.equal(edgeBad, 0, '테두리에 딥 네이비 그라데이션이 아닌 픽셀이 있다: ' + edgeBad + 'px');
-});
+/* ── 1·2. 2026-12-13 수뽕 님 지시 — 흰색 배경/테두리 빼고 털실 아이콘으로 ──────────────
+   "흰색테두리 빼고 이걸로해" · "흰색배경빼고" · "사각형도 털실이야 사각형까지 나오게"
+   · 남색 털실 둥근 사각형은 털 끝까지 그대로 남고, 그 바깥의 순수 흰색 여백만 투명(alpha 0)
+   · 내부 흰색 H 글자는 불투명하게 그대로 (W 픽셀이 살아 있어야 한다)
+   · 파란 S 도 그대로 */
+const ICONS = [['icon-512.png', 512], ['icon-192.png', 192], ['apple-touch-icon.png', 180], ['hs-logo.png', 384]];
 
-/* ── 2. 앱 아이콘 ───────────────────────────────────────────────────────── */
-test('icon-192 / icon-512 — 딥 네이비 글래스 그라데이션(#1E293B→#0B1120) + 유리 광택 림 위에 가운데 HS', () => {
-  for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512]]) {
+function stats(p) {
+  let transp = 0, whiteInk = 0, blue = 0, lightEdge = 0, edge = 0;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const [r, g, b, a] = p.px(x, y);
+    if (a < 8) transp++;
+    if (a > 240 && r > 200 && g > 200 && b > 200) whiteInk++;
+    if (a > 200 && b > 120 && b - r > 60) blue++;
+    if (a > 20 && a < 200) { edge++; if ((r + g + b) / 3 > 150) lightEdge++; }
+  }
+  const n = p.w * p.h;
+  return { transp: transp / n, whiteInk: whiteInk / n, blue: blue / n, lightShare: edge ? lightEdge / edge : 0 };
+}
+
+test('icon-192 / icon-512 / apple-touch-icon / hs-logo — 바깥 흰 배경만 투명, 털실 사각형·흰 H·파란 S 그대로', () => {
+  for (const [name, size] of ICONS) {
     const p = readPng(path.join(ROOT, name));
     assert.equal(p.w, size, name + ' 가로'); assert.equal(p.h, size, name + ' 세로');
-    /* 2026-12-12 파트 A: 가이드 §3④ — 배경은 라디얼 그라데이션(중앙 #1E293B → 외곽 #0B1120), 모서리는 불투명 */
+    /* 모서리 = 털실 둥근 사각형 바깥 → 완전 투명 (흰 테두리 없음) */
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
-      const c = p.px(x, y);
-      assert.equal(c[3], 255, name + ' 모서리가 투명하다(홈 화면에서 검게 보인다)');
-      assert.ok(Math.abs(c[0] - 11) <= 12 && Math.abs(c[1] - 17) <= 12 && Math.abs(c[2] - 32) <= 14,
-        name + ' 모서리가 외곽 #0B1120 계열이 아니다: ' + c.join(','));
+      assert.equal(p.px(x, y)[3], 0, name + ' 모서리가 투명하지 않다(흰 배경이 남았다)');
     }
-    /* 안쪽(중앙에서 30% 떨어진 곳)은 외곽보다 밝다 — 그라데이션이 실제로 걸려 있다 */
-    const inner = p.px(Math.round(size * 0.30), Math.round(size * 0.30));
-    const corner = p.px(1, 1);
-    assert.ok((inner[0] + inner[1] + inner[2]) > (corner[0] + corner[1] + corner[2]) + 6,
-      name + ' 안쪽이 외곽보다 밝지 않다(그라데이션 없음): ' + inner.join(',') + ' vs ' + corner.join(','));
-    /* 유리 광택 림: 위쪽 테두리 안쪽 띠(3~9%)에서 가장 밝은 픽셀이 외곽 모서리보다 확실히 밝다 */
-    let rimMax = 0, rimAt = -1;
-    for (let y2 = Math.round(size * 0.03); y2 <= Math.round(size * 0.09); y2++) {
-      const c = p.px(Math.round(size * 0.5), y2);
-      const l = c[0] + c[1] + c[2];
-      if (l > rimMax) { rimMax = l; rimAt = y2; }
-    }
-    assert.ok(rimMax > (corner[0] + corner[1] + corner[2]) + 60,
-      name + ' 위쪽 유리 광택 림이 없다(y=' + rimAt + ', 합=' + rimMax + ')');
-    let bright = 0;
-    for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 2) {
-      const [r, g, b] = p.px(x, y);
-      if (r > 200 && g > 200 && b > 200) bright++;            // 흰 H
-      if (b > 120 && b - r > 60) bright++;                    // 파란 S
-    }
-    assert.ok(bright > size * size * 0.05, name + ' 가운데 HS 가 너무 작거나 없다: ' + bright);
+    const st = stats(p);
+    assert.ok(st.transp > 0.08 && st.transp < 0.35, name + ' 투명 여백 비율이 이상하다(사각형이 깎였거나 흰 배경이 남음): ' + st.transp.toFixed(3));
+    /* 내부 흰색 H — 지워지지 않고 불투명하게 남아 있다 */
+    assert.ok(st.whiteInk > 0.02, name + ' 흰 H 가 사라졌다: ' + st.whiteInk.toFixed(3));
+    /* 파란 S */
+    assert.ok(st.blue > 0.03, name + ' 파란 S 가 사라졌다: ' + st.blue.toFixed(3));
+    /* 가장자리 알파가 흰색으로 뜨지 않는다(거친 흰 테 없음) */
+    assert.ok(st.lightShare < 0.25, name + ' 가장자리에 흰 기운 픽셀이 많다(거친 테): ' + st.lightShare.toFixed(3));
+    /* 가운데(털실 판)는 불투명 */
+    assert.equal(p.px(Math.round(size * 0.5), Math.round(size * 0.82))[3], 255, name + ' 털실 판 가운데가 비어 있다');
+  }
+});
+
+test('매니페스트 아이콘 배경색 — 털실 남색에 맞춘 딥 네이비(#0b1a30), 투명 아이콘 뒤 사각 경계 없음', () => {
+  const files = fs.readdirSync(ROOT).filter(f => /\.webmanifest$/.test(f));
+  assert.ok(files.length >= 15, '매니페스트가 15개보다 적다: ' + files.length);
+  for (const f of files) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const m = t.match(/"background_color":\s*"([^"]+)"/);
+    assert.ok(m, f + ' 에 background_color 가 없다');
+    assert.equal(m[1].toLowerCase(), '#0b1a30', f + ' background_color 가 딥 네이비가 아니다: ' + m[1]);
   }
 });
 
@@ -146,7 +134,7 @@ test('빌드 태그가 있고, 헤더·파비콘·애플터치 아이콘이 그 
   assert.ok(BUILD, 'index.html 에 jisu-build meta 가 없다');
   assert.match(html, new RegExp('src="\\./hs-logo\\.png\\?v=' + BUILD + '"'), '상단 바 로고가 새 빌드 꼬리표를 쓰지 않는다');
   assert.match(html, new RegExp('rel="icon"[^>]*href="\\./icon-192\\.png\\?v=' + BUILD + '"'), '파비콘 꼬리표');
-  assert.match(html, new RegExp('rel="apple-touch-icon" href="\\./icon-192\\.png\\?v=' + BUILD + '"'), '애플터치 아이콘 꼬리표');
+  assert.match(html, new RegExp('rel="apple-touch-icon" href="\\./apple-touch-icon\\.png\\?v=' + BUILD + '"'), '애플터치 아이콘 꼬리표');
   const gate = fs.readFileSync(path.join(ROOT, 'login-gate.js'), 'utf8');
   const brand = gate.match(/src="\.\/hs-logo-clear\.png\?v=(\d+)"/g) || [];
   assert.equal(brand.length, 2, '로그인 게이트의 로고가 2곳(게이트·상단)이 아니다: ' + brand.length);

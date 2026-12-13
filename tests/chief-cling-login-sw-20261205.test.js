@@ -115,6 +115,7 @@ test('기존 규칙 유지 — Despina 단일 목소리 · Sulafat 없음 · 고
   const aerial = html.match(/고소작업/g) || [];
   assert.ok(aerial.length <= 2, '고소작업 문구가 늘었다: ' + aerial.length);
   assert.match(html, /고소작업\(사다리·고소차 등\) 안내는 하지 말 것/, '고소작업 금지 지시가 사라졌다');
-  assert.match(html, /assets\/chief-live-orange\.png/, '오렌지 비서실장 애니메이션이 사라졌다');
+  // 2026-12-13 수뽕 님 지시 — 오렌지 캐릭터 → 지수 비서실장 테리어(올리브 헤어밴드·라임 선글라스)로 교체
+  assert.match(html, /assets\/chief-terrier\.webp/, '비서실장 테리어 애니메이션이 사라졌다');
   assert.match(html, /jcbLedgeBreath/, '캐릭터 숨쉬기 애니메이션이 사라졌다');
 });

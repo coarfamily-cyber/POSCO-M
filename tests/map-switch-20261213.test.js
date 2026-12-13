@@ -4,7 +4,9 @@
 //   · 1안(기본) = assets/plant-map-hextech.webp (비·눈에도 이 한 장)
 //   · 2안 = 기존 assets/plant-map.webp + 비 plant-map-rain.webp + 눈 plant-map-snow.webp (그대로 보존)
 //   · 선택은 localStorage['jisu-map-style'] ('1'|'2') 에 남고, 저장값이 없으면 1안
-//   · 대시보드 배경색·사이드바·카드 톤은 건드리지 않는다(배경 숲 판만 1안에서 지도와 같은 그림으로 맞춘다)
+//   · 대시보드 배경색·사이드바·카드 톤은 건드리지 않는다
+//   · [2026-12-13 수뽕 님 "다 겹쳐보임 이상해짐"] 화면 전체 배경(body · forest-bg*.jpg)은 1안·2안 모두 기존 숲 판 그대로 —
+//     지도 카드(img.map-bg)만 바뀐다. 배경까지 마법공학 지도로 덮으면 같은 그림이 두 번 겹쳐 보인다.
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 네트워크·운영 DB·푸시 서버로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -82,7 +84,13 @@ test('④ 범례 옆 전환 버튼 — 범례(pointer-events:none) 안에서 버
   const css = cssBlock('jisu-map-style-css');
   assert.ok(css, 'jisu-map-style-css 블록이 없다');
   assert.match(css, /#jisuMapStyleBtn\{[\s\S]*pointer-events:auto !important/, '버튼이 클릭(pointer-events:auto)을 받지 않는다');
-  assert.match(css, /html\[data-map-style="1"\][\s\S]*plant-map-hextech\.webp\?v=\d{12}/, '1안 배경(숲 판)이 마법공학 지도로 바뀌지 않는다');
+  assert.ok(!/html\[data-map-style="1"\][\s\S]{0,200}?body[^{]*\{[^}]*plant-map-hextech/.test(css),
+    '1안에서 화면 전체 배경(body)을 마법공학 지도로 덮으면 지도 카드와 2중으로 겹쳐 보인다');
+  /* 화면 배경(숲 판)은 1안·2안 모두 forest-bg*.jpg 그대로 — 지도 카드만 바뀐다 */
+  assert.ok(!/body[^{]*\{[^}]*background[^}]*plant-map-hextech/.test(css), 'map-style CSS 가 body 배경을 지도로 바꾼다');
+  assert.match(html, /--nv-forest\) url\('\.\/assets\/forest-bg\.jpg\?v=\d{12}'\) center center \/ cover no-repeat fixed !important/, '기본 화면 배경(숲 판)이 forest-bg.jpg 가 아니다');
+  assert.match(html, /background-image:url\('\.\/assets\/forest-bg-rain\.jpg\?v=\d{12}'\) !important/, '비 화면 배경(숲 판)이 사라졌다');
+  assert.match(html, /background-image:url\('\.\/assets\/forest-bg-snow\.jpg\?v=\d{12}'\) !important/, '눈 화면 배경(숲 판)이 사라졌다');
   /* 범례 자체는 그대로 pointer-events:none — 버튼은 범례 안에 붙는다 */
   assert.match(html, /\.state-legend\{[^}]*pointer-events:none/, '범례가 클릭을 받게 바뀌었다');
   assert.match(html, /html\.worker-zone-only \.state-legend,/, '?zone= 작업자 화면에서 범례를 숨기는 규칙이 없다');

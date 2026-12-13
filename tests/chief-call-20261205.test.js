@@ -255,7 +255,8 @@ test('마크업 — 팝업 요소·문구·버튼이 시안과 같고 처음엔 
   assert.match(modal.textContent, /통화를 받으면 비서실장이 먼저 말합니다/, '안내 문구가 없다');
   assert.equal(doc.getElementById('chiefCallAccept').textContent.replace(/\s+/g, ' ').trim(), '📞 통화 받기');
   assert.equal(doc.getElementById('chiefCallLater').textContent.trim(), '나중에');
-  assert.match(doc.querySelector('#chiefCallModal .ccm-orb img').getAttribute('src'), /chief-live-orange\.png/);
+  // 2026-12-13 수뽕 님 지시 — 오렌지 캐릭터 → 지수 비서실장 테리어 원형 아바타
+  assert.match(doc.querySelector('#chiefCallModal .ccm-orb img').getAttribute('src'), /chief-terrier-portrait\.webp/);
 });
 
 test('서비스워커 — 통화 알림 푸시는 관리자 창에 바로 알리고, 클릭하면 팝업을 연다', () => {

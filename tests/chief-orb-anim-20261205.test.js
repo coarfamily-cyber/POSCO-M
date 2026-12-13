@@ -20,7 +20,8 @@ test('idle — 숨 쉬듯 위아래 + 미세한 갸웃(회전·스쿼시) 애니
   const base = rule(/#chiefBubble \.cb-live-orb b\s*\{/);
   assert.match(base, /animation:\s*cbLiveOrbIdle\s+4\.6s\s+ease-in-out\s+infinite/, 'idle 애니메이션(cbLiveOrbIdle 4.6s)이 없다');
   assert.match(base, /transform-origin:\s*50% 90%/, '발밑(50% 90%)을 축으로 잡지 않아 스쿼시가 어색하다');
-  assert.match(base, /chief-live-orange\.png/, '오렌지 캐릭터 이미지가 그대로 있지 않다');
+  /* 2026-12-13 — 이미지는 테리어로 바뀌었고 idle 애니메이션(cbLiveOrbIdle 4.6s)은 그대로다 */
+  assert.match(base, /chief-terrier\.webp/, '비서실장 테리어 이미지가 그대로 있지 않다');
   const kf = rule(/@keyframes cbLiveOrbIdle\s*\{/);
   assert.match(kf, /translateY\(-1\.6px\)/, '위아래 둥실거림이 없다');
   assert.match(kf, /rotate\(-1\.5deg\)/, '미세한 갸웃거림(회전)이 없다');
