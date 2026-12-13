@@ -502,7 +502,10 @@ test('⑩ 퍼징 200건 — 구어체·오타·엉뚱한 값이 섞여도 카드
       made += flat(groups).length;
       flat(groups).forEach(it => {
         assert.match(it.date, /^\d{4}-\d{2}-\d{2}$/, '날짜 형식: ' + it.date + ' ← ' + JSON.stringify(text));
-        assert.ok(it.date >= shift(-1) && it.date <= shift(60), '날짜 범위: ' + it.date + ' ← ' + JSON.stringify(text));
+        /* 원문에 날짜가 직접 적혀 있으면(12/11 등) 그 날짜를 그대로 쓰는 것이 맞다 — 지난 날짜는 미리보기에서
+           '지난 날짜(마감 기록)'으로 경고한다. 상대 날짜(낼·모레…)만 오늘 기준 범위를 지킨다. (2026-12-13) */
+        const explicitDay = /(?:\d{1,2}\s*[\/.\-]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일)/.test(text);
+        assert.ok(it.date >= (explicitDay ? '2000-01-01' : shift(-1)) && it.date <= shift(60), '날짜 범위: ' + it.date + ' ← ' + JSON.stringify(text));
         assert.ok(it.target && (it.target === '*' || T.validTarget(it.target) || /^inbound:/.test(it.target) || /^outbound:/.test(it.target)), '타겟: ' + it.target + ' ← ' + JSON.stringify(text));
         assert.ok(typeof it.text === 'string' && it.text.trim().length > 0, '빈 글자');
         assert.ok(it.text.length <= 200, '너무 긴 글자: ' + it.text.slice(0, 40));
