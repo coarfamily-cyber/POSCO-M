@@ -218,15 +218,15 @@ function clickConfirm(w, yes) { const el = w.document.getElementById('dlConfirmM
     await sleep(300);
     ok('PPT 버튼 → 확인 요청(자동 저장 없음)', () => {
       assert.equal(confirmOpen(w), true);
-      assert.ok(/11장 페이퍼 덱/.test(w.document.querySelector('#dlConfirmTitle') ? w.document.getElementById('dlConfirmDesc').textContent : ''), '설명 없음');
+      assert.ok(/12장|경영보고서/.test(w.document.querySelector('#dlConfirmTitle') ? w.document.getElementById('dlConfirmDesc').textContent : ''), '설명 없음');
       assert.equal((w.__downloads || []).length, 0);
     });
     clickConfirm(w, true);
     await sleep(1200);
-    ok('PPT 확인 → .pptx 1건 · 슬라이드 11장', () => {
+    ok('PPT 확인 → .pptx 1건 · 슬라이드 12장(V2)', () => {
       assert.equal((w.__downloads || []).length, 1, JSON.stringify(w.__downloads));
       assert.ok(/\.pptx$/.test(w.__downloads[0]));
-      assert.ok(w.__jisuPerfPpt && w.__jisuPerfPpt.slides === 11, JSON.stringify(w.__jisuPerfPpt));
+      assert.ok(w.__jisuPerfPpt && w.__jisuPerfPpt.slides === 12, JSON.stringify(w.__jisuPerfPpt));
     });
 
     /* 월간 모드 */

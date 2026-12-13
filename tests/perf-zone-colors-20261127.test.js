@@ -192,7 +192,7 @@ function openPerf(w, mode) {
     if (dlgEl() && dlgEl().classList.contains('is-open') && /PPT/.test(pptTitle)) dlgEl().querySelector('#dlConfirmOk').click();
     await sleep(1800);
     const ppt = w.__jisuPerfPpt || {};
-    ok('PPT 11장 생성', () => assert.equal(ppt.slides, 11, JSON.stringify(ppt)));
+    ok('PPT V2 12장 생성', () => assert.equal(ppt.slides, 12, JSON.stringify(ppt)));
     ok('PPT 슬라이드 XML 에 구역 색 HEX 반영', () => {
       const set = new Set((ppt.hexes || []).map(h => String(h).toUpperCase().replace('#', '')));
       ['FF8A00', '0686EF', 'CBD5E1', 'EC4899', '9A5219'].forEach(h => assert.ok(set.has(h), h + ' 없음 :: ' + [...set].join(',')));
