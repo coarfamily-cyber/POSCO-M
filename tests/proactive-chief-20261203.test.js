@@ -47,7 +47,10 @@ test('동작 코드 — 후속 제안 렌더·클릭, 선제 질문 3종, 인수
   assert.ok(html.includes("closest('[data-cb-dismiss]')"), '닫기 처리기가 없다');
   assert.ok(html.includes("closest('[data-cb-focus]')"), '입력 포커스 처리기가 없다');
   /* 선제 질문 */
-  assert.ok(html.includes('function checkProactiveAlerts()'), '선제 질문 검사 함수가 없다');
+  assert.ok(html.includes('function checkProactiveAlerts(opts)'), '선제 질문 검사 함수가 없다');
+  /* 2026-12-13 수뽕 님 — 자동 선제 알림 카드는 중단(스위치·게이트가 있어야 한다) */
+  assert.ok(html.includes('var PROACTIVE_AUTO_CARDS = false;'), '자동 선제 카드 중단 스위치가 없다');
+  assert.ok(/function checkProactiveAlerts\(opts\)\{\s*\n\s*try\{\s*\n\s*if\(!PROACTIVE_AUTO_CARDS/.test(html), '자동 선제 카드 게이트가 없다');
   assert.ok(!html.includes('cb-proactive-tag">'), '선제 질문 라벨 칩이 화면에 남아 있다');
   assert.ok(!html.includes("histPush('m', '[선제 질문] '"), '대화 기록에 선제 질문 라벨이 남는다');
   assert.ok(html.includes("'교대 마감 40분 전'"), '교대 40분 전 경고가 없다');

@@ -304,12 +304,12 @@ test('패치 D — 이월·마감 임박·환경 7일+ 를 buildChiefProactiveAl
     const alerts = plain(w.jisuChiefTest.buildChiefProactiveAlerts(snap));
     assert.ok(alerts.some(a => a.key === 'carry' && /이월 작업 1건/.test(a.title)), '이월 경고가 없다: ' + JSON.stringify(alerts));
     assert.ok(alerts.some(a => a.key === 'env' && /5,6호기/.test(a.title)), '환경 7일+ 경고가 없다: ' + JSON.stringify(alerts));
-    /* 말풍선을 열면 안 본 경고 카드가 먼저 붙는다 */
+    /* 2026-12-13 수뽕 님 — 자동 선제 알림 카드는 더 띄우지 않는다(집계는 남고 화면 표시만 끈다) */
     w.jisuChief.open();
     await sleep(120);
     const texts = Array.from(w.document.querySelectorAll('#cbMsgs .cb-msg.ai .cb-bub')).map(el => el.textContent.trim()).join(' | ');
-    assert.match(texts, /이월 작업이 1건/, '말풍선에 이월 경고가 없다: ' + texts);
-    assert.match(texts, /5,6호기 청소가 7일 넘게/, '말풍선에 환경 경고가 없다: ' + texts);
+    assert.equal(/이월 작업이 1건/.test(texts), false, '자동 선제 카드가 말풍선에 붙었다: ' + texts);
+    assert.equal(/청소가 7일 넘게/.test(texts), false, '자동 선제 카드가 말풍선에 붙었다: ' + texts);
     /* 같은 경고는 하루에 한 번만 — 다시 열어도 늘어나지 않는다 */
     const n1 = w.document.querySelectorAll('#cbMsgs .cb-msg.ai').length;
     w.jisuChief.close(); w.jisuChief.open();

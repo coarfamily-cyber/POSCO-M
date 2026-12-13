@@ -407,7 +407,8 @@ test('감사⑨(추가 지시): 화면 문구에 Flash-Lite 모델명·하루 50
   /* 2026-12-08 빌드 2055 병합 — 비서실장 모델 풀이 FAST/SMART/PRO 로 나뉘어 모델 ID 줄이 4개가 됐다
      (사진 일괄등록 · 비서실장 FAST · 비서실장 PRO · 음성 TTS). 화면 문구가 아니라 동작용 상수다.
      2026-12-11 구역 자율토론 V3 — 같은 순서의 `MODELS_FAST` 사본을 따로 둔다(비서실장 모듈이 닫힌 스코프라 재사용 불가). */
-  assert.equal(idLines.length, 5, '모델 ID 줄이 5개(사진 추출·비서실장 FAST·PRO·음성 TTS·자율토론 FAST)가 아니다: ' + idLines.join(' | '));
-  idLines.forEach(l => assert.ok((/(?:models|MODELS_(?:FAST|SMART|PRO|ALL))\s*=\s*\[/i.test(l) && !/>/.test(l)) || /^\s*'gemini-[\w.-]*flash-lite[\w.-]*',?\s*$/.test(l),
+  /* 2026-12-13 초지능 — 무료한도 회피 모델 풀(EXTRA_FREE_MODELS)과 일괄처리 flash 풀이 더해져 7줄이 됐다 */
+  assert.equal(idLines.length, 7, '모델 ID 줄이 7개(사진 추출·비서실장 FAST·PRO·TTS·자율토론 FAST·EXTRA_FREE_MODELS·일괄처리 풀)가 아니다: ' + idLines.join(' | '));
+  idLines.forEach(l => assert.ok((/(?:models|MODELS_(?:FAST|SMART|PRO|ALL))\s*=\s*\[/i.test(l) && !/>/.test(l)) || /^\s*'gemini-[\w.-]*flash-lite[\w.-]*',?/.test(l),
     '모델 ID 외의 자리에 flash-lite 가 남아 있다: ' + l.trim().slice(0, 120)));
 });

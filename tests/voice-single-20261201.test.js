@@ -349,7 +349,9 @@ test('정적 — AI 호출은 성공 모델 캐시 + 580토큰이고, 첫 화면
   /* AI 답변 생성 속도 (#34493 — localStorage 영구 캐시) · 2026-12-08 빌드 2055 병합으로 티어별 캐시(v2) */
   assert.match(html, /var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v2';/, '채팅 모델 저장 키가 없다');
   assert.match(html, /function rememberChatModel\(tier, m\)\{/, '모델 기억 함수(rememberChatModel)가 없다');
-  assert.match(html, /if\(parsed\)\{ rememberChatModel\(route\.tier, model\); return parsed; \}/, '성공한 모델을 기억하지 않는다');
+  /* 2026-12-13 초지능 — 성공 응답도 자가검증 게이트를 거친 뒤 기억한다 */
+  assert.match(html, /parsed = verifyChief\(parsed, model\);/, '성공 응답 자가검증 게이트가 없다');
+  assert.match(html, /rememberChatModel\(route\.tier, model\); return parsed;/, '성공한 모델을 기억하지 않는다');
   assert.match(html, /if\(getPreferredModel\(route\.tier, basePool\) === model\) rememberChatModel\(route\.tier, null\);/, '실패한 모델을 캐시에서 비우지 않는다');
   const gm = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
   assert.ok(gm.length > 500, 'callGemini 본문을 찾을 수 없다');
@@ -415,7 +417,8 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
       assert.equal(await w2.jisuChief.ask('세 번째'), true);   /* 2.5 실패 → 3.5 성공 */
       const models = seen2.map(x => x.model);
       assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
-      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-2.5-flash', 'gemini-3.5-flash']), '캐시 모델이 실패하면 캐시를 비우고 기본 순서로 폴백하지 않는다: ' + models.join(' > '));
+      /* 2026-12-13 초지능 — 429 를 받은 3.5-flash 는 15분 쿨다운에 들어가 다음 모델(3.1-flash)로 넘어간다 */
+      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-2.5-flash', 'gemini-3.1-flash']), '캐시 모델이 실패하면 쿨다운을 피해 다음 모델로 폴백하지 않는다: ' + models.join(' > '));
     } finally { softClose(w2); }
     /* 단순 조회는 smart 티어 토큰 1024 (2026-12-08 빌드 2055 — 이전 580) */
     seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 1024, 'maxOutputTokens 가 1024 가 아니다: ' + x.model + ' ' + x.maxOutputTokens));

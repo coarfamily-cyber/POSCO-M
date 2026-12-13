@@ -204,7 +204,8 @@ test('2 — 완료된 무수량 작업은 지연 경고에서 빠지고, 부분 
   });
   await sleep(1400);
   const w = env.w;
-  const ran = w.jisuChiefTest.checkProactiveAlerts();
+  /* 2026-12-13 수뽕 님 — 자동 선제 카드는 중단됐다. 지연 감지 로직은 opts.force 로만 확인한다 */
+  const ran = w.jisuChiefTest.checkProactiveAlerts({ force: true });
   const bubble = w.document.getElementById('chiefBubble');
   const txt = bubble ? bubble.textContent : '';
   let seen = {};
