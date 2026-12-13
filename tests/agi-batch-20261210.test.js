@@ -219,7 +219,9 @@ test('⑤ 일괄등록 화면 — ✨ AI 정밀 분석이 누락을 보완하고
   const aiRow = rows.find(x => x._ai);
   assert.ok(aiRow, 'AI 보완 항목이 미리보기에 없다: ' + JSON.stringify(rows));
   assert.equal(aiRow.text, '포장 2 LOT');
-  assert.match(doc.getElementById('czBatchAiNote').textContent, /누락 보완 1건/);
+  /* 2026-12-14 — 화면 문구는 '자동 분배 완료 (N건)' 하나로 통일됐다(양자영감 Q-OmniBatch 자가검증은 내부에서 조용히 처리).
+     보완 건수·[AI] 배지는 위에서 aiState().added·cal-tag ai 로 이미 확인한다. */
+  assert.match(doc.getElementById('czBatchAiNote').textContent, /자동 분배 완료/);
   assert.match(doc.getElementById('czBatchPreview').innerHTML, /cal-tag ai/, '[AI] 배지가 없다');
   /* 저장 → AI 보완분까지 달력·금일작업에 들어간다 */
   doc.getElementById('czBatchSaveBtn').click();
@@ -229,8 +231,8 @@ test('⑤ 일괄등록 화면 — ✨ AI 정밀 분석이 누락을 보완하고
   await sleep(30); quietWindow.stop(w);
 });
 
-/* ───────── ⑥ 키가 없으면 로컬 파서 그대로 ───────── */
-test('⑥ 키가 없으면 AI 정밀 분석은 호출하지 않고, 기존 로컬 미리보기를 그대로 쓴다', async () => {
+/* ───────── ⑥ 키가 없어도 자체 AI·로컬 파서로 무중단 (Gemini 호출 없음) ───────── */
+test('⑥ 키가 없으면 Gemini 는 호출하지 않고, 자체 온디바이스 AI·로컬 미리보기로 무중단 처리한다', async () => {
   const before = P; P = null;              /* 키 없는 새 창 */
   const w = (await load()).w;
   const doc = w.document;
@@ -243,7 +245,9 @@ test('⑥ 키가 없으면 AI 정밀 분석은 호출하지 않고, 기존 로�
   doc.getElementById('czBatchAiBtn').click();
   await sleep(120);
   assert.equal(P.calls.filter(c => /generativelanguage/.test(c.url)).length, 0, '키가 없는데 Gemini 를 호출했다');
-  assert.match(doc.getElementById('czBatchAiNote').textContent, /Gemini 키가 있어야/);
+  /* 2026-12-14 — 키가 없어도 자체 온디바이스 AI·0.01초 도메인 파서로 끝까지 분배한다(무중단 설계).
+     실패 문구("Gemini 키가 있어야")로 떨어지지 않고 완료 문구가 남는다. */
+  assert.match(doc.getElementById('czBatchAiNote').textContent, /자동 분배 완료/);
   assert.deepEqual(plain(w.jisuBatchPreviewData()), local, '키 없이 미리보기가 달라졌다');
   await sleep(30); quietWindow.stop(w);
 });

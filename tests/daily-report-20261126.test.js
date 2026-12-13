@@ -79,6 +79,17 @@ async function loadPage({ seed, before, wait = 1500 } = {}) {
   return { w: dom.window, dom, errors };
 }
 
+/* 00~08시(KST)의 현재 교대 키는 '어제-pm' 이다 — 앱(currentShiftKey)과 같은 규칙으로 픽스처를 만든다.
+   (예전엔 오늘-am 으로 적어 00~08시 실행에서 앱이 교대 초기화를 하며 행을 archivedRows 로 옮겼다, 2026-12-14) */
+function shiftKeyNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const day = p.year + '-' + p.month + '-' + p.day;
+  const h = +(p.hour === '24' ? 0 : p.hour);
+  if (h >= 18) return day + '-pm';
+  if (h >= 8) return day + '-am';
+  const t = new Date(Date.parse(day + 'T00:00:00Z') - 86400000);
+  return t.toISOString().slice(0, 10) + '-pm';
+}
 const CMD = (o) => JSON.stringify(o);
 const seedWork = {
   'jisu-commands-v1': JSON.stringify([
@@ -89,7 +100,7 @@ const seedWork = {
     { id: 'c5', target: '*', kind: 'notice', text: '18:00 마감 전 완료 수량 최종 확인', at: '11. 26. 08:00', day: todayKst, by: '김지수' }
   ]),
   'jisu-inbound-records-v1': JSON.stringify({
-    [todayKst]: { day: todayKst, rows: [{ rid: 'r1', lot: 'LOT-261126-01', bag: 1, kg: '1002.5', worker: '작업자B', loc: '경북82가1234' }, { rid: 'r2', lot: 'LOT-261126-02', bag: 2, kg: '998.2', worker: '작업자B', loc: '경북82가1234' }], archivedRows: [], workState: 'work', startedAt: '11. 26. 09:00', shiftKey: todayKst + '-' + (Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).format(new Date())) % 24 >= 18 ? 'pm' : 'am') }
+    [todayKst]: { day: todayKst, rows: [{ rid: 'r1', lot: 'LOT-261126-01', bag: 1, kg: '1002.5', worker: '작업자B', loc: '경북82가1234' }, { rid: 'r2', lot: 'LOT-261126-02', bag: 2, kg: '998.2', worker: '작업자B', loc: '경북82가1234' }], archivedRows: [], workState: 'work', startedAt: '11. 26. 09:00', shiftKey: shiftKeyNow() }
   }),
   'jisu-pitch-records-v1': JSON.stringify({ [todayKst]: { workState: 'done', grind1: '45', grind2: '42', add1s: ['LOT-77'], add2s: [], moves: ['1동→2동'], startedAt: '08:30', completedAt: '17:00', by: '김지수' } }),
   'jisu-env-v1': JSON.stringify({ round: 2, u: { '1,2': { subs: { '분체': { s: 'done', ts: '09:10', td: '09:35', day: todayKst }, '충진기': { s: 'work', ts: '10:00', day: todayKst } } } }, a: { subs: { '2호기': { s: 'done', ts: '11:00', td: '11:20', day: todayKst }, '3호기': { s: '' } } } }),
@@ -259,7 +270,7 @@ function clickConfirm(w, yes) {
     await sleep(300);
     ok('PPT 버튼 → 확인 요청 · 저장 0건', () => {
       assert.equal(confirmOpen(w), true);
-      assert.ok(/보고서\(PPT\)를 다운로드할까요/.test(confirmTitle(w)), confirmTitle(w));
+      assert.ok(/\(PPT V2 · 12장\)를 다운로드할까요/.test(confirmTitle(w)), confirmTitle(w));
       assert.equal(countDownloads(w), 0);
     });
     clickConfirm(w, false);
@@ -268,7 +279,7 @@ function clickConfirm(w, yes) {
     pptBtn.click();
     /* 확인창이 실제로 'PPT' 요청으로 바뀐 것을 확인한 뒤에 저장을 누른다(예전엔 250ms 고정 대기라
        기계가 느릴 때 이전 요청을 누르는 경우가 있었다). */
-    for (let i = 0; i < 40 && !(/보고서\(PPT\)/.test(confirmTitle(w))); i++) await sleep(50);
+    for (let i = 0; i < 40 && !(/\(PPT V2 · 12장\)/.test(confirmTitle(w))); i++) await sleep(50);
     clickConfirm(w, true);
     await sleep(1500);
     ok('PPT 확인 → .pptx 한 건 저장', () => {
@@ -345,7 +356,7 @@ function clickConfirm(w, yes) {
       const s2 = I.utf8Decode(files.get('xl/worksheets/sheet2.xml'));
       assert.ok(/<drawing r:id="rIdJisuDr"\/>/.test(s2), 'drawing 참조 없음(출고 시트)');
       assert.ok(/출고_상차완료\.jpg/.test(s2), '파일 이름 없음');
-      assert.ok(/ht="118"/.test(s2), '사진 행 높이 없음');
+      assert.ok(/ht="138"/.test(s2), '사진 행 높이(138pt) 없음');
       const ct = I.utf8Decode(files.get('[Content_Types].xml'));
       assert.ok(/drawings\/jisuphotosoutbound\.xml/.test(ct), 'content type 없음');
     });
@@ -355,5 +366,7 @@ function clickConfirm(w, yes) {
   const pass = results.filter(r => r.startsWith('PASS')).length;
   const fail = results.filter(r => r.startsWith('FAIL')).length;
   console.log('\nTOTAL ' + results.length + ' checks, PASS ' + pass + ', FAIL ' + fail);
-  if (fail) process.exit(1);
+  /* 2026-12-14 — 성공해도 남은 jsdom 타이머 때문에 프로세스가 끝나지 않아 node --test 가 150초 타임아웃으로
+     죽었다(rc 124). 결과를 다 찍은 뒤 바로 종료한다(실패면 1). */
+  process.exit(fail ? 1 : 0);
 })();

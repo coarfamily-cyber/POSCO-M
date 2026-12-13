@@ -223,7 +223,9 @@ test('④ 일괄처리 자가검증 — 누락 자동복구·중복 제거·날�
     assert.equal(vr.verification.score <= 100 && vr.verification.score >= 60, true, '점수 범위가 이상하다');
     vr.items.forEach(it => {
       assert.ok(String(it.text).trim().length >= 2, '빈 글자: ' + it.text);
-      assert.equal(/톤(?!\s)/.test(String(it.text)) && !/TON/.test(String(it.text)), false, '단위가 정규화되지 않았다: ' + it.text);
+      /* 2026-12-07 원문 유지 규칙 — 글자(text)는 앱 파서 표기(원문)를 그대로 두고,
+         톤수 배지는 tonText 에 정규화된 값("18 TON")을 넣는다. (12-14 이전 기대값은 글자 자체를 "18 TON" 으로 바꿔야 한다고 봤다) */
+      if (it.tonText) assert.match(String(it.tonText), /^\d+(?:\.\d+)?\s*TON$/, '톤수 표기가 정규화되지 않았다: ' + it.tonText);
       assert.ok(/^2026-12-1[0-9]$/.test(it.date), '날짜 교정 실패: ' + it.date);
       assert.ok(!/출하|포장3동/.test(it.target), '구역키가 정규화되지 않았다: ' + it.target);
     });

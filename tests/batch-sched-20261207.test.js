@@ -295,6 +295,25 @@ test('⑦ L1 은 제품명 — L1 18t 가 1대·18 TON 으로 바뀌지 않고, 
   } finally { quietWindow.stop(p.w); }
 });
 
+/* ───────────────── ⑦-2 구역 낱말이 붙은 제품 톤 표기 (2026-12-14) ─────────────────
+   '출고 L1 18톤' 은 카드 글자를 원문 그대로 두고 톤 배지만 '18 TON' 으로 정규화한다.
+   구역 낱말이 없는 5열 'L1 18t' 는 ⑦ 처럼 원문 표기를 그대로 둔다(1대 오분류 금지). */
+test('⑦-2 출고 L1 18톤 — 카드 글자는 원문, 톤 배지는 18 TON (5열 L1 18t 는 원문 유지)', async () => {
+  const p = await load();
+  try {
+    const w = p.w;
+    const parse = (t) => w.jisuBatchApi.parse(t, 'inbound').reduce((s, g) => s.concat(g.items), []);
+    const a = parse('12월 14일 출고 L1 18톤')[0];
+    assert.ok(a, '출고 L1 18톤 카드가 없다');
+    assert.equal(a.target, 'outbound:L1');
+    assert.equal(a.text, 'L1 18톤', '카드 글자가 원문과 다르다: ' + a.text);
+    assert.equal(a.tonText, '18 TON', '톤 배지가 정규화되지 않았다: ' + a.tonText);
+    assert.ok(!/1대/.test(String(a.tonText)), '톤 배지에 1대가 붙었다');
+    const b = parse('2026-12-22 | L1 18t')[0];
+    assert.equal(b.tonText, 'L1 18t', '5열 원문 표기가 바뀌었다: ' + b.tonText);
+  } finally { quietWindow.stop(p.w); }
+});
+
 /* ───────────────── ⑧ 일괄등록 입력칸 자동 대문자 제외 (2026-12-07) ───────────────── */
 test('⑧ 일괄등록 입력칸은 자동 대문자 규칙에서 빠져 있다 — L1 18t · 2 lot 가 원래 글자로', async () => {
   const p = await load();

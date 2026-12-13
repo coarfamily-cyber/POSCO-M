@@ -65,6 +65,13 @@ function makeDom(seedPhotos) {
       w.localStorage.setItem('jisu-commands-v1', JSON.stringify(cmds));
       w.localStorage.setItem('jisu-memos-v1', JSON.stringify([{ id: 'm1', target: 'outbound', text: 'QA 특이사항', at: AT, day: YDAY, ack: false }]));
       w.localStorage.setItem('jisu-admin-session-v1', JSON.stringify({ role: 'admin', id: 'JISU', at: Date.now() }));
+      /* 2026-12-14 — 08:00~18:00 실행 시 4초 뒤 '일일보고서' 자동 확인창이 이 테스트의 PPT 확인창을
+         덮어써 PPT 가 만들어지지 않았다. 이 파일은 PPT 만 보므로 자동 질문을 꺼 둔다(앱과 같은 교대 표식). */
+      try {
+        const p2 = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+        const hh2 = Number(p2.hour === '24' ? 0 : p2.hour);
+        if (hh2 >= 8) w.sessionStorage.setItem('jisu-auto-excel-asked', p2.year + '-' + p2.month + '-' + p2.day + (hh2 >= 18 ? '-pm' : '-am'));
+      } catch (_) { }
     }
   });
   return dom;

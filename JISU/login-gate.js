@@ -428,6 +428,10 @@
     } else if (spec.mode === 'worker') {
       if (!spec.workerId) return Promise.resolve(false);
       body = { mode: 'worker', workerId: spec.workerId, device: deviceId() };
+      /* 2026-12-14 — 구역 QR 서명 토큰(?qr=)이 주소에 있으면 서버가 서명·구역을 검증한다(없어도 기존대로 동작) */
+      var qrv = '';
+      try { qrv = String(new URLSearchParams(location.search).get('qr') || '').trim(); } catch (_) { qrv = ''; }
+      if (qrv) body.qr = qrv;
     }
     if (!body) return Promise.resolve(false);
     return sessionCall(body).then(function (r) {
@@ -847,7 +851,7 @@
           /* 2026-12-05 2안: 어서 오세요! 말풍선 + 퓨처엠 유니폼 전신 (클릭 통과 · aria-hidden) */
           '<div class="jg-mascot" id="jgMascot" aria-hidden="true">' +
             '<div class="jg-mbub"><b>어서 오세요!</b><span>오늘도 안전제일, 지수예요</span></div>' +
-            '<div class="jg-mfig"><span class="jg-mshadow"></span><img src="./assets/jisu-futurem-hero.png?v=202612052200" alt="" draggable="false"></div>' +
+            '<div class="jg-mfig"><span class="jg-mshadow"></span><img src="./assets/jisu-futurem-hero.png?v=202612140900" alt="" draggable="false"></div>' +
           '</div>' +
           '<div class="jg-card" id="jgCard"></div>' +
         '</div>';
@@ -898,7 +902,7 @@
   }
 
   function brandHtml(sub) {
-    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612132100" alt="HS">' +
+    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612140900" alt="HS">' +
       '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
   }
 
@@ -1583,7 +1587,7 @@
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
 
-    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612132100" alt="HS"><div>' +
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612140900" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
       '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';

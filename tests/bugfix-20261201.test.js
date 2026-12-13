@@ -235,7 +235,9 @@ test('2-1 PPT — 테마 rId 가 슬라이드 rId 와 겹치지 않는다', () =
   assert.equal(html.indexOf('<Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme"'), -1, '슬라이드와 겹치는 rId10 테마가 남아 있다');
   assert.match(html, /\(mode==='week'\?'4주 누적':'월간 누적'\)/, '슬라이드 5 누적 표기가 모드별이 아니다');
   assert.match(html, /dn=Math\.min\(1,c\.n\?\(\(c\.carry\/c\.n\)\/0\.1\):0\)/, '슬라이드 9 -10% 막대 비율이 아니다');
-  assert.match(html, /s9\+=txt\(nid\(\),x0-800000,t\[2\]-140000,0,700000,280000/, '슬라이드 9 Y축 라벨 위치가 아니다');
+  /* 2026-12-14 — PPT V2(12장)에서는 완료율·이월률 양방향 막대가 06번 슬라이드(s6)로 옴겼다.
+     Y축 라벨(100% · 0% · 이월)은 rx+80000 열에 그려진다. */
+  assert.match(html, /s6\+=txt\(nid\(\),rx\+80000,zero-upH-90000,0,360000,200000,para\('100%',8\.5,'059669',true,'r'\)/, '슬라이드 6 Y축 라벨 위치가 아니다');
 });
 
 /* 2-2 보안·UI */

@@ -200,6 +200,52 @@ test('B-4 작업자: 승인됨 → zone 클레임 토큰 · 미승인 403 · 없
   assert.equal(bad.statusCode, 400);
 });
 
+test('B-4b 작업자 QR 서명 — qr 이 오면 서명·구역을 검증하고, 없으면 등록 작업자 로그인은 그대로 (2026-12-14)', async () => {
+  reset();
+  dbWrite('jisu/auth_users/u_ok', { name: '김민서', zone: 'pitch', status: 'approved', at: 1, approvedAt: 2 });
+  const secret = 'test-enroll-secret-123';
+  process.env.ENROLL_SECRET = secret;
+  try {
+    /* qr 없는 기존 작업자 로그인 — 그대로 통과(호환) */
+    const plain = await callApi({ mode: 'worker', workerId: 'u_ok' });
+    assert.equal(plain.statusCode, 200, 'qr 없는 기존 로그인이 막혔다: ' + JSON.stringify(plain.body));
+
+    /* 승인된 구역과 같은 QR — 통과 */
+    const good = await callApi({ mode: 'worker', workerId: 'u_ok', qr: lib.makeQr('pitch', secret) });
+    assert.equal(good.statusCode, 200);
+    assert.equal(good.body.zone, 'pitch');
+
+    /* 다른 구역 QR 재사용 — 거부 */
+    const wrongZone = await callApi({ mode: 'worker', workerId: 'u_ok', qr: lib.makeQr('inbound', secret) });
+    assert.equal(wrongZone.statusCode, 403);
+    assert.equal(wrongZone.body.error, 'zone_mismatch');
+
+    /* 서명 위조 — 거부 */
+    const forged = await callApi({ mode: 'worker', workerId: 'u_ok', qr: 'pitch.AAAA' });
+    assert.equal(forged.statusCode, 403);
+    assert.equal(forged.body.error, 'invalid_zone_qr');
+
+    /* 엄격 모드(WORKER_REQUIRE_QR=1): qr 없으면 거부, 맞는 qr 이면 통과 */
+    process.env.WORKER_REQUIRE_QR = '1';
+    const strictNo = await callApi({ mode: 'worker', workerId: 'u_ok' });
+    assert.equal(strictNo.statusCode, 403);
+    const strictOk = await callApi({ mode: 'worker', workerId: 'u_ok', qr: lib.makeQr('pitch', secret) });
+    assert.equal(strictOk.statusCode, 200);
+
+    /* 엄격 모드인데 ENROLL_SECRET 이 없으면 검증 불가 → 503 (기본 모드에서는 예전처럼 통과) */
+    delete process.env.ENROLL_SECRET;
+    const noSecret = await callApi({ mode: 'worker', workerId: 'u_ok', qr: 'whatever' });
+    assert.equal(noSecret.statusCode, 503);
+    assert.equal(noSecret.body.error, 'enroll_secret_not_configured');
+    process.env.WORKER_REQUIRE_QR = '0';
+    const looseNoSecret = await callApi({ mode: 'worker', workerId: 'u_ok' });
+    assert.equal(looseNoSecret.statusCode, 200);
+  } finally {
+    delete process.env.WORKER_REQUIRE_QR;
+    delete process.env.ENROLL_SECRET;
+  }
+});
+
 test('B-5 worker_enroll — 승인 대기로 저장(서비스 계정 PUT) · 이미 승인 409 · 중복 신청은 그대로', async () => {
   reset();
   const photo = 'data:image/jpeg;base64,' + Buffer.from('tiny').toString('base64');
@@ -558,10 +604,17 @@ test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, 계정 관�
   assert.equal(rules.auth_admin['.read'], true);
   assert.equal(rules.auth_admin['.write'], "auth != null && auth.token.role === 'admin'");
   assert.equal(rules.auth_desktop['.read'], true);
-  assert.equal(rules.auth_desktop['.write'], true);
+  /* 2026-12-14 — 노드 통째 삭제·덮어쓰기 차단: 루트 .write 는 닫고 req·active 개별 경로에만 연다.
+     화면(login-gate)도 auth_desktop/req · auth_desktop/active 만 쓰고 지운다. */
+  assert.equal(rules.auth_desktop['.write'], false, 'auth_desktop 루트 쓰기가 열려 있다(통째 삭제 위험)');
+  assert.equal(rules.auth_desktop.req['.write'], true, 'req 쓰기 경로가 없다');
   assert.ok(rules.auth_desktop.req['.validate'].includes("hasChildren(['id', 'dev', 'at', 'status'])"));
   assert.ok(rules.auth_desktop.req['.validate'].includes("'pending'"));
+  assert.equal(rules.auth_desktop.active['.write'], true, 'active 쓰기 경로가 없다');
   assert.ok(rules.auth_desktop.active['.validate'].includes("hasChildren(['id', 'at'])"));
+  /* 우편함 객체에 다른 키를 쌓아 두는 것도 막는다(키 화이트리스트) */
+  assert.ok(rules.auth_desktop.req.$k['.validate'].includes("'status'"));
+  assert.ok(rules.auth_desktop.active.$k['.validate'].includes("'id'"));
   assert.equal(rules.config['.read'], 'auth != null');
   assert.equal(rules.config['.write'], undefined, 'config 는 읽기만 연다');
   /* v2·photos 는 승인자 규칙 그대로 */

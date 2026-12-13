@@ -71,6 +71,12 @@ module.exports = async function handler(req, res) {
   // A-9: 08시 스크립트는 Firebase ID 토큰이 아니라 JISU_PUSH_AUTH_TOKEN 을 Bearer 로 보낸다.
   //      인증을 켜는 순간 그 발송이 401 로 조용히 묻히지 않도록, 정적 토큰(설정된 경우)도 같이 받는다.
   if (String(process.env.PUSH_REQUIRE_AUTH || '') === '1') {
+    /* 2026-12-14 — 인증을 켰는데 정적 토큰(JISU_PUSH_AUTH_TOKEN)이 없으면 08/18시·07/17시 스크립트 발송이
+       401 로 조용히 막힌다. 서버 로그에 한 번 크게 남겨 원인을 알 수 있게 한다(동작은 바꾸지 않는다). */
+    if (!String(process.env.JISU_PUSH_AUTH_TOKEN || '').trim() && !global.__jisuPushTokenWarned) {
+      global.__jisuPushTokenWarned = true;
+      try { console.warn('[push] PUSH_REQUIRE_AUTH=1 이지만 JISU_PUSH_AUTH_TOKEN 이 없습니다 — 스케줄러(08/18시·07/17시)는 JISU_PUSH_AUTH_TOKEN 을 Bearer 로 보내야 발송됩니다.'); } catch (_) { }
+    }
     const m = String((req.headers && req.headers.authorization) || '').match(/^Bearer (.+)$/);
     if (!m) return res.status(401).json({ ok: false, error: '로그인이 필요합니다' });
     const staticTok = String(process.env.JISU_PUSH_AUTH_TOKEN || '').trim();

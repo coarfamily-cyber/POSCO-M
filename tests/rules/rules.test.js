@@ -1,11 +1,27 @@
 // 보안 규칙 테스트 (Firebase 데이터베이스 에뮬레이터)
 // 준비: npm i --no-save @firebase/rules-unit-testing@3 firebase@10.14.1 firebase-tools@13
 // 실행: npx firebase emulators:exec --only database --project demo-jisu "node --test tests/rules/rules.test.js"
-const test = require('node:test');
+const nodeTest = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
+
+/* 에뮬레이터(@firebase/rules-unit-testing + firebase emulators)가 없는 환경에서도
+   `node --test` 가 이 파일을 '실패'로 세지 않게 한다 — 규칙을 실제로 평가할 수 없으면 건너뛴다. (2026-12-14)
+   실제 평가는 아래 명령으로 한다:
+     npm i --no-save @firebase/rules-unit-testing@3 firebase@10.14.1 firebase-tools@13
+     npx firebase emulators:exec --only database --project demo-jisu "node --test tests/rules/rules.test.js" */
+let rft = null;
+try { rft = require('@firebase/rules-unit-testing'); } catch (_) { rft = null; }
+const SKIP_MSG = 'Firebase 데이터베이스 에뮬레이터가 없어 건너뜁니다 (firebase emulators:exec --only database) — 규칙 내용 검사는 tests/session-token-20261211.test.js D-1 이 맡는다';
+const NO_EMULATOR = !rft || !process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+const test = (name, fn) => nodeTest(name, NO_EMULATOR ? { skip: SKIP_MSG } : {}, fn);
+test.before = NO_EMULATOR ? () => { } : nodeTest.before.bind(nodeTest);
+test.after = NO_EMULATOR ? () => { } : nodeTest.after.bind(nodeTest);
+test.beforeEach = NO_EMULATOR ? () => { } : nodeTest.beforeEach.bind(nodeTest);
+const initializeTestEnvironment = (o) => rft.initializeTestEnvironment(o);
+const assertSucceeds = (p) => rft.assertSucceeds(p);
+const assertFails = (p) => rft.assertFails(p);
 
 const rules = fs.readFileSync(path.join(__dirname, '..', '..', 'database.rules.json'), 'utf8');
 const [host, port] = (process.env.FIREBASE_DATABASE_EMULATOR_HOST || '127.0.0.1:9000').split(':');
@@ -119,14 +135,14 @@ test('작업자(피치): 사진은 자기 구역만', async () => {
   await assertFails(db.ref('jisu/photos/outbound/ph9').set({ id: 'ph9', data: 'x', ts: 2 }));
 });
 
-test('관리자: 알림 구독은 구역 제한 없이 저장(전체 '*')·삭제', async () => {
+test('관리자: 알림 구독은 구역 제한 없이 저장(전체 별표)·삭제', async () => {
   const db = admin();
   await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: '*', sub: { endpoint: 'x' }, at: 1 }));
   await assertSucceeds(db.ref('jisu/push_subs/sub_o').set(null));
   await assertSucceeds(db.ref('jisu/push_subs').once('value'));
 });
 
-test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {
+test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {
   const db = pitch();
   await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: 'pitch', sub: { endpoint: 'x' } }));
   await assertFails(db.ref('jisu/push_subs/sub_bad').set({ zone: 'outbound', sub: { endpoint: 'x' } }));

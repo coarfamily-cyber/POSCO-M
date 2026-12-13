@@ -16,9 +16,10 @@ const yesterday = kst(new Date(Date.now() - 86400000));
 const tomorrow = kst(new Date(Date.now() + 86400000));
 const md = d => d.slice(5, 7) + '. ' + d.slice(8, 10) + '.';
 const CK = 'jisu-commands-v1', MK = 'jisu-memos-v1';
-// 구역 묶음 16곳 × (작업지시·특이사항) 32 + 통째로 다루는 묶음 8
-// (피치 기록·입고 기록·환경·환경 로그·예약·예약(별칭)·정비 기록·비서실장 브리핑) = 40
-const UNITS = 40;
+// 구역 묶음 16곳 × (작업지시·특이사항) 32 + 통째로 다루는 묶음 11
+// (피치 기록·입고 기록·환경·환경 로그·예약·예약(별칭)·정비 기록·비서실장 브리핑·알림 지문·비서실장 영구 기억·플레이북) = 43
+// 2026-12-14: 비서실장 영구 기억(jisu-chief-memory-v1)·현장 판단 플레이북(jisu-playbook-v1)을 V2_WHOLE(_admin)에 추가
+const UNITS = 43;
 const results = [];
 const ok = (name, fn) => { try { fn(); results.push('PASS ' + name); } catch (e) { results.push('FAIL ' + name + ' :: ' + e.message.slice(0, 300)); } };
 const pages = [];
@@ -128,7 +129,7 @@ const srv = (fake, part, key) => { const d = fake.getServer(`jisu/v2/${part}/${k
 
   // 2) 새로고침 = v2 로 시작
   const A = await device(fake, { local: A0.dump() });
-  ok('A: v2로 시작, 묶음 39개', () => { assert.equal(A.w.jisuDb.sync.mode(), 'v2'); assert.equal(A.w.jisuDb.sync.units().length, UNITS); });
+  ok('A: v2로 시작, 묶음 43개', () => { assert.equal(A.w.jisuDb.sync.mode(), 'v2'); assert.equal(A.w.jisuDb.sync.units().length, UNITS); });
   ok('A: 화면 목록에 모든 항목, 원래 순서 유지', () => assert.deepEqual(ids(A.arr(CK)), seedCommands().map(x => x.id)));
   ok('A: 새로고침 반복 없음', () => assert.equal(A.navs.length, 0));
 
@@ -201,7 +202,7 @@ const srv = (fake, part, key) => { const d = fake.getServer(`jisu/v2/${part}/${k
 
   // 6-1) 게이트를 켠 관리자 기기: 전체 묶음
   const G = await device(fake, { claims: { role: 'admin', approved: true }, gate: true, local: { 'jisu-sync-mode': 'v2' } });
-  ok('게이트 켠 관리자: 전체 묶음 39개, 모든 항목', () => { assert.equal(G.w.jisuDb.sync.units().length, UNITS); assert.ok(ids(G.arr(CK)).includes('b1')); });
+  ok('게이트 켠 관리자: 전체 묶음 43개, 모든 항목', () => { assert.equal(G.w.jisuDb.sync.units().length, UNITS); assert.ok(ids(G.arr(CK)).includes('b1')); });
   const P = await device(fake, { claims: { role: 'staff', zone: 'pitch', approved: false }, gate: true, local: { 'jisu-sync-mode': 'v2' } });
   ok('승인 전 계정: 동기화하지 않음', () => { assert.equal(P.w.jisuDb.sync.units().length, 0); assert.ok(!P.ls(CK) || ids(P.arr(CK)).length === 0); });
 

@@ -70,6 +70,13 @@ async function load(seedExtra, opt) {
       w.scrollTo = () => { };
       w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
       w.JISU_SCHEDULE_APPLY_TIME = { hour: 23, minute: 59 };
+      /* opt.fixedNow — 날짜에 기대는 검사(주간 범위 등)를 월요일에도 같게 돌리기 위한 고정 시계 (2026-12-14) */
+      if (opt.fixedNow) {
+        const RealDate = w.Date, ms = opt.fixedNow;
+        function D(...a) { return a.length ? new RealDate(...a) : new RealDate(ms); }
+        D.now = () => ms; D.parse = RealDate.parse; D.UTC = RealDate.UTC; D.prototype = RealDate.prototype;
+        w.Date = D;
+      }
       if (!opt.noDevLogin) w.localStorage.setItem('jisu-admin-session-v1', JSON.stringify({ role: 'dev', id: '7777', sid: 'test-dev', device: 'desktop', at: Date.now() }));
       Object.entries(seed).forEach(([k, v]) => w.localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)));
     }
@@ -186,17 +193,20 @@ test('H-1 비서실장·화면 BAG — Bag No. 를 더하지 않고 중량이 �
 
 /* ───────────────── H-2: 입력 후 저장된 행이 실적에 잡힌다 ───────────────── */
 test('H-2 주간·월간 실적·이력 — 완료(done)가 아니어도 저장된 중량이 집계된다', async () => {
+  /* 2026-12-14 — 날짜 픽스처 고정: 주간 범위는 월~일이라 월요일에 돌리면 '어제'(일요일)가 지난주로 빠져
+     inT 가 4 만 나왔다. 시계를 수요일(2026-12-09 12:00 KST)로 고정해 실행 요일과 무관하게 같은 조건을 만든다. */
+  const PIN = '2026-12-09', PIN_Y1 = '2026-12-08', PIN_MS = Date.UTC(2026, 11, 9, 3, 0, 0);
   const seed = {
     'jisu-inbound-records-v1': {
-      [Y1]: { day: Y1, workState: 'work', by: '김민서', rows: [{ rid: 'y1', lot: 'L1', bag: '1', kg: '2000' }, { rid: 'y2', lot: 'L1', bag: '2', kg: '1500' }], archivedRows: [] },
-      [KST]: { day: KST, workState: 'work', by: '김민서', rows: [{ rid: 't1', lot: 'HH', bag: '3', kg: '4000' }], archivedRows: [] }
+      [PIN_Y1]: { day: PIN_Y1, workState: 'work', by: '김민서', rows: [{ rid: 'y1', lot: 'L1', bag: '1', kg: '2000' }, { rid: 'y2', lot: 'L1', bag: '2', kg: '1500' }], archivedRows: [] },
+      [PIN]: { day: PIN, workState: 'work', by: '김민서', rows: [{ rid: 't1', lot: 'HH', bag: '3', kg: '4000' }], archivedRows: [] }
     },
     'jisu-user': '김민서'
   };
-  const p = await load(seed); const w = p.w;
+  const p = await load(seed, { fixedNow: PIN_MS }); const w = p.w;
   try {
     /* history() — 어제 작업중 기록이 과거 실적에 잡힌다 */
-    const snap = plain(w.buildChiefContextSnapshot(KST));
+    const snap = plain(w.buildChiefContextSnapshot(PIN));
     assert.ok(snap.history && snap.history.last30, 'history 집계가 없다');
     /* 어제 3.5 TON + 오늘 4 TON — 둘 다 작업중(work) 상태였는데도 실적에 잡힌다(예전에는 0) */
     assert.equal(snap.history.last30.inboundTons, 7.5, '작업중 기록이 실적에 없다: ' + JSON.stringify(snap.history.last30));

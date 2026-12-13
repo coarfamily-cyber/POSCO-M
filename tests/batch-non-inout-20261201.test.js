@@ -10,6 +10,7 @@ const path = require('path');
 const assert = require('assert/strict');
 const { test } = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
+require('./integration/late-noise');   /* 닫힌 창의 잔여 타이머 오류는 앱 결함이 아니다 (2026-12-14) */
 const { makeFakeFirebase } = require('./integration/fakefb');
 const fidb = require('fake-indexeddb');
 
@@ -57,6 +58,15 @@ async function load(opts = {}) {
       w.Tesseract = { recognize: () => Promise.resolve({ data: { text: '' } }) };
       w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
       w.XMLHttpRequest = class { open() {} send() {} setRequestHeader() {} addEventListener() {} };
+      /* 2026-12-14 — 08:00~18:00 에 이 화면을 열면 4초 뒤 '08시 일일보고서' 자동 확인창이 떠서,
+         테스트가 끝난 뒤 비동기 활동(unhandledRejection)으로 잡혔다. 이 파일은 일괄등록만 보므로
+         그 자동 질문을 '이미 물어봤음'으로 표시해 끈다(앱의 교대 표식과 같은 값). */
+      try {
+        const p2 = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
+        const hh2 = Number(p2.hour === '24' ? 0 : p2.hour);
+        const day2 = p2.year + '-' + p2.month + '-' + p2.day;
+        if (hh2 >= 8) w.sessionStorage.setItem('jisu-auto-excel-asked', day2 + (hh2 >= 18 ? '-pm' : '-am'));
+      } catch (_) { }
     }
   });
   await sleep(opts.wait || 1500);

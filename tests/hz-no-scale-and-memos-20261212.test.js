@@ -94,7 +94,8 @@ test('③ maybeNotifyOverdue — 로드 직후 10초 유예 + STATE_KEYS 공유 
   /* 공유 지문 키가 동기화 목록에 등록돼 있어야 다른 기기에서도 같은 값을 본다 */
   const stateKeys = (html.match(/var STATE_KEYS=\[([^\]]*)\];/) || [])[1] || '';
   assert.ok(stateKeys.indexOf("'jisu-overdue-ntfy-fp-v1'") >= 0, 'jisu-overdue-ntfy-fp-v1 이 STATE_KEYS 에 없다');
-  assert.match(html, /'jisu-overdue-ntfy-fp-v1':'_admin'\};/, 'V2_WHOLE 에 _admin 묶음으로 등록되지 않았다');
+  /* 2026-12-14 — V2_WHOLE 뒤에 비서실장 영구 기억·플레이북이 더 붙어도 통과하도록 끝 `};` 에 기대지 않는다 */
+  assert.match(html, /'jisu-overdue-ntfy-fp-v1':'_admin'/, 'V2_WHOLE 에 _admin 묶음으로 등록되지 않았다');
 });
 
 /* ───────── ④ 실제 동작: maybeNotifyOverdue 샌드박스 ───────── */

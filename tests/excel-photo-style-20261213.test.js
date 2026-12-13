@@ -24,14 +24,17 @@ const ZONES_14 = ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'e
   'production-a', 'production-b', 'production-c', 'production-d', 'production-e', 'production-f', 'production-g', 'production-h'];
 const SHEET_NAMES = ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정'];
 
-/* 실제 JPEG 픽스처 — Pillow 로 만든 아주 작은 가로/세로 이미지(네트워크 없음) */
-function jpegFixture(wid, hei) {
-  const zlib = require('zlib');
-  // 최소 JPEG 대신 PNG 를 써도 attachPhotos 는 확장자만 본다(data:image/png → png). 여기선 고정 base64.
-  return 'data:image/png;base64,' + Buffer.from('89504e470d0a1a0a', 'hex').toString('base64') + 'A'.repeat(40);
+/* 실제 바이트가 있는 픽스처 — atob 가 그대로 풀 수 있는 base64.
+   예전 픽스처는 base64 패딩('==') 뒤에 글자를 이어 붙여 '패딩 뒤 글자'가 되어 브라우저 atob 에서
+   'The string to be decoded contains invalid characters' 로 죽었다(2026-12-14 수정). */
+function b64Of(bytes) { return Buffer.from(bytes).toString('base64'); }
+function jpegBytes(fill) {
+  return Buffer.concat([Buffer.from('ffd8ffe000104a464946', 'hex'), Buffer.alloc(60, fill), Buffer.from('ffd9', 'hex')]);
 }
-const LAND_URL = 'data:image/jpeg;base64,' + Buffer.from('ffd8ffe000104a464946', 'hex').toString('base64') + 'A'.repeat(60);
-const PORT_URL = 'data:image/jpeg;base64,' + Buffer.from('ffd8ffe000104a464946', 'hex').toString('base64') + 'B'.repeat(60);
+const LAND_URL = 'data:image/jpeg;base64,' + b64Of(jpegBytes(0x41));
+const PORT_URL = 'data:image/jpeg;base64,' + b64Of(jpegBytes(0x42));
+/* 한 장은 base64 가 잘려 atob/b64ToBytes 가 던지는 사진 — 손상 사진 skip 검사(⑥)용 */
+const BROKEN_URL = 'data:image/jpeg;base64,' + b64Of(jpegBytes(0x43)).slice(0, 11) + '%%%not-base64%%%';
 
 /* ── ① 소스 사양 ─────────────────────────────────────────────── */
 test('① 스타일 복제 헬퍼·구역 파스텔 색·줄무늬·노랑 강조가 코드에 있다', () => {
@@ -227,6 +230,68 @@ print(json.dumps(out))
   const xfCount = Number((info.styles.match(/<cellXfs count="(\d+)"/) || [])[1] || 0);
   assert.ok(xfCount > 20, '복제된 cellXfs 가 반영되지 않았다: ' + xfCount);
 
+  } finally {
+    quietWindow.stop(w); quietWindow.closeAll();
+  }
+});
+
+/* ── ⑥ 손상 사진 skip — 한 장이 깨져도 보고서 전체가 멈추지 않는다 (2026-12-14) ────────── */
+test('⑥ 사진 한 장이 손상돼도 xlsx 가 만들어지고, 그 장만 빠지며 제외 건수를 돌려준다', async () => {
+  const fake = makeFakeFirebase();
+  const dom = new JSDOM(html, {
+    url: 'https://jisu.test/POSCO-M/JISU/index.html',
+    runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      quietWindow.install(w);
+      w.firebase = fake.firebase;
+      w.indexedDB = fidb.indexedDB;
+      ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
+      w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
+      w.alert = () => { };
+      w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() { }, removeListener() { }, addEventListener() { }, removeEventListener() { } }));
+      w.ResizeObserver = w.ResizeObserver || class { observe() { } unobserve() { } disconnect() { } };
+      w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
+      w.scrollTo = () => { };
+      w.URL.createObjectURL = () => 'blob:fake'; w.URL.revokeObjectURL = () => { };
+      w.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}), text: () => Promise.resolve('') });
+      w.XMLHttpRequest = class { open() { } send() { } setRequestHeader() { } addEventListener() { } };
+    }
+  });
+  const w = dom.window;
+  try {
+    await new Promise(r => setTimeout(r, 3000));
+    const core = w.jisuDailyReport;
+    assert.ok(core && typeof core.build === 'function', 'jisuDailyReport.build 를 찾지 못했다');
+    const day = '2026-12-13';
+    const zones = {};
+    ZONES_14.forEach(k => { zones[k] = { tasks: [], memos: [], photos: [] }; });
+    const photo = (name, at, url, ww, hh) => ({ at, name, dataUrl: url, w: ww, h: hh });
+    /* 정상 1장 + 손상 1장 + 정상 1장 — 손상된 가운데 사진만 빠져야 한다 */
+    zones.outbound.photos.push(
+      photo('정상1.jpg', '09:10', LAND_URL, 1920, 1080),
+      photo('손상.jpg', '10:10', BROKEN_URL, 1600, 1200),
+      photo('정상2.jpg', '11:10', PORT_URL, 1080, 1920)
+    );
+    const model = {
+      day, author: '김지수', zones,
+      inbound: { rows: [] }, pitch: { rows: [] }, env: { rows: [] },
+      notices: [], plans: [], memos: [], photos: [], counts: {}
+    };
+    let out = null;
+    assert.doesNotThrow(() => { out = core.build(model); }, '손상 사진 1장에 보고서 전체가 실패했다');
+    assert.ok(out && out.bytes && out.bytes.length > 20000, 'xlsx 바이트가 만들어지지 않았다');
+    assert.equal(out.photoSkipped, 1, '제외 건수: ' + out.photoSkipped);
+
+    const I = core._internals;
+    const files = I.zipRead(out.bytes);
+    const media = [...files.keys()].filter(k => /^xl\/media\/jisupic_outbound_/.test(k));
+    assert.equal(media.length, 2, '정상 사진 2장만 들어가야 한다: ' + media.join(','));
+    const draw = I.utf8Decode(files.get('xl/drawings/jisuphotosoutbound.xml'));
+    assert.equal((draw.match(/<xdr:oneCellAnchor>/g) || []).length, 2, '앵커가 2개가 아니다');
+    /* 시트는 그대로 만들어지고 그림 참조가 남는다 */
+    const s2 = I.utf8Decode(files.get('xl/worksheets/sheet2.xml'));
+    assert.ok(/<drawing r:id="rIdJisuDr"\/>/.test(s2), 'drawing 참조가 없다');
+    assert.ok(/정상1\.jpg/.test(s2) && /정상2\.jpg/.test(s2), '정상 사진 이름이 시트에 없다');
   } finally {
     quietWindow.stop(w); quietWindow.closeAll();
   }

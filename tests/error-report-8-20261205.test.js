@@ -328,8 +328,9 @@ test('7 — window.jisuKstYmd 는 로케일과 무관하게 KST 날짜(YYYY-MM-D
   quietWindow.stop(env.w);
 });
 
-/* ══ 8) PPT 10번 슬라이드 ══════════════════════════════════════════ */
-test('8 — PPT 10번 슬라이드 기준선이 슬라이드 XML(s10)에 누적된다', async () => {
-  assert.ok(html.includes('s10+=vline(nid(),baseY,x0,x1,' + q + 'B5AFA8' + q + ');'), '10번 슬라이드 기준선을 s10 에 더하지 않는다');
-  assert.ok(!/^\s*vline\(nid\(\),baseY,x0,x1,/m.test(html), '반환값을 버리는 vline 호출이 남아 있다');
+/* ══ 8) PPT 기준선 누적 (V2 12장 · 06번 교대조 밸런스 슬라이드) ═══════════ */
+test('8 — PPT 06번 슬라이드 기준선이 슬라이드 XML(s6)에 누적된다', async () => {
+  /* 2026-12-14 — PPT V2(12장)에서 완료율·이월률 차트(기준선 zero)는 06번 슬라이드로 옴겼다. */
+  assert.ok(html.includes("s6+=vline(nid(),zero,x0,x1,'1A1918',12700);"), '06번 슬라이드 기준선을 s6 에 더하지 않는다');
+  assert.ok(!/^\s*vline\(nid\(\),/m.test(html), '반환값을 버리는 vline 호출이 남아 있다');
 });

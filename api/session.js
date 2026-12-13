@@ -12,7 +12,7 @@
 //   worker_enroll { workerId, name, zone, photo, device }   구역 QR 가입 신청(승인 대기로 기록)
 //   worker_status { workerId, device }           가입·승인 상태 조회
 const crypto = require('crypto');
-const { createCustomToken, dbGet, dbPut, ZONES, httpErr } = require('../lib/jisu-auth');
+const { createCustomToken, dbGet, dbPut, verifyQr, ZONES, httpErr } = require('../lib/jisu-auth');
 
 /* 평문 폴백 금지 — 환경변수가 비어 있으면 그 계정은 로그인되지 않는다(공개 저장소에 비밀번호를 두지 않는다) */
 const ADMIN_ID = String(process.env.JISU_ADMIN_ID || '');
@@ -89,6 +89,24 @@ async function session(body) {
     const v = workerView(u);
     if (!v) throw httpErr(404, 'worker_not_found');
     if (!v.approved) throw httpErr(403, 'not_approved');
+    /* 2026-12-14 — 구역 QR 서명 토큰이 함께 오면 가입 때와 같은 ENROLL_SECRET HMAC 으로 검증한다.
+       · qr 이 있으면: 서명이 유효하고 그 구역이 승인된 구역과 같아야 토큰을 준다(남의 구역 QR 재사용 차단).
+       · qr 이 없는 기존 작업자 로그인은 그대로 허용한다(등록 작업자 호환).
+       · WORKER_REQUIRE_QR=1 을 켜면 qr 이 필수가 된다 — 화면(login-gate)이 ?qr= 값을 같이 보내야 한다.
+         ENROLL_SECRET 이 없으면 서명을 만들 수도 검증할 수도 없으므로, 엄격 모드에서는 503 으로 막고
+         기본 모드에서는 예전처럼 통과시킨다(설정 없는 배포가 로그인을 막지 않게). */
+    const strictQr = String(process.env.WORKER_REQUIRE_QR || '') === '1';
+    const qr = String(body.qr || body.qrToken || '').trim();
+    if (qr || strictQr) {
+      const secret = String(process.env.ENROLL_SECRET || '').trim();
+      if (!secret) {
+        if (strictQr) throw httpErr(503, 'enroll_secret_not_configured');
+      } else {
+        const qrZone = verifyQr(qr, secret);
+        if (!qrZone) throw httpErr(403, 'invalid_zone_qr');
+        if (v.zone && qrZone !== v.zone) throw httpErr(403, 'zone_mismatch');
+      }
+    }
     const uid = 'worker:' + workerId;
     const token = createCustomToken(uid, { role: 'worker', approved: true, zone: v.zone || '' });
     return { ok: true, mode: mode, uid: uid, role: 'worker', zone: v.zone || '', name: v.name, token: token, expiresIn: 3600 };

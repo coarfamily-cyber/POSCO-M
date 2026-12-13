@@ -162,7 +162,8 @@ test('알림은 상태줄 배지만 badge-hs.png 로 — 네이비 아이콘을 
 });
 
 test('로고 파일이 배포 대상(JISU/)에 있고 4개 모두 읽힌다', () => {
-  for (const f of ['hs-logo.png', 'hs-logo-clear.png', 'hs-logo-login.png', 'icon-192.png', 'icon-512.png', 'badge-hs.png']) {
+  /* 2026-12-14 — 쓰지 않는 hs-logo-login.png(288KB) 삭제: 화면·매니페스트·sw 어디서도 참조하지 않는다 */
+  for (const f of ['hs-logo.png', 'hs-logo-clear.png', 'icon-192.png', 'icon-512.png', 'badge-hs.png']) {
     const st = fs.statSync(path.join(ROOT, f));
     assert.ok(st.size > 2000, f + ' 가 너무 작다: ' + st.size);
   }
