@@ -93,6 +93,9 @@ test('④ 범례 옆 전환 버튼 — 범례(pointer-events:none) 안에서 버
   assert.match(js, /btn\.id='jisuMapStyleBtn'/, '버튼 id 가 다르다');
   assert.match(js, /querySelector\('#mapStage \.state-legend'\)/, '범례를 찾지 않는다');
   assert.match(js, /btn\.className\s*=\s*'map-switch-chip'/, '버튼 클래스(map-switch-chip)가 없다');
+  /* 범례 맨 앞에 둔다 — 오른쪽 끝은 폰 하단 앱 설치 배너(z 2147483400)가 덮어 클릭이 새는 자리(1920·1366 실측) */
+  assert.match(js, /lg\.insertBefore\(btn, lg\.firstChild\)/, '전환 버튼을 범례 맨 앞에 넣지 않는다');
+  assert.match(css, /order:\s*-1/, '범례 flex 줄에서 버튼을 맨 앞으로 보내는 규칙이 없다');
 });
 
 test('⑤ 빌드 꼬리표 — index·sw·login-gate·매니페스트가 이번 빌드다', () => {
