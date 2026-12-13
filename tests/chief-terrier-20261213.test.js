@@ -63,7 +63,7 @@ test('빌드 꼬리표가 meta·sw·manifest·login-gate 에서 같다', () => {
 
 test('① 에셋팩 5개 파일이 JISU/assets 에 있고 규격이 맞다', () => {
   const want = {
-    'mascot-normal.webp': [280, 280],       // 구릿빛 보정 · 12프레임 애니메이션
+    'mascot-normal.webp': [280, 280],       // 구릿빛 보정 · 1프레임(잔상 겹침 제거, 2026-12-13 #47396)
     'mascot-detect.webp': [280, 280],       // 구릿빛 보정 · 16프레임
     'mascot-angry.webp': [373, 220],        // 구릿빛 보정 · 60프레임 (좌우 34px 투명 패딩)
     'chief-terrier.webp': [360, 360],       // 비서실장 투명 누끼 테리어

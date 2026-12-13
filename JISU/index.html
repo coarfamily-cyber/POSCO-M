@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202612131930">
+  <meta name="jisu-build" content="202612132100">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -466,9 +466,9 @@
     }catch(_){ return Promise.resolve(null); }
   };   // 4a: 작업 목록을 구역별 경로(jisu/zones, jisu/notices)에도 복사. 끄려면 false
   </script>
-  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612131930" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612131930" />
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=202612131930" />
+  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612132100" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612132100" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=202612132100" />
   <title>지수 통합 관제 상황실</title>
   <style id="tailwind-static-utils">
     *, ::before, ::after { box-sizing: border-box; }
@@ -4757,6 +4757,26 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
        캔버스는 조감도 바로 위(z-index 2), 구역 버튼(25)·동 표시(15)·이동 동선(22)보다 아래.
        포인터를 받지 않으므로 비·눈이 버튼 클릭을 가로막지 않는다. */
     .map-stage > img.map-bg{ position: relative; z-index: 1; }
+    /* [2026-12-13 수뽕 님 #47396 "비오는날 눈오는날 파일 있는데 적용이 제대로 안된거 같은데"]
+       지도 사진 자체에 비·눈 톤을 입힌다 — 1안(마법공학 한 장)에서도 어두운 폭풍/겨울 성에 분위기가 확실히 나게.
+       · 비: 어둡고 차갑게(밝기 .78 · 대비 1.08 · 채도 .86)  · 눈: 밝고 하얗게(밝기 1.06 · 대비 .95 · 채도 .72)
+       · 맑음·기본은 filter:none — 전환은 .6s 로 부드럽게(사진 교체가 아니라 톤만 바뀌므로 깜빡임 0)
+       · 대상은 지도 카드(#mapStage) 안 사진 하나뿐 — 사이드바·구역 카드·화면 전체 배경은 그대로 */
+    /* 4K UHD 고선명 톤(#jisu-4k-uhd-css)은 #mapStage > img.map-bg{filter:contrast(1.03) saturate(1.04)} 로
+       아이디 선택자(1,1,1)라 클래스 선택자보다 세다 — 그래서 비·눈 톤도 #mapStage[data-weather] (1,2,1)로 적어 확실히 이긴다. */
+    /* 톤은 1안(마법공학 한 장)에만 — 2안은 이미 비·눈 전용 조감도(plant-map-rain/snow)라 톤을 또 얹으면 뿌옇게 죽는다.
+       2안은 사진 자체 + 대기 비네팅 + 캔버스만으로 충분하다. */
+    #mapStage > img.map-bg{ transition: filter .6s ease; }
+    html[data-map-style="1"] #mapStage[data-weather="rain"] > img.map-bg{
+      filter: brightness(.78) contrast(1.08) saturate(.86);
+    }
+    html[data-map-style="1"] #mapStage[data-weather="snow"] > img.map-bg{
+      filter: brightness(1.06) contrast(.95) saturate(.72);
+    }
+    html[data-map-style="1"] #mapStage[data-weather="clear"] > img.map-bg{ filter: none; }
+    @media (prefers-reduced-motion: reduce){
+      #mapStage > img.map-bg{ transition: none; }
+    }
     /* [2026-12-13 수뽕 님 "지도에만 적용해줘 날씨 눈 비 올때"] 지도 영역(#mapStage) 안에만 까는 대기 비네팅·은은한 번개
        · 사이드바·구역 카드·화면 전체 배경(body)은 그대로 둔다 — 오버레이는 지도 위에만 엄힌다.
        · 모두 pointer-events:none 이고 z-index 는 지도 사진 1 → 대기 2 → 비·눈 캔버스 3 → 번개 4
@@ -4772,12 +4792,14 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     .map-stage[data-weather="rain"] > .atmo-overlay{
       opacity: 1;
       background:
-        radial-gradient(ellipse at 50% 45%, rgba(14,30,56,0) 45%, rgba(2,10,24,.52) 100%),
-        linear-gradient(180deg, rgba(15,35,68,.28) 0%, rgba(10,24,48,.06) 40%, rgba(4,12,26,.25) 100%);
+        radial-gradient(ellipse at 50% 45%, rgba(20,46,92,.24) 0%, rgba(12,30,64,.34) 45%, rgba(2,10,24,.66) 100%),
+        linear-gradient(180deg, rgba(28,62,118,.38) 0%, rgba(16,38,80,.18) 44%, rgba(6,18,44,.40) 100%);
     }
     .map-stage[data-weather="snow"] > .atmo-overlay{
       opacity: 1;
-      background: radial-gradient(ellipse at 50% 50%, rgba(224,242,254,0) 52%, rgba(186,230,253,.22) 86%, rgba(224,242,254,.38) 100%);
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(224,242,254,0) 46%, rgba(186,230,253,.30) 84%, rgba(240,249,255,.54) 100%),
+        linear-gradient(180deg, rgba(212,236,255,.13) 0%, rgba(198,226,252,.05) 45%, rgba(188,220,250,.15) 100%);
     }
     .map-stage > .lightning-flash{
       position: absolute; inset: 0; pointer-events: none; z-index: 4;
@@ -5125,7 +5147,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612131930, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612132100, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -6264,15 +6286,18 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:2px; flex:0 0 auto; padding:2px 0 0;
   }
-  /* 통화 캐릭터 — 오렌지 캐릭터(검은 배경을 지운 PNG). 상태마다 숨쉬기·아우라만 바뀐다. */
+  /* 통화 캐릭터 — 올리브 헤어밴드·라임 선글라스 3D 화이트 테리어(투명 누끼). 상태마다 숨쉬기·아우라만 바뀐다.
+     [2026-12-13 수뽕 님 #47460 "비서실장 말풍선에서 보이는 크기 이미지준거정도 크기로"]
+     레퍼런스(10086…jpg) 비율대로 키웠다 — PC 58 → 108px, 폰(≤900px) 46 → 92px, 초소형(≤400px·가로 낮은 화면) 40 → 82px.
+     오브는 제목(지수 비서실장) 위 가운데 한 줄이라 상단 우측 32×32 🔊·📞 버튼과 자리가 겹치지 않는다. */
   #chiefBubble .cb-live-orb{
-    position:relative; width:58px; height:58px; border-radius:0; display:block;
+    position:relative; width:108px; height:108px; border-radius:0; display:block;
     background:none; border:0; box-shadow:none;
   }
   #chiefBubble .cb-live-orb b{
     position:absolute; inset:0; width:auto; height:auto; margin:0; border-radius:0;
     /* [2026-12-13] 오렌지 캐릭터 → 올리브 헤어밴드·라임 선글라스 3D 화이트 테리어(투명 누끼) */
-    background:url("./assets/chief-terrier.webp?v=202612131930") center center / contain no-repeat;
+    background:url("./assets/chief-terrier.webp?v=202612132100") center center / contain no-repeat;
     filter:drop-shadow(0 5px 12px rgba(214,96,26,.30));
     transform-origin:50% 90%;   /* 발밑을 축으로 — 스쿼시&스트레치가 자연스럽게 */
     animation:cbLiveOrbIdle 4.6s ease-in-out infinite;
@@ -6436,15 +6461,19 @@ html body:not(#zz) #mapStage [data-toggle-zone="environment"].env-run:not(.st-fl
   @media (max-width:900px){
     /* 통화 중에는 빠른 질문 칩을 잠시 감춰 자막·카드가 더 보이게 (2026-12-04 통합 — 좁은 폰 430px) */
     #chiefBubble.cb-live-on .cb-chips{display:none;}
-    #chiefBubble .cb-live-orb{width:46px; height:46px;}
+    #chiefBubble .cb-live-orb{width:92px; height:92px;}
     #chiefBubble .cb-live-st{font-size:11px;}
     #chiefBubble .cb-live-sub{font-size:8.5px;}
     #chiefBubble .cb-call-row .cb-live-btn{height:38px !important;}
     #chiefBubble .cb-live-bicon{font-size:17px;}
     #chiefBubble .cb-live-bicon svg{width:19px; height:19px;}
   }
+  /* 초소형: 폭 400px 이하이거나 세로가 낮은 화면(가로 모드 폰) — 82px 로 한 단계 더 줄인다 */
+  @media (max-width:400px){
+    #chiefBubble .cb-live-orb{width:82px; height:82px;}
+  }
   @media (max-height:560px){
-    #chiefBubble .cb-live-orb{width:40px; height:40px;}
+    #chiefBubble .cb-live-orb{width:82px; height:82px;}
     #chiefBubble .cb-live-sub{display:none;}
   }
   /* ── 비서실장 말풍선 즉석 표·차트 (.cb-vis · 2026-12-11 · 형광 없음) ──
@@ -11012,7 +11041,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
   <header class="w-full px-3 sm:px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40 overflow-x-auto">
     <div class="flex items-center gap-3 flex-shrink-0">
       <div class="hs-logo w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0" style="background:transparent;padding:0;border:none;box-shadow:none;">
-        <img src="./hs-logo.png?v=202612131930" alt="HS" class="w-full h-full object-contain" />
+        <img src="./hs-logo.png?v=202612132100" alt="HS" class="w-full h-full object-contain" />
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
@@ -11113,9 +11142,9 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
               <span class="jcb-glow"></span>
               <span class="jcb-float">
                 <span class="jcb-tilt">
-                  <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612131930" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612131930" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612131930" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612132100" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612132100" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612132100" alt="" draggable="false" />
                 </span>
               </span>
               <span class="jcb-shadow"></span>
@@ -11225,14 +11254,14 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map-hextech.webp?v=202612131930" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map-hextech.webp?v=202612132100" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <script id="map-style-early">
       /* 지도 1안(마법공학·기본) / 2안(기존) — 저장해 둔 선택을 첫 그림 전에 적용해 깜빡임을 없앤다.
          기본값은 1안이라 <html data-map-style="1"> 이 그대로면 아무것도 하지 않는다. */
       (function(){try{ if(localStorage.getItem('jisu-map-style')!=='2') return;
         document.documentElement.setAttribute('data-map-style','2');
         var i=document.querySelector('#mapStage > img.map-bg');
-        if(i) i.setAttribute('src','./assets/plant-map.webp?v=202612131930');
+        if(i) i.setAttribute('src','./assets/plant-map.webp?v=202612132100');
       }catch(_){}})();
       </script>
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
@@ -11693,7 +11722,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     <div class="adm-card" role="dialog" aria-modal="true" aria-labelledby="admLoginTitle" aria-describedby="admLoginSub">
       <button type="button" id="admLoginClose" class="adm-close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div class="adm-brand">
-        <img class="adm-logo" src="./hs-logo.png?v=202612131930" alt="HS">
+        <img class="adm-logo" src="./hs-logo.png?v=202612132100" alt="HS">
         <div>
           <div class="adm-title" id="admLoginTitle">지수 통합 관제 상황실</div>
           <div class="adm-sub" id="admLoginSub">POSCO-M · 관리자 로그인 (단일 계정)</div>
@@ -11728,7 +11757,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         <div id="czMobileBatchBar">
           <div id="czPeekCatWrap">
             <div class="cat-tip" id="czPeekCatTip" role="status" aria-live="polite">사진 올리면 날짜별로 바로 등록해줄게!</div>
-            <img id="czPeekCat" class="peeking-cat" src="./assets/peeking-cat.webp?v=202612131930" alt="일괄등록 빼꼼 고양이" draggable="false">
+            <img id="czPeekCat" class="peeking-cat" src="./assets/peeking-cat.webp?v=202612132100" alt="일괄등록 빼꼼 고양이" draggable="false">
             <button type="button" id="czOpenBatchMobileBtn" title="사진·일정표·여러 줄을 날짜별로 한 번에 등록">
               <span><b>📋 일괄등록</b><small>사진만 올려도 날짜별로 자동 등록</small></span>
               <span class="cz-obm-arrow" aria-hidden="true">›</span>
@@ -12607,19 +12636,19 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
          xMidYMid meet 으로 39칸에 맞춰, 44px 자리에서 캐릭터가 예전 도형과 같은 크기로 보이게 한다.
        · c1/c2 는 그라데이션 defs 자리만 채우는 값(이미지 캐릭터에는 쓰이지 않는다). */
     ZONE_CHAR.ob={ c1:'#38bdf8', c2:'#0284c7',
-      img:'./assets/zone-outbound.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };      /* 출고 · 틸 블루 짝눈 오리 */
+      img:'./assets/zone-outbound.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };      /* 출고 · 틸 블루 짝눈 오리 */
     ZONE_CHAR.ib={ c1:'#34d399', c2:'#059669',
-      img:'./assets/zone-inbound.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };       /* 입고 · 코코아 브라운 멍한 곰 */
+      img:'./assets/zone-inbound.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };       /* 입고 · 코코아 브라운 멍한 곰 */
     ZONE_CHAR.pr={ c1:'#ffffff', c2:'#cbd5e1',
-      img:'./assets/zone-production.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };    /* 생산 · 웜 아이보리 별귀 윙크 */
+      img:'./assets/zone-production.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };    /* 생산 · 웜 아이보리 별귀 윙크 */
     ZONE_CHAR.p2={ c1:'#fb923c', c2:'#ea580c',
-      img:'./assets/zone-packaging.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };     /* 포장 2동 · 차콜 블랙 째려보는 토끼 */
+      img:'./assets/zone-packaging.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };     /* 포장 2동 · 차콜 블랙 째려보는 토끼 */
     ZONE_CHAR.p3={ c1:'#f472b6', c2:'#db2777',
-      img:'./assets/zone-packaging-d.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };   /* 포장 3동 · 크림슨 레드 시크 모기 */
+      img:'./assets/zone-packaging-d.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };   /* 포장 3동 · 크림슨 레드 시크 모기 */
     ZONE_CHAR.pt={ c1:'#a78bfa', c2:'#6d28d9',
-      img:'./assets/zone-pitch.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };         /* 피치 · 사이버 그레이프 시크 눈빛 */
+      img:'./assets/zone-pitch.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };         /* 피치 · 사이버 그레이프 시크 눈빛 */
     ZONE_CHAR.ev={ c1:'#fde047', c2:'#eab308',
-      img:'./assets/zone-environment.webp?v=202612131930', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
+      img:'./assets/zone-environment.webp?v=202612132100', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
     /* ── 눈 표정 5종 (2026-12-09 수뽕 님 2안 · work/zone-eyes-preview.html 의 drawEyes 와 같은 도형·좌표) ──
        sparkle(반짝) · happy(눈웃음 ^ ^) · wink(윙크 • <) · cool(반달 눈) · round_blush(동글+볼터치).
        몸통과 같이 g.zc-core 의 40칸 좌표계에서 그린다(넓힌 액세서리 좌표계가 아니다).
@@ -13015,7 +13044,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         const d=String(m.at||'').match(/^(\d{1,2}\.\s*\d{1,2}\.)\s*\d{1,2}:\d{2}/); if(d) return d[1]+' '+h;
         const p=String(m.day||'').split('-'); if(p.length===3) return (+p[1])+'. '+(+p[2])+'. '+h;
         return h; };
-      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612131930" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
+      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612132100" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc(NAMES[m.target]||m.target)+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
     }
     /* 이동작업 TON 목표·완료 합계 — 사이드바 HOME 과 달력 '기록' 이 같은 함수를 쓴다 (2026-11-22 기준 통일) */
     function tonSum(items){
@@ -21899,7 +21928,7 @@ paint()})();</script>
        크롬은 매니페스트가 '설치 가능' 조건(같은 출처·start_url·display)을 갖춰야
        beforeinstallprompt(📱 앱 설치 버튼)를 띄우는데, 예전처럼 data: URI 로 만들면 같은 출처가
        아니라서 설치 대상으로 인정되지 않는다. */
-    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612131930':'./manifest-zone-'+z+'.webmanifest?v=202612131930');
+    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612132100':'./manifest-zone-'+z+'.webmanifest?v=202612132100');
     /* 설치 안내 배너(#jisuPwaBanner)는 아래 공용 스크립트가 관리자 화면·전 구역 공통으로 만든다. */
     window.__jisuPwaCtx={zone:z,title:zTitle};
   }catch(e){}
@@ -22196,7 +22225,7 @@ paint()})();</script>
       if(reg&&reg.showNotification){
         /* icon 은 넣지 않는다(2026-12-05 수뽕 님 "알림창 오른쪽은 아예 없애줘") — badge 만.
            2026-12-12: 앱 아이콘은 네이비 판 위 HS 라 상태줄용 HS 실루엣(badge-hs.png)을 따로 쓴다 */
-        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612131930',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
+        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612132100',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
         return;
       }
     }catch(_){}
@@ -22538,8 +22567,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612131930"></script>
-<script src="./login-gate.js?v=202612131930"></script>
+<script src="./qr-gen.js?v=202612132100"></script>
+<script src="./login-gate.js?v=202612132100"></script>
 <script>
 (function(){
   'use strict';
@@ -24310,10 +24339,10 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     지도 1안(기본·마법공학)  ./assets/plant-map-hextech.webp?v=202612131930  (비·눈에도 이 한 장 — 효과는 캔버스만)
-     지도 2안(기존) clear ./assets/plant-map.webp?v=202612131930        (효과 없음·애니메이션 정지 = CPU 0)
-                   rain  ./assets/plant-map-rain.webp?v=202612131930   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-                   snow  ./assets/plant-map-snow.webp?v=202612131930   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     지도 1안(기본·마법공학)  ./assets/plant-map-hextech.webp?v=202612132100  (비·눈에도 이 한 장 — 효과는 캔버스만)
+     지도 2안(기존) clear ./assets/plant-map.webp?v=202612132100        (효과 없음·애니메이션 정지 = CPU 0)
+                   rain  ./assets/plant-map-rain.webp?v=202612132100   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+                   snow  ./assets/plant-map-snow.webp?v=202612132100   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -24329,9 +24358,9 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612131930', rain:'./assets/plant-map-rain.webp?v=202612131930', snow:'./assets/plant-map-snow.webp?v=202612131930' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612132100', rain:'./assets/plant-map-rain.webp?v=202612132100', snow:'./assets/plant-map-snow.webp?v=202612132100' };
   /* 1안(기본) 마법공학 지도 — 비·눈에도 이 한 장을 쓴다(2안은 위 기존 날씨 3종 그대로). */
-  var HEX='./assets/plant-map-hextech.webp?v=202612131930';
+  var HEX='./assets/plant-map-hextech.webp?v=202612132100';
   /* 지도 선택: localStorage['jisu-map-style'] '1'(기본·마법공학) | '2'(기존). 새로고침·재접속 뒤에도 그대로다. */
   function mapMode(){ try{ return localStorage.getItem('jisu-map-style')==='2'?'2':'1'; }catch(_){ return '1'; } }
   function photoOf(mode,st){ return mode==='1'?HEX:(PHOTO[st]||PHOTO.clear); }
@@ -24624,8 +24653,8 @@ paint()})();</script>
 (function(){
   'use strict';
   var KEY='jisu-map-style';
-  var HEX='./assets/plant-map-hextech.webp?v=202612131930';
-  var OLD='./assets/plant-map.webp?v=202612131930';
+  var HEX='./assets/plant-map-hextech.webp?v=202612132100';
+  var OLD='./assets/plant-map.webp?v=202612132100';
   function read(){ try{ return localStorage.getItem(KEY)==='2'?'2':'1'; }catch(_){ return '1'; } }
   function save(v){ try{ localStorage.setItem(KEY,v); }catch(_){} }
 
@@ -26324,7 +26353,7 @@ paint()})();</script>
   <div id="chiefCallModal" role="dialog" aria-modal="true" aria-label="지수 비서실장 통화 알림" hidden>
     <div class="ccm">
       <div class="ccm-ring" aria-hidden="true"></div>
-      <div class="ccm-orb"><img src="./assets/chief-terrier-portrait.webp?v=202612131930" alt="지수 비서실장"><i class="ccm-ph" aria-hidden="true">📞</i></div>
+      <div class="ccm-orb"><img src="./assets/chief-terrier-portrait.webp?v=202612132100" alt="지수 비서실장"><i class="ccm-ph" aria-hidden="true">📞</i></div>
       <div class="ccm-name">지수 비서실장</div>
       <div class="ccm-sub" id="chiefCallSub">보고 0건 · 통화로 바로 확인</div>
       <div class="ccm-card" id="chiefCallRows"></div>

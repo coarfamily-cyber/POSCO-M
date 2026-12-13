@@ -62,8 +62,11 @@ test('통화 수신 팝업 캐릭터(.ccm-orb img)도 같은 숨쉬기로 살아
 });
 
 test('레이아웃 보존 — 캐릭터 크기와 DOM 구조는 그대로다', () => {
-  assert.match(rule(/#chiefBubble \.cb-live-orb\s*\{/), /width:\s*58px;\s*height:\s*58px/, '데스크탑 캐릭터가 58px 이 아니다');
-  assert.match(rule(/@media \(max-width:\s*900px\)[\s\S]*#chiefBubble \.cb-live-orb\s*\{/), /width:\s*46px;\s*height:\s*46px/, '모바일 캐릭터가 46px 이 아니다');
+  /* [2026-12-13 수뽕 님 #47460 "비서실장 말풍선에서 보이는 크기 이미지준거정도 크기로"]
+     오브 크기만 PC 58→108px · 폰(≤900px) 46→92px 로 키웠다(초소형 40→82px). 구조(<b> 1 + <i> 3)와
+     수신 팝업(88px)은 그대로다. */
+  assert.match(rule(/#chiefBubble \.cb-live-orb\s*\{/), /width:\s*108px;\s*height:\s*108px/, '데스크탑 캐릭터가 108px 이 아니다');
+  assert.match(rule(/@media \(max-width:\s*900px\)[\s\S]*#chiefBubble \.cb-live-orb\s*\{/), /width:\s*92px;\s*height:\s*92px/, '모바일 캐릭터가 92px 이 아니다');
   assert.match(rule(/#chiefCallModal \.ccm-orb\s*\{/), /width:\s*88px;\s*height:\s*88px/, '수신 팝업 캐릭터가 88px 이 아니다');
   const orb = doc.getElementById('cbLiveOrb');
   assert.ok(orb, '#cbLiveOrb 가 없다');

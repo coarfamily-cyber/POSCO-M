@@ -150,7 +150,7 @@ def run_chief(w, h, mobile, tag):
                    rightAligned: Math.abs(row.getBoundingClientRect().right - head.getBoundingClientRect().right) < 120 };
         }""")
         d['orb'] = page.evaluate("""async () => {
-          const im=new Image(); im.src='./assets/chief-terrier.webp?v=202612131930'; await im.decode().catch(()=>{});
+          const im=new Image(); im.src='./assets/chief-terrier.webp?v=202612132100'; await im.decode().catch(()=>{});
           return {w:im.naturalWidth,h:im.naturalHeight};
         }""")
         page.evaluate("""() => {

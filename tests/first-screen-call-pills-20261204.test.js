@@ -35,7 +35,9 @@ test('한 화면 — 테리어 비서실장·칩·대화창·입력창·🔊·�
   assert.ok(pick('cbForm') < pick('foot'), '입력창이 [새 대화·음성 설정·키 설정] 줄 위에 있어야 한다');
   assert.ok(doc.getElementById('cbLiveOrb'), '비서실장 캐릭터(#cbLiveOrb)가 없다');
   assert.ok(doc.getElementById('cbLiveSt'), '상태 한 줄(#cbLiveSt)이 없다');
-  assert.match(RULES.filter(r => /#chiefBubble \.cb-live-orb\s*\{/.test(r)).map(decl)[0] || '', /width:\s*58px; height:\s*58px/i, '캐릭터 크기가 컴팩트(58px)하지 않다');
+  /* 2026-12-13 수뽕 님 #47460 — 58px 은 너무 작다는 지시로 PC 108px 로 키웠다(폰 92 · 초소형 82).
+     말풍선 한 화면 구성(캐릭터 → 칩 → 대화창 → 입력창 → 하단 줄)은 그대로다. */
+  assert.match(RULES.filter(r => /#chiefBubble \.cb-live-orb\s*\{/.test(r)).map(decl)[0] || '', /width:\s*108px; height:\s*108px/i, '캐릭터 크기가 108px 이 아니다');
   // 2026-12-13 — 오렌지 PNG → 테리어(투명 누끼) WebP
   assert.match(html, /chief-terrier\.webp/, '비서실장 테리어 이미지를 쓰지 않는다');
 });
