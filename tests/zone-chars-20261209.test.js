@@ -127,31 +127,33 @@ const gotoProduction = w => w.jisuOpenZoneFromSidebar('production');
 const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 
 /* ───────── 1. 인라인 SVG — 외부 이미지 파일 없이 7종 ───────── */
-test('① 캐릭터는 인라인 SVG 7종(외부 zone-*.webp 없음) · 생산은 별 모양 아이스 화이트 · 빌드 표기 일치', () => {
+test('① 7구역 캐릭터는 수뽕 님이 고른 털 질감 WebP 7장(assets/zone-*.webp) · 빌드 표기 일치', () => {
   assert.ok(BUILD, 'jisu-build 를 찾지 못했다');
-  /* 3D PNG/WebP 방식은 취소됐다 — assets 에 구역 캐릭터 파일이 남아 있으면 안 된다 */
-  const leftover = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^zone-.*\.(webp|png)$/i.test(f));
-  assert.deepEqual(leftover, [], 'zone-*.webp/png 가 남아 있다: ' + leftover.join(', '));
-  assert.doesNotMatch(html, /assets\/zone-[a-z-]+\.webp/, 'HTML 이 아직 외부 zone-*.webp 를 가리킨다');
-  /* 미리보기(work/zone-chars-preview.html)의 6종 path/좌표가 그대로 들어와 있다 */
-  assert.ok(html.indexOf('M17.4 5.5c1.2-2.1 4-2.1 5.2 0l12.2 21.8') >= 0, '출고(세모) 도형이 없다');
-  /* 2026-12-11 수뽕 님 지시 — 입고는 민트 둥근네모 대신 직접 딴 왕관 구름 PNG(assets/inbound-character.png) */
-  assert.match(html, /ZONE_CHAR\.ib=\{[^}]*img:'\.\/assets\/inbound-character\.png/, '입고 캐릭터가 왕관 구름 PNG 를 쓰지 않는다');
-  assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'inbound-character.png')), 'assets/inbound-character.png 가 없다');
-  assert.equal(html.indexOf('<rect x="4" y="4" width="32" height="32" rx="10"'), -1, '입고 옛 초록 네모 도형이 남아 있다');
-  assert.ok(html.indexOf('M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9') >= 0, '포장2(구름) 도형이 없다');
-  assert.ok(html.indexOf('<rect x="5" y="5" width="30" height="30" rx="11"') >= 0, '포장3(둥근네모) 도형이 없다');
-  assert.ok(html.indexOf('M18.2 3.8a3.6 3.6 0 0 1 3.6 0l11.2 6.5') >= 0, '피치(육각형) 도형이 없다');
-  assert.ok(html.indexOf('<circle cx="20" cy="20" r="16"') >= 0, '환경(동글) 도형이 없다');
-  /* 생산(통합) — 5각 별 · 아이스 화이트 */
-  assert.match(html, /shape:'pr'/, '생산 행이 별(pr) 도형을 쓰지 않는다');
-  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*c1:'#ffffff'[^}]*c2:'#cbd5e1'/, '생산 별 색이 아이스 화이트(#ffffff→#cbd5e1)가 아니다');
-  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*eye:'#0f172a'/, '생산 별 눈 색이 #0f172a 가 아니다 — 흰 별 위에서 눈이 보여야 한다');
-  assert.doesNotMatch(html, /ZONE_CHAR\.pr=\{[^}]*#fb7185/, '생산 별에 옛 코랄레드(#fb7185)가 남아 있다');
-  assert.match(html, /ZONE_CHAR\.pr=\{[^}]*round:true/, '생산 별이 둥근 모서리(round)가 아니다');
-  const star = (html.match(/ZONE_CHAR\.pr=\{[\s\S]*?eyeType:'wink' \};/) || [''])[0];
-  const nums = (star.match(/--|-?\d+\.?\d*/g) || []).length;
-  assert.ok(nums > 8, '생산 별 path 좌표가 없다');
+  /* 2026-12-13 수뽕 님 지시 "구역별 알림 캐릭 이걸로 교체하고 나머지 모션은 기존거 그대로 둬 캐릭만 바궈줘"
+     — 첨부 미리보기의 7장(320×320 투명 WebP)을 JISU/assets 에 넣고 ZONE_CHAR 가 그 그림을 쓴다. */
+  const ASSETS = {
+    ob: 'zone-outbound', ib: 'zone-inbound', pr: 'zone-production', p2: 'zone-packaging',
+    p3: 'zone-packaging-d', pt: 'zone-pitch', ev: 'zone-environment'
+  };
+  Object.entries(ASSETS).forEach(([k, f]) => {
+    const fp = path.join(ROOT, 'assets', f + '.webp');
+    assert.ok(fs.existsSync(fp), 'assets/' + f + '.webp 가 없다');
+    const buf = fs.readFileSync(fp);
+    assert.equal(buf.slice(0, 4).toString(), 'RIFF', f + '.webp 가 RIFF(WEBP) 파일이 아니다');
+    assert.equal(buf.slice(8, 12).toString(), 'WEBP', f + '.webp 가 WEBP 컨테이너가 아니다');
+    assert.ok(buf.length > 15000, f + '.webp 가 너무 작다(빈 파일 의심): ' + buf.length);
+    const block = (html.match(new RegExp('ZONE_CHAR\\.' + k + '=\\{[\\s\\S]*?\\};')) || [''])[0];
+    assert.match(block, new RegExp("img:'\\./assets/" + f + "\\.webp\\?v=" + BUILD + "'"), 'ZONE_CHAR.' + k + ' 가 ' + f + '.webp(빌드 꼬리표)를 가리키지 않는다');
+    assert.match(block, /imgBox:\[[\d.]+,[\d.]+,[\d.]+,[\d.]+\]/, 'ZONE_CHAR.' + k + ' 에 imgBox 가 없다');
+  });
+  /* 옛 도형 몸통·눈·액세서리는 소스에서 사라졌다(그림에 다 들어 있다) */
+  ['M17.4 5.5c1.2-2.1 4-2.1 5.2 0l12.2 21.8', 'M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9',
+    '<rect x="5" y="5" width="30" height="30" rx="11"', 'M18.2 3.8a3.6 3.6 0 0 1 3.6 0l11.2 6.5',
+    '<circle cx="20" cy="20" r="16"', 'M20 5.4 24.41 15.33 35.22 16.46'].forEach(frag => {
+    assert.equal(html.indexOf(frag), -1, '옛 도형 몸통이 남아 있다: ' + frag.slice(0, 24));
+  });
+  assert.equal(/ZONE_CHAR\.\w+=\{[^}]*acc:/.test(html), false, '옛 액세서리(acc)가 ZONE_CHAR 에 남아 있다');
+  assert.equal(html.indexOf('inbound-character.png'), -1, '옛 입고 왕관 구름 PNG 참조가 남아 있다');
   /* 빌드 표기 */
   assert.match(html, new RegExp('<meta name="jisu-build" content="' + BUILD + '">'), 'jisu-build 가 이번 빌드가 아니다');
   assert.match(sw, new RegExp('jisu-sw ' + BUILD), 'sw.js 머리말이 이번 빌드가 아니다');
@@ -222,16 +224,11 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       const gid = (svg.innerHTML.match(/linearGradient id="([^"]+)"/) || [])[1];
       assert.ok(gid, z.key + ' 그라데이션이 없다');
       assert.equal(gid, 'gz-' + z.shape + '-' + mood, z.key + ' 그라데이션 id 가 gz-' + z.shape + '-' + mood + ' 가 아니다: ' + gid);
-      if (z.key === 'inbound') {
-        /* 2026-12-11 — 입고는 왕관 구름 PNG 몸통: 그라데이션 채움 대신 <image> */
-        const img = svg.querySelector('g.zc-core image.zc-img');
-        assert.ok(img, '입고 행에 이미지 몸통(image.zc-img)이 없다');
-        assert.match(img.getAttribute('href'), /^\.\/assets\/inbound-character\.png/, '입고 이미지 경로가 다르다: ' + img.getAttribute('href'));
-        assert.equal(svg.innerHTML.indexOf('fill="url(#' + gid + ')"'), -1, '입고 캐릭터에 옛 그라데이션 몸통이 남아 있다');
-      } else {
-        assert.ok(svg.innerHTML.indexOf('fill="url(#' + gid + ')"') >= 0, z.key + ' 몸통이 그라데이션을 채우지 않는다');
-        assert.ok(svg.innerHTML.indexOf('stop-color="' + z.c1 + '"') >= 0, z.key + ' 시작 색이 시안과 다르다');
-      }
+      /* 2026-12-13 — 7구역 모두 그림(WebP) 몸통: 그라데이션 채움 대신 <image> 한 장. */
+      const img = svg.querySelector('g.zc-core image.zc-img');
+      assert.ok(img, z.key + ' 행에 캐릭터 이미지(image.zc-img)가 없다');
+      assert.equal(svg.innerHTML.indexOf('fill="url(#' + gid + ')"'), -1, z.key + ' 에 옛 그라데이션 몸통이 남아 있다');
+      assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', z.key + ' 몸통 그룹 변환이 다르다');
       gids.push(gid);
       assert.equal(txt(r.querySelector('.hz-name')), z.name, z.key + ' 구역명이 다르다: ' + txt(r.querySelector('.hz-name')));
       const ex = BASE_EXPECT[z.key];
@@ -241,34 +238,15 @@ test('③ HOME 사이드바: 구역별 알림 · 상태 7줄이 순서대로, �
       else assert.equal(txt(r.querySelector('.hz-text')), ex[2], z.key + ' 문구가 다르다');
       /* 2026-12-12 — 누를 수 없는 줄이라 '누르면 … 이동' 안내(title)를 두지 않는다 */
       assert.equal(r.getAttribute('title'), null, z.key + ' 행에 누르기 안내(title)가 남아 있다');
-      /* 표정 — 2026-12-09 1935 패치 mood(calm|ok|late|angry|detect) 가 svg 클래스로 들어간다.
-         calm(대기)일 때만 2안 '밝고 귀여운 표정 믹스' 눈(zc-eyes[data-eye]) 이 나온다. */
-      assert.equal(svg.getAttribute('class'), 'zc-svg' + (z.key === 'inbound' ? ' zc-has-img' : '') + ' mood-' + mood, z.key + ' 캐릭터 mood 클래스가 다르다: ' + svg.getAttribute('class'));
-      const eyeG = svg.querySelector('g.zc-eyes');
-      if (z.key === 'inbound') {
-        /* 입고 — calm 은 원본 PNG 그대로(눈 그룹·패치 없음), 알림 상태는 그림 눈 자리에 민트 패치 3겹 + 표정 */
-        assert.equal(eyeG, null, '입고 상태(' + mood + ')에 2안 눈 그룹이 덧그려졌다');
-        if (mood === 'calm') {
-          assert.equal(svg.querySelectorAll('.zc-patch').length, 0, '입고 calm 에 민트 패치가 얹혔다(원본 그대로여야 한다)');
-          assert.equal(svg.querySelectorAll('.zc-core .zc-eye').length, 0, '입고 calm 에 눈이 덧그려졌다');
-        } else {
-          assert.equal(svg.querySelectorAll('.zc-core .zc-patch').length, 3, '입고 ' + mood + ' 민트 패치(3겹)가 없다');
-          assert.equal(svg.querySelectorAll('.zc-core .zc-eye').length, 2, '입고 ' + mood + ' 표정 눈이 두 개가 아니다');
-        }
-      } else if (mood === 'calm') {
-        assert.ok(eyeG, z.key + ' calm 인데 2안 눈 그룹(g.zc-eyes)이 없다');
-        assert.equal(eyeG.getAttribute('data-eye'), z.eyeType, z.key + ' calm 눈 표정이 ' + z.eyeType + ' 가 아니다: ' + eyeG.getAttribute('data-eye'));
-        assert.ok(svg.querySelector('g.zc-core').contains(eyeG), z.key + ' 눈이 몸통 그룹(zc-core) 밖에 있다');
-      } else {
-        assert.equal(eyeG, null, z.key + ' 감정 표정(' + mood + ')인데 2안 눈 그룹이 남아 있다');
-        /* 2026-12-11 — 상태별 표정은 눈 모양 자체가 달라진다(눈 2개는 모든 상태공통) */
-        assert.equal(svg.querySelectorAll('g.zc-core .zc-eye').length, 2, z.key + ' ' + mood + ' 표정 눈이 두 개가 아니다');
-        if (z.key === 'outbound') {
-          [...svg.querySelectorAll('g.zc-core .zc-eye')].forEach(e => {
-            assert.equal(e.getAttribute('fill'), '#ffffff', z.key + ' ' + mood + ' 눈이 흰색이 아니다');
-          });
-        }
-      }
+      /* 2026-12-13 — 그림에 눈·코·입이 있어 도형 눈·눈썹·입·패치는 어떤 상태에서도 그리지 않는다.
+         상태 감정은 예전 그대로 리그 모션 + 효과(김구름·땀·글로우·느낌표)로만 전한다. */
+      assert.equal(svg.getAttribute('class'), 'zc-svg zc-has-img mood-' + mood, z.key + ' 캐릭터 mood 클래스가 다르다: ' + svg.getAttribute('class'));
+      assert.equal(svg.querySelector('g.zc-eyes'), null, z.key + ' (' + mood + ') 에 도형 눈 그룹이 덧그려졌다');
+      assert.equal(svg.querySelectorAll('.zc-eye').length, 0, z.key + ' (' + mood + ') 에 도형 눈이 덧그려졌다');
+      assert.equal(svg.querySelectorAll('.zc-img-face').length, 0, z.key + ' (' + mood + ') 에 상태 표정이 덧그려졌다');
+      assert.equal(svg.querySelectorAll('.zc-patch').length, 0, z.key + ' (' + mood + ') 에 눈 패치가 얹혔다');
+      assert.equal(svg.querySelectorAll('.zc-acc').length, 0, z.key + ' 에 옛 액세서리 도형이 남아 있다');
+      assert.ok(svg.querySelector('g.zc-rig'), z.key + ' 리그(g.zc-rig)가 없다');
       /* 몸통·눈은 matrix(1.15 …) 그룹 안 — 46칸 좌표계에서도 44px 크기가 예전과 같다 */
       assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', z.key + ' 몸통 그룹 변환이 다르다');
     });
@@ -408,76 +386,22 @@ const ACC = {
    (#f8fafc 는 앱 전역 글자색으로도 쓰이므로 목록에 넣지 않고, ZONE_CHAR.p2 블록 안에서만 따로 본다) */
 const P2_ACC_GONE = ['#c7d2de', 'M5.9 15.1C5.9 8.9 11.3 4.9', 'M3.9 14.9h27.4', 'h27.4a1.55']; 
 
-test('⑧ 액세서리 1개 — 출고 헤드셋(앰버 링)만 / 입고·포장3·나머지 5구역은 없음(포장3 안경은 2026-12-11 제거)', async () => {
+test('⑧ 액세서리 도형 0 — 7구역 모두 그림 캐릭터라 모자·선글라스·스틱을 덧그리지 않는다', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
-    const accOf = k => {
-      const svg = rowOf(w, k).querySelector('.hz-char svg');
-      return { svg: svg, g: svg.querySelector('.zc-acc') };
-    };
-    /* 몸통·눈이 먼저, 액세서리가 그 위(마지막 자식) — 눈을 가리거나 밴드가 뒤로 가면 안 된다 */
-    ['outbound'].forEach(k => {
-      const { svg, g } = accOf(k);
-      assert.ok(g, k + ' 액세서리 그룹(.zc-acc)이 없다');
-      assert.equal(svg.querySelector('g.zc-rig').lastElementChild, g, k + ' 액세서리가 리그(g.zc-rig) 마지막에 그려지지 않는다(몸통에 가린다)');
-      assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', k + ' 그라데이션 defs 가 첫 자식이 아니다');
-      assert.ok(svg.querySelector('g.zc-rig g.zc-core'), k + ' 몸통 그룹(.zc-core)이 .zc-rig 안에 없다');
+    ZONES.forEach(z => {
+      const svg = rowOf(w, z.key).querySelector('.hz-char svg');
+      assert.ok(svg, z.key + ' 캐릭터 SVG 가 없다');
+      assert.equal(svg.querySelector('.zc-acc'), null, z.key + ' 에 액세서리 그룹(.zc-acc)이 붙었다');
+      assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', z.key + ' 그라데이션 defs 가 첫 자식이 아니다');
+      assert.ok(svg.querySelector('g.zc-rig > g.zc-core'), z.key + ' 몸통 그룹(.zc-core)이 .zc-rig 안에 없다');
+      assert.ok(svg.querySelector('g.zc-rig > g.zc-core image.zc-img'), z.key + ' 그림 몸통(image.zc-img)이 .zc-core 안에 없다');
     });
-    /* ── 출고(ob): 2026-12-12 수뽕 님 확인으로 야구모자(볼캡) — 챙·버튼·이음선 ── */
-    {
-      const g = accOf('outbound').g;
-      assert.ok(g.classList.contains('zc-acc-ob'), '출고 액세서리 클래스가 다르다');
-      const cap = g.querySelector('.zc-cap');
-      assert.ok(cap, '출고 야구모자(.zc-cap)가 없다');
-      assert.ok(cap.querySelectorAll('path').length >= 4, '출고 모자 챙·이음선 path 가 부족하다');
-      assert.ok(cap.querySelector('circle'), '출고 모자 꼭짓점 버튼이 없다');
-    }
-    /* ── 입고(ib): 2026-12-11 왕관 구름 PNG 로 교체 — 그림에 눈·입이 있어 액세서리(옛 뿔테 안경)를 그리지 않는다 ── */
-    {
-      assert.equal(accOf('inbound').g, null, '입고에 액세서리가 붙었다(이미지 몸통에는 그리지 않는다)');
-    }
-    /* ── 포장2(p2): 액세서리 없음 (2026-12-09 수뽕 님 "포장 2동 안전모 빼라") — ⑨ 에서 따로 검증 ── */
-    {
-      assert.equal(accOf('packaging').g, null, '포장2 에 액세서리가 붙었다(빼야 한다)');
-    }
-    /* ── 포장3(p3): 2026-12-12 미리보기 확인 후 블랙 웨이페어러 선글라스(.zc-sunglasses) ── */
-    {
-      const g = accOf('packaging-d').g;
-      assert.ok(g, '포장3 액세서리(.zc-acc)가 없다 — 선글라스가 사라졌다');
-      assert.ok(g.querySelector('.zc-sunglasses'), '포장3 선글라스가 없다');
-      assert.match(html, /ZONE_CHAR\.p3=\{[\s\S]*?acc:'<g class="zc-sunglasses">/, 'ZONE_CHAR.p3 에 선글라스 acc 가 없다');
-      /* 상태별 표정은 그대로 산다 — 5상태 모두 눈 2개 */
-      ['calm', 'ok', 'late', 'angry', 'detect'].forEach(mood => {
-        const box = w.document.createElement('div');
-        box.innerHTML = w.jisuZoneCharSvg('p3', '', mood);
-        const svg = box.querySelector('svg');
-        assert.ok(svg.querySelector('.zc-acc'), '포장3 ' + mood + ' 에 선글라스가 사라졌다');
-        assert.equal(svg.querySelectorAll('.zc-eye').length, 2, '포장3 ' + mood + ' 눈이 두 개가 아니다');
-      });
-    }
-    /* ── 나머지 구역(생산·포장2·피치·환경) — 피치의 미니 스틱만 유지, 나머지는 액세서리 없음 ── */
-    ['production', 'packaging', 'pitch', 'environment'].forEach(k => {
-      const svg = rowOf(w, k).querySelector('.hz-char svg');
-      if(k === 'pitch') assert.ok(svg.querySelector('.zc-acc .zc-cig'), '피치 스틱 액세서리가 사라졌다');
-      else assert.equal(svg.querySelector('.zc-acc'), null, k + ' 에 액세서리가 붙었다(그대로 유지해야 한다)');
-      assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', k + ' 그라데이션 defs 가 첫 자식이 아니다');
-      assert.ok(svg.querySelector('g.zc-rig > g.zc-core'), k + ' 몸통 그룹(.zc-core)이 .zc-rig 안에 없다');
-    });
-    /* 액세서리 좌표는 넓힌 좌표계(-3~43) 안 — 44px 밖으로 잘리지 않는다 */
-    ['outbound'].forEach(k => {
-      const g = rowOf(w, k).querySelector('.zc-acc');
-      [...g.children].forEach(el => {
-        ['x', 'y', 'cx', 'cy'].forEach(a => {
-          const v = el.getAttribute(a);
-          if (v != null) assert.ok(Number(v) >= -3 && Number(v) <= 43, k + ' 액세서리 ' + a + '=' + v + ' 가 좌표계 밖이다');
-        });
-        ['rx', 'ry', 'width', 'height'].forEach(a => {
-          const v = el.getAttribute(a);
-          if (v != null) assert.ok(Number(v) > 0 && Number(v) <= 46, k + ' 액세서리 ' + a + '=' + v + ' 가 좌표계 밖이다');
-        });
-      });
+    /* 옛 액세서리 조각(모자 챙·선글라스·미니 스틱)은 소스에서도 사라졌다 */
+    ['zc-cap', 'zc-sunglasses', 'zc-cig'].forEach(cls => {
+      assert.equal(html.indexOf(cls), -1, '옛 액세서리(' + cls + ')가 소스에 남아 있다');
     });
   } finally { softClose(w); }
 });
@@ -485,16 +409,15 @@ test('⑧ 액세서리 1개 — 출고 헤드셋(앰버 링)만 / 입고·포장
 /**
  * 포장2(p2) 액세서리 제거 검증 — 소스·DOM 양쪽
  */
-test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 그대로 — 나머지 구역 액세서리는 유지', async () => {
-  /* ① 소스: ZONE_CHAR.p2 블록에 acc 가 없고, 안전모 조각이 html 어디에도 남지 않는다 */
+test('⑨ 포장 2동도 차콜 블랙 그림 캐릭터 — 안전모·액세서리 없이 그림 그대로', async () => {
+  /* ① 소스: 포장2 블록에 acc·안전모 조각이 없다 */
   assert.doesNotMatch(html, /ZONE_CHAR\.p2=\{[^}]*acc:/, 'ZONE_CHAR.p2 에 아직 acc 가 붙어 있다');
   P2_ACC_GONE.forEach(s => assert.equal(html.indexOf(s), -1, '포장2 안전모 조각(' + s + ')이 소스에 남아 있다'));
-  /* 블록 끝은 `]] };` — 문장 끝(};)까지만 잘라낸다 (다음 구역까지 끌고 오지 않게) */
   const p2block = (html.match(/ZONE_CHAR\.p2=\{[\s\S]*?\};/) || [''])[0];
   assert.ok(p2block, 'ZONE_CHAR.p2 블록을 찾지 못했다');
+  assert.match(p2block, /img:'\.\/assets\/zone-packaging\.webp\?v=/, 'ZONE_CHAR.p2 가 zone-packaging.webp 를 쓰지 않는다');
   assert.equal(p2block.indexOf('#f8fafc'), -1, 'ZONE_CHAR.p2 에 안전모 흰색(#f8fafc)이 남아 있다');
-  assert.equal(p2block.indexOf('stroke-linejoin'), -1, 'ZONE_CHAR.p2 에 안전모 path 가 남아 있다');
-  /* ② DOM: 포장2 는 액세서리 그룹 없이 defs + 몸통 2자식, 눈 2개, 구름 path 그대로 */
+  /* ② DOM: 그림 몸통 + 리그, 도형 눈·액세서리 없음 */
   const p = await load();
   const w = p.w;
   try {
@@ -502,23 +425,10 @@ test('⑨ 포장 2동(p2)은 흰 안전모 액세서리 없이 오렌지 구름 
     const svg = rowOf(w, 'packaging').querySelector('.hz-char svg');
     assert.ok(svg, '포장2 행에 SVG 캐릭터가 없다');
     assert.equal(svg.querySelector('.zc-acc'), null, '포장2 에 액세서리 그룹(.zc-acc)이 남아 있다');
-    assert.equal(svg.firstElementChild.tagName.toLowerCase(), 'defs', '포장2 그라데이션 defs 가 첫 자식이 아니다');
-    assert.ok(svg.querySelector('g.zc-rig > g.zc-core'), '포장2 몸통 그룹이 .zc-rig 안에 없다');
-    /* 포장2 는 base 시드에서 calm — 2안 눈웃음(^ ^) */
-    const p2mood = w.jisuGetZoneAlertInfo('packaging').mood;
-    assert.equal(p2mood, 'calm', '포장2 가 calm 이 아니다: ' + p2mood);
-    const p2eyes = svg.querySelector('g.zc-eyes');
-    assert.equal(p2eyes.getAttribute('data-eye'), 'happy', '포장2 눈 표정이 눈웃음(happy)이 아니다');
-    assert.equal(p2eyes.querySelectorAll('path.zc-eye').length, 2, '포장2 눈웃음(호)이 두 개가 아니다');
-    assert.ok(svg.innerHTML.indexOf('M12 31h16.5a7.5 7.5 0 0 0 1.2-14.9') >= 0, '포장2 구름 도형이 사라졌다');
-    assert.ok(svg.innerHTML.indexOf('stop-color="#fb923c"') >= 0 && svg.innerHTML.indexOf('stop-color="#ea580c"') >= 0, '포장2 그라데이션 색이 바뀌었다');
+    assert.equal(svg.querySelector('g.zc-eyes'), null, '포장2 에 도형 눈이 덧그려졌다');
+    assert.ok(svg.querySelector('g.zc-rig > g.zc-core image.zc-img'), '포장2 그림 몸통이 .zc-core 안에 없다');
     assert.equal(svg.querySelector('g.zc-core').getAttribute('transform'), 'matrix(1.15 0 0 1.15 -3 -3)', '포장2 몸통 그룹 변환이 다르다');
-    /* ③ 액세서리는 출고 하나만 남는다 */
-    ['outbound'].forEach(k => {
-      const g = rowOf(w, k).querySelector('.zc-acc');
-      assert.ok(g, k + ' 액세서리가 함께 사라졌다(유지해야 한다)');
-    });
-    assert.ok(rowOf(w, 'packaging-d').querySelector('.zc-acc'), '포장3 선글라스가 사라졌다(2026-12-12 유지)');
+    assert.equal(svg.getAttribute('class'), 'zc-svg zc-has-img mood-calm', '포장2 는 base 시드에서 calm 이어야 한다: ' + svg.getAttribute('class'));
   } finally { softClose(w); }
 });
 
@@ -537,13 +447,13 @@ test('⑩ zoneCharSvg — 기본 호출은 gz-<shape>-<mood>(7개 고유·mood�
     /* mood 를 넘기면 그 mood 로 — 캐시 키가 (도형:상태)라 calm 과 angry 가 서로 다른 문자열 */
     const obAngry = w.jisuZoneCharSvg('ob', '', 'angry');
     assert.ok(obAngry.indexOf('linearGradient id="gz-ob-angry"') >= 0, 'mood 호출 id 가 gz-ob-angry 가 아니다');
-    assert.ok(obAngry.indexOf('zc-svg mood-angry') >= 0, 'mood 호출 svg 클래스가 다르다');
+    assert.ok(obAngry.indexOf('zc-svg zc-has-img mood-angry') >= 0, 'mood 호출 svg 클래스가 다르다');
     assert.notEqual(obAngry, ob1, 'mood 가 달라도 같은 캐시를 돌려준다');
     assert.equal(w.jisuZoneCharSvg('ob', '', 'zzz'), w.jisuZoneCharSvg('ob'), '모르는 mood 가 calm 으로 떨어지지 않는다');
     /* uid 를 넘기면 gz-<shape>-<uid> — 캐시하지 않는다 */
     const ob7 = w.jisuZoneCharSvg('ob', '7');
     assert.ok(ob7.indexOf('linearGradient id="gz-ob-7"') >= 0, 'uid 호출 id 가 gz-ob-7 이 아니다');
-    assert.ok(ob7.indexOf('fill="url(#gz-ob-7)"') >= 0, 'uid 호출 몸통이 그 id 를 채우지 않는다');
+    assert.ok(/image[^>]*class="zc-img"/.test(ob7), 'uid 호출에 그림 몸통(image.zc-img)이 없다');
     assert.notEqual(ob7, ob1, 'uid 호출이 기본 캐시를 돌려준다');
     /* 알 수 없는 shape 은 환경(ev) 도형으로 폴백하되 id 는 gz-ev */
     const unknown = w.jisuZoneCharSvg('zzz', '9');
@@ -620,168 +530,46 @@ const EYE_STYLES = {
   round_blush: { zone: 'environment' }
 };
 
-test('⑫ 눈 표정 2안 — 7구역 눈(capsule·wink·cool·round_blush + 입고 이미지) 도형·좌표·색', async () => {
-  assert.match(html, /function zoneEyes\(d\)\{/, 'zoneEyes(d) 가 없다');
-  assert.match(html, /window\.jisuZoneEyes=zoneEyes;/, 'window.jisuZoneEyes 노출이 없다');
-  /* ZONE_CHAR 는 eyes 배열 대신 ex/ey/eyeType 을 쓴다 */
-  assert.doesNotMatch(html, /ZONE_CHAR\.\w+=\{[^}]*eyes:\[/, 'ZONE_CHAR 에 옛 eyes 배열이 남아 있다');
-  const TYPES = { ob: 'capsule', pr: 'wink', p2: 'happy', p3: 'sparkle', pt: 'cool', ev: 'round_blush' };
-  Object.entries(TYPES).forEach(([k, t]) => {
-    const block = (html.match(new RegExp('ZONE_CHAR\\.' + k + '=\\{[\\s\\S]*?\\};')) || ['0'])[0];
-    assert.ok(block.indexOf("eyeType:'" + t + "'") >= 0, 'ZONE_CHAR.' + k + ' 의 eyeType 이 ' + t + ' 가 아니다');
-    assert.match(block, /ex:\[\d+(?:\.\d+)?,\d+(?:\.\d+)?\], ey:\d+(?:\.\d+)?/, 'ZONE_CHAR.' + k + ' 의 눈 좌표(ex/ey)가 없다');
-  });
-  /* 입고(ib) — 2026-12-11: 그림 눈 좌표(ex/ey)를 두고, 알림 상태에서는 그 자리에 민트 패치 + 표정을 얹는다.
-     그림에 눈이 이미 있으므로 calm 은 원본 그대로이고, 기본 눈 표정(eyeType)·액세서리(acc)는 두지 않는다. */
-  {
-    const ib = (html.match(/ZONE_CHAR\.ib=\{[\s\S]*?\};/) || ['0'])[0];
-    assert.equal(ib.indexOf('eyeType'), -1, 'ZONE_CHAR.ib 에 eyeType 이 남아 있다(이미지 몸통)');
-    assert.match(ib, /ex:\[\d+(?:\.\d+)?,\d+(?:\.\d+)?\], ey:\d+(?:\.\d+)?/, 'ZONE_CHAR.ib 에 그림 눈 좌표(ex/ey)가 없다');
-    assert.match(ib, /patch:\['#[0-9a-f]{6}',[\d.]+,[\d.]+\]/, 'ZONE_CHAR.ib 에 민트 패치(patch:[색,가로,세로])가 없다');
-    assert.equal(ib.indexOf('acc:'), -1, 'ZONE_CHAR.ib 에 액세서리가 붙었다');
-    assert.equal(ib.indexOf("body:'"), -1, 'ZONE_CHAR.ib 에 SVG 몸통이 남아 있다');
-    /* 그림 눈 중심(px 98.7·141.3 / 145.2·144.8)이 40칸 좌표계로 옮겨진 값인지 — 그림 상자(0.6+38.8·meet) 기준 ±0.6칸 안 */
-    const m = ib.match(/ex:\[([\d.]+),([\d.]+)\], ey:([\d.]+)/);
-    const sx = 0.6 + (38.8 - 38.8 * 243 / 288) / 2, sc = 38.8 / 288;
-    assert.ok(Math.abs(Number(m[1]) - (sx + 98.7 * sc)) < 0.7, '입고 왼눈 x 좌표가 그림과 맞지 않는다: ' + m[1]);
-    assert.ok(Math.abs(Number(m[2]) - (sx + 141.3 * sc)) < 0.7, '입고 오른눈 x 좌표가 그림과 맞지 않는다: ' + m[2]);
-    assert.ok(Math.abs(Number(m[3]) - (0.6 + 145.0 * sc)) < 0.7, '입고 눈 y 좌표가 그림과 맞지 않는다: ' + m[3]);
-  }
+test('⑫ 그림 캐릭터 계약 — 7구역 모두 5상태에서 image 1장 · 리그 1개 · 도형 눈/패치 0', async () => {
+  /* 옛 도형 눈(zoneEyes)·상태 표정(zoneMoodFace)은 다른 곳 호환을 위해 남아 있지만,
+     구역 알림 줄에는 어떤 상태에서도 쓰지 않는다(그림에 눈·입이 이미 있다). */
+  assert.match(html, /function zoneEyes\(d\)\{/, 'zoneEyes(d) 가 사라졌다(다른 호출부 호환)');
+  assert.match(html, /function zoneCharSvg\(shape,uid,mood\)/, 'zoneCharSvg 가 없다');
+  const ZONE_ASSET = { ob: 'zone-outbound', ib: 'zone-inbound', pr: 'zone-production', p2: 'zone-packaging',
+    p3: 'zone-packaging-d', pt: 'zone-pitch', ev: 'zone-environment' };
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
-    /* calm(대기)일 때의 기본 눈 — HOME 줄의 현재 mood 와 무관하게 zoneCharSvg(shape,'','calm') 로 직접 그려 확인한다 */
     const box = w.document.createElement('div');
-    box.id = 'calmProbe';
     w.document.body.appendChild(box);
-    const calmSvg = k => {
-      box.innerHTML = w.jisuZoneCharSvg(ZONES.find(z => z.key === k).shape, '', 'calm');
-      const svg = box.querySelector('svg');
-      assert.ok(svg && /zc-svg (?:zc-has-img )?mood-calm/.test(svg.getAttribute('class')), k + ' calm 캐릭터가 그려지지 않는다');
-      return svg;
-    };
-    const eyeG = k => {
-      const svg = calmSvg(k);
-      /* 2안 눈에도 .zc-eye 가 붙어 mood-calm 의 zcBlink(깜빡임)가 그대로 걸린다 */
-      assert.ok(svg.querySelectorAll('.zc-eye').length >= 2, k + ' calm 눈에 .zc-eye 클래스가 없다(깜빡임이 걸리지 않는다)');
-      const g = svg.querySelector('g.zc-eyes');
-      assert.ok(g, k + ' 눈 그룹이 없다');
-      return g;
-    };
-    /* ── capsule(출고): 세로로 긴 흰색 알약 2개 · 입 없음 (2026-12-11 수뽕 님 지시) ── */
-    {
-      const g = eyeG('outbound');
-      assert.equal(g.getAttribute('data-eye'), 'capsule', '출고 눈이 흰 알약 눈이 아니다');
-      const el = [...g.querySelectorAll('rect.zc-eye')];
-      assert.equal(el.length, 2, '출고 알약 눈이 두 개가 아니다');
-      el.forEach(e => {
-        assert.equal(e.getAttribute('fill'), '#ffffff', '출고 알약 눈이 흰색이 아니다');
-        assert.ok(Number(e.getAttribute('height')) > Number(e.getAttribute('width')), '출고 눈이 세로로 길지 않다');
-        assert.equal(e.getAttribute('rx'), String(Math.round(Number(e.getAttribute('width')) / 2 * 100) / 100), '출고 눈이 알약(둥근 끝) 모양이 아니다');
+    ['calm', 'ok', 'late', 'angry', 'detect'].forEach(mood => {
+      Object.entries(ZONE_ASSET).forEach(([shape, asset]) => {
+        box.innerHTML = w.jisuZoneCharSvg(shape, '', mood);
+        const svg = box.querySelector('svg');
+        assert.ok(svg && /(^| )zc-svg( |$)/.test(svg.getAttribute('class')), shape + ' ' + mood + ' 캐릭터가 그려지지 않는다');
+        assert.ok((' ' + svg.getAttribute('class') + ' ').indexOf(' zc-has-img ') >= 0, shape + ' 에 그림 클래스(zc-has-img)가 없다');
+        assert.ok((' ' + svg.getAttribute('class') + ' ').indexOf(' mood-' + mood + ' ') >= 0, shape + ' mood 클래스가 다르다');
+        const imgs = svg.querySelectorAll('g.zc-core image.zc-img');
+        assert.equal(imgs.length, 1, shape + ' ' + mood + ' 그림 몸통이 한 장이 아니다');
+        assert.match(imgs[0].getAttribute('href'), new RegExp('assets/' + asset + '\\.webp'), shape + ' 그림 경로가 다르다');
+        assert.equal(svg.querySelectorAll('.zc-eye').length, 0, shape + ' ' + mood + ' 에 도형 눈이 덧그려졌다');
+        assert.equal(svg.querySelectorAll('.zc-img-face').length, 0, shape + ' ' + mood + ' 에 상태 표정이 덧그려졌다');
+        assert.equal(svg.querySelectorAll('.zc-patch').length, 0, shape + ' ' + mood + ' 에 눈 패치가 얹혔다');
+        assert.equal(svg.querySelectorAll('.zc-mouth').length, 0, shape + ' ' + mood + ' 에 입이 덧그려졌다');
       });
-      /* 입(입술) 없음 — calm 눈 문자열에 stroke(선)로 그린 입이 없다 */
-      assert.equal(g.querySelectorAll('path').length, 0, '출고 calm 에 입(호)이 남아 있다');
-    }
-    /* ── sparkle(포장3): 큰 타원 2개 + 흰 하이라이트 2 + 작은 하이라이트 2 ── */
-    ['packaging-d'].forEach(k => {
-      const g = eyeG(k);
-      assert.equal(g.getAttribute('data-eye'), 'sparkle', k + ' 눈이 반짝 눈이 아니다');
-      const el = [...g.querySelectorAll('ellipse.zc-eye')];
-      assert.equal(el.length, 2, k + ' 반짝 눈 타원이 두 개가 아니다');
-      el.forEach(e => {
-        assert.equal(e.getAttribute('rx'), '2.1', k + ' 반짝 눈 rx 가 2.1 이 아니다');
-        assert.equal(e.getAttribute('ry'), '2.7', k + ' 반짝 눈 ry 가 2.7 이 아니다');
-        assert.equal(e.getAttribute('fill'), ZONES.find(z => z.key === k).eye, k + ' 눈 색이 다르다');
-      });
-      const gl = [...g.querySelectorAll('circle.zc-eye-gl')];
-      assert.equal(gl.length, 4, k + ' 반짝 눈 하이라이트가 4개가 아니다');
-      assert.equal(gl.filter(c => c.getAttribute('r') === '0.85').length, 2, k + ' 큰 하이라이트가 두 개가 아니다');
-      assert.equal(gl.filter(c => c.getAttribute('r') === '0.4' && c.getAttribute('opacity') === '.8').length, 2, k + ' 작은 하이라이트가 두 개가 아니다');
     });
-    /* ── happy(포장2): ^ ^ 호 두 개 (Q, stroke-width 1.9) ── */
-    ['packaging'].forEach(k => {
-      const g = eyeG(k);
-      assert.equal(g.getAttribute('data-eye'), 'happy', k + ' 눈이 눈웃음이 아니다');
-      const paths = [...g.querySelectorAll('path.zc-eye')];
-      assert.equal(paths.length, 2, k + ' 눈웃음 호가 두 개가 아니다');
-      paths.forEach(pa => {
-        assert.equal(pa.getAttribute('fill'), 'none', k + ' 눈웃음이 면으로 채워졌다');
-        assert.equal(pa.getAttribute('stroke'), ZONES.find(z => z.key === k).eye, k + ' 눈웃음 색이 다르다');
-        assert.equal(pa.getAttribute('stroke-width'), '1.9', k + ' 눈웃음 선 두께가 1.9 가 아니다');
-        assert.match(pa.getAttribute('d'), /^M[\d.]+ [\d.]+ Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/, k + ' 눈웃음 path 구성이 다르다: ' + pa.getAttribute('d'));
-      });
-      /* 두 호가 같은 높이(y)에서 좌우 대칭 */
-      const nums = paths.map(pa => (pa.getAttribute('d').match(/-?\d+(?:\.\d+)?/g) || []).map(Number));
-      assert.equal(nums[0][1], nums[1][1], k + ' 좌우 눈웃음 높이가 다르다');
-      assert.equal(nums[0][3], nums[1][3], k + ' 좌우 눈웃음 꼭대기가 다르다');
+    /* 이미지 상자는 46칸 뷰박스 안(정사각 원본 · 잘림 없이 meet) */
+    Object.keys(ZONE_ASSET).forEach(shape => {
+      box.innerHTML = w.jisuZoneCharSvg(shape, '', 'calm');
+      const img = box.querySelector('image.zc-img');
+      const vb = box.querySelector('svg').getAttribute('viewBox');
+      assert.equal(vb, '-3 -3 46 46', shape + ' 뷰박스가 다르다');
+      const x = Number(img.getAttribute('x')), y0 = Number(img.getAttribute('y'));
+      const iw = Number(img.getAttribute('width')), ih = Number(img.getAttribute('height'));
+      assert.ok(x >= -3 && y0 >= -3 && x + iw <= 43 && y0 + ih <= 43, shape + ' 그림 상자가 뷰박스 밖이다: ' + [x, y0, iw, ih]);
+      assert.equal(img.getAttribute('preserveAspectRatio'), 'xMidYMid meet', shape + ' 그림 비율 유지(meet)가 아니다');
     });
-    /* ── wink(생산): 왼쪽 반짝 타원 + 오른쪽 꺾쇠(>) ── */
-    {
-      const g = eyeG('production');
-      assert.equal(g.getAttribute('data-eye'), 'wink', '생산 눈이 윙크가 아니다');
-      const el = [...g.querySelectorAll('ellipse.zc-eye')];
-      assert.equal(el.length, 1, '생산 윙크의 반짝 눈이 하나가 아니다');
-      assert.equal(el[0].getAttribute('rx'), '2', '생산 반짝 눈 rx 가 2 가 아니다');
-      assert.equal(el[0].getAttribute('ry'), '2.6', '생산 반짝 눈 ry 가 2.6 이 아니다');
-      const pth = [...g.querySelectorAll('path.zc-eye')];
-      assert.equal(pth.length, 1, '생산 윙크 꺾쇠가 하나가 아니다');
-      assert.match(pth[0].getAttribute('d'), /^M[\d.]+ [\d.]+ L[\d.]+ [\d.]+ L[\d.]+ [\d.]+$/, '생산 윙크 꺾쇠 path 가 다르다');
-      assert.equal(pth[0].getAttribute('stroke-width'), '1.8', '생산 윙크 선 두께가 1.8 이 아니다');
-      assert.equal(g.querySelectorAll('circle.zc-eye-gl').length, 1, '생산 윙크 하이라이트가 하나가 아니다');
-    }
-    /* ── cool(피치): 윗부분 일자 반달 + 흰 점 ── */
-    {
-      const g = eyeG('pitch');
-      assert.equal(g.getAttribute('data-eye'), 'cool', '피치 눈이 반달 눈이 아니다');
-      const paths = [...g.querySelectorAll('path.zc-eye')];
-      assert.equal(paths.length, 2, '피치 반달 눈이 두 개가 아니다');
-      paths.forEach(pa => {
-        assert.match(pa.getAttribute('d'), /^M[\d.]+ [\d.]+ h4\.4 a2\.2 2\.4 0 0 1 -4\.4 0z$/, '피치 반달 모양이 다르다: ' + pa.getAttribute('d'));
-        assert.equal(pa.getAttribute('fill'), '#2e1065', '피치 눈 색이 다르다');
-      });
-      const gl = [...g.querySelectorAll('circle.zc-eye-gl')];
-      assert.equal(gl.length, 2, '피치 하이라이트가 두 개가 아니다');
-      gl.forEach(c => { assert.equal(c.getAttribute('r'), '0.55'); assert.equal(c.getAttribute('opacity'), '.75'); });
-    }
-    /* ── round_blush(환경): 볼터치 2 + 동그란 눈 2 + 하이라이트 2 ── */
-    {
-      const g = eyeG('environment');
-      assert.equal(g.getAttribute('data-eye'), 'round_blush', '환경 눈이 동글+볼터치가 아니다');
-      const bl = [...g.querySelectorAll('ellipse.zc-blush')];
-      assert.equal(bl.length, 2, '환경 볼터치가 두 개가 아니다');
-      bl.forEach(e => {
-        assert.equal(e.getAttribute('fill'), '#fb7185', '볼터치 색이 다르다');
-        assert.equal(e.getAttribute('opacity'), '.55', '볼터치 투명도가 다르다');
-      });
-      const eye = [...g.querySelectorAll('circle.zc-eye')];
-      assert.equal(eye.length, 2, '환경 동글 눈이 두 개가 아니다');
-      eye.forEach(c => { assert.equal(c.getAttribute('r'), '2'); assert.equal(c.getAttribute('fill'), '#422006'); });
-      assert.equal(g.querySelectorAll('circle.zc-eye-gl').length, 2, '환경 눈 하이라이트가 두 개가 아니다');
-    }
-    /* 눈 그룹은 몸통(zc-core) 안, 액세서리(zc-acc)는 zc-rig 안 그 뒤 — 눈이 액세서리에 가리지 않는다
-       (입고는 이미지 몸통이라 눈 그룹 대신 <image> 가 마지막 자식) */
-    ['outbound'].forEach(k => {
-      const svg = calmSvg(k);
-      assert.equal(svg.querySelector('g.zc-core').lastElementChild.getAttribute('class'), 'zc-eyes', k + ' calm 눈 그룹 위치가 다르다');
-      assert.ok(svg.querySelector('g.zc-rig').contains(svg.querySelector('.zc-acc')), k + ' 액세서리가 리그 밖에 있다');
-    });
-    /* 포장 3동은 2026-12-12 부터 선글라스(.zc-sunglasses)를 쓰고, 눈 그룹은 몸통 안 마지막 자식 그대로다 */
-    {
-      const svg = calmSvg('packaging-d');
-      assert.ok(svg.querySelector('.zc-acc .zc-sunglasses'), '포장3 선글라스가 사라졌다');
-      assert.equal(svg.querySelector('g.zc-core').lastElementChild.getAttribute('class'), 'zc-eyes', '포장3 calm 눈 그룹 위치가 다르다');
-    }
-    {
-      const svg = calmSvg('inbound');
-      assert.equal(svg.querySelector('g.zc-core').lastElementChild.getAttribute('class'), 'zc-img', '입고 이미지가 몸통 그룹의 마지막 자식이 아니다');
-      assert.equal(svg.querySelector('.zc-acc'), null, '입고에 액세서리가 붙었다');
-    }
-    box.remove();
-    /* 표정이 없거나 모르는 값이면 반짝 눈으로 폴백 · 눈 문자열은 캐시와 무관하게 같다 */
-    assert.match(w.jisuZoneEyes({ eye: '#000000' }), /data-eye="sparkle"/, 'eyeType 이 없을 때 반짝 눈으로 폴백하지 않는다');
-    assert.match(w.jisuZoneEyes({ eye: '#000000', eyeType: 'zzz' }), /data-eye="sparkle"/, '모르는 eyeType 폴백이 반짝 눈이 아니다');
-    assert.equal(w.jisuZoneCharSvg('ob'), w.jisuZoneCharSvg('ob'), 'ZONE_CHAR_SVG_CACHE 가 동작하지 않는다');
   } finally { softClose(w); }
 });
 
@@ -832,45 +620,25 @@ test('⑬ mood — 긴급/장기이월/청소지연=detect·이월=angry·미완
     Object.entries(expect).forEach(([k, mood]) => {
       assert.equal(w.jisuGetZoneAlertInfo(k).mood, mood, k + ' mood 가 ' + mood + ' 가 아니다');
       const svg = rowOf(w, k).querySelector('.hz-char svg');
-      assert.equal(svg.getAttribute('class'), 'zc-svg' + (k === 'inbound' ? ' zc-has-img' : '') + ' mood-' + mood, k + ' 행 캐릭터 클래스가 다르다: ' + svg.getAttribute('class'));
+      assert.equal(svg.getAttribute('class'), 'zc-svg zc-has-img mood-' + mood, k + ' 행 캐릭터 클래스가 다르다: ' + svg.getAttribute('class'));
       assert.ok(svg.querySelector('g.zc-rig'), k + ' 리그(g.zc-rig)가 없다');
-      if (k === 'inbound') {
-        /* 이미지 몸통 — calm 은 그림 그대로, 알림 상태는 그림 눈 자리에 민트 패치 + 표정 */
-        assert.ok(svg.querySelector('image.zc-img'), k + ' 에 이미지 몸통이 없다');
-        assert.equal(svg.querySelector('g.zc-eyes'), null, k + ' 에 2안 눈이 덧그려졌다');
-        if (mood === 'calm') {
-          assert.equal(svg.querySelectorAll('.zc-patch').length, 0, k + ' calm 에 패치가 얹혔다');
-          assert.equal(svg.querySelectorAll('.zc-core .zc-eye').length, 0, k + ' calm 에 눈이 덧그려졌다');
-        } else {
-          assert.equal(svg.querySelectorAll('.zc-core .zc-patch').length, 3, k + ' ' + mood + ' 에 민트 패치 3겹이 없다');
-          assert.equal(svg.querySelectorAll('.zc-img-face .zc-eye').length, 2, k + ' ' + mood + ' 표정 눈이 두 개가 아니다');
-        }
-      } else if (mood === 'calm') {
-        assert.ok(svg.querySelector('g.zc-eyes'), k + ' calm 인데 2안 눈이 없다');
-      } else {
-        assert.equal(svg.querySelector('g.zc-eyes'), null, k + ' 감정 표정인데 2안 눈이 남았다');
-      }
+      /* 2026-12-13 — 그림 캐릭터: 어떤 상태에서도 도형 눈·입·패치를 덧그리지 않는다 */
+      assert.equal(svg.querySelectorAll('g.zc-core image.zc-img').length, 1, k + ' (' + mood + ') 그림 몸통이 한 장이 아니다');
+      assert.equal(svg.querySelector('g.zc-eyes'), null, k + ' (' + mood + ') 에 도형 눈이 덧그려졌다');
+      assert.equal(svg.querySelectorAll('.zc-eye').length, 0, k + ' (' + mood + ') 에 도형 눈이 덧그려졌다');
+      assert.equal(svg.querySelectorAll('.zc-patch').length, 0, k + ' (' + mood + ') 에 눈 패치가 얹혔다');
+      assert.equal(svg.querySelectorAll('.zc-mouth').length, 0, k + ' (' + mood + ') 에 입이 덧그려졌다');
     });
-    /* 상태별 표정 요소 — detect 글로우·느낌표, angry 김구름·번개, late 땀방울, ok 눈웃음 호·입 */
+    /* 상태 감정은 예전 그대로 효과(글로우·느낌표·김구름·번개·땀방울)로 전한다 */
     const svgOf = k => rowOf(w, k).querySelector('.hz-char svg');
     assert.ok(svgOf('outbound').querySelector('.zc-glow'), 'detect 글로우가 없다');
     assert.equal(svgOf('outbound').querySelector('.zc-radar'), null, 'detect 점선 레이더 링이 아직 그려진다');
     assert.ok(svgOf('outbound').querySelector('.zc-bang'), 'detect 느낌표가 없다');
     assert.ok(svgOf('inbound').querySelector('.zc-steam-l') && svgOf('inbound').querySelector('.zc-steam-r'), 'angry 김구름이 없다');
     assert.ok(svgOf('inbound').innerHTML.indexOf('M31.5 1.5 L33.5 3.8 L35.8 1.8') >= 0, 'angry 번개가 없다');
-    assert.ok(svgOf('production').innerHTML.indexOf('fill="#ef4444" opacity=".46"') >= 0, 'angry 볼터치가 없다');
     assert.ok(svgOf('pitch').querySelector('.zc-sweat'), 'late 땀방울이 없다');
-    /* ok — 눈웃음 호 2 + 채운 미소 입 1 */
-    assert.equal(svgOf('packaging-d').querySelectorAll('g.zc-core path.zc-eye').length, 2, 'ok 눈웃음 호가 두 개가 아니다');
-    assert.ok(svgOf('packaging-d').querySelector('.zc-mouth'), 'ok 미소 입이 없다');
-    /* 상태 표정에는 눈이 두 개씩 있고, 입은 출고만 그리지 않는다 */
-    ['production', 'pitch', 'packaging', 'packaging-d'].forEach(k => {
-      assert.equal(svgOf(k).querySelectorAll('.zc-eye').length, 2, k + ' 감정 표정에 눈 두 개가 없다');
-      assert.ok(svgOf(k).querySelector('.zc-mouth'), k + ' 에 입이 없다');
-    });
-    assert.ok(svgOf('outbound').querySelectorAll('g.zc-core .zc-eye').length === 2, 'outbound 감정 표정에 흰 눈이 두 개가 아니다');
-    assert.equal(svgOf('outbound').querySelectorAll('.zc-mouth').length, 0, 'outbound 에 입이 생겼다( 입은 계속 그리지 않는다 )');
-    assert.equal(svgOf('inbound').querySelectorAll('.zc-eye').length, 2, 'inbound angry 에 그림 위 표정 눈이 없다');
+    /* 이미지 캐릭터도 같은 리그(zc-rig) 안에서 움직인다 — 말할 때 통통 규칙 존재 */
+    assert.match(html, /\.hz-row\.is-debate-speaking \.zc-svg \.zc-rig\{[^}]*zcHappyHop/, '말하는 중 통통(zcHappyHop) 규칙이 없다');
     /* 캐시 — mood 별로 따로 캐시되고 같은 mood 는 같은 문자열 */
     assert.equal(w.jisuZoneCharSvg('ob', '', 'angry'), w.jisuZoneCharSvg('ob', '', 'angry'), 'mood 별 캐시가 동작하지 않는다');
     assert.notEqual(w.jisuZoneCharSvg('ob', '', 'angry'), w.jisuZoneCharSvg('ob', '', 'detect'), 'mood 가 달라도 같은 캐릭터가 나온다');
