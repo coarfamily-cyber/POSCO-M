@@ -211,7 +211,7 @@ test('2안 — 프리커넥트가 실패하면 창·알림 없이 조용히 두�
   dom.window.close();
 });
 
-test('회귀 — 첫 화면 [📞] 알약·말풍선 통화 버튼(인자 없음)은 예전과 같이 인사로 시작한다', async () => {
+test('회귀 — 첫 화면 [📞] 알약·말풍선 통화 버튼(인자 없음)은 인사 없이 바로 듣는다', async () => {
   const dom = boot({ call: CALL, geminiKey: 'test-key', fetch: ttsFetch() });
   await wait(1500);
   const w = dom.window;
@@ -222,7 +222,7 @@ test('회귀 — 첫 화면 [📞] 알약·말풍선 통화 버튼(인자 없음
   const dbg = w.__cbLiveDebug();
   assert.equal(dbg.callBrief, false, '인자 없는 시작에 통화 보고가 붙었다');
   const sent = (w.__cbLiveState.sentMock || []).filter(m => m.clientContent);
-  assert.match(JSON.stringify(sent[0]), /짧게 인사하고/, '예전 인사 프롬프트가 아니다');
+  assert.equal(sent.length, 0, '인사 프롬프트를 보냈다 — 바로 듣기여야 한다');
   dom.window.close();
 });
 
