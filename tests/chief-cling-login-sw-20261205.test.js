@@ -109,8 +109,8 @@ test('빌드 태그와 스크립트 캐시 버스팅이 이번 빌드로 맞춰�
   assert.ok(html.includes('login-gate.js?v=' + BUILD), 'login-gate.js 캐시 버스팅이 안 맞는다');
 });
 
-test('기존 규칙 유지 — Despina 단일 목소리 · Sulafat 없음 · 고소작업 안내 금지 · 오렌지 비서실장', () => {
-  assert.match(html, /Despina/);
+test('기존 규칙 유지 — Kore 단일 목소리 · Sulafat 없음 · 고소작업 안내 금지 · 오렌지 비서실장', () => {
+  assert.match(html, /Kore/);
   assert.ok(!/Sulafat/.test(html), 'Sulafat 이 되살아났다');
   const aerial = html.match(/고소작업/g) || [];
   assert.ok(aerial.length <= 2, '고소작업 문구가 늘었다: ' + aerial.length);

@@ -2,7 +2,7 @@
 // 2026-12-05 수뽕 님 승인·지시 — "오전 07시 오후 17시 확인후 관리자헌테 통화알림 보내줘"
 //   · 스크립트(scheduled-actions/jisu-chief-call)가 jisu-chief-briefing-v1 에 kind:'call',
 //     call:{count, lines[], summary[], speech} 을 남기면 관리자 화면이 크림 유리 수신 팝업을 띄운다.
-//   · [통화 받기] → 말풍선 + Gemini 4 Live(Despina) 통화가 열리고 비서실장이 보고를 먼저 말한다.
+//   · [통화 받기] → 말풍선 + Gemini 4 Live(Kore) 통화가 열리고 비서실장이 보고를 먼저 말한다.
 //   · 말로 "3·4호기 알림 꺼줘" → propose_env_ack → [적용 확인] → jisuEnvAck(앱의 기존 [확인] 경로).
 //   · ?zone= 작업자·?kiosk=1 키오스크 화면에는 뜨지 않는다.
 const fs = require('fs');
@@ -101,7 +101,7 @@ function ttsFetch() {
 }
 
 /* ══ 2026-12-05 수뽕 님 지시(2안) — 수신 팝업에서 Gemini 4 Live 를 미리 연결(마이크 OFF)하고
-      [통화 받기] 때 그 연결을 그대로 써서 같은 Despina 목소리로 첫 보고를 말한다 ══ */
+      [통화 받기] 때 그 연결을 그대로 써서 같은 Kore 목소리로 첫 보고를 말한다 ══ */
 
 test('2안 — 수신 팝업이 뜨면 실시간 통화 WebSocket 을 미리 열어 setupComplete 까지 받고, 마이크는 켜지 않는다', async () => {
   const dom = boot({ call: CALL, geminiKey: 'test-key' });

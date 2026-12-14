@@ -2,7 +2,7 @@
 // 2026-12-04 수뽕 님 — 통화 화면 하단 버튼은 **딱 2개**로 유지한다(첨부 사진 기준).
 //   · 왼쪽: 스피커 알약(🔊 / 음소거 🔇) — 비서실장 음성 출력만 켜고 끈다(자막·대화 기록은 그대로)
 //   · 오른쪽: 통화 알약 — 대기=연한 푸른색 「통화 시작」 / 대화 중=연한 붉은색 「통화 종료」
-//   · [마이크]·[끼어들기] 버튼 없음. 말로 자동 끼어들기·종이 말풍선·[적용 확인] 게이트·Despina 목소리는 그대로.
+//   · [마이크]·[끼어들기] 버튼 없음. 말로 자동 끼어들기·종이 말풍선·[적용 확인] 게이트·Kore 목소리는 그대로.
 // 2026-12-04 통합(#36871)으로 이 두 알약은 **말풍선 첫 화면 하단**(#cbCallRow)에 있다 — 별도 통화 화면은 없다.
 const fs = require('fs');
 const path = require('path');
@@ -99,10 +99,10 @@ test('동작(jsdom) — 스피커를 누르면 음소거로 바뀌고 다시 누
   dom.window.close();
 });
 
-test('유지 — 말로 자동 끼어들기·종이 말풍선·[적용 확인]·Despina 는 그대로', () => {
+test('유지 — 말로 자동 끼어들기·종이 말풍선·[적용 확인]·Kore 는 그대로', () => {
   assert.match(html, /function checkBarge\(rms\)/, '말로 자동 끼어들기(checkBarge)가 사라졌다');
   assert.match(html, /function localBarge\(\)/, '끼어들기 처리(localBarge)가 사라졌다');
-  assert.match(html, /var VOICE = 'Despina'/, 'Despina 목소리 고정이 사라졌다');
+  assert.match(html, /var VOICE = 'Kore'/, 'Kore 목소리 고정이 사라졌다');
   assert.match(html, /cb-live-card/, '[적용 확인] 카드가 사라졌다');
   assert.match(html, /#chiefBubble \.cb-live-stage\{/, '말풍선 안 오렌지 캐릭터 영역(.cb-live-stage)이 사라졌다');
 });
