@@ -1682,9 +1682,11 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
     }
   } catch (e3) { log_('[표] 합계 추출 실패(본문만 파싱): ' + e3); }
 
-  /* 본문 인라인/첨부 출하 일정표 이미지가 있으면 2공장 4종만 추출해 함께 파싱한다 (2026-12-14) */
+  /* 본문 인라인/첨부 출하 일정표 이미지가 있으면 2공장 4종만 추출해 함께 파싱한다 (2026-12-14)
+     · 전용 라벨(CFG.SRC_LABEL)이 붙은 메일에서만 판독한다 — 라벨 없이 수신함 전체를 도는 설정에서
+       광고·개인 메일 사진까지 5분마다 Gemini 로 보내 무료 한도를 태우지 않게 한다. */
   try {
-    var imgLines = extractMatrixFromInlineImages_(msg, kstToday_());
+    var imgLines = hasSrcLabel ? extractMatrixFromInlineImages_(msg, kstToday_()) : [];
     if (imgLines.length) {
       log_('[이미지표] 2공장 출하 ' + imgLines.length + '건 추출: ' + imgLines.slice(0, 3).join(' / ') + (imgLines.length > 3 ? ' 외' : ''));
       body = imgLines.join('\n') + '\n' + body;
