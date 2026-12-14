@@ -723,8 +723,8 @@ var JISU_MAIL_PARSER = (function () {
       return { target: mtgt, kind: 'memo', text: stripSentenceTail(rest), urgent: mUrgent };
     }
 
-    /* 제품 톤수("L1 18t")·똥백 */
-    if (/^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(s)) return { target: 'outbound', kind: kind, text: s, urgent: urgent };
+    /* 제품 톤수("L1 18t")·똥백 — L1 은 출고·L1 하위 버튼 (2026-12-14) */
+    if (/^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(s)) return { target: (/^L\s*1(?![0-9])/i.test(s) ? 'outbound:L1' : 'outbound'), kind: kind, text: s, urgent: urgent };
     if (/^똥백(?![가-힣])/.test(s)) return { target: 'packaging', kind: kind, text: s, urgent: urgent };
 
     /* 공장간 이송 2공장 ↔ 1공장 */
@@ -740,6 +740,32 @@ var JISU_MAIL_PARSER = (function () {
     }
     if (/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:[\s:]|$))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>|⟶|➔|➜)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/.test(s)) {
       return { target: 'inbound', kind: kind, text: s.replace(/^입고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent };
+    }
+
+    /* 2공장 월간 출하 품목 4종 → 출고 하위 버튼 분배, 대시보드(index.html L14853)와 같은 키:
+       C3B → outbound:C3B · CP3K → outbound:CP3K · PAS-L1/CP14G1 → outbound:L1 · CN19G1/RAS-2 → outbound:RAS-2.
+       다만 앞머리에 다른 구역을 분명히 적은 줄("입고 CP3K 5 TON"·"포장 CP3K 2 LOT")은 그 구역 그대로 두고,
+       톤수도 '출고' 도 없는 줄("L1 1 LOT")은 품목 이름만 보고 가로채지 않는다 — 1공장 행도 제외 (2026-12-14). */
+    var obOtherZone = /^(?:입고|포장|피치|환경|연구|소모품|분진\s*상차|내화물\s*상차|폐파레트)\s*[:：\/|\-·]?\s*/i;
+    var obShipment = /^출고\s*[·•:\/\-|]?\s*/i.test(s) || /\d[0-9.,]*\s*(?:TON|톤|t)(?![A-Za-z가-힣])/i.test(s);
+    if (kind !== 'notice' && obShipment && !obOtherZone.test(s) && !(/(?:^|[^0-9])1\s*공장/.test(s) && !/(?:^|[^0-9])2\s*공장/.test(s))) {
+      var obStrip = s.replace(/^출고\s*[·•:\/\-|]?\s*/, '').trim();
+      var obSub = '';
+      if (/^(?:C3B|LG\s*에너지\s*솔루션\s*C3B)(?![A-Za-z])/i.test(obStrip) || /(?:^|\s)C3B(?![A-Za-z])/i.test(obStrip)) {
+        obSub = 'outbound:C3B';
+      } else if (/^(?:CP3K|SKON\s*CP3K)(?![A-Za-z])/i.test(obStrip) || /(?:^|\s)CP3K(?![A-Za-z])/i.test(obStrip)) {
+        obSub = 'outbound:CP3K';
+      } else if (/(?:CP14G1\s*\(\s*PAS-?L1\s*\)|PAS-?L1|CP14G1)(?![A-Za-z])/i.test(obStrip) || /^L1(?![A-Za-z])/i.test(obStrip)) {
+        obSub = 'outbound:L1';
+      } else if (/(?:RAS-?2|CN19G1)(?![A-Za-z])/i.test(obStrip)) {
+        obSub = 'outbound:RAS-2';
+      }
+      if (obSub) {
+        /* 카드 글자는 품목 코드를 그대로 둔다 — 푸시·보고서·엑셀에는 버튼 이름이 안 보이고 글자만 남는다.
+           (대시보드 수동 입력 파서는 앞에 버튼을 보면서 넣으므로 코드를 빼 지만, 메일 카드는 글자만 남으므로 유지) */
+        var cleaned = obStrip.replace(/^(?:세종\s*(?:음극재\s*)?)?2\s*공장\s*/, '').trim() || obStrip;
+        return { target: obSub, kind: kind, text: cleaned, urgent: urgent };
+      }
     }
 
     /* 여러 동 (1, 2동) — 첫 동으로 */
@@ -824,7 +850,9 @@ var JISU_MAIL_PARSER = (function () {
       }
       var tc = isProductTon ? t : tonnageText(t);
       if (!tc) return;
-      items.push({ date: date, target: 'outbound', kind: 'instruction', text: tc, urgent: false, tonText: tc });
+      /* 'L1 18t' 는 출고·L1 하위 버튼으로 (대시보드 index.html L14818 과 같게, 2026-12-14) */
+      var ptTarget = /^L\s*1(?![0-9])/i.test(t) ? 'outbound:L1' : 'outbound';
+      items.push({ date: date, target: ptTarget, kind: 'instruction', text: tc, urgent: false, tonText: tc });
       return;
     }
     /* "출고 | 18" · "출고 52.5" — 구역 낱말 뒤가 톤수면 그대로 톤수 카드 (파싱 전에 처리) */
@@ -889,19 +917,21 @@ var JISU_MAIL_PARSER = (function () {
     var c = String(customer || '');
     if (/1\s*공장/.test(s)) return null;
 
+    /* 대시보드(index.html L12228)의 실제 버튼 키로 바로 간다 — 단순 'outbound' 가 아니라
+       출고 하위 버튼(outbound:C3B · CP3K · L1 · RAS-2) 에 카드가 들어간다 (2026-12-14) */
     if (codeHit_(RE_C3B, s)) {
       var site = (s.match(/(오창|남경(?:\([^)]+\))?|폴란드(?:\([^)]+\))?)/) || [])[1] || '';
-      return { code: 'C3B', label: '출고 · C3B' + (site ? ' ' + site : '') };
+      return { code: 'C3B', target: 'outbound:C3B', label: '출고 · C3B' + (site ? ' ' + site : '') };
     }
     if (codeHit_(RE_CP3K, s)) {
       var skSite = (s.match(/(헝가리(?:\([^)]+\))?|미국(?:\([^)]+\))?|포스코인터(?:내셔널)?|서산|중국(?:\([^)]+\))?)/) || [])[1] || '';
-      return { code: 'CP3K', label: '출고 · CP3K' + (skSite ? ' ' + skSite : '') };
+      return { code: 'CP3K', target: 'outbound:CP3K', label: '출고 · CP3K' + (skSite ? ' ' + skSite : '') };
     }
     if (codeHit_(RE_PAS, s) || (/GS\s*Yuasa/i.test(c) && /포스코인터/.test(s))) {
-      return { code: 'PAS-L1', label: '출고 · L1 PAS-L1' };
+      return { code: 'PAS-L1', target: 'outbound:L1', label: '출고 · L1 PAS-L1' };
     }
     if (codeHit_(RE_CN19, s) && !/1\s*공장/.test(s)) {
-      return { code: 'CN19G1', label: '출고 · RAS-2 CN19G1' };
+      return { code: 'CN19G1', target: 'outbound:RAS-2', label: '출고 · RAS-2 CN19G1' };
     }
     return null;
   }
@@ -992,7 +1022,7 @@ var JISU_MAIL_PARSER = (function () {
         var text = prod.label + (tonStr ? ' ' + tonStr : '') + (meta.length ? ' (' + meta.join(' · ') + ')' : '');
         items.push({
           date: pending.date,
-          target: 'outbound',
+          target: prod.target || 'outbound',
           /* 대시보드가 아는 종류는 instruction·memo·notice 뿐이다(모르는 값은 instruction 으로 떨어진다)
              — 메일 브리지의 다른 카드와 같은 'instruction' 으로 쓴다 (2026-12-14) */
           kind: 'instruction',
@@ -1731,6 +1761,9 @@ function mergeLotAndMatrixCards_(cards) {
       return;
     }
     var prev = map[key];
+    /* 본문 LOT 카드는 출고 하위 버튼(outbound:C3B …)을 알고 이미지 판독 카드는 모른다 —
+       합칠 때 하위 버튼을 잃지 않게 올린다 (2026-12-14) */
+    if (prev.target === 'outbound' && /^outbound:/.test(String(c.target || ''))) prev.target = c.target;
     /* 본문 LOT 정보와 이미지 (변경) 태그가 서로 다른 카드에 있으면 하나로 합칩니다 */
     if (/\(변경\)/.test(c.text) && !/\(변경\)/.test(prev.text)) {
       prev.text = prev.text + ' (변경)';
@@ -2080,6 +2113,10 @@ function testAll_() {
   t('LOT 본문 2공장 2건만 추출', rLot.items.length === 2, JSON.stringify(rLot.items));
   t('12/24 C3B 오창 1.2 TON 포함', rLot.items.some(function (c) { return c.date === '2026-12-24' && /C3B 오창 1\.2 TON/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }), JSON.stringify(rLot.items));
   t('12/22 L1 PAS-L1 18 TON 포함', rLot.items.some(function (c) { return c.date === '2026-12-22' && /L1 PAS-L1 18 TON/.test(c.text) && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rLot.items));
+  /* 카드는 단순 'outbound' 가 아니라 대시보드의 출고 하위 버튼 키로 간다 (2026-12-14) */
+  t('LOT 카드 출고 하위 버튼(outbound:C3B · outbound:L1)', rLot.items.some(function (c) { return c.target === 'outbound:C3B'; }) && rLot.items.some(function (c) { return c.target === 'outbound:L1'; }), JSON.stringify(rLot.items));
+  var rSub = JISU_MAIL_PARSER.parse('12/15 출고 CP3K 20 TON\n12/15 출고 RAS-2 10 TON\n12/15 포장 CP3K 2 LOT', '2026-12-14');
+  t('일반 줄도 4종 분배(포장은 그대로)', rSub.items.map(function (c) { return c.target; }).join(',') === 'outbound:CP3K,outbound:RAS-2,packaging', JSON.stringify(rSub.items));
 
   /* 실제 메일(10950.jpg·10952.jpg)처럼 LOT 번호가 줄바꿈된 본문 — 숫자 이어줄이
      '00052612026272 TON' 같은 가짜 카드를 만들지 않는지 (2026-12-14) */

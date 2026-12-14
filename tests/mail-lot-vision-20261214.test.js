@@ -83,11 +83,12 @@ test('① 10950 메일 → 2공장 출하 2건만 (C3B 오창 · L1 PAS-L1)', ()
   assert.equal(r.items.length, 2, JSON.stringify(r.items));
   const c3b = r.items.find(c => c.date === '2026-12-24');
   assert.ok(c3b, JSON.stringify(r.items));
-  assert.equal(c3b.target, 'outbound');
+  assert.equal(c3b.target, 'outbound:C3B');
   assert.match(c3b.text, /C3B 오창 1\.2 TON/);
   assert.match(c3b.text, /0012605240045B02D-08~09/);
   const l1 = r.items.find(c => c.date === '2026-12-22');
   assert.ok(l1, JSON.stringify(r.items));
+  assert.equal(l1.target, 'outbound:L1');
   assert.match(l1.text, /L1 PAS-L1 18 TON/);
   assert.match(l1.text, /01526100059-12~01526100063-03/);
 });
@@ -121,9 +122,11 @@ test('④ 2공장 4종 변환 형식 — CN19G1 은 2공장 행만, 1공장 제�
   assert.equal(r.items.length, 2, JSON.stringify(r.items));
   const pan = r.items.find(c => c.date === '2026-12-26');
   assert.match(pan.text, /출고 · RAS-2 CN19G1 12 TON/);
+  assert.equal(pan.target, 'outbound:RAS-2');
   assert.ok(!r.items.some(c => c.date === '2026-12-27'), '1공장 행이 등록됐습니다');
   const cp3k = r.items.find(c => c.date === '2026-12-29');
   assert.match(cp3k.text, /출고 · CP3K 헝가리 20 TON/);
+  assert.equal(cp3k.target, 'outbound:CP3K');
 });
 
 test('⑤ ◈·◆ 표시가 없는 일반 메일 파싱은 그대로 (회귀)', () => {
@@ -293,13 +296,14 @@ test('⑬ 한 줄로 뭉친 실제 메일 → 2건(C3B 오창 · L1 PAS-L1), 경
 
   const c3b = r.items.find(c => c.date === '2026-12-24');
   assert.ok(c3b, JSON.stringify(r.items));
-  assert.equal(c3b.target, 'outbound');
+  assert.equal(c3b.target, 'outbound:C3B');
   assert.match(c3b.text, /^출고 · C3B 오창 1\.2 TON/);
   assert.match(c3b.text, /600 KG/);
   assert.match(c3b.text, /0012605240045B02D-08~09/);
 
   const l1 = r.items.find(c => c.date === '2026-12-22');
   assert.ok(l1, JSON.stringify(r.items));
+  assert.equal(l1.target, 'outbound:L1');
   assert.match(l1.text, /^출고 · L1 PAS-L1 18 TON/);
   assert.match(l1.text, /450 KG/);            /* CP14G1 + 450kg → 450 (1450 아님) */
   assert.ok(!/1450 KG/.test(l1.text), '코드 숫자를 kg 로 읽었습니다: ' + l1.text);
@@ -315,4 +319,35 @@ test('⑭ ▶ 불릿이 붙은 일반 작업 줄은 LOT 날짜로 삼키지 않�
   assert.equal(r.items.length, 2, JSON.stringify(r.items));
   assert.ok(r.items.some(c => /L1 PAS-L1 18 TON/.test(c.text)), JSON.stringify(r.items));
   assert.ok(r.items.some(c => c.date === '2026-12-23' && /20 TON/.test(c.text)), JSON.stringify(r.items));
+});
+
+test('⑮ 일반 줄의 2공장 4종도 출고 하위 버튼으로 — 대시보드 index.html 과 같은 키', () => {
+  const T = (line) => {
+    const r = P.parse(line, '2026-12-14');
+    assert.ok(r.items.length, '카드가 없습니다: ' + line + ' / ' + JSON.stringify(r.warnings));
+    return r.items[0];
+  };
+  assert.equal(T('12/15 출고 C3B 1.2 TON').target, 'outbound:C3B');
+  assert.equal(T('12/15 출고 C3B600kg 1.2 TON').target, 'outbound:C3B');   /* 코드에 kg 이 붙어도 */
+  assert.equal(T('12/15 출고 CP3K 20 TON').target, 'outbound:CP3K');
+  assert.equal(T('12/15 CP3K 5 TON').target, 'outbound:CP3K');             /* 톤수만 있어도 */
+  assert.equal(T('12/15 출고 PAS-L1 18 TON').target, 'outbound:L1');
+  assert.equal(T('12/15 출고 CP14G1450kg 18 TON').target, 'outbound:L1');
+  assert.equal(T('12/15 출고 RAS-2 10 TON').target, 'outbound:RAS-2');
+  assert.equal(T('12/15 L1 18t').target, 'outbound:L1');
+  /* 앞머리에 다른 구역을 적은 줄·입고 줄은 가로채지 않는다 */
+  assert.equal(T('12/15 포장 CP3K 2 LOT').target, 'packaging');
+  assert.equal(T('12/15 입고 CP3K 5 TON').target, 'inbound');
+  assert.equal(T('12/15 출고 20 TON 상차').target, 'outbound');
+});
+
+test('⑯ 본문 LOT(outbound:C3B) + 이미지 판독(outbound) 병합은 하위 버튼을 지킨다', () => {
+  const box = sandbox({});
+  const merged = box.merge([
+    { date: '2026-12-24', target: 'outbound', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON' },
+    { date: '2026-12-24', target: 'outbound:C3B', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (600 KG · LOT 0012605240045B02D-08~09)' }
+  ]);
+  assert.equal(merged.length, 1, JSON.stringify(merged));
+  assert.equal(merged[0].target, 'outbound:C3B');
+  assert.match(merged[0].text, /0012605240045B02D-08~09/);
 });
