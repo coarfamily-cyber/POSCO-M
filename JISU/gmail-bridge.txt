@@ -1837,7 +1837,8 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
       try { if (reviewLabel) msg.getThread().addLabel(reviewLabel); } catch (e) {}
       try { if (doneLabel) msg.getThread().addLabel(doneLabel); } catch (e) {}
       if (CFG.MARK_READ) { try { msg.markRead(); } catch (e) {} }
-      /* 여기서는 ID 기억을 남기지 않는다 — 사용자가 라벨을 지우면 다시 읽혀 재시도된다. */
+      /* 등록 0건이어도 ID를 기억해 5분마다 무한 반복 알림이 오는 것을 차단합니다 (라벨을 지우면 수동 재시도 가능) */
+      markSeen_(id);
     }
     if (CFG.PUSH_ON_REVIEW && !CFG.DRY_RUN) {
       sendPush_('📧 메일 확인 필요', '「' + subject.slice(0, 60) + '」에서 등록할 작업을 찾지 못했습니다.', 'jisu-gmail-review-' + id);
