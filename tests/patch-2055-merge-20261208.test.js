@@ -195,10 +195,10 @@ test('④ Gemini 사진 추출: F규칙(월간 출하 매트릭스) · 모델 4�
   assert.match(html, /'F-3\) 표 맨 위 날짜 열/, 'F-3 규칙이 없다');
   assert.match(html, /상단 날짜 열이 잘려 보이지 않아 날짜 행이 포함된 전체 표 이미지가 필요합니다/, '날짜 열 잘림 안내가 없다');
   /* 모델·타임아웃·해상도 */
-  assert.match(html, /const models=\['gemini-3\.5-flash','gemini-2\.5-flash','gemini-3\.5-flash-lite','gemini-3\.1-flash-lite'\];/, '사진 추출 모델 4종이 아니다');
-  assert.match(html, /timer=setTimeout\(\(\)=>ctrl\.abort\(\),45000\)/, '사진 추출 타임아웃이 45초가 아니다');
-  assert.match(html, /응답 시간 초과\(45초\)/, '타임아웃 안내 문구가 45초가 아니다');
-  assert.match(html, /jisuResizeImageFile\(file,2048,0\.88\)/, '이미지 리사이즈가 2048/0.88 이 아니다');
+  assert.match(html, /const baseModels=\['gemini-2\.5-flash','gemini-3\.5-flash','gemini-2\.5-flash-lite'\];/, '사진 추출 모델 순서가 아니다');
+  assert.match(html, /timer=setTimeout\(\(\)=>ctrl\.abort\(\),Math\.min\(28000,remain\)\)/, '사진 추출 타임아웃 상한이 아니다');
+  assert.match(html, /전체 분석 시간 초과\(50초\)/, 'OCR 공유 데드라인 50초가 아니다');
+  assert.match(html, /jisuResizeImageFile\(file,1600,0\.82\)/, '이미지 리사이즈가 1600/0.82 가 아니다');
   assert.match(html, /jisuResizeImageFile\(file, 2048, 0\.88\)/, '비서실장 사진 리사이즈가 2048/0.88 이 아니다');
 });
 
@@ -218,14 +218,14 @@ test('⑤ 비서실장 라우팅: 일괄(4096·thinking 4096)·심층(4096·thin
     const simple = c.classifyChiefQuery('오늘 입고 현황', []);
     assert.deepEqual([simple.tier, simple.reason, simple.maxTokens, simple.thinkingBudget], ['smart', 'normal', 1024, 256], '단순 라우팅: ' + JSON.stringify(simple));
     /* 모델 풀 */
-    assert.match(html, /var MODELS_PRO\s+= \['gemini-3\.5-pro', 'gemini-2\.5-pro', 'gemini-3\.5-flash', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/, 'MODELS_PRO 가 없다');
-    assert.match(html, /var MODELS_SMART = \['gemini-3\.5-flash', 'gemini-2\.5-flash', 'gemini-3\.1-flash'\]\.concat\(MODELS_FAST\);/, 'MODELS_SMART 가 다르다');
-    assert.match(html, /var MODELS_FAST\s+= \['gemini-2\.5-flash', 'gemini-3\.5-flash-lite', 'gemini-3\.1-flash-lite'\];/, 'MODELS_FAST 가 다르다');
+    assert.match(html, /var MODELS_PRO\s+= \['gemini-2\.5-pro', 'gemini-2\.5-flash', 'gemini-3\.5-pro'\];/, 'MODELS_PRO 가 없다');
+    assert.match(html, /var MODELS_SMART = \['gemini-2\.5-flash', 'gemini-3\.5-flash', 'gemini-2\.5-flash-lite'\];/, 'MODELS_SMART 가 다르다');
+    assert.match(html, /var MODELS_FAST\s+= \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/, 'MODELS_FAST 가 다르다');
     /* 티어별 캐시(v2) + getPreferredModel */
     assert.match(html, /jisu-chief-chat-model-v2/, '티어별 모델 캐시 키가 v2 가 아니다');
     assert.match(html, /function getPreferredModel\(tier, pool\)/, 'getPreferredModel 이 없다');
     /* 타임아웃 60/35초 */
-    assert.match(html, /var timeoutMs = \(route\.tier === 'pro'\) \? 60000 : 35000;/, '비서실장 타임아웃 60/35초가 아니다');
+    assert.match(html, /var timeoutMs = Math\.min\(\(route\.tier === 'pro'\) \? 45000 : 25000, remain\);/, '비서실장 타임아웃 상한이 아니다');
     /* 대화 기억 한도 (jsdom 다른 렐름 객체라 JSON 으로 비교) */
     assert.deepEqual(JSON.parse(JSON.stringify(c.histLimits)), { msgs: 30, turns: 20, chars: 24000, age: 48 * 3600 * 1000 }, 'histLimits: ' + JSON.stringify(c.histLimits));
     /* 심층 추론·결론 우선·월간 출하표 분배 규칙이 시스템 프롬프트에 있다 */

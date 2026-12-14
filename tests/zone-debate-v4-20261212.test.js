@@ -178,7 +178,7 @@ test('① V4 소스 — 모델 1순위 역전·한도 키·상한 30·쿨다운�
   const i = html.indexOf('<script id="jisu-zone-debate-js">');
   assert.ok(i > 0, '자율토론 스크립트 블록이 없다');
   const block = html.slice(i, html.indexOf('</script>', i));
-  assert.match(block, /var MODELS_FAST = \['gemini-3\.1-flash-lite', 'gemini-3\.5-flash-lite', 'gemini-2\.5-flash'\];/, '모델 우선순위가 V4 순서가 아니다');
+  assert.match(block, /var MODELS_FAST = \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/, '모델 우선순위가 V4 순서가 아니다');
   assert.match(block, /var QUOTA_KEY = 'jisu-zone-debate-quota-v4';/, 'QUOTA_KEY 가 없다');
   assert.match(block, /var MEM_KEY = 'jisu-zone-debate-mem-v4';/, 'MEM_KEY 가 없다');
   assert.match(block, /var PATROL_KEY = 'jisu-zone-debate-patrol-v4';/, 'PATROL_KEY 가 없다');
@@ -221,7 +221,7 @@ test('② 한도 헬퍼 — 모델 순서 · DAILY_CAP 30 · 호출 카운트/�
   try {
     assert.deepEqual(p.errors, [], p.errors.join(' | '));
     const d = dbg(w);
-    assert.deepEqual(Array.from(d.modelsFast), ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'], '모델 순서가 V4 가 아니다');
+    assert.deepEqual(Array.from(d.modelsFast), ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'], '모델 순서가 V4 가 아니다');
     assert.equal(d.dailyCap, 30, 'DAILY_CAP 이 30 이 아니다');
     assert.equal(d.warnCooldownMs, 720000, '경고 쿨다운이 12분이 아니다');
     assert.equal(d.batchCooldownMs, 180000, '일괄등록 쿨다운이 3분이 아니다');
@@ -234,10 +234,10 @@ test('② 한도 헬퍼 — 모델 순서 · DAILY_CAP 30 · 호출 카운트/�
     assert.equal(q.count, 2, '호출 카운트가 늘지 않았다');
     assert.ok(q.lastAt > 0, '마지막 호출 시각이 없다');
     /* 429 → 그 모델만 당일 차단, 다른 모델은 살아 있다 */
-    d.markModel429('gemini-3.1-flash-lite');
+    d.markModel429('gemini-2.5-flash-lite');
     q = d.loadQuota();
-    assert.ok(q.blocked['gemini-3.1-flash-lite'], '429 모델이 차단되지 않았다');
-    assert.ok(!q.blocked['gemini-3.5-flash-lite'], '다른 모델까지 차단됐다');
+    assert.ok(q.blocked['gemini-2.5-flash-lite'], '429 모델이 차단되지 않았다');
+    assert.ok(!q.blocked['gemini-2.5-flash'], '다른 모델까지 차단됐다');
     /* 날짜가 바뀌면 카운트·차단 모두 초기화 */
     w.__JISU_DEBATE_NOW_MS = Date.UTC(2026, 11, 13, 1, 0, 0);
     q = d.loadQuota();
@@ -275,7 +275,7 @@ test('③ 일일 30회를 다 쓰면 제미나이를 부르지 않고 로컬 폴
 test('④ 1순위가 429 면 그 모델만 당일 차단하고 2순위로 성공, 다음 호출은 1순위를 건너뛴다', async () => {
   const p = await load({
     idle: true,
-    gemini: { 'gemini-3.1-flash-lite': 429, 'gemini-3.5-flash-lite': 200 },
+    gemini: { 'gemini-2.5-flash-lite': 429, 'gemini-2.5-flash': 200 },
     headline: '2순위 모델이 만든 결론입니다.'
   });
   const w = p.w;
@@ -284,14 +284,14 @@ test('④ 1순위가 429 면 그 모델만 당일 차단하고 2순위로 성공
     const d = dbg(w);
     const state = d.collectZoneState();
     const out = await d.requestDebateOnce(state, 'patrol', 0);
-    assert.deepEqual(gemCalls(w), ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'], '429 뒤 2순위로 넘어가지 않았다: ' + gemCalls(w).join(','));
+    assert.deepEqual(gemCalls(w), ['gemini-2.5-flash-lite', 'gemini-2.5-flash'], '429 뒤 2순위로 넘어가지 않았다: ' + gemCalls(w).join(','));
     assert.equal(out.verdict.headline, '2순위 모델이 만든 결론입니다.', '2순위 응답이 쓰이지 않았다');
-    assert.ok(quotaOf(w).blocked['gemini-3.1-flash-lite'], '429 모델이 당일 차단되지 않았다');
+    assert.ok(quotaOf(w).blocked['gemini-2.5-flash-lite'], '429 모델이 당일 차단되지 않았다');
     assert.equal(quotaOf(w).count, 1, '성공 1회만 카운트되어야 한다');
     /* 다음 호출 — 차단된 1순위는 아예 부르지 않는다 */
     w.__gemCalls.length = 0;
     await d.requestDebateOnce(state, 'patrol', 0);
-    assert.deepEqual(gemCalls(w), ['gemini-3.5-flash-lite'], '차단된 모델을 다시 불렀다: ' + gemCalls(w).join(','));
+    assert.deepEqual(gemCalls(w), ['gemini-2.5-flash'], '차단된 모델을 다시 불렀다: ' + gemCalls(w).join(','));
     /* 기억도 한 번만 쌓인다 */
     assert.equal((memOf(w).items || []).length, 2, '결론 기억이 2회로 유지되지 않았다: ' + JSON.stringify(memOf(w)));
   } finally { softClose(w); }
