@@ -172,7 +172,7 @@ test('① V5 소스 — 실데이터·관계도·약속 헬퍼 · 프롬프트 �
   /* 헬퍼는 shiftPhaseLabel 바로 뒤 */
   assert.ok(block.indexOf('var REL_KEY') > block.indexOf('function shiftPhaseLabel'), 'V5 헬퍼가 shiftPhaseLabel 뒤에 없다');
   /* V4 위 적층 — V4 요소가 그대로 */
-  assert.match(block, /var MODELS_FAST = \['gemini-3\.1-flash-lite', 'gemini-3\.5-flash-lite', 'gemini-2\.5-flash'\];/, 'V4 모델 순서가 사라졌다');
+  assert.match(block, /var MODELS_FAST = \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/, 'V4 모델 순서가 사라졌다');
   assert.match(block, /var DAILY_CAP = 30;/, 'V4 일일 상한이 사라졌다');
   /* buildPrompt V5 */
   const bp = block.slice(block.indexOf('function buildPrompt'), block.indexOf('function pickDistinct'));

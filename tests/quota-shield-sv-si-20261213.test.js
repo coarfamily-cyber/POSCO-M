@@ -127,7 +127,7 @@ test('① 자가검증·초지능 엔진 스크립트가 비서실장 스크립�
 test('② 3대 연결 소스 — 비서실장·일괄처리·구역 자유대화 + 구역 반응', () => {
   /* 비서실장 */
   assert.match(html, /var shield = window\.jisuQuotaShield \|\| null;/, '비서실장 shield 연결이 없다');
-  assert.match(html, /if\(shield && typeof shield\.pickModels === 'function'\) order = shield\.pickModels\(order\);/, '429 회피 모델 선택이 없다');
+  assert.match(html, /if\(shield && typeof shield\.pickModels === 'function'\) order = shield\.pickModels\(order, 4\);/, '429 회피 모델 선택이 없다');
   assert.match(html, /if\(shield && typeof shield\.isQuotaErr === 'function' && shield\.isQuotaErr\(r\.status, lastErr\)\)\{/, '429 감지가 없다');
   assert.match(html, /function fallbackSelfAI\(\)/, '무중단 자체 엔진 폴백이 없다');
   assert.match(html, /if\(!key \|\| i >= order\.length\) return fallbackSelfAI\(\);/, '모델 소진 시 폴백이 연결되지 않았다');

@@ -212,7 +212,7 @@ test('패치 A — 요청에 systemInstruction·responseJsonSchema 가 실리고
     assert.equal(n, 1, '스키마 거부 재시도가 한 번이 아니다: ' + n);
     assert.equal(tries.length, 2, '재시도 횟수가 다르다: ' + tries.length);
     assert.equal(bodyOf(tries[1]).generationConfig.responseJsonSchema, undefined, '재시도에 스키마가 남아 있다');
-    assert.ok(tries[0].url.indexOf('gemini-3.5-flash') >= 0 && tries[1].url.indexOf('gemini-3.5-flash') >= 0, '같은 모델로 다시 부르지 않았다');
+    assert.ok(tries[0].url.indexOf('gemini-2.5-flash') >= 0 && tries[1].url.indexOf('gemini-2.5-flash') >= 0, '같은 모델로 다시 부르지 않았다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });
@@ -226,7 +226,7 @@ test('패치 A — 일괄등록 질문은 flash(smart) 모델로 먼저 부르�
     assert.equal(await w.jisuChief.ask(ask), true);
     await sleep(60);
     const g = chatReqs(p.gemini)[0];
-    assert.ok(g.url.indexOf('gemini-3.5-pro:') >= 0, 'pro 1순위가 gemini-3.5-pro 가 아니다: ' + g.url);
+    assert.ok(g.url.indexOf('gemini-2.5-pro:') >= 0, 'pro 1순위가 gemini-2.5-pro 가 아니다: ' + g.url);
     assert.equal(bodyOf(g).generationConfig.maxOutputTokens, 4096);
     assert.ok(bodyOf(g).generationConfig.thinkingConfig.thinkingBudget > 0, 'pro 인데 thinking 이 0 이다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));

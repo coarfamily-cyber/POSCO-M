@@ -49,7 +49,8 @@ test('① Context Layer 스크립트가 구역토론 스크립트 바로 앞에 
 });
 
 test('② callGemini 시스템 프롬프트에 chief 컨텍스트가 붙는다', () => {
-  assert.match(html, /var ctxLayer = \(typeof window\.jisuBuildContextPrompt === 'function'\) \? window\.jisuBuildContextPrompt\('chief'\) : '';/, 'chief 컨텍스트 주입 코드가 없다');
+  assert.match(html, /var ctxScope = \(route\.tier === 'fast'\) \? 'debate' : 'chief';/, '컨텍스트 범위 분기가 없다');
+  assert.match(html, /var ctxLayer = \(typeof window\.jisuBuildContextPrompt === 'function'\) \? window\.jisuBuildContextPrompt\(ctxScope\) : '';/, '컨텍스트 주입 코드가 없다');
   assert.match(html, /var sysInst = \{ parts: \[ \{ text: chiefSystemRules\(\) \+ ctxLayer \} \] \};|var sysInst = \{ parts: \[\{ text: chiefSystemRules\(\) \+ ctxLayer \}\] \};/, '시스템 프롬프트에 ctxLayer 가 붙지 않는다');
 });
 
