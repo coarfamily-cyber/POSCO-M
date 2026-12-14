@@ -76,6 +76,12 @@ var CFG = {
   PUSH_LINK: 'https://coarfamily-cyber.github.io/POSCO-M/JISU/',
   PUSH_ON_REVIEW: true,         // 등록 0건(확인필요)일 때도 알림을 보낼지
 
+  /* ── 인라인 일정표 이미지 Vision 판독 (2026-12-14) ─────────────── */
+  GEMINI_API_KEY: '',                 // 비워두면 ScriptProperties('GEMINI_API_KEY') 자동 사용
+  GEMINI_MODEL: 'gemini-2.5-flash',   // 인라인 엑셀 표 이미지 판독용 모델
+  VISION_MIN_BYTES: 15 * 1024,        // 15KB 미만(서명 로고·아이콘) 자동 스킵
+  VISION_MAX_IMAGES: 3,               // 메일 1통당 최대 분석 이미지 수
+
   /* ── 동작 모드 ────────────────────────────────────────────────── */
   DRY_RUN: false                // true 면 DB·푸시·라벨을 전혀 건드리지 않고 로그만 남김
 };
@@ -860,6 +866,135 @@ var JISU_MAIL_PARSER = (function () {
     return /^(?:요청|요청드림|요청사항|회신|회신\s*바람|확인|참고|안내|전달|공유|이상)\s*[.!~]*$/.test(String(t || '').trim());
   }
 
+  /* ---------------- ◈고객사 / ◆M/D LOT 배정 본문 파서 (2026-12-14) ----------------
+   * 예:
+   *   ◈LG에너지솔루션
+   *   ◆12/24
+   *   오창 C3B 600kg (1.2ton) : 0012605240045B02D-08~09
+   *
+   *   ◈GS Yuasa
+   *   ◆12/22
+   *   포스코인터 CP14G1 450kg (18ton) : 01526100059-12 ~ 01526100063-03
+   * -------------------------------------------------------------------------------- */
+  function mapPlant2Product_(line, customer) {
+    var s = String(line || '');
+    var c = String(customer || '');
+    if (/1\s*공장/.test(s)) return null;
+
+    if (/\bC3B\b/i.test(s)) {
+      var site = (s.match(/(오창|남경(?:\([^)]+\))?|폴란드(?:\([^)]+\))?)/) || [])[1] || '';
+      return { code: 'C3B', label: '출고 · C3B' + (site ? ' ' + site : '') };
+    }
+    if (/\bCP3K\b/i.test(s)) {
+      var skSite = (s.match(/(헝가리(?:\([^)]+\))?|미국(?:\([^)]+\))?|포스코인터(?:내셔널)?|서산|중국(?:\([^)]+\))?)/) || [])[1] || '';
+      return { code: 'CP3K', label: '출고 · CP3K' + (skSite ? ' ' + skSite : '') };
+    }
+    if (/\b(?:CP14G1|PAS-L1)\b/i.test(s) || (/GS\s*Yuasa/i.test(c) && /포스코인터/.test(s))) {
+      return { code: 'PAS-L1', label: '출고 · L1 PAS-L1' };
+    }
+    if (/\bCN19G1\b/i.test(s) && !/1\s*공장/.test(s)) {
+      return { code: 'CN19G1', label: '출고 · RAS-2 CN19G1' };
+    }
+    return null;
+  }
+
+  function parseLotAssignmentBlocks(lines, baseYmd) {
+    var items = [];
+    var hasMarker = lines.some(function (l) { return /^[◈◇◆]/.test(l); });
+    if (!hasMarker) return items;
+
+    /* LOT 블록에서 소비한 줄 — 본문 줄 파서가 다시 읽어 엉뚱한 카드를 만들지 않게 넘긴다
+       (실제 메일처럼 LOT 번호가 '~01226110231A91S' 로 줄바꿈되면 그 숫자 줄이
+        '00052612026272 TON' 같은 가짜 카드가 되던 문제, 2026-12-14) */
+    var skip = {};
+
+    var curCustomer = '';
+    var curStatus = '';
+    var curDate = '';
+    var pending = null;
+
+    function flushPending() {
+      if (!pending) return;
+      var prod = mapPlant2Product_(pending.head, pending.customer);
+      if (prod && pending.date) {
+        var tonM = pending.head.match(/\(?\s*(\d+(?:\.\d+)?)\s*(?:ton|톤|t)\b\s*\)?/i);
+        var kgM = pending.head.match(/(\d+(?:\.\d+)?\s*kg)/i);
+        var tonStr = tonM ? (tonM[1] + ' TON') : '';
+        var lots = pending.lots.join(', ').replace(/\s*~\s*/g, '~').replace(/\s{2,}/g, ' ').trim();
+        var meta = [];
+        if (kgM) meta.push(kgM[1].toLowerCase());
+        if (pending.status) meta.push(pending.status);
+        if (lots) meta.push('LOT ' + lots);
+        var text = prod.label + (tonStr ? ' ' + tonStr : '') + (meta.length ? ' (' + meta.join(' · ') + ')' : '');
+        items.push({
+          date: pending.date,
+          target: 'outbound',
+          kind: 'command',
+          text: text,
+          _p2Key: pending.date + '|' + prod.code + '|' + (tonM ? parseFloat(tonM[1]) : ''),
+          _lotMeta: meta.join(' · ')
+        });
+      }
+      pending = null;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var l = String(lines[i] || '').trim();
+      if (!l) continue;
+
+      if (/^[◈◇]\s*(.+)$/.test(l)) {
+        flushPending();
+        curCustomer = l.replace(/^[◈◇]\s*/, '').trim();
+        curStatus = '';
+        curDate = '';
+        skip[i] = 1;
+        continue;
+      }
+
+      if (/^\(?\s*품질대기\s*\)?$/.test(l)) {
+        curStatus = '품질대기';
+        skip[i] = 1;
+        continue;
+      }
+
+      var dm = l.match(/^[◆■▶●]\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})(?:\s*\([월화수목금토일]\))?\s*$/);
+      if (dm) {
+        flushPending();
+        curDate = dayFromParts(0, parseInt(dm[1], 10), parseInt(dm[2], 10), '', baseYmd);
+        continue;
+      }
+
+      if (curDate && /[:：]/.test(l) && /\(\s*\d+(?:\.\d+)?\s*(?:ton|톤|t)\s*\)/i.test(l)) {
+        flushPending();
+        var idx = l.search(/[:：]/);
+        var head = l.slice(0, idx).trim();
+        var tail = l.slice(idx + 1).trim();
+        pending = {
+          customer: curCustomer,
+          status: curStatus,
+          date: curDate,
+          head: head,
+          lots: tail ? [tail] : []
+        };
+        skip[i] = 1;
+        continue;
+      }
+
+      /* 줄바꿈되어 이어진 LOT 번호 (~01226110231A91S, 00052612026672 등) */
+      if (pending && /^[~～]?\s*[A-Z0-9]{6,}[A-Z0-9\-~,\s]*$/i.test(l)) {
+        if (/^[~～]/.test(l) && pending.lots.length) {
+          pending.lots[pending.lots.length - 1] += ' ' + l;
+        } else {
+          pending.lots.push(l);
+        }
+        skip[i] = 1;
+      }
+    }
+    flushPending();
+    items._skip = skip;
+    return items;
+  }
+
   /* 메일 본문 전체 → {items:[{date,target,kind,text,urgent,tonText}], warnings:[]} */
   function parseMail(text, baseYmd) {
     var base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseYmd || '')) ? baseYmd : fmtDate(new Date());
@@ -871,10 +1006,18 @@ var JISU_MAIL_PARSER = (function () {
     });
     out.warnings = out.warnings.concat(lg.warnings);
 
+    /* ◈고객사 / ◆M/D / 품목 LOT 배정 본문(2공장 출하 4종만)을 먼저 수집한다 (2026-12-14) */
+    var lotCards = parseLotAssignmentBlocks(lines, base);
+    lotCards.forEach(function (c) {
+      out.items.push(c);
+    });
+    var lotSkip = lotCards._skip || {};
+
     var curDate = null, curDates = null, curSection = '';
 
     for (var i = 0; i < lines.length; i++) {
       if (lg.skip[i]) continue;
+      if (lotSkip[i]) continue;
       var line = lines[i].trim();
       if (!line) continue;
       if (/^>/.test(line)) continue;                       /* 인용된 답장 */
@@ -933,6 +1076,8 @@ var JISU_MAIL_PARSER = (function () {
     out.items.forEach(function (it) {
       if (it && it.text && it.kind !== 'memo' && it.kind !== 'notice') {
         it.text = normUnitFor(it.text, it.target);
+        /* '2026-12-24 | 출고 · C3B …' 의 '출고' 가 구역으로 빠져나가 앞에 '· ' 만 남는 경우 (2026-12-14) */
+        it.text = it.text.replace(/^[·•]\s+/, '');
       }
     });
 
@@ -1056,7 +1201,7 @@ var JISU_MAIL_PARSER = (function () {
 
   /* ---------------- 처리 대상 판별 (광고·개인 메일 차단) ------------- */
   var AD_RE = /(?:수신\s*거부|수신거부|unsubscribe|광고|프로모션|promotion|이벤트|쿠폰|coupon|뉴스레터|newsletter|배송\s*조회|청구|영수증|결제\s*안내|할인|세일|sale|구독|설문|마케팅|웰컴|추천\s*상품)/i;
-  var WORK_RE = /(?:출고|출하|입고|포장|운송|이송|배차|피치|소모품|상차|하차|물류|→|⇒|->)/;
+  var WORK_RE = /(?:출고|출하|입고|포장|운송|이송|배차|피치|소모품|상차|하차|물류|→|⇒|->|C3B|CP3K|CP14G1|PAS-L1|CN19G1|품질대기|LG에너지솔루션|GS\s*Yuasa|Panasonic)/i;
 
   /* ---------------- 개발·배포·봇 알림 메일 차단 --------------------------
    * GitHub PR·이슈 알림은 제목에 저장소 이름과 작업 설명이 들어 있어
@@ -1396,6 +1541,123 @@ function registerCards_(cards) {
   return result;
 }
 
+/* ------------- 인라인 일정표 이미지 → Gemini Vision (2026-12-14) ------------- */
+function getGeminiApiKey_() {
+  if (CFG.GEMINI_API_KEY) return String(CFG.GEMINI_API_KEY).trim();
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function buildMatrixVisionPrompt_(todayYmd) {
+  return [
+    '당신은 POSCO-M 세종 음극재 2공장 출하 일정표 판독기입니다. 오늘 날짜는 ' + todayYmd + '입니다.',
+    '이미지가 고객사별 월간 출하/생산 계획 매트릭스 표(상단 가로축 12/1·12/2… 날짜 열, 왼쪽 세로축 고객사·거점·품목·공장 행)인 경우에만 아래 규칙으로 추출하고, 출하/작업 일정표가 아니면 빈 문자열만 출력하세요.',
+    '',
+    '1) 2공장 출하 품목 4종만 골라 한 줄씩 출력하고 나머지 행은 모두 제외합니다:',
+    '   - LG에너지솔루션 C3B(오창·남경·폴란드 등) → YYYY-MM-DD | 출고 · C3B <거점> <수량> TON',
+    '   - SKON CP3K(헝가리·미국·포스코인터내셔널 등) → YYYY-MM-DD | 출고 · CP3K <거점> <수량> TON',
+    '   - GS Yuasa 포스코인터 CP14G1(PAS-L1) 2공장 → YYYY-MM-DD | 출고 · L1 PAS-L1 <수량> TON',
+    '   - Panasonic PENA CN19G1 2공장 → YYYY-MM-DD | 출고 · RAS-2 CN19G1 <수량> TON',
+    '2) 제외 대상: 위 4종 외 모든 품목(CP6L·CP8L·CP1S·CP11C·CP6K 등), 1공장 행(예: Panasonic PENA CN19G1 1공장), 고객사 소계 행, 최상단 합계 행, 맨 오른쪽 합계 열, 오늘(' + todayYmd + ') 이전 날짜, 빈 칸과 0.',
+    '3) 노란색 배경으로 강조된 변경 셀은 줄 끝에 "(변경)"을 붙입니다.',
+    '4) 마크다운 기호(###, **, -), 인사말, 설명 없이 결과 줄만 출력합니다.'
+  ].join('\n');
+}
+
+function extractMatrixFromInlineImages_(msg, todayYmd) {
+  var apiKey = getGeminiApiKey_();
+  if (!apiKey) {
+    log_('[이미지] GEMINI_API_KEY 미설정 — 인라인 일정표 이미지 판독 건너뜀');
+    return [];
+  }
+  var atts = [];
+  try {
+    atts = msg.getAttachments({ includeInlineImages: true, includeAttachments: true }) || [];
+  } catch (e) {
+    log_('[이미지] 첨부/인라인 조회 실패: ' + e);
+    return [];
+  }
+
+  var imgs = atts.filter(function (a) {
+    var ct = String(a.getContentType() || '').toLowerCase();
+    var bytes = a.getBytes ? a.getBytes().length : 0;
+    return /^image\/(png|jpeg|jpg|webp|gif)/.test(ct) && bytes >= (CFG.VISION_MIN_BYTES || 15360);
+  }).slice(0, CFG.VISION_MAX_IMAGES || 3);
+
+  if (!imgs.length) return [];
+
+  var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    encodeURIComponent(CFG.GEMINI_MODEL || 'gemini-2.5-flash') +
+    ':generateContent?key=' + encodeURIComponent(apiKey);
+  var prompt = buildMatrixVisionPrompt_(todayYmd);
+  var outLines = [];
+
+  imgs.forEach(function (blob, idx) {
+    try {
+      var b64 = Utilities.base64Encode(blob.getBytes());
+      var mime = String(blob.getContentType() || 'image/png').split(';')[0];
+      var payload = {
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: mime, data: b64 } }
+          ]
+        }],
+        generationConfig: { temperature: 0.1 }
+      };
+      var res = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
+      if (res.getResponseCode() !== 200) {
+        log_('[이미지 #' + (idx + 1) + '] Gemini 응답 오류: HTTP ' + res.getResponseCode());
+        return;
+      }
+      var json = JSON.parse(res.getContentText() || '{}');
+      var txt = (json.candidates && json.candidates[0] && json.candidates[0].content &&
+        json.candidates[0].content.parts || []).map(function (p) { return p.text || ''; }).join('\n').trim();
+      if (!txt) return;
+      txt.split(/\r?\n/).forEach(function (line) {
+        var m = line.trim().match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*(.+)$/);
+        if (m && m[1] >= todayYmd) outLines.push(m[1] + ' | ' + m[2].trim());
+      });
+    } catch (e2) {
+      log_('[이미지 #' + (idx + 1) + '] 판독 실패: ' + e2);
+    }
+  });
+  return outLines;
+}
+
+function mergeLotAndMatrixCards_(cards) {
+  var map = {};
+  var merged = [];
+  (cards || []).forEach(function (c) {
+    var prod = (c.text.match(/\b(C3B|CP3K|PAS-L1|CN19G1)\b/i) || [])[1] || '';
+    var ton = (c.text.match(/(\d+(?:\.\d+)?)\s*TON\b/i) || [])[1] || '';
+    var key = prod && ton ? (c.date + '|' + prod.toUpperCase() + '|' + parseFloat(ton)) : '';
+    if (!key || !map[key]) {
+      if (key) map[key] = c;
+      merged.push(c);
+      return;
+    }
+    var prev = map[key];
+    /* 본문 LOT 정보와 이미지 (변경) 태그가 서로 다른 카드에 있으면 하나로 합칩니다 */
+    if (/\(변경\)/.test(c.text) && !/\(변경\)/.test(prev.text)) {
+      prev.text = prev.text + ' (변경)';
+    }
+    if (/LOT\s+/.test(c.text) && !/LOT\s+/.test(prev.text)) {
+      var lotPart = c.text.match(/\(([^)]*LOT[^)]*)\)/);
+      if (lotPart) prev.text = prev.text + ' ' + lotPart[0];
+    }
+  });
+  return merged;
+}
+
 /* ------------- 메일 한 통 처리 ------------- */
 function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   var id = msg.getId();
@@ -1418,6 +1680,15 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
     }
   } catch (e3) { log_('[표] 합계 추출 실패(본문만 파싱): ' + e3); }
 
+  /* 본문 인라인/첨부 출하 일정표 이미지가 있으면 2공장 4종만 추출해 함께 파싱한다 (2026-12-14) */
+  try {
+    var imgLines = extractMatrixFromInlineImages_(msg, kstToday_());
+    if (imgLines.length) {
+      log_('[이미지표] 2공장 출하 ' + imgLines.length + '건 추출: ' + imgLines.slice(0, 3).join(' / ') + (imgLines.length > 3 ? ' 외' : ''));
+      body = imgLines.join('\n') + '\n' + body;
+    }
+  } catch (eImg) { log_('[이미지표] 추출 실패(본문만 파싱): ' + eImg); }
+
   var okToProcess = JISU_MAIL_PARSER.shouldProcess(
     { from: from, subject: subject, body: body, hasSrcLabel: hasSrcLabel },
     { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }
@@ -1433,7 +1704,7 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   }
 
   var parsed = JISU_MAIL_PARSER.parse(body, kstToday_());
-  var cards = parsed.items.slice(0, CFG.MAX_CARDS_PER_RUN);
+  var cards = mergeLotAndMatrixCards_(parsed.items).slice(0, CFG.MAX_CARDS_PER_RUN);
   if (parsed.items.length > CFG.MAX_CARDS_PER_RUN) {
     parsed.warnings.push('카드가 ' + parsed.items.length + '건이라 앞 ' + CFG.MAX_CARDS_PER_RUN + '건만 등록했습니다.');
   }
@@ -1697,6 +1968,79 @@ function testAll_() {
   var prMail = { from: 'POSCO-M <notifications@github.com>', subject: 'Re: [coarfamily-cyber/POSCO-M] 메일 연동: 출하를 출고 구역으로 분류 (PR #22)', body: 'coarfamily-cyber merged pull request #22', hasSrcLabel: true };
   t('GitHub PR 알림 차단(라벨 있어도)', JISU_MAIL_PARSER.shouldProcess(prMail, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === false, '');
   t('Vercel 봇 알림 차단', JISU_MAIL_PARSER.shouldProcess({ from: 'vercel[bot] <notifications@github.com>', subject: 'Re: [coarfamily-cyber/POSCO-M] 출하 일정표에서 날짜별 합계 등록 (PR #23)', body: '' }, { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }) === false, '');
+
+  /* 실제 전달받은 한비로 메일(10950.jpg · 10952.jpg) 본문 — LOT 배정 2공장 4종만 (2026-12-14) */
+  var sampleLotMail = [
+    '◈LG에너지솔루션',
+    '◆12/24',
+    '오창 C3B 600kg (1.2ton) : 0012605240045B02D-08~09',
+    '◆12/28',
+    '남경(ESNJ) CP6L 600kg (1.2ton) :',
+    '0082505190154B0510L-02,03',
+    '◈삼성 SDI',
+    '(품질대기)',
+    '◆12/17',
+    '삼성SDI 말련CP1S 400kg (48ton) : 00052612024972 ~ 00052612026272',
+    '◈SK온',
+    '(품질대기)',
+    '◆12/22',
+    'SKOJ CP6K 500kg (41.5ton) : 01226110221A91S-06 ~01226110231A91S',
+    '◈GS Yuasa',
+    '◆12/22',
+    '포스코인터 CP14G1 450kg (18ton) : 01526100059-12 ~ 01526100063-03'
+  ].join('\n');
+  var rLot = JISU_MAIL_PARSER.parse(sampleLotMail, '2026-12-14');
+  t('LOT 본문 2공장 2건만 추출', rLot.items.length === 2, JSON.stringify(rLot.items));
+  t('12/24 C3B 오창 1.2 TON 포함', rLot.items.some(function (c) { return c.date === '2026-12-24' && /C3B 오창 1\.2 TON/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }), JSON.stringify(rLot.items));
+  t('12/22 L1 PAS-L1 18 TON 포함', rLot.items.some(function (c) { return c.date === '2026-12-22' && /L1 PAS-L1 18 TON/.test(c.text) && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rLot.items));
+
+  /* 실제 메일(10950.jpg·10952.jpg)처럼 LOT 번호가 줄바꿈된 본문 — 숫자 이어줄이
+     '00052612026272 TON' 같은 가짜 카드를 만들지 않는지 (2026-12-14) */
+  var sampleLotMailWrapped = [
+    '◈LG에너지솔루션',
+    '◆12/24',
+    '오창 C3B 600kg (1.2ton) : 0012605240045B02D-08~09',
+    '◆12/28',
+    '남경(ESNJ) CP6L 600kg (1.2ton) :',
+    '0082505190154B0510L-02,03',
+    '◈삼성 SDI',
+    '(품질대기)',
+    '◆12/17',
+    '삼성SDI 말련CP1S 400kg (48ton) : 00052612024972 ~',
+    '00052612026272',
+    '00052612026672',
+    '◆12/21',
+    '삼성SDI 말련CP1S 500kg (20ton) : 00052611023572-07 ~',
+    '00052611023672',
+    '00052612026372 ~',
+    '00052612026572',
+    '00052612027072-06',
+    '◈SK온',
+    '(품질대기)',
+    '◆12/22',
+    'SKOJ CP6K 500kg (41.5ton) : 01226110221A91S-06',
+    '~01226110231A91S',
+    '◆12/28',
+    'SKOJ CP6K 500kg (30ton) : 01226110232A91S ~',
+    '01226120239A91S-04',
+    '◈GS Yuasa',
+    '◆12/22',
+    '포스코인터 CP14G1 450kg (18ton) : 01526100059-12',
+    '~ 01526100063-03'
+  ].join('\n');
+  var rLotW = JISU_MAIL_PARSER.parse(sampleLotMailWrapped, '2026-12-14');
+  t('줄바꿈 LOT 메일도 2건만(가짜 TON 카드 0)', rLotW.items.length === 2, JSON.stringify(rLotW.items));
+  t('줄바꿈 LOT 이어줄 합치기', rLotW.items.some(function (c) { return c.date === '2026-12-22' && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rLotW.items));
+  t('LOT 숫자 이어줄 가짜 카드 없음', !rLotW.items.some(function (c) { return /^0?\d{9,}\s*TON$/.test(c.text); }), JSON.stringify(rLotW.items));
+
+  /* 본문 LOT + 인라인 일정표 이미지가 같은 날짜·품목·톤수면 1건으로 병합 (2026-12-14) */
+  var mergedCards = mergeLotAndMatrixCards_([
+    { date: '2026-12-24', target: 'outbound', kind: 'command', text: '출고 · C3B 오창 1.2 TON (600kg · LOT 0012605240045B02D-08~09)' },
+    { date: '2026-12-24', target: 'outbound', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (변경)' },
+    { date: '2026-12-22', target: 'outbound', kind: 'instruction', text: '출고 · L1 PAS-L1 18 TON' }
+  ]);
+  t('LOT·이미지 중복 병합 2건', mergedCards.length === 2, JSON.stringify(mergedCards));
+  t('병합 카드에 변경·LOT 유지', mergedCards.some(function (c) { return c.date === '2026-12-24' && /\(변경\)/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }), JSON.stringify(mergedCards));
 
   Logger.log('\n===== 테스트 결과 =====');
   cases.forEach(function (c) { Logger.log(c); });
