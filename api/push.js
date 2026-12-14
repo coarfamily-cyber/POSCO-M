@@ -166,6 +166,23 @@ module.exports = async function handler(req, res) {
       targets.push({ delUrl: `${RTDB_FLAT}/${encodeURIComponent(subId)}.json`, sub });
     }
 
+    // ntfy 백업 발송 — 토픽 접두사는 서버 환경변수(JISU_NTFY_PREFIX)에만 둔다.
+    // 클라이언트 코드에 적으면 누구나 임의 알림을 보낼 수 있다. 미설정이면 ntfy만 건너뛴다.
+    const ntfyPrefix = String(process.env.JISU_NTFY_PREFIX || '').trim();
+    if (ntfyPrefix) {
+      const ntfyOpt = (body.ntfy && typeof body.ntfy === 'object') ? body.ntfy : {};
+      const priority = [1,2,3,4,5].includes(Number(ntfyOpt.priority)) ? Number(ntfyOpt.priority) : 3;
+      const tags = Array.isArray(ntfyOpt.tags) ? ntfyOpt.tags.filter(x => typeof x === 'string').slice(0, 3) : ['bell'];
+      const topics = (target === '*' || target === 'all')
+        ? [ntfyPrefix + '-all', ntfyPrefix + '-master']
+        : [ntfyPrefix + '-' + target, ntfyPrefix + '-master'];
+      await Promise.all(topics.map(topic => fetch('https://ntfy.sh/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, title, message, priority, tags, click: url })
+      }).catch(() => null)));
+    }
+
     const payload = JSON.stringify({ title, body: message, url, tag, badge });
     let sent = 0;
     let failed = 0;
