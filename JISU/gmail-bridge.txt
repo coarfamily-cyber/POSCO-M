@@ -876,26 +876,84 @@ var JISU_MAIL_PARSER = (function () {
    *   ◆12/22
    *   포스코인터 CP14G1 450kg (18ton) : 01526100059-12 ~ 01526100063-03
    * -------------------------------------------------------------------------------- */
+  /* 품목 코드 경계 — 'C3B600kg' · 'CP14G1450kg' 처럼 뒤에 숫자가 바로 붙어도 잡는다.
+     \b 는 'B6' · 'G14' 사이에서 실패해 실제 메일이 0건이 되던 원인 (2026-12-14) */
+  function codeHit_(re, s) { return re.test(String(s || '')); }
+  var RE_C3B = /(?:^|[^A-Z0-9])C3B(?![A-Z])/i;
+  var RE_CP3K = /(?:^|[^A-Z0-9])CP3K(?![A-Z])/i;
+  var RE_PAS = /(?:^|[^A-Z0-9])(?:CP14G1|PAS-L1)(?![A-Z])/i;
+  var RE_CN19 = /(?:^|[^A-Z0-9])CN19G1(?![A-Z])/i;
+
   function mapPlant2Product_(line, customer) {
     var s = String(line || '');
     var c = String(customer || '');
     if (/1\s*공장/.test(s)) return null;
 
-    if (/\bC3B\b/i.test(s)) {
+    if (codeHit_(RE_C3B, s)) {
       var site = (s.match(/(오창|남경(?:\([^)]+\))?|폴란드(?:\([^)]+\))?)/) || [])[1] || '';
       return { code: 'C3B', label: '출고 · C3B' + (site ? ' ' + site : '') };
     }
-    if (/\bCP3K\b/i.test(s)) {
+    if (codeHit_(RE_CP3K, s)) {
       var skSite = (s.match(/(헝가리(?:\([^)]+\))?|미국(?:\([^)]+\))?|포스코인터(?:내셔널)?|서산|중국(?:\([^)]+\))?)/) || [])[1] || '';
       return { code: 'CP3K', label: '출고 · CP3K' + (skSite ? ' ' + skSite : '') };
     }
-    if (/\b(?:CP14G1|PAS-L1)\b/i.test(s) || (/GS\s*Yuasa/i.test(c) && /포스코인터/.test(s))) {
+    if (codeHit_(RE_PAS, s) || (/GS\s*Yuasa/i.test(c) && /포스코인터/.test(s))) {
       return { code: 'PAS-L1', label: '출고 · L1 PAS-L1' };
     }
-    if (/\bCN19G1\b/i.test(s) && !/1\s*공장/.test(s)) {
+    if (codeHit_(RE_CN19, s) && !/1\s*공장/.test(s)) {
       return { code: 'CN19G1', label: '출고 · RAS-2 CN19G1' };
     }
     return null;
+  }
+
+  /* ---------------- 한 줄로 뭉친 포워딩 본문 펴기 (2026-12-14) --------------
+   * 한비로 포워딩 메일의 text/plain 이 2,388자 '한 줄'로 들어오면
+   *   …출하일정 공유드립니다. ◈LG 에너지솔루션 ◆ 12/24 오창 C3B600kg(1.2ton): 001 2605240 045 B02D - 08~09 …
+   * 처럼 고객사·날짜·품목이 한 줄에 붙어 ◈◇◆ 로 시작하는 줄이 하나도 없게 된다.
+   * 표식 앞에서 끊어 줄로 만들고, 뒤에 붙은 서명·면책 꼬리와 머리말은 걷어낸다.
+   * -------------------------------------------------------------------------- */
+  var LOT_MARK_RE = /[◈◇◆■▶●]/;
+  /* ◈◇◆ 는 항상, ■▶● 는 뒤에 날짜가 올 때만 끊는다(일반 불릿 보호) */
+  var LOT_SPLIT_RE = /\s*(?=[◈◇◆]|[■▶●]\s*\d{1,2}\s*[\/.]\s*\d{1,2})/g;
+  var LOT_TAIL_RE = /감사합니다|고맙습니다|\*\s*포스코퓨처엠|본\s*메일과\s*첨부된\s*자료에는|본\s*메일은\s*지정된\s*수신자만|This\s+e-mail/;
+
+  function cutLotTail_(s) {
+    var t = String(s == null ? '' : s);
+    var m = t.match(LOT_TAIL_RE);
+    if (!m) return t;
+    return t.slice(0, m.index).replace(/[\s,·]+$/, '');
+  }
+
+  /* 표식 없이 남은 앞머리(메일 헤더·서명·안내문)인지 — 일반 작업 줄이면 그대로 둔다 */
+  function isLotHeaderNoise_(s) {
+    var t = String(s == null ? '' : s).trim();
+    if (!t) return true;
+    if (/@/.test(t)) return true;                                     /* 메일 주소 */
+    if (/(?:^|\s)(?:Subject|From|To|Cc|Date|Tel|Fax|Mobile|E-mail)\s*[:.]/i.test(t)) return true;
+    if (/본\s*메일은|This\s+e-mail|기밀정보|수신자|무단/.test(t)) return true;
+    if (/^(?:\(주\)|주식회사)/.test(t)) return true;
+    return t.length >= 80;                                            /* 한 줄로 뭉친 머리말 */
+  }
+
+  function expandLotBlobLines_(lines) {
+    var any = false;
+    for (var i = 0; i < lines.length; i++) {
+      if (LOT_MARK_RE.test(String(lines[i] == null ? '' : lines[i]))) { any = true; break; }
+    }
+    if (!any) return lines;
+    var out = [];
+    for (var j = 0; j < lines.length; j++) {
+      var raw = String(lines[j] == null ? '' : lines[j]);
+      if (!LOT_MARK_RE.test(raw)) { out.push(raw); continue; }
+      var parts = raw.replace(LOT_SPLIT_RE, '\n').split('\n');
+      for (var k = 0; k < parts.length; k++) {
+        var p = cutLotTail_(parts[k]).trim();
+        if (!p) continue;
+        if (!LOT_MARK_RE.test(p) && isLotHeaderNoise_(p)) continue;
+        out.push(p);
+      }
+    }
+    return out;
   }
 
   function parseLotAssignmentBlocks(lines, baseYmd) {
@@ -917,12 +975,18 @@ var JISU_MAIL_PARSER = (function () {
       if (!pending) return;
       var prod = mapPlant2Product_(pending.head, pending.customer);
       if (prod && pending.date) {
-        var tonM = pending.head.match(/\(?\s*(\d+(?:\.\d+)?)\s*(?:ton|톤|t)\b\s*\)?/i);
-        var kgM = pending.head.match(/(\d+(?:\.\d+)?\s*kg)/i);
+        /* 'CP14G1450kg' → '450kg' — 코드 뒤에 붙은 숫자를 kg 로 잘못 읽지 않게 (2026-12-14) */
+        var headClean = String(pending.head || '').replace(/(?:C3B|CP3K|CP14G1|PAS-L1|CN19G1)(?=\d)/i, ' ');
+        var tonM = headClean.match(/\(\s*(\d+(?:\.\d+)?)\s*(?:ton|톤|t)\b\s*\)/i) ||
+                   headClean.match(/(\d+(?:\.\d+)?)\s*(?:ton|톤|t)\b/i);
+        var kgM = headClean.match(/(\d+(?:\.\d+)?)\s*kg/i);
         var tonStr = tonM ? (tonM[1] + ' TON') : '';
-        var lots = pending.lots.join(', ').replace(/\s*~\s*/g, '~').replace(/\s{2,}/g, ' ').trim();
+        /* LOT 번호 안쪽 공백은 붙인다 — '015 26100 059 - 12 ~ 015 26100 063 -03'
+           → '01526100059-12~01526100063-03' (라벨과 맞춰 보기 쉽게, 2026-12-14) */
+        var lots = pending.lots.map(function (x) { return String(x == null ? '' : x).replace(/\s+/g, ''); })
+          .filter(function (x) { return !!x; }).join(', ');
         var meta = [];
-        if (kgM) meta.push(kgM[1].toLowerCase());
+        if (kgM) meta.push(kgM[1] + 'kg');
         if (pending.status) meta.push(pending.status);
         if (lots) meta.push('LOT ' + lots);
         var text = prod.label + (tonStr ? ' ' + tonStr : '') + (meta.length ? ' (' + meta.join(' · ') + ')' : '');
@@ -944,10 +1008,17 @@ var JISU_MAIL_PARSER = (function () {
       var l = String(lines[i] || '').trim();
       if (!l) continue;
 
+      /* ◈고객사 — '( 품질대기 )' 가 같은 줄에 붙은 경우도 있다 (2026-12-14) */
       if (/^[◈◇]\s*(.+)$/.test(l)) {
         flushPending();
-        curCustomer = l.replace(/^[◈◇]\s*/, '').trim();
+        var cust = l.replace(/^[◈◇]\s*/, '').trim();
         curStatus = '';
+        var qm = cust.match(/(?:^|\s)\(\s*품질대기\s*\)/);
+        if (qm) {
+          curStatus = '품질대기';
+          cust = cust.slice(0, qm.index).trim();
+        }
+        curCustomer = cust;
         curDate = '';
         skip[i] = 1;
         continue;
@@ -959,27 +1030,37 @@ var JISU_MAIL_PARSER = (function () {
         continue;
       }
 
-      var dm = l.match(/^[◆■▶●]\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})(?:\s*\([월화수목금토일]\))?\s*$/);
-      if (dm) {
+      /* ◆ 12/24 오창 C3B600kg(1.2ton): … — 날짜와 본문이 같은 줄에 이어지면
+         날짜만 먼저 읽고 같은 줄 남은 글을 바로 품목/LOT 줄로 처리한다 (2026-12-14).
+         ■ ▶ ● 는 일반 불릿에도 쓰이므로 고객사(◈)가 나온 뒤에만 LOT 날짜로 본다. */
+      var dm = l.match(/^[◆■▶●]\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})(?:\s*\([월화수목금토일]\))?\s*([\s\S]*)$/);
+      if (dm && (!/^[■▶●]/.test(l) || curCustomer)) {
         flushPending();
         curDate = dayFromParts(0, parseInt(dm[1], 10), parseInt(dm[2], 10), '', baseYmd);
-        continue;
+        var dateRest = String(dm[3] || '').trim();
+        if (!dateRest) { skip[i] = 1; continue; }
+        l = dateRest;
       }
 
-      if (curDate && /[:：]/.test(l) && /\(\s*\d+(?:\.\d+)?\s*(?:ton|톤|t)\s*\)/i.test(l)) {
-        flushPending();
-        var idx = l.search(/[:：]/);
-        var head = l.slice(0, idx).trim();
-        var tail = l.slice(idx + 1).trim();
-        pending = {
-          customer: curCustomer,
-          status: curStatus,
-          date: curDate,
-          head: head,
-          lots: tail ? [tail] : []
-        };
-        skip[i] = 1;
-        continue;
+      /* 품목 줄 — 품목코드 + 톤수가 있어야 LOT 줄로 본다 (비고·안내 줄을 삼키지 않게) */
+      if (curDate && /[:：]/.test(l)) {
+        var cidx = l.search(/[:：]/);
+        var head = l.slice(0, cidx).trim();
+        var tail = l.slice(cidx + 1).trim();
+        var parenTon = /\(\s*\d[\d\s]*(?:\.\d+)?\s*(?:ton|톤|t)\s*\)/i.test(head);
+        var looseTon = /\d+(?:\.\d+)?\s*(?:ton|톤|t)(?![A-Za-z가-힣])/i.test(head);
+        if (parenTon || (looseTon && mapPlant2Product_(head, curCustomer))) {
+          flushPending();
+          pending = {
+            customer: curCustomer,
+            status: curStatus,
+            date: curDate,
+            head: head,
+            lots: tail ? [tail] : []
+          };
+          skip[i] = 1;
+          continue;
+        }
       }
 
       /* 줄바꿈되어 이어진 LOT 번호 (~01226110231A91S, 00052612026672 등) */
@@ -1001,6 +1082,8 @@ var JISU_MAIL_PARSER = (function () {
   function parseMail(text, baseYmd) {
     var base = /^\d{4}-\d{2}-\d{2}$/.test(String(baseYmd || '')) ? baseYmd : fmtDate(new Date());
     var lines = String(text == null ? '' : text).split(/\r?\n/).map(normLine);
+    /* 한 줄로 뭉친 포워딩 본문은 먼저 편다 — 이후 모든 파서가 같은 줄 배열을 본다 (2026-12-14) */
+    lines = expandLotBlobLines_(lines);
     var out = { items: [], warnings: [], base: base };
     var lg = scanLogistics(lines, base);
     lg.cards.forEach(function (c) {
@@ -2036,6 +2119,16 @@ function testAll_() {
   t('줄바꿈 LOT 메일도 2건만(가짜 TON 카드 0)', rLotW.items.length === 2, JSON.stringify(rLotW.items));
   t('줄바꿈 LOT 이어줄 합치기', rLotW.items.some(function (c) { return c.date === '2026-12-22' && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rLotW.items));
   t('LOT 숫자 이어줄 가짜 카드 없음', !rLotW.items.some(function (c) { return /^0?\d{9,}\s*TON$/.test(c.text); }), JSON.stringify(rLotW.items));
+
+  /* 실제 수신 메일(2026-12-14 13:35 한비로 포워딩) — text/plain 이 한 줄로 뭉쳐 와도 2건 (2026-12-14) */
+  var sampleLotMailOneLine = [
+    '(주)한성 김주임 Tel. 044-000-0000 E-mail. staff@example.com 본 메일은 지정된 수신자만을 위한 것이며',
+    'Subject: (12/14 기준) 음극재 12월 출하 일정 공유 안녕하십니까. 세종음극재공장입니다. 출하일정 공유드립니다.',
+    '◈LG 에너지솔루션 ◆ 12/24 오창 C3B600kg(1.2ton): 001 2605240 045 B02D - 08~09 ◆ 12/28 남경 (ESNJ) CP6L 600kg (1.2ton) : 008 2505190 154 B0510L -02,03 ◈ 삼성 SDI ( 품질대기 ) ◆12/17 삼성 SDI 말련 CP1S400kg(48ton): 0005 26120 249 72 ~ 0005 26120 262 72 ◈SK 온 ( 품질대기 ) ◆ 12/22 SKOJ CP6K 500kg(41.5ton): 012 26110 221 A91S -06 ~ 012 26110 231 A91S ◈ GS Yuasa ◆12/22 포스코인터 CP14G1450kg( 18 ton):015 26100 059 - 12 ~ 015 26100 063 -03 감사합니다. 홍관표 * 포스코퓨처엠 미디어채널'
+  ].join(' ');
+  var rBlob = JISU_MAIL_PARSER.parse(sampleLotMailOneLine, '2026-12-14');
+  t('한 줄 뭉침 메일 2건·경고 0', rBlob.items.length === 2 && rBlob.warnings.length === 0, JSON.stringify(rBlob.items) + ' / ' + JSON.stringify(rBlob.warnings));
+  t('한 줄 뭉침 C3B·L1 LOT 포함', rBlob.items.some(function (c) { return c.date === '2026-12-24' && /C3B 오창 1\.2 TON/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }) && rBlob.items.some(function (c) { return c.date === '2026-12-22' && /L1 PAS-L1 18 TON/.test(c.text) && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rBlob.items));
 
   /* 본문 LOT + 인라인 일정표 이미지가 같은 날짜·품목·톤수면 1건으로 병합 (2026-12-14) */
   var mergedCards = mergeLotAndMatrixCards_([

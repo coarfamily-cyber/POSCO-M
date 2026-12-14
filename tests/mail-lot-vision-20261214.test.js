@@ -144,6 +144,8 @@ function sandbox(opts) {
     'var __key = ' + (Object.prototype.hasOwnProperty.call(opts, 'key') ? JSON.stringify(opts.key) : '"AIza-TEST-KEY"') + ';',
     'var __logs = [];',
     'var Logger = { log: function (m) { __logs.push(String(m)); } };',
+    /* log_ 은 console.log 를 쓴다(Apps Script 실행 로그) — 스텁 없이는 로그를 볼 수 없다 */
+    'var console = { log: function (m) { __logs.push(String(m)); } };',
     'var PropertiesService = { getScriptProperties: function () {',
     '  if (__key === null) throw new Error("no script properties");',
     '  return { getProperty: function (k) { return k === "GEMINI_API_KEY" ? __key : null; } };',
@@ -269,5 +271,48 @@ test('⑫ 스크립트 전체 구문 + 파서 구간 단독 실행', () => {
   /* Apps Script 내장 testAll_ 이 새 케이스를 포함한다 */
   assert.match(src, /LOT 본문 2공장 2건만 추출/);
   assert.match(src, /LOT 숫자 이어줄 가짜 카드 없음/);
+  assert.match(src, /한 줄 뭉침 메일 2건·경고 0/);
   assert.match(src, /LOT·이미지 중복 병합 2건/);
+});
+
+/* ── 실제 수신 메일(2026-12-14 13:35 한비로 포워딩 · 제목 `FW: (12/14 기준) 음극재 12월 출하 일정 공유`) ──
+   한비로가 text/plain 을 2,388자 '한 줄'로 보내 ◈◇◆ 로 시작하는 줄이 하나도 없었고,
+   품목 코드 뒤에 kg 이 붙어(C3B600kg · CP14G1450kg) \b 경계도 실패해 0건이 나왔다.
+   머리말·서명은 같은 모양이되 주소·전화는 가린 사본이다. */
+const MAIL_BLOB = [
+  '(주)한성 김지수 음극소재사업부/2공장 주임 Tel. 044-715-5015 Fax. 044-715-5016 Mobile. 010-8543-0527 E-mail. staff@example.com 본 메일은 지정된 수신자만을 위한 것이며 수신자외에는 공개, 복사, 배포하거나 다른 목적으로 활용할 수 없습니다. This e-mail and any attachments may contain confidential and/or privileged information.',
+  'Date: 2026/12/14 13:35:50 From: "홍관표 " <sender@example.com> To: worker1@example.com,worker2@example.com Cc: worker3@example.com Subject: (12/14 기준) 음극재 12월 출하 일정 공유 안녕하십니까. 세종음극재공장 홍관표입니다. 12/14기준 세종음극재공장 출하일정 공유드립니다.',
+  '◈LG 에너지솔루션 ◆ 12/24 오창 C3B600kg(1.2ton): 001 2605240 045 B02D - 08~09 ◆ 12/28 남경 (ESNJ) CP6L 600kg (1.2ton) : 008 2505190 154 B0510L -02,03 ◈ 삼성 SDI ( 품질대기 ) ◆12/17 삼성 SDI 말련 CP1S400kg(48ton): 0005 26120 249 72 ~ 0005 26120 262 72 0005 26120 266 72 ◆12/21 삼성 SDI 말련 CP1S 5 00kg(2 0 ton): 0005 26110 235 72- 07 ~ 0005 26110 236 72 0005 26120 263 72 ~ 0005 26120 265 72 0005 26120 270 72- 06 ◈SK 온 ( 품질대기 ) ◆ 12/22 SKOJ CP6K 500kg(41.5ton): 012 26110 221 A91S -06 ~ 012 26110 231 A91S ◆12/28 SKOJ CP6K 500kg(30ton): 012 26110 232 A91S ~ 012 26120 239 A91S- 04 ◈ GS Yuasa ◆12/22 포스코인터 CP14G1450kg( 18 ton):015 26100 059 - 12 ~ 015 26100 063 -03 감사합니다. 홍관표 세종음극재생산부 세종음극재공장/대리 T. M. 010-8800-2586 E. qkhob@poscofuturem.com * 포스코퓨처엠 미디어채널 : 포스코퓨처엠 NewsRoom , YouTube 포스코퓨처엠TV , Blog 포스코퓨처엠Story 본 메일과 첨부된 자료에는 기밀정보가 포함되어 있을 수 있습니다. 본 메일은 지정된 수신자만을 위한 것이며 수신자외에는 공개, 복사, 배포하거나 다른 목적으로 활용할 수 없습니다. If you have received this e-mail in error, please notify the sender immediately and delete this e-mail and any attachments from your system.'
+].join(' ');
+
+test('⑬ 한 줄로 뭉친 실제 메일 → 2건(C3B 오창 · L1 PAS-L1), 경고 0', () => {
+  assert.ok(!/\n/.test(MAIL_BLOB), '픽스처가 한 줄이 아닙니다');
+  const r = P.parse(MAIL_BLOB, '2026-12-14');
+  assert.equal(r.items.length, 2, JSON.stringify(r.items));
+  assert.deepEqual(r.warnings, [], '구역 없음 경고가 남았습니다: ' + JSON.stringify(r.warnings));
+
+  const c3b = r.items.find(c => c.date === '2026-12-24');
+  assert.ok(c3b, JSON.stringify(r.items));
+  assert.equal(c3b.target, 'outbound');
+  assert.match(c3b.text, /^출고 · C3B 오창 1\.2 TON/);
+  assert.match(c3b.text, /600 KG/);
+  assert.match(c3b.text, /0012605240045B02D-08~09/);
+
+  const l1 = r.items.find(c => c.date === '2026-12-22');
+  assert.ok(l1, JSON.stringify(r.items));
+  assert.match(l1.text, /^출고 · L1 PAS-L1 18 TON/);
+  assert.match(l1.text, /450 KG/);            /* CP14G1 + 450kg → 450 (1450 아님) */
+  assert.ok(!/1450 KG/.test(l1.text), '코드 숫자를 kg 로 읽었습니다: ' + l1.text);
+  assert.match(l1.text, /01526100059-12~01526100063-03/);   /* 띄어 쓴 LOT 도 붙여 읽는다 */
+
+  assert.ok(!r.items.some(c => /CP6L|CP1S|CP6K|삼성/.test(c.text)), '제외 품목이 카드로 남았습니다: ' + JSON.stringify(r.items));
+  assert.deepEqual(r.items.filter(c => /^0?\d{9,}\s*TON$/.test(c.text)), [], '가짜 TON 카드');
+});
+
+test('⑭ ▶ 불릿이 붙은 일반 작업 줄은 LOT 날짜로 삼키지 않는다', () => {
+  const body = '◈GS Yuasa\n◆12/22 포스코인터 CP14G1 450kg (18ton) : 01526100059-12 ~ 01526100063-03\n▶ 12/23 출고 20 TON 상차';
+  const r = P.parse(body, '2026-12-14');
+  assert.equal(r.items.length, 2, JSON.stringify(r.items));
+  assert.ok(r.items.some(c => /L1 PAS-L1 18 TON/.test(c.text)), JSON.stringify(r.items));
+  assert.ok(r.items.some(c => c.date === '2026-12-23' && /20 TON/.test(c.text)), JSON.stringify(r.items));
 });
