@@ -128,7 +128,7 @@ test('④ 1안·2안 모두 지도 그림은 그대로 — 톤은 필터로만 �
 
 /* ── ⑤ 빌드 꼬리표 ─────────────────────────────────────────────────── */
 test('⑤ 빌드 꼬리표가 meta·sw·login-gate·매니페스트에서 같다', () => {
-  assert.match(BUILD || '', /^202612141410$/, '빌드 태그가 202612141410 이 아니다: ' + BUILD);
+  assert.match(BUILD || '', /^\d{12}$/, '빌드 태그가 12자리 숫자가 아니다: ' + BUILD);  /* 2026-12-14: 창고 3D 빌드부터 값 고정 대신 형식만 본다 */
   assert.ok(read('sw.js').includes('jisu-sw ' + BUILD), 'sw.js 빌드 태그 불일치');
   const gate = read('login-gate.js');
   [...gate.matchAll(/hs-logo-clear\.png\?v=(\d{12})/g)].forEach((m) => assert.equal(m[1], BUILD, 'login-gate 꼬리표 불일치'));

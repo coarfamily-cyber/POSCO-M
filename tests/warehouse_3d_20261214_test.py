@@ -1,0 +1,163 @@
+# -*- coding: utf-8 -*-
+"""창고 3D 디지털 트윈(JISU/warehouse-3d.html) 정적 검사 — 2026-12-14
+
+운영 Firebase·푸시·CDN 에 접속하지 않는다(파일만 읽는다).
+실제 렌더·조작 검증은 같은 폴더 밖 도구(격리 Chromium)로 하며, 이 파일은
+'코드가 가이드 사양을 지켰는가'를 못 박아 두는 회귀 검사다.
+
+    python3 -m unittest tests/warehouse_3d_20261214_test.py -v
+"""
+import os, re, unittest
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+JISU = os.path.join(BASE, 'JISU')
+W3D = os.path.join(JISU, 'warehouse-3d.html')
+INDEX = os.path.join(JISU, 'index.html')
+SW = os.path.join(JISU, 'sw.js')
+THREE = os.path.join(JISU, 'vendor', 'three.min.js')
+
+
+def read(p):
+    with open(p, encoding='utf-8') as f:
+        return f.read()
+
+
+class Warehouse3D(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = read(W3D)
+        cls.index = read(INDEX)
+        cls.sw = read(SW)
+
+    # ── 1. 파일·라이브러리 ────────────────────────────────────────────────
+    def test_01_files_and_vendored_three(self):
+        self.assertTrue(os.path.isfile(W3D), 'warehouse-3d.html 이 없다')
+        self.assertTrue(os.path.isfile(THREE), 'vendor/three.min.js 가 없다')
+        self.assertGreater(os.path.getsize(THREE), 400000, 'three.js 파일이 너무 작다')
+        self.assertIn('Three.js Authors', read(THREE)[:400])
+        # 로컬 우선 + CDN 폴백(로컬을 못 읽는 경우에만)
+        self.assertRegex(self.html, r'<script src="\./vendor/three\.min\.js"')
+        self.assertIn('cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', self.html)
+
+    def test_02_perf_settings(self):
+        self.assertIn('Math.min(window.devicePixelRatio || 1, 1.5)', self.html)
+        self.assertIn('shadow.mapSize.width = 1024', self.html)
+        self.assertIn('shadow.mapSize.height = 1024', self.html)
+        self.assertIn('IDLE_MS = 450', self.html)          # 무조작 450ms → rAF 정지
+        self.assertIn('requestAnimationFrame', self.html)
+        self.assertIn("performance.now() - lastInteract) < IDLE_MS", self.html)
+
+    def test_03_single_sided_walls(self):
+        # 벽 3면(후면·좌·우)은 FrontSide 단면 재질 하나를 함께 쓰고, 천장도 FrontSide(아래를 봄)
+        self.assertIn('var wallMat = new THREE.MeshStandardMaterial', self.html)
+        self.assertIn('side: THREE.FrontSide', self.html)
+        self.assertGreaterEqual(self.html.count('side: THREE.FrontSide'), 2)
+        for v in ('var back = ', 'var left = ', 'var right = '):
+            self.assertIn(v, self.html, v.strip())
+        self.assertIn('left.rotation.y = Math.PI / 2', self.html)
+        self.assertIn('right.rotation.y = -Math.PI / 2', self.html)
+
+    # ── 2. 구역·칸 배치 ──────────────────────────────────────────────────
+    def test_04_cell_matrix(self):
+        html = self.html
+        def count(prefix, cols, levels):
+            n = 0
+            for c in range(1, cols + 1):
+                for l in range(1, levels + 1):
+                    if "'%s-%d-%d'" % (prefix, c, l) in html:
+                        n += 1
+            return n
+        self.assertEqual(count('A', 6, 3), 18, 'A열 6베이×3단')
+        self.assertEqual(count('B', 4, 2), 8, 'B열 4베이×2단')
+        self.assertEqual(count('C', 4, 3), 12, 'C열 4베이×3단')
+        self.assertEqual(count('D', 5, 2), 10, 'D열 5베이×2단')
+        for i in (1, 2, 3):
+            self.assertIn("'E-%d'" % i, html)
+        self.assertEqual(18 + 8 + 12 + 10 + 3, 51)
+
+    def test_05_ten_shapes_five_statuses_seven_presets(self):
+        shapes = re.search(r'var SHAPES = \[(.*?)\];', self.html, re.S).group(1)
+        self.assertEqual(shapes.count("['"), 10, '적재 형태 10종')
+        for k in ('normal', 'ship', 'quality', 'urgent', 'empty'):
+            self.assertIn("%s:" % k, self.html)
+        presets = re.search(r'var PRESETS = \[(.*?)\];', self.html, re.S).group(1)
+        self.assertEqual(presets.count('theta:'), 7, '카메라 프리셋 7종')
+        for label in ('전체 조감', '입구 정면', '좌측 A열', '중앙 B·C열', '우측 D열', '후면 E구역', '평면(탑뷰)'):
+            self.assertIn(label, self.html)
+
+    # ── 3. 사진·저장·동기화 ──────────────────────────────────────────────
+    def test_06_photo_pipeline(self):
+        self.assertIn('PHOTO_MAX = 800', self.html)
+        self.assertIn('PHOTO_Q = 0.78', self.html)
+        self.assertIn('PHOTO_PER_BAY = 2', self.html)
+        self.assertIn("capture=\"environment\"", self.html)
+        self.assertIn("toDataURL('image/jpeg', PHOTO_Q)", self.html)
+        self.assertIn('📷 촬영', self.html)
+        self.assertIn('🖼️ 첨부', self.html)
+        self.assertIn('lbImg', self.html)                 # 라이트박스
+
+    def test_07_bridge_contract(self):
+        for t in ('JISU_WAREHOUSE_3D_READY', 'JISU_WAREHOUSE_3D_INIT',
+                  'JISU_WAREHOUSE_3D_SYNC', 'JISU_WAREHOUSE_3D_SAVE',
+                  'JISU_CLOSE_WAREHOUSE_3D'):
+            self.assertIn(t, self.html, t + ' (자식)')
+            self.assertIn(t, self.index, t + ' (부모 브리지)')
+        self.assertIn("state/jisu-warehouse-3d-v1", self.html)
+        self.assertIn("state/jisu-warehouse-3d-v1", self.index)
+        self.assertIn("posco_m_warehouse_3d_bays_v3", self.html)   # 로컬 캐시/폴백
+        # 부모는 {v,t} 봉투 + 버전 가드 트랜잭션(기존 state 키와 같은 형식)
+        self.assertRegex(self.index, r"return \{ v: json, t: nowStamp\(\), by: userName\(\) \}")
+        self.assertIn('if (t > rev) return;', self.index)
+        # 사진 용량 상한(칸당 2장 + 3MB 예산)
+        self.assertIn('SYNC_BUDGET', self.html)
+
+    def test_08_index_patch(self):
+        idx = self.index
+        # 창고 배지만 클릭 가능, 1~4동은 라벨
+        self.assertIn('#mapStage .bldg-badge[data-bldg="W"]', idx)
+        self.assertRegex(idx, r'\[data-bldg="W"\]\{\s*pointer-events:auto !important;')
+        # 호버는 마우스 기기에서만(모바일 고착 방지)
+        self.assertIn('@media (hover:hover) and (pointer:fine)', idx)
+        self.assertIn('@media (hover:none)', idx)
+        # 바깥 클릭 닫기 예외 + 자동 새로고침 보류 목록
+        self.assertIn('#hdrSearchPanel, #jisuWarehouse3dModal', idx)
+        self.assertIn("'#perfModal','#jisuWarehouse3dModal'", idx)
+        # 지연 로드 + 닫을 때 about:blank
+        self.assertIn("return './warehouse-3d.html' + (kiosk() ? '?kiosk=1' : '');", idx)
+        self.assertIn("frame.setAttribute('src', 'about:blank')", idx)
+        # 키오스크 읽기 전용 전달
+        self.assertIn('kiosk: kiosk(), readonly: kiosk()', idx)
+        self.assertIn('window.jisuWarehouse3d = { open: open, close: close, isOpen: isOpen };', idx)
+        # 720px 이하 풀스크린
+        self.assertIn('#jisuWarehouse3dModal{padding:0; border-radius:0;}', idx)
+
+    def test_09_kiosk_readonly_in_viewer(self):
+        self.assertIn("var IS_KIOSK = /(?:^|[?&])kiosk=1(?:&|$)/.test(location.search)", self.html)
+        self.assertIn('if (d.kiosk) { READONLY = true; }', self.html)
+        self.assertIn("if (READONLY) { toast('읽기 전용 모드에서는 초기화할 수 없습니다.'); return; }", self.html)
+        self.assertIn("if (READONLY || !state.selected) return;", self.html)
+
+    # ── 4. 안전 / 무접촉 ─────────────────────────────────────────────────
+    def test_10_no_push_no_ops_write(self):
+        # 뷰어는 Firebase·푸시를 직접 만지지 않는다(부모 브리지가 대신한다)
+        for bad in ('/api/push', 'ntfy.sh', 'databaseURL', 'initializeApp', 'firebase.database', '.ref('):
+            self.assertNotIn(bad, self.html, bad + ' — 뷰어가 직접 호출하면 안 된다')
+
+    def test_11_service_worker_no_interference(self):
+        # sw.js 는 fetch 가로채기가 없다 → warehouse-3d.html 요청을 건드리지 않는다
+        self.assertNotIn("addEventListener('fetch'", self.sw)
+        self.assertNotIn('"fetch"', self.sw)
+        self.assertIn('jisu-sw', self.sw)
+
+    def test_12_build_tag_unified(self):
+        build = re.search(r'<meta name="jisu-build" content="(\d{12})">', self.index).group(1)
+        self.assertRegex(self.sw, 'jisu-sw ' + build)
+        lg = read(os.path.join(JISU, 'login-gate.js'))
+        self.assertIn(build, lg)
+        self.assertGreaterEqual(self.index.count(build), 15)
+        # 창고 뷰어는 빌드 꼬리표와 무관하게 항상 새 파일을 받는다(고유 파일명)
+        self.assertIn('./warehouse-3d.html', self.index)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
