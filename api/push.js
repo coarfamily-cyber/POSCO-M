@@ -173,9 +173,17 @@ module.exports = async function handler(req, res) {
       const ntfyOpt = (body.ntfy && typeof body.ntfy === 'object') ? body.ntfy : {};
       const priority = [1,2,3,4,5].includes(Number(ntfyOpt.priority)) ? Number(ntfyOpt.priority) : 3;
       const tags = Array.isArray(ntfyOpt.tags) ? ntfyOpt.tags.filter(x => typeof x === 'string').slice(0, 3) : ['bell'];
-      const topics = (target === '*' || target === 'all')
-        ? [ntfyPrefix + '-all', ntfyPrefix + '-master']
-        : [ntfyPrefix + '-' + target, ntfyPrefix + '-master'];
+      const topicSet = new Set();
+      if (target === '*' || target === 'all') {
+        topicSet.add(ntfyPrefix + '-all');
+        if (!skipMaster) topicSet.add(ntfyPrefix + '-master');
+      } else if (target === 'master') {
+        topicSet.add(ntfyPrefix + '-master');
+      } else {
+        topicSet.add(ntfyPrefix + '-' + target);
+        if (!skipMaster) topicSet.add(ntfyPrefix + '-master');
+      }
+      const topics = Array.from(topicSet);
       await Promise.all(topics.map(topic => fetch('https://ntfy.sh/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
