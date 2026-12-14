@@ -1,6 +1,7 @@
 // 실행: node --test tests/warehouse-ceiling-steel-20261214.test.js
 // 2026-12-14 사용자 지시 "창고3d 천장에 철골은 다 없애줘 거슬려" 회귀 검사.
-// 천장 트러스와 입구 상인방 빔은 없어야 하고, 랙·크레인·입구 기둥은 남아 있어야 한다.
+// 천장 트러스·입구 상인방 빔·노란 천장 크레인은 없어야 하고, 랙·입구 기둥은 남아 있어야 한다.
+// 2026-12-14 추가 지시 "노란색도 없애 천장에있잖아" + iframe 캐시 방지 ?v= 태그 확인.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
@@ -19,8 +20,18 @@ test('입구 상인방 빔이 없다', () => {
   assert.ok(!html.includes('15.1, 0.32, 0.32'), '입구 상인방 빔이 남아 있다');
 });
 
-test('랙·크레인·입구 기둥은 그대로 있다', () => {
+test('노란 천장 크레인이 없다', () => {
+  assert.ok(!html.includes('주행 레일'), '크레인 레일이 남아 있다');
+  assert.ok(!html.includes('function hoist'), '호이스트 크레인 코드가 남아 있다');
+  assert.ok(!html.includes('0xe8b90a'), '노란 크레인 색이 남아 있다');
+});
+
+test('iframe 주소에 빌드 태그가 붙어 캐시된 옛 파일을 안 연다', () => {
+  const idx = fs.readFileSync(path.join(ROOT, 'JISU', 'index.html'), 'utf8');
+  assert.ok(/warehouse-3d\.html\?v=\d{12}/.test(idx), 'warehouse-3d.html?v= 빌드 태그가 없다');
+});
+
+test('랙·입구 기둥은 그대로 있다', () => {
   assert.ok(html.includes('makeRack'), '랙 생성 코드가 없다');
-  assert.ok(html.includes('주행 레일'), '크레인 레일이 없다');
   assert.ok(html.includes("boxMesh(0.34, 5.2, 0.34, '#5f656c', -7.4"), '입구 기둥이 없다');
 });

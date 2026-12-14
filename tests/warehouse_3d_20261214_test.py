@@ -123,7 +123,8 @@ class Warehouse3D(unittest.TestCase):
         self.assertIn('#hdrSearchPanel, #jisuWarehouse3dModal', idx)
         self.assertIn("'#perfModal','#jisuWarehouse3dModal'", idx)
         # 지연 로드 + 닫을 때 about:blank
-        self.assertIn("return './warehouse-3d.html' + (kiosk() ? '?kiosk=1' : '');", idx)
+        # 캐시된 옛 창고 파일이 열리지 않게 빌드 태그(?v=)를 붙인다 (2026-12-14 사용자 "그대로인데")
+        self.assertRegex(idx, r"return '\./warehouse-3d\.html\?v=\d{12}' \+ \(kiosk\(\) \? '&kiosk=1' : ''\);")
         self.assertIn("frame.setAttribute('src', 'about:blank')", idx)
         # 키오스크 읽기 전용 전달
         self.assertIn('kiosk: kiosk(), readonly: kiosk()', idx)
@@ -155,8 +156,8 @@ class Warehouse3D(unittest.TestCase):
         lg = read(os.path.join(JISU, 'login-gate.js'))
         self.assertIn(build, lg)
         self.assertGreaterEqual(self.index.count(build), 15)
-        # 창고 뷰어는 빌드 꼬리표와 무관하게 항상 새 파일을 받는다(고유 파일명)
-        self.assertIn('./warehouse-3d.html', self.index)
+        # 창고 뷰어 주소에도 빌드 태그가 붙어 캐시를 피한다
+        self.assertIn('./warehouse-3d.html?v=' + build, self.index)
 
 
 if __name__ == '__main__':
