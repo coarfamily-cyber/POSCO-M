@@ -75,15 +75,20 @@ class Warehouse3D(unittest.TestCase):
             self.assertIn("'E-%d'" % i, html)
         self.assertEqual(18 + 8 + 12 + 10 + 3, 51)
 
-    def test_05_ten_shapes_five_statuses_seven_presets(self):
+    def test_05_ten_shapes_five_statuses_five_presets(self):
         shapes = re.search(r'var SHAPES = \[(.*?)\];', self.html, re.S).group(1)
         self.assertEqual(shapes.count("['"), 10, '적재 형태 10종')
         for k in ('normal', 'ship', 'quality', 'urgent', 'empty'):
             self.assertIn("%s:" % k, self.html)
         presets = re.search(r'var PRESETS = \[(.*?)\];', self.html, re.S).group(1)
-        self.assertEqual(presets.count('theta:'), 7, '카메라 프리셋 7종')
-        for label in ('전체 조감', '입구 정면', '좌측 A열', '중앙 B·C열', '우측 D열', '후면 E구역', '평면(탑뷰)'):
+        self.assertEqual(presets.count('theta:'), 5, '카메라 프리셋 5종')
+        for label in ('입구 정면', '좌측 A열', '중앙 B·C열', '우측 D열', '후면 E구역'):
             self.assertIn(label, self.html)
+        # 2026-12-14 지시: 전체 조감·평면(탑뷰) 제거, 처음 화면은 입구 정면
+        self.assertNotIn('전체 조감', self.html)
+        self.assertNotIn('평면(탑뷰)', self.html)
+        self.assertIn('data-preset="0" class="is-on">입구 정면', self.html)
+        self.assertIn('gotoPreset(0, true)', self.html)
 
     # ── 3. 사진·저장·동기화 ──────────────────────────────────────────────
     def test_06_photo_pipeline(self):
