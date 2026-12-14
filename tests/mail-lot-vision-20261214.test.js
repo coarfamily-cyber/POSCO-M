@@ -236,9 +236,9 @@ test('⑨ 이미지 표 줄이 본문 앞에 붙으면 2공장 4종 카드가 �
 test('⑩ 본문 LOT + 이미지 표 중복은 (날짜+품목+톤수) 1건으로 병합', () => {
   const box = sandbox({});
   const cards = [
-    { date: '2026-12-24', target: 'outbound', kind: 'command', text: '출고 · C3B 오창 1.2 TON (600 KG · LOT 0012605240045B02D-08~09)' },
+    { date: '2026-12-24', target: 'outbound', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (600 KG · LOT 0012605240045B02D-08~09)' },
     { date: '2026-12-24', target: 'outbound', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (변경)' },
-    { date: '2026-12-20', target: 'outbound', kind: 'command', text: '출고 · CP3K 헝가리 20 TON (500 KG · LOT 01226110240A91S-01)' },
+    { date: '2026-12-20', target: 'outbound', kind: 'instruction', text: '출고 · CP3K 헝가리 20 TON (500 KG · LOT 01226110240A91S-01)' },
     { date: '2026-12-20', target: 'outbound', kind: 'instruction', text: '출고 · CP3K 헝가리 20 TON (변경)' },
     { date: '2026-12-22', target: 'outbound', kind: 'instruction', text: '출고 · L1 PAS-L1 18 TON' }
   ];
