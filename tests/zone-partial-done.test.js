@@ -8,6 +8,8 @@
 //   ⑤ 정비(st-warn)         = 기존 노란 테두리·글로우 그대로
 //   ⑥ 긴급(st-urgent)       = 버튼 전체 빨간불, 어떤 상태든 덮는 최우선
 //   ⑦ 특이사항·사진 등록(st-flash-green) = 그 구역 버튼 전체가 10초 깜빡 (점만 아님)
+//   ⑧ 이월(st-carry, 2026-12-15 수뽕 님 1안 확정) = 버튼 전체 핑크빛 + 핑크 점
+//      (기본 상태(st-wait·st-work·st-part) 위에 함께 붙는 겹침 클래스라 stateOf 에서는 빼고 본다)
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 네트워크·운영 DB·푸시 서버로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -107,7 +109,8 @@ async function loadPage(seed) {
 const zoneBtn = (w, k) => w.document.querySelector('#mapStage [data-toggle-zone="' + k + '"]');
 const sideBtn = (w, k) => w.document.querySelector('[data-zone-btn="' + k + '"]');
 function stateOf(el) {
-  const hit = ST.filter(c => el.classList.contains(c));
+  /* 이월(st-carry)은 기본 상태 위에 함께 붙는 겹침 클래스(1안 확정) — 기본 상태만 센다. 이월 여부는 has-carry 로 따로 본다. */
+  const hit = ST.filter(c => c !== 'st-carry').filter(c => el.classList.contains(c));
   assert.equal(hit.length, 1, '상태 클래스는 하나만 붙어야 한다: ' + el.className);
   return hit[0];
 }
@@ -187,16 +190,17 @@ test('일부 완료=점만 파란불(st-part) · 모두 완료=버튼 전체 파
   }
 });
 
-test('CSS — 작업중은 투명 유리+회색 점, 전체 색은 완료·긴급만, 깜빡임은 특이사항·사진 몫', async () => {
-  /* '항상 맑은 투명 유리' 목록: 없음·대기·작업중·일부완료·이월이 들어가고 완료만 빠진다 */
+test('CSS — 작업중은 투명 유리+회색 점, 전체 색은 완료·긴급·이월, 깜빡임은 특이사항·사진 몫', async () => {
+  /* '항상 맑은 투명 유리' 목록: 없음·대기·작업중·일부완료가 들어가고 완료·이월은 빠진다 */
   const listStart = html.indexOf('/* 캡슐 색 규칙 (2026-11-26');
   assert.ok(listStart > 0, '투명 유리 목록 주석을 찾지 못했다');
   const listEnd = html.indexOf('}', listStart);
   const list = html.slice(listStart, listEnd);
   assert.ok(list.includes('.st-part'), '투명 목록에 st-part 가 없다');
   assert.ok(list.includes('.st-work'), '투명 목록에 st-work 가 없다(작업중은 투명 유리 + 회색 점)');
-  assert.ok(list.includes('.st-none') && list.includes('.st-wait') && list.includes('.st-carry'), '투명 목록에 대기·없음·이월이 빠졌다');
+  assert.ok(list.includes('.st-none') && list.includes('.st-wait'), '투명 목록에 대기·없음이 빠졌다');
   assert.ok(!/\.st-done/.test(list), '투명 목록에 st-done 이 남아 있다(전체 파란불을 덮는다)');
+  assert.ok(!/\.st-carry/.test(list), '투명 목록에 st-carry 가 남아 있다(이월 전체 핑크불을 덮는다)');
 
   /* 2차 지시: 작업중(st-work)·환경 작업중(env-run)의 '버튼 전체 녹색불' 규칙은 없어야 한다 */
   assert.ok(!html.includes('body:not(#zz) #mapStage button.hotspot-pill[data-toggle-zone].st-work{'),
@@ -208,6 +212,7 @@ test('CSS — 작업중은 투명 유리+회색 점, 전체 색은 완료·긴�
   const bgs = [
     ['전체 완료 파란불', 'button.hotspot-pill[data-toggle-zone].st-done', 'rgba(59,130,246,.62)'],
     ['긴급 전체 빨간불', 'button.hotspot-pill[data-toggle-zone].st-urgent', 'rgba(220,38,38,.72)'],
+    ['이월 전체 핑크불', 'button.hotspot-pill[data-toggle-zone].st-carry:not(.st-urgent):not(.st-flash-green)', 'rgba(236,72,153,.60)'],
     ['환경 완료 파란불', '.env-all:not(.env-run)', 'rgba(59,130,246,.62)']
   ];
   bgs.forEach(([name, sel, color]) => {
@@ -219,11 +224,13 @@ test('CSS — 작업중은 투명 유리+회색 점, 전체 색은 완료·긴�
     assert.ok(block.includes(color), name + ' 배경색이 ' + color + ' 가 아니다: ' + block.slice(0, 120));
   });
 
-  /* 긴급은 정비(노란불)보다 뒤에 있어야 이긴다 */
+  /* 긴급은 정비(노란불)보다 뒤에 있어야 이긴다. 이월(핑크)은 정비와 긴급 사이. */
   const warnAt = html.indexOf('body:not(#zz) #mapStage button.hotspot-pill[data-toggle-zone].st-warn{');
+  const carryAt = html.indexOf('body:not(#zz) #mapStage button.hotspot-pill[data-toggle-zone].st-carry:not(.st-urgent):not(.st-flash-green){');
   const urgentAt = html.indexOf('body:not(#zz) #mapStage button.hotspot-pill[data-toggle-zone].st-urgent{');
   assert.ok(warnAt > 0 && urgentAt > 0, '정비·긴급 규칙을 찾지 못했다');
   assert.ok(urgentAt > warnAt, '긴급 규칙이 정비 규칙보다 뒤에 있어야 노란불을 덮는다');
+  assert.ok(carryAt > warnAt && urgentAt > carryAt, '이월 규칙은 정비 뒤·긴급 앞에 있어야 한다');
 
   /* 일부 완료 = 점만 파란불 */
   assert.ok(/#mapStage \[data-toggle-zone\]\.st-part \.pulse-ring\{[^}]*#38bdf8/.test(html), '일부 완료 점 색(#38bdf8) 규칙이 없다');

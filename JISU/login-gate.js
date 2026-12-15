@@ -851,7 +851,7 @@
           /* 2026-12-05 2안: 어서 오세요! 말풍선 + 퓨처엠 유니폼 전신 (클릭 통과 · aria-hidden) */
           '<div class="jg-mascot" id="jgMascot" aria-hidden="true">' +
             '<div class="jg-mbub"><b>어서 오세요!</b><span>오늘도 안전제일, 지수예요</span></div>' +
-            '<div class="jg-mfig"><span class="jg-mshadow"></span><img src="./assets/jisu-futurem-hero.png?v=202612151256" alt="" draggable="false"></div>' +
+            '<div class="jg-mfig"><span class="jg-mshadow"></span><img src="./assets/jisu-futurem-hero.png?v=202612151620" alt="" draggable="false"></div>' +
           '</div>' +
           '<div class="jg-card" id="jgCard"></div>' +
         '</div>';
@@ -902,7 +902,7 @@
   }
 
   function brandHtml(sub) {
-    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612151256" alt="HS">' +
+    return '<div class="jg-brand"><img src="./hs-logo-clear.png?v=202612151620" alt="HS">' +
       '<div><div class="jg-bt">지수 통합 관제 상황실</div><div class="jg-bs">POSCO-M · ' + esc(sub) + '</div></div></div>';
   }
 
@@ -1587,7 +1587,7 @@
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
 
-    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612151256" alt="HS"><div>' +
+    var h = '<div class="jg-atop"><div class="jg-abrand"><img src="./hs-logo-clear.png?v=202612151620" alt="HS"><div>' +
       '<div class="bt">지수 통합 관제 상황실 · 관리자</div><div class="bs">' + roleLabel + '</div></div></div>' +
       '<div class="jg-aright"><button type="button" class="jg-out" id="jgLogout">로그아웃</button>' +
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';
