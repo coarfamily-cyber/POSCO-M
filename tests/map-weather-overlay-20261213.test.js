@@ -40,7 +40,7 @@ test('② 오버레이·번개 CSS — 지도 톤(비: 폭풍 / 눈: 성에) · 
   const atmoStart = html.indexOf('\n    .map-stage > .atmo-overlay{');
   const atmo = html.slice(atmoStart, html.indexOf('\n    .map-stage > .lightning-flash{', atmoStart));
   assert.match(atmo, /position: absolute; inset: 0; pointer-events: none; z-index: 2;/, '대기 비네팅이 클릭을 받거나 z-index 가 다르다');
-  assert.match(atmo, /\.map-stage\[data-weather="rain"\] > \.atmo-overlay\{[\s\S]*?rgba\(2,10,24,\.66\)/, '비 폭풍 톤 비네팅이 없다');
+  assert.match(atmo, /\.map-stage\[data-weather="rain"\] > \.atmo-overlay\{[\s\S]*?rgba\(3,10,24,\.60\)/, '비 폭풍 톤 비네팅이 없다');
   assert.match(atmo, /\.map-stage\[data-weather="snow"\] > \.atmo-overlay\{[\s\S]*?rgba\(240,249,255,\.54\)/, '눈 성에 비네팅이 없다');
 
   const flashStart = html.indexOf('\n    .map-stage > .lightning-flash{');
