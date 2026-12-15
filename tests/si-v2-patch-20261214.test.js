@@ -7,7 +7,7 @@
 //   ⑤ `verifyAndRepairChief` — move_work 목적지 구역키 자동교정(앱 실행기 필드 newTarget 포함)
 //   ⑥ `verifyAndRepairDebate` — 마크다운 기호 제거·180자 트림·primaryZone 교정
 //   ⑦ `getLearnedPatterns` — 완료율 추세(trend)·피크 시간대(peakHour) 학습 + status() 노출
-//   ⑧ `status()` — engineVersion('2026.12.14-si-v2')·recentRepairs(최근 5건)
+//   ⑧ `status()` — engineVersion(2026-12-15 v3 패치에서 '2026.12.15-si-v3' 로 갱신)·recentRepairs(최근 5건)
 //   ⑨ 자체 심층 추론 코어(deepChiefReply) 연계 — 위원회 등급/합의안·리스크 페널티·2단 연쇄 경로·학습 추세
 // jsdom + 가짜 Firebase + fetch 스텁(429). 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
@@ -113,7 +113,7 @@ test('① 패치 8개 앵커가 모두 반영되고 금지 규칙(2버튼·무�
     [/shiftPhase: shiftPhase,/, 'Patch 4-B 근무 위상'],
     [/riskPenalty: riskPenalty,/, 'Patch 4-B 리스크 페널티'],
     [/level: riskLevel,\s*\n\s*consensus: consensus,/, 'Patch 4-B 위원회 등급·합의안'],
-    [/engineVersion: '2026\.12\.14-si-v2'/, 'Patch 5 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.15-si-v3'/, 'Patch 5 엔진 버전 태그'],
     [/recentRepairs: recentRepairs/, 'Patch 5 최근 수리 로그']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
@@ -331,7 +331,7 @@ test('⑦ 만성 병목 메모리에서 완료율 추세와 피크 시간대를 
   const H = (hh, pct, top) => ({ slot: '2026-12-14T' + hh, pct: pct, rem: 3, top: (top === undefined ? 'inbound' : top) });
 
   /* 표본 0건 — 기본값 */
-  assert.deepEqual(mk([])(), { samples: 0, chronicZone: null, chronicZoneKey: null, chronicHits: 0, avgPct: 0, peakHour: null, trend: 'steady' });
+  assert.deepEqual(mk([])(), { samples: 0, chronicZone: null, chronicZoneKey: null, chronicHits: 0, chronicTop: null, avgPct: 0, peakHour: null, trend: 'steady' });
 
   /* 표본 3건 이하는 추세 판정 없음(steady) */
   assert.equal(mk([H('08', 30), H('09', 35), H('10', 70)])() .trend, 'steady', '표본 3건에서 추세를 단정했다');
@@ -351,6 +351,7 @@ test('⑦ 만성 병목 메모리에서 완료율 추세와 피크 시간대를 
   assert.equal(chron.chronicZoneKey, 'outbound');
   assert.equal(chron.chronicZone, '출고');
   assert.equal(chron.chronicHits, 2);
+  assert.deepEqual(chron.chronicTop, { key: 'outbound', count: 2 }, 'v3 chronicTop 노출');
   assert.equal(chron.avgPct, 45);
 
   /* 앱에서는 status() 로 그대로 노출된다 */
@@ -374,7 +375,7 @@ test('⑧ status() 가 엔진 버전과 최근 5건 수리 로그를 돌려준�
     sh.verifyAndRepairChief({ reply: '테스트 ' + i, actions: [{ type: 'add_work', target: '포장3동', text: '똥백 ' + i + ' LOT', day: KST }] }, '포장 등록', snap, 'gemini', { strict: false });
   }
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.14-si-v2', '엔진 버전 태그가 없다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.15-si-v3', '엔진 버전 태그가 없다: ' + st.engineVersion);
   const rr = st.selfVerification.recentRepairs;
   assert.ok(Array.isArray(rr), 'recentRepairs 가 배열이 아니다');
   assert.ok(rr.length > 0 && rr.length <= 5, '최근 수리 로그는 1~5건이다: ' + rr.length);

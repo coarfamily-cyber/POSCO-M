@@ -297,7 +297,7 @@ test('⑥ 모든 모델이 429 여도 비서실장이 자체 초지능 답변으
     assert.ok(seen.length >= 2, '여러 모델을 시도하지 않았다: ' + seen.join(','));
     const logs = plain(w.jisuQuotaShield.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1, '폴백 답변도 자가검증 감사에 남지 않았다');
-    assert.equal(logs[logs.length - 1].engine, 'super-intel', '자체 초지능 엔진 표시가 아니다: ' + logs[logs.length - 1].engine);
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v3', '자체 초지능 엔진 표시가 아니다: ' + logs[logs.length - 1].engine);   /* 2026-12-15 v3 패치가 엔진 라벨을 super-intel-v3 로 올렸다 */
     /* 429 모델은 15분 쿨다운에 들어간다(비서실장·일괄처리 공유) */
     const cd = plain(w.jisuQuotaShield.status().cooldowns);
     assert.ok(Object.keys(cd).length >= 1, '429 쿨다운이 기록되지 않았다');
