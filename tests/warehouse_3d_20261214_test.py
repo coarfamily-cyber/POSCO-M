@@ -164,6 +164,60 @@ class Warehouse3D(unittest.TestCase):
         # 창고 뷰어 주소에도 빌드 태그가 붙어 캐시를 피한다
         self.assertIn('./warehouse-3d.html?v=' + build, self.index)
 
+    # ── 5. 2026-12-15 화이트 컷어웨이 개편(레퍼런스 사진 11308) ───────────
+    def test_13_white_studio_shell(self):
+        """밝은 화이트~연회색 스튜디오 배경 + 밝은 #stage + 3점 조명"""
+        self.assertIn('scene.background = new THREE.Color(0xf1f4f8)', self.html)
+        self.assertIn('scene.fog = new THREE.Fog(0xf1f4f8', self.html)
+        self.assertIn('#stage{position:relative;flex:1;min-width:0;min-height:0;', self.html)
+        self.assertIn('radial-gradient(120% 100% at 50% 0%,#ffffff 0%,#eef2f6 58%,#e3e9f0 100%)', self.html)
+        # 3점 조명: 키(그림자) · 필 · 림
+        self.assertIn("var sun = new THREE.DirectionalLight", self.html)
+        self.assertIn("var fillLed = new THREE.DirectionalLight", self.html)
+        self.assertIn("var rimLed = new THREE.DirectionalLight", self.html)
+        self.assertIn('sun.castShadow = true;', self.html)
+        # 어두운 0x101318 배경은 사라졌다
+        self.assertNotIn('0x101318', self.html)
+        self.assertNotIn('0x14171b', self.html)
+
+    def test_14_cream_panels_blue_hbeams_window(self):
+        """아이보리 샌드위치 패널 벽 + 파란 H빔 기둥 + 가로 창 띠"""
+        self.assertIn("color: 0xe6dfcd", self.html)                    # 벽 아이보리
+        self.assertIn("matPBR('#1d4ed8'", self.html)                   # 파란 H빔
+        self.assertIn('function hColumn(x, z, ry, h)', self.html)      # H빔 단면(웹+플랜지)
+        self.assertIn("var glassMat = new THREE.MeshStandardMaterial({", self.html)
+        self.assertIn('var wy = 4.35, whh = 0.9, wx0 = 0.7, wx1 = 10.1;', self.html)
+        # 벽 세 면은 여전히 FrontSide 단면(360° 회전 시 앞벽이 사라진다)
+        self.assertIn("var wallMat = new THREE.MeshStandardMaterial({ color: 0xe6dfcd, roughness: 0.95, metalness: 0.02, side: THREE.FrontSide });", self.html)
+
+    def test_15_epoxy_floor_slab_and_racks(self):
+        """진회색 에폭시 바닥(사용감 텍스처) + 밝은 콘크리트 슬래브 단면 + 파란 기둥/주황 빔 랙 + 철망 선반"""
+        self.assertIn("c.fillStyle = '#565b63'", self.html)            # 에폭시 바닥 바탕
+        self.assertIn('floorTexture.encoding = THREE.sRGBEncoding;', self.html)
+        self.assertIn("boxMesh(W.x1 - W.x0 + 0.9, 0.66, W.z1 - W.z0 + 0.9, '#c4cad2'", self.html)  # 슬래브 단면
+        self.assertIn("var postMat = matPBR(opt.postColor || '#1d4ed8'", self.html)
+        self.assertIn("var beamMat = matPBR(opt.beamColor || '#ea580c'", self.html)
+        self.assertIn('var deckMat = opt.mesh ? meshDeckMat : woodDeckMat;', self.html)
+        self.assertIn('mesh: true', self.html)                         # D열 철망 선반
+        # 랙 4개(A·C·B·D) + E구역 3칸 = 51칸 그대로
+        self.assertEqual(self.html.count('makeRack({'), 4, '랙 4개')
+
+    def test_16_reference_props(self):
+        """노란 이동식 계단 2대 · 철제 사다리 · 검정 파렛트 · 노란 롤 · 보라 포대 · 볼라드 + 첫 화면 3/4 아이소메트릭"""
+        self.assertEqual(self.html.count('mobileLadder(-3.15, 4.55'), 1, '계단 대차 1대')
+        self.assertEqual(self.html.count('mobileLadder(-1.55, 4.20'), 1, '계단 대차 2대')
+        for fn in ('steelLadder(', 'plasticPalletStack(', 'palletStack(', 'rollBundle(', 'sackPile(', 'bollard(', 'wrappedPallet(', 'kraftBales('):
+            self.assertIn('function ' + fn, self.html, fn)
+        # 첫 화면(프리셋 0)은 사진과 같은 3/4 사선 조감
+        self.assertIn('var cam = { theta: 0.46, phi: 1.00, radius: 44', self.html)
+        self.assertIn("{ theta: 0.46, phi: 1.00, r: 44, t: [0, 1.9, -0.6] }", self.html)
+        # 좁은 화면에서 잘리지 않게 거리 보정
+        self.assertIn('var rr = cam.radius * aspectBoost;', self.html)
+        # 외부 이미지·CDN 텍스처를 쓰지 않는다(캔버스 텍스처만)
+        self.assertNotIn('.png?v=', self.html)
+        self.assertNotIn('TextureLoader', self.html)
+        self.assertNotIn('loadTexture', self.html)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -33,5 +33,8 @@ test('iframe 주소에 빌드 태그가 붙어 캐시된 옛 파일을 안 연�
 
 test('랙·입구 기둥은 그대로 있다', () => {
   assert.ok(html.includes('makeRack'), '랙 생성 코드가 없다');
-  assert.ok(html.includes("boxMesh(0.34, 5.2, 0.34, '#5f656c', -7.4"), '입구 기둥이 없다');
+  // 2026-12-15 화이트 컷어웨이 개편에서 입구 기둥은 회색 각재(boxMesh #5f656c)에서
+  // 사진과 같은 파란 H빔(hColumn #1d4ed8)으로 바뀌었다 — 개구부 양 모서리에 그대로 서 있다.
+  assert.ok(html.includes('hColumn(W.x0 + 0.3, W.z1 - 0.34'), '입구 왼쪽 모서리 기둥이 없다');
+  assert.ok(html.includes('hColumn(W.x1 - 0.3, W.z1 - 0.34'), '입구 오른쪽 모서리 기둥이 없다');
 });
