@@ -6,6 +6,8 @@
 //   → maybeNotifyOverdue 는 ① Firebase 로그인 토큰 ② 서버 RTDB 스냅샷(이월 판정에 쓰는 키)
 //     ③ 그 뒤로 권한 거부 없음 ④ `jisu:auth-missing` 없음 — 네 가지가 모두 확인된 기기에서만 보낸다.
 //      기존 10초 유예(OVERDUE_NOTIFY_WARMUP_MS)·기기 기억/공유 지문 중복 방지는 그대로.
+// 2026-12-16 수뽕 님 지시 "이월된건 알림 보내지마" [#49725] — 위 네 조건을 모두 통과해도
+//   이월 건 독촉 푸시 자체를 보내지 않는다(지문만 남긴다). 화면의 구역 경고·비서실장 결론은 그대로.
 // jsdom + 가짜 Firebase + 로컬 JISU 스크립트만. 운영 DB·Gemini·Web Push 로 나가지 않는다(실제 알림 금지).
 const fs = require('fs');
 const path = require('path');
@@ -148,19 +150,18 @@ test('④ 마지막 스냅샷 뒤에 권한이 거부됐거나, 이월 판정 �
   assert.equal(partial.sent.length, 0, '일부 키만 동기화됐는데 푸시를 보냈다');
 });
 
-test('⑤ 정상 세션(로그인 + 서버 동기화)에서는 예전처럼 새 이월 상태를 한 번만 보낸다', () => {
+test('⑤ 정상 세션(로그인 + 서버 동기화)에서도 오래 이월 알림은 보내지 않는다 — 2026-12-16 "이월된건 알림 보내지마"', () => {
   const sb = guardSandbox({ sync: READY_SYNC });
   sb.clock.t = 60000;
   assert.equal(sb.api.overdueNotifyAllowed(), true, '정상 세션이 차단됐다');
   sb.api.maybeNotifyOverdue(overdueState());
-  assert.equal(sb.sent.length, 1, '정상 세션인데 푸시를 보내지 않았다');
-  assert.equal(sb.sent[0].target, '*', '전체 대상이 아니다');
-  assert.equal(sb.sent[0].urgent, true, '긴급이 아니다');
-  assert.match(sb.sent[0].text, /오래 이월된 작업이 있습니다/);
-  /* 같은 상태로 또 돌려도 한 번만 — 기존 지문 중복 방지 유지 */
+  /* 2026-12-16 수뽕 님 지시 — 오래 이월 독촉도 이월 건에 대한 알림이라 보내지 않는다(화면 경고·비서실장 결론은 그대로). */
+  assert.equal(sb.sent.length, 0, '이월 건인데 독촉 푸시를 보냈다');
+  assert.ok(sb.store[sb.api.FP_KEY], '기기 지문을 남기지 않았다');
+  assert.ok(sb.store[sb.api.SYNC_KEY], '공유 지문을 남기지 않았다');
   sb.clock.t = 120000;
   sb.api.maybeNotifyOverdue(overdueState());
-  assert.equal(sb.sent.length, 1, '같은 이월 상태로 두 번 보냈다');
+  assert.equal(sb.sent.length, 0, '같은 이월 상태로 또 보냈다');
 });
 
 test('⑥ jisu:auth-missing(동기화 인증 만료)이 오면 쏘지 않고, 다시 로그인하면 풀린다', () => {
@@ -177,7 +178,8 @@ test('⑥ jisu:auth-missing(동기화 인증 만료)이 오면 쏘지 않고, �
   sb.authState.cb({ uid: 'admin:jisu' });
   assert.equal(sb.api.overdueNotifyAllowed(), true, '다시 로그인했는데 차단이 남아 있다');
   sb.api.maybeNotifyOverdue(overdueState());
-  assert.equal(sb.sent.length, 1, '다시 로그인한 정상 세션인데 푸시를 보내지 않았다');
+  /* 2026-12-16 — 허용된 세션이어도 이월 건 알림은 나가지 않는다 */
+  assert.equal(sb.sent.length, 0, '다시 로그인한 세션에서 이월 독촉 푸시를 보냈다');
 });
 
 test('⑦ 페이지를 연 직후 10초 유예는 그대로 — 그 사이에는 지문도 쓰지 않는다', () => {
