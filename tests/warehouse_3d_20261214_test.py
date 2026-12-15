@@ -59,6 +59,8 @@ class Warehouse3D(unittest.TestCase):
 
     # ── 2. 구역·칸 배치 ──────────────────────────────────────────────────
     def test_04_cell_matrix(self):
+        """2026-12-15 사용자 지시 "왼쪽 8칸, bcd 모두 뒷쪽 벽으로 붙여 공간없어, 중앙 5칸,
+        오른쪽 d 6칸" — 51칸(6·4·4·5·3) → 64칸(8·5·5·6·3)으로 넓혔다."""
         html = self.html
         def count(prefix, cols, levels):
             n = 0
@@ -67,13 +69,23 @@ class Warehouse3D(unittest.TestCase):
                     if "'%s-%d-%d'" % (prefix, c, l) in html:
                         n += 1
             return n
-        self.assertEqual(count('A', 6, 3), 18, 'A열 6베이×3단')
-        self.assertEqual(count('B', 4, 2), 8, 'B열 4베이×2단')
-        self.assertEqual(count('C', 4, 3), 12, 'C열 4베이×3단')
-        self.assertEqual(count('D', 5, 2), 10, 'D열 5베이×2단')
+        self.assertEqual(count('A', 8, 3), 24, 'A열 8베이×3단')
+        self.assertEqual(count('B', 5, 2), 10, 'B열 5베이×2단')
+        self.assertEqual(count('C', 5, 3), 15, 'C열 5베이×3단')
+        self.assertEqual(count('D', 6, 2), 12, 'D열 6베이×2단')
+        # 옛 칸수(6·4·4·5)로는 더 이상 만들어지지 않는다
+        self.assertEqual(count('A', 6, 3), 18, 'A열 6베이까지는 그대로 존재')
+        self.assertNotIn("'A-9-1'", html, 'A열은 8베이까지만')
+        self.assertNotIn("'B-6-1'", html, 'B열은 5베이까지만')
+        self.assertNotIn("'C-6-1'", html, 'C열은 5베이까지만')
+        self.assertNotIn("'D-7-1'", html, 'D열은 6베이까지만')
         for i in (1, 2, 3):
             self.assertIn("'E-%d'" % i, html)
-        self.assertEqual(18 + 8 + 12 + 10 + 3, 51)
+        self.assertEqual(24 + 10 + 15 + 12 + 3, 64)
+        # 편집 탭 안내 문구도 새 칸수
+        self.assertIn('A열 8×3 · B열 5×2 · C열 5×3 · D열 6×2 · E구역 3', html)
+        for meta in ('8베이 × 3단', '5베이 × 2단', '5베이 × 3단', '6베이 × 2단'):
+            self.assertIn(meta, html, meta)
 
     def test_05_ten_shapes_five_statuses_five_presets(self):
         shapes = re.search(r'var SHAPES = \[(.*?)\];', self.html, re.S).group(1)
@@ -186,7 +198,8 @@ class Warehouse3D(unittest.TestCase):
         self.assertIn("matPBR('#1d4ed8'", self.html)                   # 파란 H빔
         self.assertIn('function hColumn(x, z, ry, h)', self.html)      # H빔 단면(웹+플랜지)
         self.assertIn("var glassMat = new THREE.MeshStandardMaterial({", self.html)
-        self.assertIn('var wy = 4.35, whh = 0.9, wx0 = 0.7, wx1 = 10.1;', self.html)
+        # 2026-12-15: 창 띠를 뒷벽 전체로 넓혔다 — E구역이 왼쪽 창가 바닥에도 놓이기 때문
+        self.assertIn('var wy = 4.35, whh = 0.9, wx0 = -10.1, wx1 = 10.1;', self.html)
         # 벽 세 면은 여전히 FrontSide 단면(360° 회전 시 앞벽이 사라진다)
         self.assertIn("var wallMat = new THREE.MeshStandardMaterial({ color: 0xe6dfcd, roughness: 0.95, metalness: 0.02, side: THREE.FrontSide });", self.html)
 
@@ -220,34 +233,45 @@ class Warehouse3D(unittest.TestCase):
 
     # ── 6. 2026-12-15 실사 사진 기준 실제 제품 배치 ────────────────────────
     def test_17_photo_based_seed(self):
-        """사진 3774·3775·3776·3777 에서 본 제품이 칸 기본값에 그대로 들어갔는가"""
+        """사진 3774·3775·3776·3777 에서 본 제품이 칸 기본값에 그대로 들어갔는가
+        (2026-12-15 칸수 개편: 8·5·5·6·3 = 64칸 — 새로 늘어난 A-7·A-8·B-5·C-5·D-6도 같은 결로)"""
         seed = re.search(r'var SEED = \[(.*?)\n  \];', self.html, re.S).group(1)
         rows = re.findall(r"\['([A-E]-\d+(?:-\d)?)', '([^']*)', '(\w+)'", seed)
-        self.assertEqual(len(rows), 51, '기본 적재표 51칸')
+        self.assertEqual(len(rows), 64, '기본 적재표 64칸')
         by_id = {r[0]: (r[1], r[2]) for r in rows}
         # A열 — 흰 톤백 위주 + 상단 목재 상자/크라프트 톤백(3774)
         self.assertEqual(by_id['A-1-3'], ('목재 상자', 'carton'))
         self.assertEqual(by_id['A-2-3'], ('크라프트 톤백', 'tonebag'))
         self.assertEqual(by_id['A-6-3'], ('화이트 톤백', 'tonebag'))
-        # B열 — 앞 하단 POWER STRETCH · 앞 2단 비닐 포장 자재(3777)
-        self.assertEqual(by_id['B-4-1'], ('POWER STRETCH 박스', 'carton'))
-        self.assertEqual(by_id['B-4-2'], ('비닐 포장 자재', 'bigroll'))
+        # A열 8칸 확장분도 흰 톤백 위주
+        self.assertEqual(by_id['A-7-1'], ('화이트 톤백', 'tonebag'))
+        self.assertEqual(by_id['A-8-3'], ('목재 상자', 'carton'))
+        # B열 — 맨 앞(POWER STRETCH)은 5번째 칸으로 이동, B-5 확장분에 그대로(3777)
+        self.assertEqual(by_id['B-5-1'], ('POWER STRETCH 박스', 'carton'))
+        self.assertEqual(by_id['B-5-2'], ('비닐 포장 자재', 'bigroll'))
         # C열 — 3단 안쪽 검정 플라스틱 파렛트 고단 + 흰 랩핑·갈색 박스(3776)
-        for cid in ('C-1-3', 'C-2-3', 'C-3-3'):
+        for cid in ('C-1-3', 'C-2-3', 'C-3-3', 'C-5-3'):
             self.assertEqual(by_id[cid], ('검정 플라스틱 파렛트 고단', 'pallet'), cid)
         self.assertEqual(by_id['C-1-1'], ('흰 랩핑 파렛트', 'carton'))
-        # D열 — 상단 맨 앞 노란 스트랩 코일 · 중간 검정 파렛트 · 안쪽 은색 랩핑(3775)
-        self.assertEqual(by_id['D-5-2'], ('노란 스트랩 코일', 'coil'))
+        # D열 — 맨 앞 6번째 칸 상단 노란 스트랩 코일 · 중간 검정 파렛트 · 안쪽 은색 랩핑(3775)
+        self.assertEqual(by_id['D-6-2'], ('노란 스트랩 코일', 'coil'))
+        self.assertEqual(by_id['D-6-1'], ('은색 랩핑 자재', 'mixed'))
         self.assertEqual(by_id['D-3-2'], ('검정 플라스틱 파렛트 고단', 'pallet'))
         self.assertEqual(by_id['D-1-2'], ('은색 랩핑 자재', 'mixed'))
         # E구역 — 왼쪽 흰 포장·접힌 골판지 / 오른쪽 크라프트 톤백(3776·3777)
         self.assertEqual(by_id['E-1'], ('흰 랩핑 톤백', 'tonebag'))
         self.assertEqual(by_id['E-2'], ('접힌 크라프트 골판지', 'mixed'))
         self.assertEqual(by_id['E-3'], ('크라프트 톤백', 'tonebag'))
-        # 칸 ID·단·수량 구조는 그대로(51칸)
-        for i in range(1, 7):
+        # 칸 ID·단 구조
+        for i in range(1, 9):
             for lv in range(1, 4):
                 self.assertIn("'A-%d-%d'" % (i, lv), seed)
+        for i in range(1, 6):
+            for lv in range(1, 3):
+                self.assertIn("'B-%d-%d'" % (i, lv), seed)
+        for i in range(1, 7):
+            for lv in range(1, 3):
+                self.assertIn("'D-%d-%d'" % (i, lv), seed)
 
     def test_18_photo_props_and_seed_migration(self):
         """사진 소품(위험 줄무늬 함체·지관통·POWER STRETCH 파렛트) + 옛 기본값 자동 갱신"""
@@ -267,9 +291,50 @@ class Warehouse3D(unittest.TestCase):
         self.assertEqual(legacy.count("'"), 102, '옛 기본값 서명 51개(칸당 앞뒤 따옴표)')
         self.assertIn("if (cur !== legacy) return;", self.html)
         self.assertIn('DATA.seededRev = SEED_REV;', self.html)
+        # 2026-12-15: 64칸으로 늘면서 서명을 순서(index)가 아니라 칸 번호 기준으로 찾는다
+        self.assertIn('var LEGACY_SIG_BY_ID = {};', self.html)
+        self.assertIn('var legacy = b && LEGACY_SIG_BY_ID[b.id];', self.html)
+        self.assertIn('var SEED_REV = 3;', self.html)
         # 뷰어는 여전히 Firebase·푸시를 직접 만지지 않는다
         for bad in ('/api/push', 'ntfy.sh', 'initializeApp', '.ref('):
             self.assertNotIn(bad, self.html, bad)
+
+    # ── 7. 2026-12-15 칸수·배치 개편 (8·5·5·6 + 뒷벽 밀착) ──────────────
+    def test_20_back_wall_flush_and_e_zones(self):
+        """B·C·D열 랙 뒤끝을 뒷벽(H빔 앞면 z=-8.55)까지 당기고, E구역은 랙 뒤가 아니라
+        A~B·C 사이·B·C~D 사이의 뒷벽 창가 바닥에 놓았는가."""
+        html = self.html
+        # B·C·D 세 랙 + A열 모두 z0 = -8.55 (뒤 공간 없음)
+        self.assertEqual(html.count('z0: -8.55'), 4, 'A·B·C·D열 뒷벽 밀착')
+        for line in ('x0: -1.42, x1: -0.22, z0: -8.55, z1: 2.80',
+                     'x0: 0.22, x1: 1.42, z0: -8.55, z1: 2.80',
+                     'x0: 8.95, x1: 10.20, z0: -8.55, z1: 4.40'):
+            self.assertIn(line, html, line)
+        # A열 8베이(앞쪽으로 연장) — 뒤쪽 끝은 벽에 맞추고 남는 길이를 앞으로
+        self.assertIn('x0: -11.86, x1: -10.64, z0: -8.55, z1: 6.65', html)
+        # E구역 3칸 — 뒷벽 창가 바닥(z ≈ -7.72) · 랙과 겹치지 않는 x
+        e_block = re.search(r'function buildE\(\) \{(.*?)\n  \}\)\(\);', html, re.S).group(1)
+        self.assertIn('center: new THREE.Vector3(o[0], 0.72, -7.72)', e_block)
+        self.assertIn('[[-8.70, 3.0], [-5.15, 3.0], [5.55, 2.8]]', e_block)
+        # 랙 구역 밖인지(x 범위) — A열 안쪽, B·C와 D 사이
+        self.assertTrue(-8.70 + 1.5 < -1.42, 'E-1·E-2는 A열~C열 사이')
+        self.assertTrue(-5.15 + 1.5 < -1.42, 'E-2는 랙 왼쪽')
+        self.assertTrue(5.55 - 1.4 > 1.42 and 5.55 + 1.4 < 8.95, 'E-3는 B·C~D 사이')
+        # 후면 창가 소품도 랙 뒤(D열 안쪽)가 아닌 빈 바닥에 있다
+        self.assertNotIn('wrappedPallet(8.95, -7.90', html, 'D열 안쪽 바닥 소품 금지')
+        self.assertIn('kraftBales(2.55, -7.95', html)
+        self.assertIn('wrappedPallet(-2.30, -7.95', html)
+        # 저장된 51칸(옛 데이터)도 새 칸을 빠짐없이 병합한다 — 서버 쓰기 없음
+        self.assertIn('return incoming[id] || seedBayById(id);', html)
+        self.assertIn('function seedBayById(id)', html)
+        # 옛 서명 순서(51칸)는 칸 번호 목록으로 다시 묶여 있다
+        self.assertIn('var LEGACY_ORDER = (function () {', html)
+        self.assertIn("ids.push('E-1', 'E-2', 'E-3');", html)
+        # 카메라 프리셋은 여전히 5종이고 첫 화면은 입구 정면
+        presets = re.search(r'var PRESETS = \[(.*?)\];', html, re.S).group(1)
+        self.assertEqual(presets.count('theta:'), 5, '카메라 프리셋 5종')
+        self.assertIn('{ theta: 0.55, phi: 1.10, r: 23, t: [-9.4, 2.7, -0.8] }', presets, 'A열 8베이 프레이밍')
+        self.assertIn('{ theta: 0.22, phi: 1.05, r: 15, t: [-7.6, 1.1, -7.4] }', presets, 'E구역 창가 프레이밍')
 
     def test_19_coil_shape_and_blue_mesh(self):
         """노란 스트랩 코일 형상 + 사진과 같은 파란 철망 데크(B·C열 포함)"""
