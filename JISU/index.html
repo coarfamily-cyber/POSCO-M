@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202612152315">
+  <meta name="jisu-build" content="202612160455">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -516,9 +516,9 @@
     }catch(_){ return Promise.resolve(null); }
   };   // 4a: 작업 목록을 구역별 경로(jisu/zones, jisu/notices)에도 복사. 끄려면 false
   </script>
-  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612152315" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612152315" />
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=202612152315" />
+  <link rel="manifest" id="jisuManifestLink" href="./manifest.webmanifest?v=202612160455" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=202612160455" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=202612160455" />
   <title>지수 통합 관제 상황실</title>
   <style id="tailwind-static-utils">
     *, ::before, ::after { box-sizing: border-box; }
@@ -4834,7 +4834,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     }
     /* [2026-12-13 수뽕 님 "지도에만 적용해줘 날씨 눈 비 올때"] 지도 영역(#mapStage) 안에만 까는 대기 비네팅·은은한 번개
        · 사이드바·구역 카드·화면 전체 배경(body)은 그대로 둔다 — 오버레이는 지도 위에만 엄힌다.
-       · 모두 pointer-events:none 이고 z-index 는 지도 사진 1 → 대기 2 → 비·눈 캔버스 3 → 번개 4
+       · 모두 pointer-events:none 이고 z-index 는 지도 사진 1 → 대기 2 → 조명 3 → 비·눈 캔버스 4 → 번개 5
          (동 표시 15 · 이동 동선 22 · 구역 버튼 25 보다 모두 아래 → 핫스팟 클릭을 가리지 않는다) */
     .map-stage > .atmo-overlay{
       position: absolute; inset: 0; pointer-events: none; z-index: 2;
@@ -4857,7 +4857,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
         linear-gradient(180deg, rgba(212,236,255,.13) 0%, rgba(198,226,252,.05) 45%, rgba(188,220,250,.15) 100%);
     }
     .map-stage > .lightning-flash{
-      position: absolute; inset: 0; pointer-events: none; z-index: 4;
+      position: absolute; inset: 0; pointer-events: none; z-index: 5;
       border-radius: 16px; opacity: 0; transition: opacity .12s ease-out;
       background: radial-gradient(circle at 68% 18%, rgba(186,230,253,.42), rgba(56,189,248,.08) 55%, transparent 80%);
     }
@@ -4869,7 +4869,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     .map-stage > .weather-fx{
       position: absolute; inset: 0; display: block;
       width: 100%; height: 100%;
-      pointer-events: none; z-index: 3;
+      pointer-events: none; z-index: 4;
       border-radius: 16px;
     }
     html.kiosk .map-stage > .weather-fx{ border-radius: 0; }
@@ -4880,6 +4880,95 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
        흰 눈밭 위 흰 글씨: 유리 캡슐 1.1:1 → 어두운 캡슐 5.4:1 */
     body:not(#zz) #mapStage.weather-snow .hotspot-pill{ background: rgba(15, 23, 42, 0.62) !important; }
     body:not(#zz) #mapStage.weather-snow .hotspot-pill:hover{ background: rgba(15, 23, 42, 0.74) !important; }
+  </style>
+  <style id="rain-lighting-css">
+    /* ── 비 오는 날 지도 조명(따뜻한 산업 조명) 레이어 ────────────────────────────
+       [2026-12-16 수뽕 님] 첨부 'Jisu Dashboard Rain Lighting Spec' + 참고 사진(11381…jpg) 그대로.
+       · 1안(마법공학) 지도에서 비(data-weather="rain")일 때만 켜진다 — 맑음·눈·2안·작업자 화면은 꺼짐(opacity 0).
+       · 층 순서: 지도 사진(1) → 우천 비네팅(2) → 이 조명(3) → 빗줄기 캔버스(4) → 번개(5)
+         빗줄기가 불빛 앞을 스쳐 지나가고, 동 표시(15)·이동 동선(22)·구역 버튼(25)은 불빛 위에 있다.
+       · pointer-events:none — 버튼 클릭을 가로막지 않는다. mix-blend-mode:screen 으로 사진을 '빛'으로 밝힌다.
+       · 좌표는 지도 사진 % 기준 — 2048×1152 의 실제 픽셀을 재서 넣었다
+         (상단 도로 y 10.3 · 좌측 도로 x 2.4 · 정문 기둥 32.0/40.4% · 1동 유리 x 7.5~21 y 41~60 · 2동 x 56~85 y 13~36
+          · 3동 x 56~85 y 52~70 · 장방형동 유리 x 26~30 y 11~70 · 야적장 차량 34~49%).
+       · 크기는 --w(지도 폭 %), --h(지도 높이 %), 밝기는 --o 로 요소마다 조절한다. */
+    .map-stage > .rain-lighting-overlay{
+      position: absolute; inset: 0; z-index: 3;
+      pointer-events: none; opacity: 0;
+      mix-blend-mode: screen;
+      border-radius: 16px; overflow: hidden;
+      transition: opacity .6s ease;
+    }
+    html[data-map-style="1"] #mapStage[data-weather="rain"] > .rain-lighting-overlay{ opacity: 1; }
+    html.kiosk .map-stage > .rain-lighting-overlay{ border-radius: 0; }
+    html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .rain-lighting-overlay{ border-radius: 0; }
+    html.worker-zone-only .map-stage > .rain-lighting-overlay{ display: none !important; }
+    @media (prefers-reduced-motion: reduce){
+      .map-stage > .rain-lighting-overlay{ transition: none; }
+      .map-stage > .rain-lighting-overlay > i{ animation: none !important; }
+    }
+    .map-stage > .rain-lighting-overlay > i{
+      position: absolute; display: block; font-style: normal;
+      transform: translate(-50%, -50%); pointer-events: none; border: 0;
+    }
+    /* ① 외곽 도로 가로등 — 젖은 아스팔트에 번지는 호박색 원형 광 (천천히 숨쉬듯) */
+    .map-stage .rl-lamp{
+      width: calc(var(--w, 8) * 1%); aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(255,206,116,.70) 0%, rgba(255,178,76,.40) 15%,
+        rgba(255,152,42,.17) 36%, rgba(255,138,30,.06) 58%,
+        rgba(255,130,30,0) 76%);
+      filter: blur(.45cqw);
+      animation: rlLampBreathe 4.6s ease-in-out infinite;
+      animation-delay: var(--d, 0s);
+    }
+    /* 가로등 불빛의 작은 핵 — '빛 번짐'만 있으면 흐린 얼룩으로 보인다 */
+    .map-stage .rl-lamp::after{
+      content: ''; position: absolute; left: 50%; top: 50%;
+      width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,246,214,.95) 0%, rgba(255,224,156,.55) 42%, rgba(255,200,120,0) 78%);
+    }
+    /* ② 정문·출입구 조명 — 기둥 아래로 퍼지는 밝은 다운라이트 */
+    .map-stage .rl-gate{
+      width: calc(var(--w, 5.2) * 1%); aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle,
+        rgba(255,226,152,.86) 0%, rgba(255,196,104,.50) 20%,
+        rgba(255,166,62,.20) 46%, rgba(255,150,50,0) 78%);
+      filter: blur(.5cqw);
+    }
+    .map-stage .rl-gate::after{
+      content: ''; position: absolute; left: 50%; top: 50%;
+      width: 18%; aspect-ratio: 1; transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,250,226,.98) 0%, rgba(255,232,172,.6) 45%, rgba(255,206,130,0) 80%);
+    }
+    /* ③ 건물 내부 불빛 — 유리 천장·창문으로 비치는 작업등(옅은 전체 + 밝은 풀) */
+    .map-stage .rl-sky{
+      width: calc(var(--w, 12) * 1%); height: calc(var(--h, 10) * 1%);
+      border-radius: 50%; opacity: var(--o, .3);
+      background: radial-gradient(ellipse at center,
+        rgba(255,198,118,.48) 0%, rgba(255,178,88,.26) 40%,
+        rgba(255,162,72,.10) 64%, rgba(255,150,60,0) 85%);
+      filter: blur(.9cqw);
+    }
+    /* ④ 야적장 트럭 헤드라이트 — 차량 앞에서 퍼지는 부채꼴(젖은 바닥 반사) */
+    .map-stage .rl-head{
+      width: calc(var(--w, 4.2) * 1%); height: calc(var(--h, 8) * 1%);
+      transform: translate(-50%, -100%) rotate(var(--r, 0deg));
+      transform-origin: 50% 100%; opacity: var(--o, .72);
+      background: radial-gradient(58% 100% at 50% 100%,
+        rgba(255,238,180,.50) 0%, rgba(255,204,116,.20) 44%, rgba(255,186,92,0) 82%);
+      clip-path: polygon(37% 100%, 63% 100%, 100% 3%, 0 3%);
+      filter: blur(.5cqw);
+    }
+    .map-stage .rl-head::after{
+      content: ''; position: absolute; left: 50%; bottom: 0;
+      width: 2.4cqw; height: 2.4cqw; transform: translate(-50%, 22%);
+      border-radius: 50%;
+      background: radial-gradient(circle, #fffce8 0%, rgba(255,238,186,.78) 34%, rgba(255,220,150,0) 72%);
+    }
+    @keyframes rlLampBreathe{ 0%,100%{ opacity: .9; } 50%{ opacity: 1; } }
   </style>
   <style id="neon-lime-glossy">
     /* ── 네온 라임 글로시 (2026-11-20 사용자 지정 팔레트) ────────────────────────
@@ -5202,7 +5291,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
    · 적용 범위는 관리자 화면까지다. 작업자 화면(?zone= · .worker-zone-only)과 키오스크(?kiosk=1)는
      배경·배치·범례를 예전 그대로 두므로, 배치 계열 규칙에는 html:not(.kiosk) / body:not(.worker-zone-only)
      를 붙여 스코프를 지켰다. (지도 버튼 글래스 톤만 어느 화면에서든 같은 모양이라 그대로 둔다.)
-   · 지도 픽셀(assets/plant-map.webp?v=202612152315, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
+   · 지도 픽셀(assets/plant-map.webp?v=202612160455, 2048×1143 = 새 공장 사진(원본 해상도), 1120×625 기준 좌표)은 비율·형태를 그대로 두고, 배경 이미지 안의
      지도 영역과 1:1로 포개지게 배치했다(비·눈 조감도 사진 전환도 그대로 산다).
      배경과 지도는 화면 비율(vw/vh)로 배율 S=max(100vw/1440, 100vh/900)를 계산해
      어떤 데스크탑 해상도·창 크기에서도 빈 여백 없이 꽉 차고 함께 움직인다(11-22).
@@ -5551,7 +5640,7 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
   html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
     height:100%;
     overflow:hidden !important;
-    background:var(--nv-forest) url('./assets/forest-bg.jpg?v=202612152315') center center / cover no-repeat fixed !important;
+    background:var(--nv-forest) url('./assets/forest-bg.jpg?v=202612160455') center center / cover no-repeat fixed !important;
   }
   /* 숲 배경과 지도 사이 이음선 제거(11-22): 지도 사진의 위·왼쪽·아래 가장자리 띠를 바깥 숲으로 녹인다.
      · 배경 판(forest-bg*.jpg)에는 그 띠가 지도 → 숲으로 이어지게 그려져 있고(바깥 숲은 원본 그대로)
@@ -5560,11 +5649,11 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
      · 비·눈일 때는 지도 사진이 바뀌므로 같은 날씨로 녹인 배경 판으로 바꿔 낀다(:has 미지원 브라우저는 맑음 판). */
   html:not(.kiosk):not(.worker-zone-only):has(#mapStage > img.map-bg[src*="plant-map-rain"]),
   html:not(.kiosk):not(.worker-zone-only):has(#mapStage > img.map-bg[src*="plant-map-rain"]) body:not(.worker-zone-only){
-    background-image:url('./assets/forest-bg-rain.jpg?v=202612152315') !important;
+    background-image:url('./assets/forest-bg-rain.jpg?v=202612160455') !important;
   }
   html:not(.kiosk):not(.worker-zone-only):has(#mapStage > img.map-bg[src*="plant-map-snow"]),
   html:not(.kiosk):not(.worker-zone-only):has(#mapStage > img.map-bg[src*="plant-map-snow"]) body:not(.worker-zone-only){
-    background-image:url('./assets/forest-bg-snow.jpg?v=202612152315') !important;
+    background-image:url('./assets/forest-bg-snow.jpg?v=202612160455') !important;
   }
   html:not(.kiosk) body:not(.worker-zone-only) > main{padding:0 !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .cmd-layout{display:block !important; height:0 !important; gap:0 !important;}
@@ -5589,8 +5678,8 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
   /* 지도 사진은 배경과 같은 픽셀·같은 자리에 겹쳐 둔다 → 비·눈 조감도 전환이 그대로 보인다 */
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage > img.map-bg{
     border-radius:0 !important;
-    -webkit-mask-image:url('./assets/map-edge-mask.png?v=202612152315');
-    mask-image:url('./assets/map-edge-mask.png?v=202612152315');
+    -webkit-mask-image:url('./assets/map-edge-mask.png?v=202612160455');
+    mask-image:url('./assets/map-edge-mask.png?v=202612160455');
     -webkit-mask-size:100% 100%; mask-size:100% 100%;
     -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
   }
@@ -6405,7 +6494,7 @@ html body:not(#zz) #mapStage [data-toggle-zone].st-carry:not(.st-urgent):not(.st
   #chiefBubble .cb-live-orb b{
     position:absolute; inset:0; width:auto; height:auto; margin:0; border-radius:0;
     /* [2026-12-13] 오렌지 캐릭터 → 올리브 헤어밴드·라임 선글라스 3D 화이트 테리어(투명 누끼) */
-    background:url("./assets/chief-terrier.webp?v=202612152315") center center / contain no-repeat;
+    background:url("./assets/chief-terrier.webp?v=202612160455") center center / contain no-repeat;
     filter:drop-shadow(0 5px 12px rgba(214,96,26,.30));
     transform-origin:50% 90%;   /* 발밑을 축으로 — 스쿼시&스트레치가 자연스럽게 */
     animation:cbLiveOrbIdle 4.6s ease-in-out infinite;
@@ -11206,7 +11295,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
   <header class="w-full px-3 sm:px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/10 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 z-40 overflow-x-auto">
     <div class="flex items-center gap-3 flex-shrink-0">
       <div class="hs-logo w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0" style="background:transparent;padding:0;border:none;box-shadow:none;">
-        <img src="./hs-logo.png?v=202612152315" alt="HS" class="w-full h-full object-contain" />
+        <img src="./hs-logo.png?v=202612160455" alt="HS" class="w-full h-full object-contain" />
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
         <h1 class="text-sm sm:text-base md:text-lg font-extrabold tracking-tight text-white whitespace-nowrap">지수 통합 관제 상황실</h1>
@@ -11307,9 +11396,9 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
               <span class="jcb-glow"></span>
               <span class="jcb-float">
                 <span class="jcb-tilt">
-                  <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612152315" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612152315" alt="" draggable="false" />
-                  <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612152315" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-normal-img" src="./assets/mascot-normal.webp?v=202612160455" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-detect-img" src="./assets/mascot-detect.webp?v=202612160455" alt="" draggable="false" />
+                  <img class="jcb-hero jcb-angry-img" src="./assets/mascot-angry.webp?v=202612160455" alt="" draggable="false" />
                 </span>
               </span>
               <span class="jcb-shadow"></span>
@@ -11419,14 +11508,14 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     </aside>
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
-      <img src="./assets/plant-map-hextech.webp?v=202612152315" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <img src="./assets/plant-map-hextech.webp?v=202612160455" alt="POSCO M 3D 공장 조감도" class="map-bg" />
       <script id="map-style-early">
       /* 지도 1안(마법공학·기본) / 2안(기존) — 저장해 둔 선택을 첫 그림 전에 적용해 깜빡임을 없앤다.
          기본값은 1안이라 <html data-map-style="1"> 이 그대로면 아무것도 하지 않는다. */
       (function(){try{ if(localStorage.getItem('jisu-map-style')!=='2') return;
         document.documentElement.setAttribute('data-map-style','2');
         var i=document.querySelector('#mapStage > img.map-bg');
-        if(i) i.setAttribute('src','./assets/plant-map.webp?v=202612152315');
+        if(i) i.setAttribute('src','./assets/plant-map.webp?v=202612160455');
       }catch(_){}})();
       </script>
       <!-- 차량 불빛(11-22): 트럭 헤드라이트·후미등, 지게차 앞등·주황 경광등 — 지도 % 좌표, 지도와 함께 커지고 작아짐 -->
@@ -11449,6 +11538,69 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       </div>
       <!-- 실시간 날씨 효과(비·눈) 캔버스: 조감도 위, 구역 버튼·동 표시·이동 동선 아래 -->
       <div class="atmo-overlay" id="mapAtmo" aria-hidden="true"></div>
+      <!-- 비 오는 날 지도 조명(1안) — 가로등·정문등·유리 천장 내부등·트럭 전조등. 빗줄기(z 4) 아래, 구역 버튼(25) 아래 -->
+      <div class="rain-lighting-overlay" id="mapRainLight" aria-hidden="true">
+        <!-- ① 외곽 도로 가로등 -->
+        <i class="rl-lamp" style="left:12%;top:10.3%;--w:8;--d:0s"></i>
+        <i class="rl-lamp" style="left:26%;top:10.3%;--w:7.5;--d:0.6s"></i>
+        <i class="rl-lamp" style="left:40%;top:10.3%;--w:8;--d:1.2s"></i>
+        <i class="rl-lamp" style="left:54%;top:10.3%;--w:7.5;--d:0.3s"></i>
+        <i class="rl-lamp" style="left:68%;top:10.3%;--w:8;--d:0.9s"></i>
+        <i class="rl-lamp" style="left:81%;top:10.3%;--w:7.5;--d:1.5s"></i>
+        <i class="rl-lamp" style="left:2.4%;top:18%;--w:7;--d:0.4s"></i>
+        <i class="rl-lamp" style="left:2.4%;top:32%;--w:6.5;--d:1.1s"></i>
+        <i class="rl-lamp" style="left:2.4%;top:46%;--w:7;--d:0.2s"></i>
+        <i class="rl-lamp" style="left:2.4%;top:60%;--w:6.5;--d:1.4s"></i>
+        <i class="rl-lamp" style="left:2.4%;top:74%;--w:7;--d:0.7s"></i>
+        <i class="rl-lamp" style="left:7%;top:86.5%;--w:6.5;--d:0.5s"></i>
+        <i class="rl-lamp" style="left:14.5%;top:86.5%;--w:6.5;--d:1.3s"></i>
+        <i class="rl-lamp" style="left:22%;top:86.7%;--w:6.5;--d:0.1s"></i>
+        <i class="rl-lamp" style="left:29%;top:87%;--w:6;--d:1.0s"></i>
+        <i class="rl-lamp" style="left:52%;top:88.8%;--w:6.5;--d:0.8s"></i>
+        <i class="rl-lamp" style="left:63%;top:88.8%;--w:6;--d:1.6s"></i>
+        <i class="rl-lamp" style="left:74%;top:88.8%;--w:6.5;--d:0.35s"></i>
+        <i class="rl-lamp" style="left:85%;top:88.9%;--w:6;--d:1.2s"></i>
+        <!-- ② 정문 기둥 조명 -->
+        <i class="rl-gate" style="left:32.0%;top:92.3%;--w:5.2"></i>
+        <i class="rl-gate" style="left:40.4%;top:92.3%;--w:5.2"></i>
+        <!-- ③ 건물 내부 불빛(유리 천장·창문·출입구) -->
+        <i class="rl-sky" style="left:14.4%;top:50.8%;--w:14;--h:19;--o:0.3"></i>
+        <i class="rl-sky" style="left:11.6%;top:46.5%;--w:6;--h:7;--o:0.34"></i>
+        <i class="rl-sky" style="left:17.4%;top:54.5%;--w:6;--h:7;--o:0.32"></i>
+        <i class="rl-sky" style="left:15.8%;top:27.6%;--w:10.5;--h:3.2;--o:0.32"></i>
+        <i class="rl-sky" style="left:12.4%;top:27.4%;--w:4.6;--h:3;--o:0.34"></i>
+        <i class="rl-sky" style="left:19.4%;top:27.8%;--w:4.6;--h:3;--o:0.34"></i>
+        <i class="rl-sky" style="left:27.8%;top:16%;--w:5.4;--h:6.5;--o:0.3"></i>
+        <i class="rl-sky" style="left:27.8%;top:25%;--w:5.4;--h:6.5;--o:0.28"></i>
+        <i class="rl-sky" style="left:27.8%;top:34%;--w:5.4;--h:6.5;--o:0.3"></i>
+        <i class="rl-sky" style="left:27.8%;top:43%;--w:5.4;--h:6.5;--o:0.28"></i>
+        <i class="rl-sky" style="left:27.8%;top:52%;--w:5.4;--h:6.5;--o:0.3"></i>
+        <i class="rl-sky" style="left:27.8%;top:61%;--w:5.4;--h:6.5;--o:0.28"></i>
+        <i class="rl-sky" style="left:70.5%;top:24.5%;--w:31;--h:21;--o:0.3"></i>
+        <i class="rl-sky" style="left:61%;top:27.5%;--w:8;--h:7.5;--o:0.38"></i>
+        <i class="rl-sky" style="left:79.5%;top:27.5%;--w:8;--h:7.5;--o:0.38"></i>
+        <i class="rl-sky" style="left:70.5%;top:15.5%;--w:9;--h:4.6;--o:0.34"></i>
+        <i class="rl-sky" style="left:70.5%;top:33.6%;--w:11;--h:4.4;--o:0.3"></i>
+        <i class="rl-sky" style="left:59%;top:35.6%;--w:2.8;--h:2.6;--o:0.36"></i>
+        <i class="rl-sky" style="left:66%;top:36%;--w:2.8;--h:2.6;--o:0.34"></i>
+        <i class="rl-sky" style="left:77%;top:36%;--w:2.8;--h:2.6;--o:0.34"></i>
+        <i class="rl-sky" style="left:84%;top:35.6%;--w:2.6;--h:2.4;--o:0.32"></i>
+        <i class="rl-sky" style="left:70.5%;top:61%;--w:31;--h:18;--o:0.3"></i>
+        <i class="rl-sky" style="left:61.5%;top:58%;--w:8;--h:7.5;--o:0.38"></i>
+        <i class="rl-sky" style="left:80%;top:64%;--w:8;--h:7.5;--o:0.37"></i>
+        <i class="rl-sky" style="left:70.5%;top:68.5%;--w:10;--h:4.4;--o:0.32"></i>
+        <i class="rl-sky" style="left:73%;top:72.6%;--w:16;--h:3.6;--o:0.24"></i>
+        <i class="rl-sky" style="left:36.2%;top:94.8%;--w:13;--h:4.2;--o:0.26"></i>
+        <i class="rl-sky" style="left:71.8%;top:41.3%;--w:4.6;--h:4.6;--o:0.4"></i>
+        <i class="rl-sky" style="left:70.6%;top:72.3%;--w:5;--h:5;--o:0.38"></i>
+        <!-- ④ 야적장 트럭 헤드라이트 -->
+        <i class="rl-head" style="left:36.6%;top:54.6%;--w:4.2;--h:7;--r:0deg"></i>
+        <i class="rl-head" style="left:38.2%;top:55.4%;--w:3;--h:4.6;--r:-30deg"></i>
+        <i class="rl-head" style="left:34.0%;top:62.5%;--w:4.4;--h:9;--r:180deg"></i>
+        <i class="rl-head" style="left:49.3%;top:55.6%;--w:3.8;--h:7;--r:180deg"></i>
+        <i class="rl-head" style="left:34.6%;top:76.6%;--w:4.6;--h:8.5;--r:180deg;--o:.56"></i>
+        <i class="rl-head" style="left:38.5%;top:77.0%;--w:4.6;--h:8.5;--r:180deg;--o:.56"></i>
+      </div>
       <div class="lightning-flash" id="mapFlash" aria-hidden="true"></div>
       <canvas class="weather-fx" id="weatherFx" aria-hidden="true"></canvas>
 
@@ -11887,7 +12039,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     <div class="adm-card" role="dialog" aria-modal="true" aria-labelledby="admLoginTitle" aria-describedby="admLoginSub">
       <button type="button" id="admLoginClose" class="adm-close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <div class="adm-brand">
-        <img class="adm-logo" src="./hs-logo.png?v=202612152315" alt="HS">
+        <img class="adm-logo" src="./hs-logo.png?v=202612160455" alt="HS">
         <div>
           <div class="adm-title" id="admLoginTitle">지수 통합 관제 상황실</div>
           <div class="adm-sub" id="admLoginSub">POSCO-M · 관리자 로그인 (단일 계정)</div>
@@ -11922,7 +12074,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         <div id="czMobileBatchBar">
           <div id="czPeekCatWrap">
             <div class="cat-tip" id="czPeekCatTip" role="status" aria-live="polite">사진 올리면 날짜별로 바로 등록해줄게!</div>
-            <img id="czPeekCat" class="peeking-cat" src="./assets/peeking-cat.webp?v=202612152315" alt="일괄등록 빼꼼 고양이" draggable="false">
+            <img id="czPeekCat" class="peeking-cat" src="./assets/peeking-cat.webp?v=202612160455" alt="일괄등록 빼꼼 고양이" draggable="false">
             <button type="button" id="czOpenBatchMobileBtn" title="사진·일정표·여러 줄을 날짜별로 한 번에 등록">
               <span><b>📋 일괄등록</b><small>사진만 올려도 날짜별로 자동 등록</small></span>
               <span class="cz-obm-arrow" aria-hidden="true">›</span>
@@ -12803,19 +12955,19 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
          xMidYMid meet 으로 39칸에 맞춰, 44px 자리에서 캐릭터가 예전 도형과 같은 크기로 보이게 한다.
        · c1/c2 는 그라데이션 defs 자리만 채우는 값(이미지 캐릭터에는 쓰이지 않는다). */
     ZONE_CHAR.ob={ c1:'#38bdf8', c2:'#0284c7',
-      img:'./assets/zone-outbound.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };      /* 출고 · 틸 블루 짝눈 오리 */
+      img:'./assets/zone-outbound.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };      /* 출고 · 틸 블루 짝눈 오리 */
     ZONE_CHAR.ib={ c1:'#34d399', c2:'#059669',
-      img:'./assets/zone-inbound.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };       /* 입고 · 코코아 브라운 멍한 곰 */
+      img:'./assets/zone-inbound.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };       /* 입고 · 코코아 브라운 멍한 곰 */
     ZONE_CHAR.pr={ c1:'#ffffff', c2:'#cbd5e1',
-      img:'./assets/zone-production.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };    /* 생산 · 웜 아이보리 별귀 윙크 */
+      img:'./assets/zone-production.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };    /* 생산 · 웜 아이보리 별귀 윙크 */
     ZONE_CHAR.p2={ c1:'#fb923c', c2:'#ea580c',
-      img:'./assets/zone-packaging.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };     /* 포장 2동 · 차콜 블랙 째려보는 토끼 */
+      img:'./assets/zone-packaging.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };     /* 포장 2동 · 차콜 블랙 째려보는 토끼 */
     ZONE_CHAR.p3={ c1:'#f472b6', c2:'#db2777',
-      img:'./assets/zone-packaging-d.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };   /* 포장 3동 · 크림슨 레드 시크 모기 */
+      img:'./assets/zone-packaging-d.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };   /* 포장 3동 · 크림슨 레드 시크 모기 */
     ZONE_CHAR.pt={ c1:'#a78bfa', c2:'#6d28d9',
-      img:'./assets/zone-pitch.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };         /* 피치 · 사이버 그레이프 시크 눈빛 */
+      img:'./assets/zone-pitch.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };         /* 피치 · 사이버 그레이프 시크 눈빛 */
     ZONE_CHAR.ev={ c1:'#fde047', c2:'#eab308',
-      img:'./assets/zone-environment.webp?v=202612152315', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
+      img:'./assets/zone-environment.webp?v=202612160455', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
     /* ── 눈 표정 5종 (2026-12-09 수뽕 님 2안 · work/zone-eyes-preview.html 의 drawEyes 와 같은 도형·좌표) ──
        sparkle(반짝) · happy(눈웃음 ^ ^) · wink(윙크 • <) · cool(반달 눈) · round_blush(동글+볼터치).
        몸통과 같이 g.zc-core 의 40칸 좌표계에서 그린다(넓힌 액세서리 좌표계가 아니다).
@@ -13211,7 +13363,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         const d=String(m.at||'').match(/^(\d{1,2}\.\s*\d{1,2}\.)\s*\d{1,2}:\d{2}/); if(d) return d[1]+' '+h;
         const p=String(m.day||'').split('-'); if(p.length===3) return (+p[1])+'. '+(+p[2])+'. '+h;
         return h; };
-      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612152315" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc((window.jisuCardCore&&window.jisuCardCore(m.target,m.text,'work'))?window.jisuCardCore(m.target,m.text,'work').badge:(NAMES[m.target]||m.target))+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
+      return '<div class="home-memo"><div class="hs-h"><img class="hm-char" src="./sheep-memo'+(open.length?'-fast':'')+'.webp?v=202612160455" alt="양 캐릭터" aria-hidden="true">미확인 특이사항 <span>'+open.length+'</span></div>'+(open.length?'<div class="hm-list">'+open.slice(0,12).map(m=>'<div class="hm-item"><button type="button" class="hm-body" data-memo-goto="'+esc(m.target)+'" title="누르면 '+esc(NAMES[m.target]||m.target)+' 창으로 이동"><div class="hm-top"><b>'+esc((window.jisuCardCore&&window.jisuCardCore(m.target,m.text,'work'))?window.jisuCardCore(m.target,m.text,'work').badge:(NAMES[m.target]||m.target))+'</b><span>'+esc(when(m))+(m.by?' · '+esc(m.by):'')+'</span></div><div class="hm-txt">'+esc(m.text)+'</div></button><button type="button" class="hm-ack" data-memo-ack="'+esc(m.id)+'" title="확인하면 이 목록에서 사라져요 (액셀에는 남음)" aria-label="'+esc(NAMES[m.target]||m.target)+' 특이사항 확인">확인</button></div>').join('')+(open.length>12?'<div class="hs-empty">외 '+(open.length-12)+'건</div>':'')+'</div>':'<div class="hs-empty">미확인 특이사항이 없어요.</div>')+'</div>';
     }
     /* 이동작업 TON 목표·완료 합계 — 사이드바 HOME 과 달력 '기록' 이 같은 함수를 쓴다 (2026-11-22 기준 통일) */
     function tonSum(items){
@@ -15668,9 +15820,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* 나른한 졸린 눈 깜빡임 (2026-12-14 가이드) — 3프레임 스왑, setTimeout 체인,
          백그라운드 탭 자동 정지, 20% 두 번 깜빡임, 동작 줄이기 존중. 중복 초기화 방지. */
       const blinkFrames={
-        open:'./assets/peeking-cat.webp?v=202612152315',
-        half:'./assets/peeking-cat-half.webp?v=202612152315',
-        closed:'./assets/peeking-cat-closed.webp?v=202612152315'
+        open:'./assets/peeking-cat.webp?v=202612160455',
+        half:'./assets/peeking-cat-half.webp?v=202612160455',
+        closed:'./assets/peeking-cat-closed.webp?v=202612160455'
       };
       let blinkAuto=null, blinkSteps=[];
       function blinkNow(){
@@ -22174,7 +22326,7 @@ paint()})();</script>
        크롬은 매니페스트가 '설치 가능' 조건(같은 출처·start_url·display)을 갖춰야
        beforeinstallprompt(📱 앱 설치 버튼)를 띄우는데, 예전처럼 data: URI 로 만들면 같은 출처가
        아니라서 설치 대상으로 인정되지 않는다. */
-    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612152315':'./manifest-zone-'+z+'.webmanifest?v=202612152315');
+    if(ml) ml.href=(z==='outbound'?'./manifest-outbound.webmanifest?v=202612160455':'./manifest-zone-'+z+'.webmanifest?v=202612160455');
     /* 설치 안내 배너(#jisuPwaBanner)는 아래 공용 스크립트가 관리자 화면·전 구역 공통으로 만든다. */
     window.__jisuPwaCtx={zone:z,title:zTitle};
   }catch(e){}
@@ -22475,7 +22627,7 @@ paint()})();</script>
       if(reg&&reg.showNotification){
         /* icon 은 넣지 않는다(2026-12-05 수뽕 님 "알림창 오른쪽은 아예 없애줘") — badge 만.
            2026-12-12: 앱 아이콘은 네이비 판 위 HS 라 상태줄용 HS 실루엣(badge-hs.png)을 따로 쓴다 */
-        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612152315',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
+        await reg.showNotification(title,{body,badge:'./badge-hs.png?v=202612160455',vibrate:[150,70,150,70,260],tag:'jisu-alert-'+Date.now(),renotify:true,data:{url}});
         return;
       }
     }catch(_){}
@@ -22806,8 +22958,8 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js"></script>
-<script src="./qr-gen.js?v=202612152315"></script>
-<script src="./login-gate.js?v=202612152315"></script>
+<script src="./qr-gen.js?v=202612160455"></script>
+<script src="./login-gate.js?v=202612160455"></script>
 <script>
 (function(){
   'use strict';
@@ -24579,10 +24731,10 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     지도 1안(기본·마법공학)  ./assets/plant-map-hextech.webp?v=202612152315  (비·눈에도 이 한 장 — 효과는 캔버스만)
-     지도 2안(기존) clear ./assets/plant-map.webp?v=202612152315        (효과 없음·애니메이션 정지 = CPU 0)
-                   rain  ./assets/plant-map-rain.webp?v=202612152315   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-                   snow  ./assets/plant-map-snow.webp?v=202612152315   (눈송이 다중 크기 + 구역 버튼 캡슐)
+     지도 1안(기본·마법공학)  ./assets/plant-map-hextech.webp?v=202612160455  (비·눈에도 이 한 장 — 효과는 캔버스만)
+     지도 2안(기존) clear ./assets/plant-map.webp?v=202612160455        (효과 없음·애니메이션 정지 = CPU 0)
+                   rain  ./assets/plant-map-rain.webp?v=202612160455   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+                   snow  ./assets/plant-map-snow.webp?v=202612160455   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -24598,9 +24750,9 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map.webp?v=202612152315', rain:'./assets/plant-map-rain.webp?v=202612152315', snow:'./assets/plant-map-snow.webp?v=202612152315' };
+  var PHOTO={ clear:'./assets/plant-map.webp?v=202612160455', rain:'./assets/plant-map-rain.webp?v=202612160455', snow:'./assets/plant-map-snow.webp?v=202612160455' };
   /* 1안(기본) 마법공학 지도 — 비·눈에도 이 한 장을 쓴다(2안은 위 기존 날씨 3종 그대로). */
-  var HEX='./assets/plant-map-hextech.webp?v=202612152315';
+  var HEX='./assets/plant-map-hextech.webp?v=202612160455';
   /* 지도 선택: localStorage['jisu-map-style'] '1'(기본·마법공학) | '2'(기존). 새로고침·재접속 뒤에도 그대로다. */
   function mapMode(){ try{ return localStorage.getItem('jisu-map-style')==='2'?'2':'1'; }catch(_){ return '1'; } }
   function photoOf(mode,st){ return mode==='1'?HEX:(PHOTO[st]||PHOTO.clear); }
@@ -24893,8 +25045,8 @@ paint()})();</script>
 (function(){
   'use strict';
   var KEY='jisu-map-style';
-  var HEX='./assets/plant-map-hextech.webp?v=202612152315';
-  var OLD='./assets/plant-map.webp?v=202612152315';
+  var HEX='./assets/plant-map-hextech.webp?v=202612160455';
+  var OLD='./assets/plant-map.webp?v=202612160455';
   function read(){ try{ return localStorage.getItem(KEY)==='2'?'2':'1'; }catch(_){ return '1'; } }
   function save(v){ try{ localStorage.setItem(KEY,v); }catch(_){} }
 
@@ -26612,7 +26764,7 @@ paint()})();</script>
   <div id="chiefCallModal" role="dialog" aria-modal="true" aria-label="지수 비서실장 통화 알림" hidden>
     <div class="ccm">
       <div class="ccm-ring" aria-hidden="true"></div>
-      <div class="ccm-orb"><img src="./assets/chief-terrier-portrait.webp?v=202612152315" alt="지수 비서실장"><i class="ccm-ph" aria-hidden="true">📞</i></div>
+      <div class="ccm-orb"><img src="./assets/chief-terrier-portrait.webp?v=202612160455" alt="지수 비서실장"><i class="ccm-ph" aria-hidden="true">📞</i></div>
       <div class="ccm-name">지수 비서실장</div>
       <div class="ccm-sub" id="chiefCallSub">보고 0건 · 통화로 바로 확인</div>
       <div class="ccm-card" id="chiefCallRows"></div>
@@ -26701,7 +26853,7 @@ paint()})();</script>
         <!-- 2026-12-15 수뽕 님 지시 — 사각 '→ 전송' 버튼을 글로시 라임 구름 투명 누끼 버튼으로 교체.
              사각 배경·테두리 0, 입력창과는 gap 으로 떨어뜨려 어떤 폭에서도 겹치지 않는다. -->
         <button type="submit" class="cb-send cb-send-cloud" aria-label="전송" title="전송">
-          <img src="./assets/chief-send-lime.webp?v=202612152315" alt="" aria-hidden="true" draggable="false" />
+          <img src="./assets/chief-send-lime.webp?v=202612160455" alt="" aria-hidden="true" draggable="false" />
         </button>
       </form>
       <!-- 하단 컨트롤 2개(🔊 스피커 · 📞 통화)는 2026-12-13 수뽕 님 지시로 창 상단 우측(.cb-head-right)으로 옮겼다.
@@ -33895,7 +34047,7 @@ paint()})();</script>
         rate: 1.0,
         pitch: 1.0,
         script: '안녕하세요, 지수 비서실장입니다. 오늘 작업 일정을 확인해 주세요.',
-        src: './assets/chief-voice-normal.mp3?v=202612152315'
+        src: './assets/chief-voice-normal.mp3?v=202612160455'
       },
       angry: {
         label: '이월 경고',
@@ -33903,7 +34055,7 @@ paint()})();</script>
         rate: 1.0,
         pitch: 1.0,
         script: '잠깐만요, 아직 처리되지 않은 이월 작업이 남아 있습니다. 지금 바로 확인해 주세요!',
-        src: './assets/chief-voice-angry.mp3?v=202612152315'
+        src: './assets/chief-voice-angry.mp3?v=202612160455'
       },
       detect: {
         label: '신규 감지',
@@ -33911,7 +34063,7 @@ paint()})();</script>
         rate: 1.0,
         pitch: 1.0,
         script: '새 출하 일정이 도착했습니다. 구역별로 자동 분배해 두었으니 확인해 보세요.',
-        src: './assets/chief-voice-detect.mp3?v=202612152315'
+        src: './assets/chief-voice-detect.mp3?v=202612160455'
       },
       done: {
         label: '작업 완료',
@@ -33919,7 +34071,7 @@ paint()})();</script>
         rate: 1.0,
         pitch: 1.0,
         script: '작업 완료 처리되었습니다. 오늘도 정말 수고하셨습니다.',
-        src: './assets/chief-voice-done.mp3?v=202612152315'
+        src: './assets/chief-voice-done.mp3?v=202612160455'
       }
     };
     const CHIEF_VOICE_RATES = [0.9, 1.0, 1.15];
@@ -38917,7 +39069,7 @@ paint()})();</script>
   var rev = 0, serverJson = '', linked = false, listening = false, initTimer = null;
 
   function kiosk() { return document.documentElement.classList.contains('kiosk'); }
-  function frameUrl() { return './warehouse-3d.html?v=202612152315' + (kiosk() ? '&kiosk=1' : ''); }
+  function frameUrl() { return './warehouse-3d.html?v=202612160455' + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {

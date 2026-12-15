@@ -3,6 +3,7 @@
 //   · 비·눈 대기 비네팅(.atmo-overlay)·은은한 번개(.lightning-flash)는 지도 영역(#mapStage) 안에만
 //   · 사이드바(.cmd-side)·구역 카드·화면 전체 배경(body · forest-bg*.jpg)은 그대로
 //   · 오버레이·플래시·캔버스는 모두 pointer-events:none 이고 구역 버튼(z 25)보다 아래
+//   [2026-12-16] 비 오는 날 조명(.rain-lighting-overlay)을 z 3 에 넣어 빗줄기(4)·번개(5)를 한 칸씩 올렸다.
 //   · prefers-reduced-motion 이면 번개·캔버스 애니메이션 없음
 // 파일·문자열 + jsdom(가짜 Firebase)만 본다 — 운영 DB·푸시로 나가지 않는다.
 const fs = require('fs');
@@ -44,11 +45,15 @@ test('② 오버레이·번개 CSS — 지도 톤(비: 폭풍 / 눈: 성에) · 
 
   const flashStart = html.indexOf('\n    .map-stage > .lightning-flash{');
   const flash = html.slice(flashStart, html.indexOf('\n    .map-stage > .weather-fx{', flashStart));
-  assert.match(flash, /pointer-events: none; z-index: 4;/, '번개가 클릭을 받거나 z-index 가 다르다');
-  assert.match(html, /\.map-stage > \.weather-fx\{[\s\S]*?pointer-events: none; z-index: 3;/, '비·눈 캔버스가 z 3 / 클릭 통과가 아니다');
+  assert.match(flash, /pointer-events: none; z-index: 5;/, '번개가 클릭을 받거나 z-index 가 다르다');
+  assert.match(html, /\.map-stage > \.weather-fx\{[\s\S]*?pointer-events: none; z-index: 4;/, '비·눈 캔버스가 z 4 / 클릭 통과가 아니다');
+  // 2026-12-16 비 오는 날 조명 레이어 — 대기(2)와 빗줄기(4) 사이 z 3, 클릭 통과·screen 합성
+  assert.match(html, /\.map-stage > \.rain-lighting-overlay\{[\s\S]*?z-index: 3;[\s\S]*?pointer-events: none;[\s\S]*?mix-blend-mode: screen;/, '조명 레이어가 z 3 / 클릭 통과 / screen 합성이 아니다');
+  assert.ok(html.indexOf('class="atmo-overlay"') < html.indexOf('class="rain-lighting-overlay"'), '조명 레이어가 대기 비네팅보다 아래에 있다');
+  assert.ok(html.indexOf('class="rain-lighting-overlay"') < html.indexOf('class="lightning-flash"'), '조명 레이어가 번개보다 위에 있다');
   // 구역 버튼(z 25)·동 표시(15)·이동 동선(22)보다 모두 아래
   assert.match(html, /\.hotspot-wrapper \{[\s\S]{0,80}?z-index:\s*25;/, '구역 버튼(핫스팟) z-index 기준(25)이 바뀌었다');
-  ['z-index: 2', 'z-index: 3', 'z-index: 4'].forEach((z) => assert.ok(html.includes(z), z + ' 가 없다'));
+  ['z-index: 2', 'z-index: 3', 'z-index: 4', 'z-index: 5'].forEach((z) => assert.ok(html.includes(z), z + ' 가 없다'));
   // 전체 배경·사이드바는 건드리지 않는다
   assert.ok(!/\.atmo-overlay[\s\S]{0,120}body\s*\{/.test(html), '대기 비네팅이 body 배경을 건드린다');
   assert.ok(!/\.cmd-side[\s\S]{0,120}atmo-overlay/.test(html), '사이드바에 대기 비네팅이 붙었다');
