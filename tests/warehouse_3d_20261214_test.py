@@ -77,7 +77,7 @@ class Warehouse3D(unittest.TestCase):
 
     def test_05_ten_shapes_five_statuses_five_presets(self):
         shapes = re.search(r'var SHAPES = \[(.*?)\];', self.html, re.S).group(1)
-        self.assertEqual(shapes.count("['"), 10, '적재 형태 10종')
+        self.assertEqual(shapes.count("['"), 11, '적재 형태 11종(2026-12-15 코일 더미 추가)')
         for k in ('normal', 'ship', 'quality', 'urgent', 'empty'):
             self.assertIn("%s:" % k, self.html)
         presets = re.search(r'var PRESETS = \[(.*?)\];', self.html, re.S).group(1)
@@ -217,6 +217,69 @@ class Warehouse3D(unittest.TestCase):
         self.assertNotIn('.png?v=', self.html)
         self.assertNotIn('TextureLoader', self.html)
         self.assertNotIn('loadTexture', self.html)
+
+    # ── 6. 2026-12-15 실사 사진 기준 실제 제품 배치 ────────────────────────
+    def test_17_photo_based_seed(self):
+        """사진 3774·3775·3776·3777 에서 본 제품이 칸 기본값에 그대로 들어갔는가"""
+        seed = re.search(r'var SEED = \[(.*?)\n  \];', self.html, re.S).group(1)
+        rows = re.findall(r"\['([A-E]-\d+(?:-\d)?)', '([^']*)', '(\w+)'", seed)
+        self.assertEqual(len(rows), 51, '기본 적재표 51칸')
+        by_id = {r[0]: (r[1], r[2]) for r in rows}
+        # A열 — 흰 톤백 위주 + 상단 목재 상자/크라프트 톤백(3774)
+        self.assertEqual(by_id['A-1-3'], ('목재 상자', 'carton'))
+        self.assertEqual(by_id['A-2-3'], ('크라프트 톤백', 'tonebag'))
+        self.assertEqual(by_id['A-6-3'], ('화이트 톤백', 'tonebag'))
+        # B열 — 앞 하단 POWER STRETCH · 앞 2단 비닐 포장 자재(3777)
+        self.assertEqual(by_id['B-4-1'], ('POWER STRETCH 박스', 'carton'))
+        self.assertEqual(by_id['B-4-2'], ('비닐 포장 자재', 'bigroll'))
+        # C열 — 3단 안쪽 검정 플라스틱 파렛트 고단 + 흰 랩핑·갈색 박스(3776)
+        for cid in ('C-1-3', 'C-2-3', 'C-3-3'):
+            self.assertEqual(by_id[cid], ('검정 플라스틱 파렛트 고단', 'pallet'), cid)
+        self.assertEqual(by_id['C-1-1'], ('흰 랩핑 파렛트', 'carton'))
+        # D열 — 상단 맨 앞 노란 스트랩 코일 · 중간 검정 파렛트 · 안쪽 은색 랩핑(3775)
+        self.assertEqual(by_id['D-5-2'], ('노란 스트랩 코일', 'coil'))
+        self.assertEqual(by_id['D-3-2'], ('검정 플라스틱 파렛트 고단', 'pallet'))
+        self.assertEqual(by_id['D-1-2'], ('은색 랩핑 자재', 'mixed'))
+        # E구역 — 왼쪽 흰 포장·접힌 골판지 / 오른쪽 크라프트 톤백(3776·3777)
+        self.assertEqual(by_id['E-1'], ('흰 랩핑 톤백', 'tonebag'))
+        self.assertEqual(by_id['E-2'], ('접힌 크라프트 골판지', 'mixed'))
+        self.assertEqual(by_id['E-3'], ('크라프트 톤백', 'tonebag'))
+        # 칸 ID·단·수량 구조는 그대로(51칸)
+        for i in range(1, 7):
+            for lv in range(1, 4):
+                self.assertIn("'A-%d-%d'" % (i, lv), seed)
+
+    def test_18_photo_props_and_seed_migration(self):
+        """사진 소품(위험 줄무늬 함체·지관통·POWER STRETCH 파렛트) + 옛 기본값 자동 갱신"""
+        for fn in ('function hazardBox(', 'function tubePile(', 'function powerStretchPallet('):
+            self.assertIn(fn, self.html, fn)
+        # 사진에 없는 옛 소품 코드는 지웠다
+        self.assertNotIn('function whiteDrum(', self.html)
+        self.assertNotIn('function cartonPile(', self.html)
+        # 사진 구도 그대로의 바닥 배치
+        for anchor in ('hazardBox(8.20, 5.55', 'hazardBox(8.20, 6.95', 'tubePile(-2.85, 3.10',
+                       'powerStretchPallet(2.15, 2.60', 'powerStretchPallet(2.32, 3.95',
+                       'steelLadder(8.30, 1.15', 'cabinet(8.45, 3.30', 'sackPile(8.30, 4.35'):
+            self.assertIn(anchor, self.html, anchor)
+        # 저장된 옛 기본값은 한 번만 새 사진 기준으로 갈아 끼우고, 서버 쓰기는 없다
+        self.assertIn('function migrateSeed(', self.html)
+        legacy = re.search(r'var LEGACY_SEED_SIG = \[(.*?)\n  \];', self.html, re.S).group(1)
+        self.assertEqual(legacy.count("'"), 102, '옛 기본값 서명 51개(칸당 앞뒤 따옴표)')
+        self.assertIn("if (cur !== legacy) return;", self.html)
+        self.assertIn('DATA.seededRev = SEED_REV;', self.html)
+        # 뷰어는 여전히 Firebase·푸시를 직접 만지지 않는다
+        for bad in ('/api/push', 'ntfy.sh', 'initializeApp', '.ref('):
+            self.assertNotIn(bad, self.html, bad)
+
+    def test_19_coil_shape_and_blue_mesh(self):
+        """노란 스트랩 코일 형상 + 사진과 같은 파란 철망 데크(B·C열 포함)"""
+        self.assertIn("['coil', '코일 더미']", self.html)
+        self.assertIn("shape === 'coil'", self.html)
+        self.assertRegex(self.html, r"var cRad = Math\.max\(")
+        self.assertEqual(self.html.count('mesh: true'), 3, 'B·C·D열 철망 데크')
+        self.assertIn("c.strokeStyle = 'rgba(120,148,186,.98)'", self.html)   # 파란 강판 철망
+        # 검정 파렛트 고단은 칸 높이만큼 쌓인다(사진의 2m 고단)
+        self.assertIn('for (var k = 0; k < 14; k++) {', self.html)
 
 
 if __name__ == '__main__':

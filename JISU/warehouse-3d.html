@@ -416,7 +416,7 @@
   var SHAPES = [
     ['tonebag', '톤백'], ['carton', '박스'], ['vinylroll', '비닐롤'], ['stretch', '스트레치랩'],
     ['pallet', '파렛트'], ['sack', '포대'], ['cart', '대차'], ['table', '작업대'],
-    ['bigroll', '대형 롤'], ['mixed', '혼합(다단)']
+    ['bigroll', '대형 롤'], ['mixed', '혼합(다단)'], ['coil', '코일 더미']
   ];
   var ZONE_META = {
     A: { name: 'A열', place: '좌측 벽면 · 6베이 × 3단' },
@@ -427,65 +427,93 @@
   };
 
   /* ══════════════════════════════════════════════════════════════════════
-     1) 초기 실사 배치(가이드 3번 표) — 칸별 기본값
+     1) 초기 실사 배치 — 실사 사진 4장 기준 칸별 기본값(2026-12-15 개정)
      ══════════════════════════════════════════════════════════════════════ */
   /* [id, 품목명, 형태, 수량, 단위, 상태, 색, 메모] */
+  /* ── 2026-12-15 실사 사진(3774·3775·3776·3777) 기준 기본 적재표 ──────────
+     사진에서 확인한 제품 종류·위치 그대로: A열 흰 톤백 위주(상단 목재 상자·크라프트),
+     B열 앞 하단 POWER STRETCH · 앞 2단 비닐 포장 자재, C열 3단 검정 파렛트 고단 +
+     안쪽 흰 랩핑·갈색 박스 파렛트, D열 상단 노란 스트랩 코일·검정 파렛트·은색 랩핑,
+     E구역 왼쪽 흰 포장·접힌 골판지 / 오른쪽 크라프트 톤백. */
   var SEED = [
-    ['A-1-1', '화이트 톤백', 'tonebag', 18, 'BAG', 'normal', '#e9ebe5', ''],
-    ['A-1-2', '크라프트 톤백', 'tonebag', 14, 'BAG', 'normal', '#c69c6d', ''],
-    ['A-1-3', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-2-1', '크라프트 톤백', 'tonebag', 16, 'BAG', 'normal', '#c69c6d', ''],
-    ['A-2-2', '목재 박스', 'carton', 6, 'BOX', 'normal', '#a9763f', ''],
-    ['A-2-3', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-3-1', '화이트 톤백', 'tonebag', 20, 'BAG', 'normal', '#e9ebe5', ''],
-    ['A-3-2', '목재 박스', 'carton', 8, 'BOX', 'normal', '#a9763f', ''],
-    ['A-3-3', '크라프트 톤백', 'tonebag', 12, 'BAG', 'normal', '#c69c6d', ''],
-    ['A-4-1', '크라프트 톤백', 'tonebag', 22, 'BAG', 'ship', '#c69c6d', '출하 대기'],
-    ['A-4-2', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-4-3', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-5-1', '목재 박스', 'carton', 10, 'BOX', 'normal', '#a9763f', ''],
-    ['A-5-2', '화이트 톤백', 'tonebag', 15, 'BAG', 'normal', '#e9ebe5', ''],
-    ['A-5-3', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-6-1', '화이트 톤백', 'tonebag', 12, 'BAG', 'quality', '#e9ebe5', '품질 확인 대기'],
-    ['A-6-2', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-    ['A-6-3', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
-
-    ['B-1-1', '노란 비닐 롤', 'vinylroll', 24, 'ROLL', 'normal', '#e0bf3a', ''],
-    ['B-1-2', '검정 파렛트 고단', 'pallet', 30, 'PLT', 'normal', '#2c3138', ''],
-    ['B-2-1', '스트레치 필름', 'stretch', 18, 'ROLL', 'normal', '#e6eef5', ''],
-    ['B-2-2', '검정 파렛트 고단', 'pallet', 28, 'PLT', 'normal', '#2c3138', ''],
-    ['B-3-1', '갈색 박스', 'carton', 12, 'BOX', 'normal', '#9a6b3f', ''],
-    ['B-3-2', '검정 파렛트 고단', 'pallet', 24, 'PLT', 'normal', '#2c3138', ''],
-    ['B-4-1', '스트레치 필름', 'stretch', 16, 'ROLL', 'ship', '#e6eef5', '출하 예정'],
-    ['B-4-2', '검정 파렛트 고단', 'pallet', 20, 'PLT', 'normal', '#2c3138', ''],
-
-    ['C-1-1', 'POWER STRETCH 박스', 'carton', 8, 'BOX', 'normal', '#cfd8e3', 'POWER STRETCH'],
-    ['C-1-2', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
-    ['C-1-3', '대형 랩핑 롤', 'bigroll', 4, 'ROLL', 'normal', '#dfe8ef', ''],
-    ['C-2-1', '다단 선반 박스', 'mixed', 10, 'BOX', 'normal', '#c2a26f', ''],
-    ['C-2-2', '다단 선반 박스', 'mixed', 10, 'BOX', 'normal', '#c2a26f', ''],
-    ['C-2-3', '다단 선반 박스', 'mixed', 8, 'BOX', 'normal', '#c2a26f', ''],
-    ['C-3-1', '다단 선반 박스', 'mixed', 12, 'BOX', 'normal', '#c2a26f', ''],
-    ['C-3-2', '다단 선반 박스', 'mixed', 9, 'BOX', 'normal', '#c2a26f', ''],
-    ['C-3-3', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
-    ['C-4-1', '다단 선반 박스', 'mixed', 11, 'BOX', 'ship', '#c2a26f', '출하 준비'],
-    ['C-4-2', '다단 선반 박스', 'mixed', 7, 'BOX', 'normal', '#c2a26f', ''],
+    ['A-1-1', '크라프트 톤백', 'tonebag', 18, 'BAG', 'normal', '#b98a58', '바닥 크라프트 톤백'],
+    ['A-1-2', '화이트 톤백', 'tonebag', 22, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-1-3', '목재 상자', 'carton', 6, 'BOX', 'normal', '#c8a97e', '상단 목재 상자'],
+    ['A-2-1', '화이트 톤백', 'tonebag', 20, 'BAG', 'normal', '#eef0ea', ''],
+    ['A-2-2', '화이트 톤백', 'tonebag', 16, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-2-3', '크라프트 톤백', 'tonebag', 12, 'BAG', 'normal', '#c69c6d', ''],
+    ['A-3-1', '화이트 톤백', 'tonebag', 24, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-3-2', '화이트 톤백', 'tonebag', 18, 'BAG', 'normal', '#eef0ea', ''],
+    ['A-3-3', '화이트 톤백', 'tonebag', 15, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-4-1', '화이트 톤백', 'tonebag', 20, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-4-2', '화이트 톤백', 'tonebag', 14, 'BAG', 'normal', '#eef0ea', ''],
+    ['A-4-3', '목재 상자', 'carton', 8, 'BOX', 'normal', '#c8a97e', ''],
+    ['A-5-1', '화이트 톤백', 'tonebag', 16, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-5-2', '화이트 톤백', 'tonebag', 12, 'BAG', 'normal', '#eef0ea', ''],
+    ['A-5-3', '화이트 톤백', 'tonebag', 20, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-6-1', '화이트 톤백', 'tonebag', 10, 'BAG', 'normal', '#e9ebe5', ''],
+    ['A-6-2', '화이트 톤백', 'tonebag', 14, 'BAG', 'normal', '#eef0ea', ''],
+    ['A-6-3', '화이트 톤백', 'tonebag', 18, 'BAG', 'normal', '#e9ebe5', ''],
+    ['B-1-1', '흰 포장 톤백', 'tonebag', 8, 'BAG', 'normal', '#e3e7ea', '안쪽 깊숙한 선반'],
+    ['B-1-2', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
+    ['B-2-1', '검정 플라스틱 파렛트', 'pallet', 14, 'PLT', 'normal', '#2c3138', ''],
+    ['B-2-2', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
+    ['B-3-1', '갈색 박스', 'carton', 10, 'BOX', 'normal', '#9a6b3f', ''],
+    ['B-3-2', '', 'tonebag', 0, 'BAG', 'empty', '#8b8f96', ''],
+    ['B-4-1', 'POWER STRETCH 박스', 'carton', 24, 'BOX', 'normal', '#cfe0f4', '파워 스트레치 랩 박스'],
+    ['B-4-2', '비닐 포장 자재', 'bigroll', 2, 'EA', 'normal', '#dfe4ea', '비닐 포장 롤·자재'],
+    ['C-1-1', '흰 랩핑 파렛트', 'carton', 8, 'BOX', 'normal', '#e7ecf1', ''],
+    ['C-1-2', '갈색 박스 파렛트', 'carton', 4, 'PLT', 'normal', '#9a6b3f', ''],
+    ['C-1-3', '검정 플라스틱 파렛트 고단', 'pallet', 30, 'PLT', 'normal', '#2c3138', '3단 고단'],
+    ['C-2-1', '흰 랩핑 파렛트', 'carton', 8, 'BOX', 'normal', '#e7ecf1', ''],
+    ['C-2-2', '갈색 박스 파렛트', 'carton', 4, 'PLT', 'normal', '#9a6b3f', ''],
+    ['C-2-3', '검정 플라스틱 파렛트 고단', 'pallet', 28, 'PLT', 'normal', '#2c3138', ''],
+    ['C-3-1', '흰 랩핑 파렛트', 'carton', 6, 'BOX', 'normal', '#e7ecf1', ''],
+    ['C-3-2', '갈색 박스 파렛트', 'carton', 3, 'PLT', 'normal', '#9a6b3f', ''],
+    ['C-3-3', '검정 플라스틱 파렛트 고단', 'pallet', 26, 'PLT', 'normal', '#2c3138', ''],
+    ['C-4-1', 'POWER STRETCH 박스', 'carton', 20, 'BOX', 'normal', '#cfe0f4', ''],
+    ['C-4-2', 'POWER STRETCH 박스', 'carton', 16, 'BOX', 'normal', '#cfe0f4', ''],
     ['C-4-3', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
+    ['D-1-1', '갈색 박스', 'carton', 8, 'BOX', 'normal', '#9a6b3f', ''],
+    ['D-1-2', '은색 랩핑 자재', 'mixed', 8, 'ROLL', 'normal', '#ccd3da', '은색 랩핑'],
+    ['D-2-1', '흰 랩핑 파렛트', 'carton', 4, 'BOX', 'normal', '#e7ecf1', ''],
+    ['D-2-2', '은색 랩핑 자재', 'mixed', 8, 'ROLL', 'normal', '#ccd3da', ''],
+    ['D-3-1', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
+    ['D-3-2', '검정 플라스틱 파렛트 고단', 'pallet', 24, 'PLT', 'normal', '#2c3138', ''],
+    ['D-4-1', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
+    ['D-4-2', '검정 플라스틱 파렛트 고단', 'pallet', 22, 'PLT', 'normal', '#2c3138', ''],
+    ['D-5-1', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
+    ['D-5-2', '노란 스트랩 코일', 'coil', 27, 'ROLL', 'normal', '#e6d878', '노란 비닐 포장 3열'],
+    ['E-1', '흰 랩핑 톤백', 'tonebag', 6, 'BAG', 'normal', '#eef0ea', '바닥 흰 포장 더미'],
+    ['E-2', '접힌 크라프트 골판지', 'mixed', 3, 'EA', 'normal', '#c2a26f', '접힌 골판지 더미'],
+    ['E-3', '크라프트 톤백', 'tonebag', 6, 'BAG', 'normal', '#b5895c', '바닥 3개 적재'],
+  ];
 
-    ['D-1-1', '안전줄무늬 대차', 'cart', 2, 'EA', 'normal', '#f0c000', '안전줄무늬 대차 2대'],
-    ['D-1-2', '노란 롤', 'vinylroll', 12, 'ROLL', 'normal', '#e0bf3a', ''],
-    ['D-2-1', '스텝 대차', 'cart', 1, 'EA', 'normal', '#f0c000', ''],
-    ['D-2-2', '보라 포대', 'sack', 18, 'BAG', 'normal', '#7d4ec4', ''],
-    ['D-3-1', '알루미늄 작업대', 'table', 1, 'EA', 'normal', '#c3ccd4', ''],
-    ['D-3-2', '검정 파렛트', 'pallet', 12, 'PLT', 'normal', '#2c3138', ''],
-    ['D-4-1', '알루미늄 작업대', 'table', 1, 'EA', 'normal', '#c3ccd4', ''],
-    ['D-4-2', '검정 파렛트', 'pallet', 10, 'PLT', 'normal', '#2c3138', ''],
-    ['D-5-1', '투명 랩핑', 'stretch', 14, 'ROLL', 'normal', '#e6eef5', ''],
-    ['D-5-2', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
+  /* 기본 적재표 개정 번호 — 저장된 옛 기본값을 새 사진 기준으로 한 번만 갈아 끼운다 */
+  var SEED_REV = 2;
+  var SEED_BY_ID = {};
+  SEED.forEach(function (s) { SEED_BY_ID[s[0]] = s; });
 
-    ['E-1', '크라프트 톤백', 'tonebag', 24, 'BAG', 'normal', '#c69c6d', '바닥 2열 적재'],
-    ['E-2', '크라프트 톤백', 'tonebag', 28, 'BAG', 'normal', '#c69c6d', '바닥 2열 적재'],
-    ['E-3', '크라프트 톤백', 'tonebag', 20, 'BAG', 'ship', '#c69c6d', '출하 예정']
+  /* 2026-12-14 사진 반영 전 기본값 서명(품목|수량|상태|색|메모|) — 이 조합 그대로인 칸만
+     '손대지 않은 기본값'으로 보고 새 기본값으로 바꾼다(사용자가 고친 칸·사진은 보존). */
+  var LEGACY_SEED_SIG = [
+    '화이트 톤백|18|normal|#e9ebe5||', '크라프트 톤백|14|normal|#c69c6d||', '|0|empty|#8b8f96||',
+    '크라프트 톤백|16|normal|#c69c6d||', '목재 박스|6|normal|#a9763f||', '|0|empty|#8b8f96||',
+    '화이트 톤백|20|normal|#e9ebe5||', '목재 박스|8|normal|#a9763f||', '크라프트 톤백|12|normal|#c69c6d||',
+    '크라프트 톤백|22|ship|#c69c6d|출하 대기|', '|0|empty|#8b8f96||', '|0|empty|#8b8f96||',
+    '목재 박스|10|normal|#a9763f||', '화이트 톤백|15|normal|#e9ebe5||', '|0|empty|#8b8f96||',
+    '화이트 톤백|12|quality|#e9ebe5|품질 확인 대기|', '|0|empty|#8b8f96||', '|0|empty|#8b8f96||',
+    '노란 비닐 롤|24|normal|#e0bf3a||', '검정 파렛트 고단|30|normal|#2c3138||', '스트레치 필름|18|normal|#e6eef5||',
+    '검정 파렛트 고단|28|normal|#2c3138||', '갈색 박스|12|normal|#9a6b3f||', '검정 파렛트 고단|24|normal|#2c3138||',
+    '스트레치 필름|16|ship|#e6eef5|출하 예정|', '검정 파렛트 고단|20|normal|#2c3138||', 'POWER STRETCH 박스|8|normal|#cfd8e3|POWER STRETCH|',
+    '|0|empty|#8b8f96||', '대형 랩핑 롤|4|normal|#dfe8ef||', '다단 선반 박스|10|normal|#c2a26f||',
+    '다단 선반 박스|10|normal|#c2a26f||', '다단 선반 박스|8|normal|#c2a26f||', '다단 선반 박스|12|normal|#c2a26f||',
+    '다단 선반 박스|9|normal|#c2a26f||', '|0|empty|#8b8f96||', '다단 선반 박스|11|ship|#c2a26f|출하 준비|',
+    '다단 선반 박스|7|normal|#c2a26f||', '|0|empty|#8b8f96||', '안전줄무늬 대차|2|normal|#f0c000|안전줄무늬 대차 2대|',
+    '노란 롤|12|normal|#e0bf3a||', '스텝 대차|1|normal|#f0c000||', '보라 포대|18|normal|#7d4ec4||',
+    '알루미늄 작업대|1|normal|#c3ccd4||', '검정 파렛트|12|normal|#2c3138||', '알루미늄 작업대|1|normal|#c3ccd4||',
+    '검정 파렛트|10|normal|#2c3138||', '투명 랩핑|14|normal|#e6eef5||', '|0|empty|#8b8f96||',
+    '크라프트 톤백|24|normal|#c69c6d|바닥 2열 적재|', '크라프트 톤백|28|normal|#c69c6d|바닥 2열 적재|', '크라프트 톤백|20|ship|#c69c6d|출하 예정|',
   ];
 
   function seedBays() {
@@ -495,7 +523,27 @@
     });
   }
   function defaultData() {
-    return { version: 3, savedAt: Date.now(), bays: seedBays() };
+    return { version: 3, seededRev: SEED_REV, savedAt: Date.now(), bays: seedBays() };
+  }
+
+  /* 저장된 칸이 2026-12-14 기본값 그대로면(사용자가 손대지 않음) 새 사진 기준으로 갈아 끼운다.
+     사용자가 고친 칸·첨부 사진은 그대로 두고, 서버에는 아무것도 쓰지 않는다(이 화면의 기본값만 갱신). */
+  function migrateSeed() {
+    if (!DATA || !Array.isArray(DATA.bays)) return 0;
+    if (DATA.seededRev === SEED_REV) return 0;
+    var changed = 0;
+    DATA.bays.forEach(function (b, i) {
+      var s = b && SEED_BY_ID[b.id];
+      var legacy = LEGACY_SEED_SIG[i];
+      if (!s || legacy === undefined) return;
+      var cur = [b.item, b.qty, b.status, b.color, b.memo].join('|') + '|';
+      if (cur !== legacy) return;                    /* 사용자가 고친 칸은 건드리지 않는다 */
+      b.item = s[1]; b.shape = s[2]; b.qty = s[3]; b.unit = s[4];
+      b.status = s[5]; b.color = s[6]; b.memo = s[7];
+      changed++;
+    });
+    DATA.seededRev = SEED_REV;
+    return changed;
   }
 
   var DATA = defaultData();
@@ -531,7 +579,7 @@
 
   function packForSync() {
     /* 사진까지 다 보내면 노드가 커진다 — 3MB 를 넘는 사진은 이 기기에만 남긴다 */
-    var copy = { version: DATA.version, savedAt: DATA.savedAt, bays: [] };
+    var copy = { version: DATA.version, seededRev: SEED_REV, savedAt: DATA.savedAt, bays: [] };
     var used = 0, dropped = 0;
     (DATA.bays || []).forEach(function (b) {
       var nb = { id: b.id, item: b.item, shape: b.shape, qty: b.qty, unit: b.unit,
@@ -598,6 +646,8 @@
     Object.keys(incoming).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
     obj.bays = ids.map(function (id) { return incoming[id]; }).filter(Boolean);
     DATA = obj;
+    /* 서버에 남은 옛 기본값도 이 화면에서는 새 사진 기준으로 보여 준다(서버 쓰기 없음) */
+    if (migrateSeed()) saveLocal(true);
     if (rev) SERVER_REV = Math.max(SERVER_REV, rev);
     indexBays();
     return true;
@@ -626,7 +676,8 @@
           photos: b && Array.isArray(b.photos) ? b.photos.slice(0, PHOTO_PER_BAY) : []
         };
       });
-      DATA = { version: 3, savedAt: obj.savedAt || Date.now(), bays: bays };
+      DATA = { version: 3, seededRev: obj.seededRev || 0, savedAt: obj.savedAt || Date.now(), bays: bays };
+      migrateSeed();
       indexBays();
       return true;
     } catch (_) { return false; }
@@ -763,9 +814,9 @@
   floorTexture.encoding = THREE.sRGBEncoding;   /* 캔버스 텍스처를 sRGB 로 읽어야 진회색이 유지된다 */
   var meshTexture = canvasTex(64, function (c, S) {
     c.clearRect(0, 0, S, S);
-    c.strokeStyle = 'rgba(176,184,194,.98)'; c.lineWidth = 3.2;
+    c.strokeStyle = 'rgba(120,148,186,.98)'; c.lineWidth = 3.2;
     for (var i = 0; i <= S; i += 8) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, S); c.stroke(); }
-    c.strokeStyle = 'rgba(150,159,170,.92)';
+    c.strokeStyle = 'rgba(84,110,148,.92)';
     for (var j = 0; j <= S; j += 8) { c.beginPath(); c.moveTo(0, j); c.lineTo(S, j); c.stroke(); }
   }, [4, 3]);
   meshTexture.encoding = THREE.sRGBEncoding;
@@ -1016,18 +1067,18 @@
     postColor: '#1d4ed8', beamColor: '#ea580c', deckColor: '#c9b79a', topY: 5.72
   });
 
-  /* 중앙 랙 — 좌측 C(3단) · 우측 B(2단) */
+  /* 중앙 랙 — 좌측 C(3단) · 우측 B(2단). 사진처럼 바닥·선반 모두 파란 철망 데크 */
   makeRack({
     idPrefix: 'C-', zone: 'C', bays: 4,
     x0: -1.42, x1: -0.22, z0: -5.6, z1: 2.8,
     levels: [0.12, 2.00, 3.90], cellH: [1.78, 1.78, 1.70],
-    postColor: '#1d4ed8', beamColor: '#ea580c', deckColor: '#c9b79a', topY: 5.72
+    postColor: '#1d4ed8', beamColor: '#ea580c', mesh: true, deckColor: '#9aa3ad', topY: 5.72
   });
   makeRack({
     idPrefix: 'B-', zone: 'B', bays: 4,
     x0: 0.22, x1: 1.42, z0: -5.6, z1: 2.8,
     levels: [0.12, 2.10], cellH: [1.86, 1.80],
-    postColor: '#1d4ed8', beamColor: '#ea580c', deckColor: '#9aa3ad', topY: 4.42
+    postColor: '#1d4ed8', beamColor: '#ea580c', mesh: true, deckColor: '#9aa3ad', topY: 4.42
   });
 
   /* D열 — 우측 앞 랙 5베이 × 2단(철망 선반) */
@@ -1216,29 +1267,91 @@
     return g;
   }
 
-  /* 흰 드럼통 */
-  function whiteDrum(x, z, ry) {
+  /* 회색 철제 함체 — 아래에 노랑·검정 위험 줄무늬(사진 3775 D열 앞바닥) */
+  function hazardBox(x, z, ry) {
     var g = new THREE.Group();
-    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.92, 18), matPBR('#eceff2', 0.55, 0.05));
-    body.position.y = 0.46; body.castShadow = true; body.receiveShadow = true; g.add(body);
-    [0.26, 0.66].forEach(function (y) {
-      var rib = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.05, 18), matPBR('#d7dbe0', 0.5, 0.12));
-      rib.position.y = y; g.add(rib);
+    var steel = matPBR('#9aa2ab', 0.55, 0.32);
+    boxMesh(1.42, 0.86, 1.02, '#9aa2ab', 0, 0.53, 0, g, { cast: true, material: steel });
+    boxMesh(1.48, 0.07, 1.06, '#b7bec6', 0, 0.99, 0, g, { cast: true });            /* 상판 */
+    boxMesh(1.16, 0.03, 0.06, '#7d858e', 0, 1.04, -0.34, g, {});                     /* 상판 손잡이 */
+    [-0.53, 0.53].forEach(function (sz2) {                                           /* 위험 줄무늬(대각) */
+      for (var i = 0; i < 8; i++) {
+        var stp = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.22, 0.02),
+          (i % 2) ? matOf('#22262b') : matOf('#f0c000'));
+        stp.position.set(-0.55 + i * 0.157, 0.33, sz2);
+        stp.rotation.z = 0.42;
+        g.add(stp);
+      }
     });
-    var lid = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.04, 18), matPBR('#dfe3e7', 0.5, 0.1));
-    lid.position.y = 0.94; g.add(lid);
+    [[-0.55, -0.4], [0.55, -0.4], [-0.55, 0.4], [0.55, 0.4]].forEach(function (p) {    /* 바퀴 */
+      var w = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10), matOf('#2a2f35'));
+      w.rotation.x = Math.PI / 2; w.position.set(p[0], 0.09, p[1]);
+      w.castShadow = true; g.add(w);
+    });
     g.position.set(x, 0, z); g.rotation.y = ry || 0;
     world.add(g);
     return g;
   }
 
-  /* 바닥 박스 더미 */
-  function cartonPile(x, z, ry) {
+  /* 노란 비닐에 싸인 지관통(종이관) 더미 — 목재 받침 위에 눕혀 쌓는다(사진 3776) */
+  function tubePile(x, z, ry) {
     var g = new THREE.Group();
-    var a = matOf('#c9a475'), b = matOf('#b8915e');
-    boxMesh(1.05, 0.42, 0.85, '#c9a475', 0, 0.21, 0, g, { cast: true, material: a });
-    boxMesh(0.8, 0.36, 0.66, '#b8915e', 0.06, 0.6, 0.04, g, { cast: true, material: b });
-    boxMesh(0.62, 0.3, 0.5, '#c9a475', -0.02, 0.93, -0.02, g, { cast: true, material: a });
+    boxMesh(2.3, 0.12, 0.98, '#b9975f', 0, 0.06, 0, g, { cast: true });              /* 목재 받침 */
+    [-0.98, 0.98].forEach(function (px) {                                             /* 세로 목재 기둥 */
+      boxMesh(0.08, 0.86, 0.08, '#c8a878', px, 0.45, 0.42, g, { cast: true });
+      boxMesh(0.08, 0.86, 0.08, '#c8a878', px, 0.45, -0.42, g, { cast: true });
+    });
+    var tm = matOf('#a97c44'), tm2 = matOf('#966c39');
+    [[0.26, -0.25], [0.26, 0.02], [0.26, 0.29], [0.54, -0.13], [0.54, 0.15]].forEach(function (o, i) {
+      var t = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 2.2, 14), i % 2 ? tm2 : tm);
+      t.rotation.z = Math.PI / 2;
+      t.position.set(0, o[0], o[1]);
+      t.castShadow = true; t.receiveShadow = true;
+      g.add(t);
+    });
+    /* 노란 비닐 포장 — 위아래를 감싸고 가운데는 관이 비치는 반투명 */
+    var filmMat = new THREE.MeshStandardMaterial({ color: 0xe9d34a, transparent: true, opacity: 0.24, roughness: 0.26, metalness: 0.02, depthWrite: false });
+    [[0.10, 0.26], [0.72, 0.24]].forEach(function (band) {
+      var f = new THREE.Mesh(new THREE.BoxGeometry(2.1, band[1], 0.9), filmMat);
+      f.position.set(0, band[0], 0);
+      g.add(f);
+    });
+    g.position.set(x, 0, z); g.rotation.y = ry || 0;
+    world.add(g);
+    return g;
+  }
+
+  /* POWER STRETCH 랩 박스 파렛트 — 흰 상자 + 파란 인쇄 + 투명 랩핑(사진 3777) */
+  function powerStretchPallet(x, z, ry, n) {
+    var g = new THREE.Group();
+    var levels = n || 2;
+    boxMesh(1.24, 0.14, 0.98, '#b9975f', 0, 0.07, 0, g, { cast: true });            /* 파렛트 */
+    var boxM = matOf('#eef3f8'), blueM = matOf('#3b82c4');
+    for (var i = 0; i < levels; i++) {
+      var y0 = 0.14 + i * 0.63;
+      boxMesh(1.14, 0.6, 0.9, '#eef3f8', 0, y0 + 0.3, 0, g, { cast: true, material: boxM });
+      boxMesh(1.16, 0.1, 0.92, '#3b82c4', 0, y0 + 0.36, 0, g, { material: blueM });  /* 파란 인쇄 띠 */
+    }
+    var film = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14 + levels * 0.63, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, roughness: 0.2, metalness: 0.04, depthWrite: false }));
+    film.position.y = (0.14 + levels * 0.63) / 2;
+    g.add(film);
+    g.position.set(x, 0, z); g.rotation.y = ry || 0;
+    world.add(g);
+    return g;
+  }
+
+  /* 흰 원통 함체(물탱크형) — B열 앞바닥 POWER STRETCH 옆(사진 3777) */
+  function whiteTank(x, z, ry) {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.98, 18), matPBR('#f3f6f9', 0.34, 0.20));
+    body.position.y = 0.49; body.castShadow = true; body.receiveShadow = true; g.add(body);
+    [0.12, 0.86].forEach(function (y) {
+      var rib = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.05, 18), matPBR('#dbe2e9', 0.42, 0.24));
+      rib.position.y = y; g.add(rib);
+    });
+    var lid = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.315, 0.05, 18), matPBR('#e7ecf1', 0.40, 0.22));
+    lid.position.y = 1.0; g.add(lid);
     g.position.set(x, 0, z); g.rotation.y = ry || 0;
     world.add(g);
     return g;
@@ -1257,38 +1370,39 @@
     return g;
   }
 
-  /* ── 배치(사진 구도) ─────────────────────────────────────────────────── */
+  /* ── 배치(실사 사진 3774·3775·3776·3777 구도) ───────────────────────────── */
   mobileLadder(-3.15, 4.55, -0.22);          /* 중앙 통로 노란 계단 대차 2대 */
   mobileLadder(-1.55, 4.20, 0.18);
-  steelLadder(11.15, 1.30, -1.15);           /* 우측 은색 철제 사다리 */
-  steelLadder(11.20, 2.20, -1.05);
-  cabinet(11.05, 3.55, -1.5);
-  bollard(10.95, 6.55, 0.1);                 /* 우측 앞 노란 볼라드 */
-  bollard(-8.4, 6.9, 0);                     /* 좌측 앞 볼라드 */
-  plasticPalletStack(10.85, -7.45, 0.02, 12);
-  plasticPalletStack(10.85, -5.55, -0.03, 9);
-  plasticPalletStack(6.55, -7.55, 0.04, 7);
-  sackPile(11.0, 5.35, -1.4);
-  sackPile(4.35, 7.35, 0.4);
-  rollBundle(7.4, -1.2, 0.06);               /* 노란 롤 묶음 */
-  rollBundle(-4.7, -3.1, 1.55);
-  palletStack(2.75, 6.85, 0.08, 4);
-  palletStack(-9.6, 5.35, 0.12, 3);
-  wrappedPallet(-9.35, 7.35, 0.1, 1.2);
-  wrappedPallet(4.95, 4.35, 0.2, 1.0);
-  kraftBales(6.2, 5.6, 0.05);
-  kraftBales(-7.0, 4.9, 1.5);
-  whiteDrum(-9.25, 6.6);
-  whiteDrum(-8.6, 6.95);
-  cartonPile(3.15, 3.15, 0.1);
-  cartonPile(9.4, 5.55, -0.2);
-  plasticPalletStack(7.55, -7.95, 0.03, 8);
-  plasticPalletStack(5.15, -8.15, -0.02, 6);
-  wrappedPallet(8.55, -7.75, 0.05, 1.1);
-  wrappedPallet(3.55, -7.95, -0.1, 0.95);
-  palletStack(9.85, 7.15, 0.1, 3);
-  palletStack(1.15, 7.65, 0.2, 2);
-  plasticPalletStack(7.85, 6.55, 0.06, 5);
+
+  /* C열 앞바닥 — 노란 비닐에 싸인 지관통 더미(3776) */
+  tubePile(-2.85, 3.10, 0.04);
+
+  /* B열 앞바닥 — POWER STRETCH 랩 박스 파렛트 2적 · 노란 비닐 롤 묶음(3777) */
+  powerStretchPallet(2.15, 2.60, 0.03, 2);
+  powerStretchPallet(2.32, 3.95, -0.02, 2);
+  rollBundle(3.75, 5.45, 0.06);
+  whiteTank(1.95, 5.85, 0.12);
+  whiteTank(2.55, 6.30, -0.08);
+
+  /* D열 앞바닥 — 은색 사다리 2대 · 회색 캐비닛 · 보라 비닐 포대 · 위험 줄무늬 함체 2대(3775) */
+  steelLadder(8.30, 1.15, 0.20);
+  steelLadder(8.35, 2.05, 0.10);
+  cabinet(8.45, 3.30, 0.06);
+  sackPile(8.30, 4.35, -0.10);
+  hazardBox(8.20, 5.55, 0.05);
+  hazardBox(8.20, 6.95, -0.03);
+  bollard(10.95, 8.25, 0.1);                 /* 입구 오른쪽 노란 볼라드 */
+
+  /* 후면 창가 바닥 — 크라프트 톤백 · 흰 랩핑 파렛트 · 검정 파렛트 고단(3774·3776·3777) */
+  kraftBales(2.95, -8.10, 0.03);
+  wrappedPallet(4.35, -7.95, -0.05, 1.15);
+  wrappedPallet(5.40, -8.15, 0.05, 0.95);
+  plasticPalletStack(6.70, -7.85, 0.04, 9);
+  plasticPalletStack(7.80, -8.10, -0.02, 7);
+  wrappedPallet(8.95, -7.90, 0.05, 1.25);
+  plasticPalletStack(10.90, -7.45, 0.02, 12);  /* D열 뒤쪽 검정 파렛트 고단 */
+  plasticPalletStack(10.90, -5.55, -0.03, 9);
+  palletStack(-11.05, -8.35, 0.10, 3);       /* A열 뒤 구석 목재 파렛트 */
 
   /* 바닥 구역 표시(A열 · B·C열 · D열 · E구역) — 어느 방향에서 봐도 위치를 알 수 있게 */
   (function zoneMarks() {
@@ -1393,7 +1507,7 @@
       }
     } else if (shape === 'pallet') {
       var ph = 0.1, gap = 0.16;
-      for (var k = 0; k < 4; k++) {
+      for (var k = 0; k < 14; k++) {
         var y0 = k * gap;
         if (y0 + ph > sy) break;
         bx(sx, ph, sz, 0, y0, 0, matOf(k % 2 ? '#31363d' : '#262a30'));
@@ -1429,6 +1543,27 @@
       var r3 = Math.min(sy * 0.36, sz * 0.42, sx * 0.42);
       cylinder(r3, r3, (axis === 'x' ? sx : sz) * 0.9, 18, mat, 0, base + r3 + 0.03, 0, g, axis);
       cylinder(r3 * 0.25, r3 * 0.25, (axis === 'x' ? sx : sz) * 0.92, 10, matOf('#8d949c'), 0, base + r3 + 0.03, 0, g, axis);
+    } else if (shape === 'coil') {
+      /* 황갈색 PP 스트랩 코일 — 납작한 고리를 세로로 포개 쌓은 3열 기둥(사진 D열 상단) */
+      var cRad = Math.max(0.24, Math.min(sx, sz) * 0.20);
+      var ringH = 0.07, ringGap = 0.012;
+      var maxH = sy * 0.92;
+      var rings = Math.max(5, Math.floor(maxH / (ringH + ringGap)));
+      var cm = matOf(bay.color || '#e6d878');
+      var cm2 = matOf(shade(bay.color || '#e6d878', -0.07));
+      [-cRad * 2.05, 0, cRad * 2.05].forEach(function (off, ci) {
+        for (var q = 0; q < rings; q++) {
+          var ring = new THREE.Mesh(new THREE.CylinderGeometry(cRad, cRad, ringH, 14), q % 3 === 2 ? cm2 : cm);
+          ring.position.set(axis === 'x' ? 0 : off, base + ringH / 2 + q * (ringH + ringGap), axis === 'x' ? off : 0);
+          ring.castShadow = true; ring.receiveShadow = true;
+          g.add(ring);
+        }
+      });
+      /* 노란 비닐 포장(반투명) — 사진처럼 윗부분이 덮여 있다 */
+      var coilFilm = new THREE.Mesh(new THREE.BoxGeometry(sx * 0.98, maxH * 0.98, sz * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xf3e98a, transparent: true, opacity: 0.16, roughness: 0.3, metalness: 0.02, depthWrite: false }));
+      coilFilm.position.set(0, base + maxH / 2, 0);
+      g.add(coilFilm);
     } else { /* mixed — 다단 선반(박스 3단) */
       var nh = Math.min(0.62, sy * 0.3);
       for (var q = 0; q < 3; q++) {
