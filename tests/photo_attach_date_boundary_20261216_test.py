@@ -186,6 +186,8 @@ class PhotoAttachAndDateBoundary(unittest.TestCase):
                              capture_output=True, text=True)
         changed = [x for x in out.stdout.split('\n') if x.strip()]
         app = [p for p in changed if not (p.startswith('tests/') or p.startswith('work/'))]
+        # 2026-12-17 창고 '품목별 이미지 기억·표시' 지시(#50695)로 기본 품목 이미지(wh-item-*)가 추가된다.
+        app = [p for p in app if not p.startswith('JISU/assets/wh-item-')]
         self.assertTrue(all(p in ('JISU/index.html', 'JISU/warehouse-3d.html', 'JISU/assets/warehouse-hextech-map.webp') for p in app), app)
 
     def test_10_protected_files_untouched(self):

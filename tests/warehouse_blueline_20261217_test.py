@@ -125,6 +125,10 @@ class WarehouseNoBlueLine(unittest.TestCase):
         out = subprocess.run(['git', '-C', BASE, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+        # 2026-12-17 같은 날 이어진 '정면 입면도 품목별 이미지 기억·표시' 지시(#50695)가
+        # 기본 품목 이미지 `JISU/assets/wh-item-*.webp` 를 함께 추가하므로, 그 파일들은 허용한다
+        # (창고 배치도 본문은 이 파일 하나 — 창고 테스트는 tests/warehouse_item_img_20261217_test 가 맡는다).
+        changed = [c for c in changed if not re.match(r'JISU/assets/wh-item-', c)]
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

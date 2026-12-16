@@ -215,6 +215,9 @@ JSON.stringify({
         out = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+        # 2026-12-17 창고 정면 입면도 '품목별 이미지 기억·표시' 지시(#50695)가 기본 품목 이미지
+        # `JISU/assets/wh-item-*.webp` 를 함께 추가한다 — 그 파일들만 허용(창고 본문은 자체 테스트가 잠근다).
+        changed = [c for c in changed if not c.startswith('JISU/assets/wh-item-')]
         self.assertEqual(['JISU/index.html', 'JISU/warehouse-3d.html'], changed,
                          'JISU/ 안의 예상 밖 변경: ' + str(changed))
         dirty = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'JISU'],
