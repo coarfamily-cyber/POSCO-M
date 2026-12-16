@@ -1,22 +1,24 @@
 # -*- coding: utf-8 -*-
-"""창고 배치도(JISU/warehouse-3d.html) 정적 검사 — 2026-12-16 롤(마법공학) 스타일 2D 창고 지도
+"""창고 배치도(JISU/warehouse-3d.html) 정적 검사 — 2026-12-16 저녁 마무리판
 
 2026-12-16 수뽕 님 지시
   "지수대시보드 창고버튼 누른후 나오는 3D 2D로 바궈주고 시작시 입구정면으로시작하게 해줘"
-  "아니 전체 2D 로 상단에 보여줘야 쉽게 알고 찾디"
-  "창고 2D 지도처럼 롤스타일로 만들어줘"  · "칸수는 똑같이 맞춰야되"
-  "비올때 이미지 만큼 디테일하게 … 똑같이 해주면 되는데" · "비올때 말이야"
-→ Three.js 없이, 대시보드 메인 지도(마법공학 1안)와 같은 롤 스타일 창고 일러스트
-  (assets/warehouse-hextech-map.webp) 위에 64칸을 1:1 매핑한 2D 지도를 상단 16:9 한 판으로 그린다.
-
-2026-12-16 저녁 지시 "창고에 비는 왜오는거야 없애"
-→ 창고는 실내다. 지도 위 날씨 레이어(대기 비네팅·비 오는 날 조명·빗줄기/눈 캔버스·번개)·날씨 필터·
-  met.no 실시간 날씨 조회·부모 지도 날씨 브리지(JISU_WAREHOUSE_3D_WEATHER)를 모두 걷어냈다.
-  창고 안에 비·눈이 내리는 연출은 0 — 지도는 사진 한 장 + 64칸 오버레이로만 그린다.
+  "아니 전체 2D 로 상단에 보여줘야 쉽게 알고 찾디" · "창고 2D 지도처럼 롤스타일로 만들어줘"
+  "칸수는 똑같이 맞춰야되" · "창고에 비는 왜오는거야 없애"
+  "이 이미지로 해줘"(수뽕 님이 직접 보낸 창고 일러스트) · "창고 이미지 이걸로 해줘"(더 완벽한 최종본)
+  "A bc d버튼만 남기고 후면은 없애 후면은없어 그리고 a bc d 누르면 화면 확돼되게 해서 보이게 해줘"
+  "A bc d 열 버튼 누르면 … 대시보드 지도에서 입고 출고 등등 버튼 누르면 자세히보기 나오는 색상으로
+   적용해줘 통일되게 혼자 퍼런색이뭐냐"
+→ Three.js 없이, 수뽕 님이 보낸 창고 일러스트(assets/warehouse-hextech-map.webp, 1920×1080) 위에
+  61칸(좌측 A 8×3=24 · 중앙 C 5×3=15 · 중앙 B 5×2=10 · 우측 D 6×2=12)을 그림 속 랙 네 모서리에
+  원근 변환(homography)으로 1:1 매핑한다. 후면 E구역 3칸은 완전 제거.
+  구역 버튼(입구 정면 / 좌측 A열 / 중앙 B·C열 / 우측 D열)을 누르면 카드 목록이 아니라 지도 자체가
+  그 구역으로 확대(scale·translate)되고, 색은 대시보드 '자세히보기' 파스텔(크림·화이트 유리 +
+  따뜻한 골드 하이라이트)로 통일한다(상태 점 색만 범례 색 유지).
 파일 이름·주소(JISU/warehouse-3d.html)는 모달·iframe·링크 호환을 위해 그대로다.
 
 운영 Firebase·푸시·CDN 에 접속하지 않는다(파일만 읽는다).
-실제 렌더·조작 검증은 격리 Chromium(work/whnorain_qa.py)으로 한다.
+실제 렌더·조작 검증은 격리 Chromium(work/whqa/*.py)으로 한다.
 
     python3 -m unittest tests.warehouse_2d_20261216_test -v
 """
@@ -42,7 +44,7 @@ class Warehouse2D(unittest.TestCase):
         cls.index = read(INDEX)
         cls.sw = read(SW)
 
-    # ── 1. 3D 제거 · 롤 스타일 2D 지도 ─────────────────────────────────
+    # ── 1. 3D 제거 · 그림 위 2D 지도 ─────────────────────────────────────
     def test_01_no_three_no_canvas_no_splash(self):
         html = self.html
         # Three.js 로딩·WebGL 캔버스·회전 카메라·스플래시 로딩이 모두 사라졌다
@@ -53,59 +55,78 @@ class Warehouse2D(unittest.TestCase):
         # 3D 시절 파일은 지우지 않고 그대로 둔다(다른 참조 영향 없음)
         self.assertTrue(os.path.isfile(os.path.join(JISU, 'vendor', 'three.min.js')),
                         'vendor/three.min.js 는 미사용으로 남겨 둔다')
-        # 2D 지도 = 일러스트 한 장 + 그 위 칸 오버레이
-        for need in ('id="mapFrame"', 'id="mapImg"', 'id="board"', 'id="zoomWrap"',
-                     "assets/warehouse-hextech-map.webp", 'buildMap()', 'buildBoard()', 'buildZone('):
+        # 2D 지도 = 그림 한 장 + 그 위 칸 오버레이 + 원근 변환 밖의 칸번호
+        for need in ('id="mapFrame"', 'id="mapImg"', 'id="mapInner"', 'id="mapLabels"',
+                     "assets/warehouse-hextech-map.webp", 'buildMap()', 'layoutZones()', 'squareToQuad('):
             self.assertIn(need, html, need)
-        self.assertTrue(os.path.isfile(MAP), '창고 롤 스타일 지도 일러스트(assets/warehouse-hextech-map.webp)')
+        # 카드 그리드(구역 확대 목록)는 2026-12-16 저녁 지시로 지도 확대가 대신한다
+        for gone in ('id="board"', 'id="zoomWrap"', 'function buildBoard()', 'function buildZone('):
+            self.assertNotIn(gone, html, gone + ' — 지도 확대 개편에서 제거')
+        self.assertTrue(os.path.isfile(MAP), '창고 지도 그림(assets/warehouse-hextech-map.webp)')
         with open(MAP, 'rb') as f:
             head = f.read(16)
         self.assertEqual(head[8:12], b'WEBP', '지도 자산은 WebP')
 
     def test_02_entrance_front_plan(self):
-        """위 = 후면 E구역, 가운데 좌→우 = A · C · B · D, 아래 = 입구(출입구)"""
+        """위 = 뒷벽, 가운데 좌→우 = A · C · B · D, 아래 = 입구(출입구). 후면 E구역은 없다."""
         html = self.html
-        self.assertIn('후면 E구역', html)
-        self.assertIn('입구 · 출입구', html)
+        self.assertIn('입구 · 출입구 정면', html)
         # 입구 정면 기준 좌·중앙·우 배치 순서(A → C → B → D)
         layout = re.search(r'var ZONE_LAYOUT = \[(.*?)\n  \];', html, re.S).group(1)
         order = re.findall(r"k: '([A-E])'", layout)
         self.assertEqual(order, ['A', 'C', 'B', 'D'], '좌측 A열 → 중앙 C·B열 → 우측 D열 순서')
-        self.assertIn("{ k: 'E', title: '후면 E구역'", html)
-        # 지도 위 구역 머리말 배지 6종(구역 5 + 입구)
-        for badge in ('후면 E구역(3)', '좌측 A열(24)', '중앙 C열(15)', '중앙 B열(10)', '우측 D열(12)', '입구 · 출입구 정면'):
+        # 지도 위 구역 배지 5종(구역 4 + 입구) — 후면 E구역 배지는 사라졌다
+        for badge in ('좌측 A열(24)', '중앙 C열(15)', '중앙 B열(10)', '우측 D열(12)', '입구 · 출입구 정면'):
             self.assertIn(badge, html, badge)
+        self.assertNotIn("k: 'E', title: '후면 E구역'", html, '후면 E구역은 완전히 제거되어야 한다')
+        self.assertNotIn('ZONE_E', html, '후면 E구역 정의는 없다')
 
     def test_03_view_tabs_and_default_all(self):
         html = self.html
-        # 다섯 구역 버튼 — 첫 버튼이 `입구 정면`(전체)이고 기본 활성
+        # 네 개 버튼 — 첫 버튼이 `입구 정면`(전체)이고 기본 활성
         self.assertIn('<button type="button" data-view="all" class="is-on" role="tab" aria-selected="true">입구 정면', html)
-        for v, label in (('A', '좌측 A열'), ('BC', '중앙 B·C열'), ('D', '우측 D열'), ('E', '후면 E구역')):
+        for v, label in (('A', '좌측 A열'), ('BC', '중앙 B·C열'), ('D', '우측 D열')):
             self.assertIn('data-view="%s"' % v, html, v)
             self.assertIn(label, html, label)
-        self.assertIn("var VIEWS = ['all', 'A', 'BC', 'D', 'E'];", html)
+        self.assertNotIn('data-view="E"', html, '후면 E구역 버튼은 없다')
+        self.assertIn("var VIEWS = ['all', 'A', 'BC', 'D'];", html)
         # 시작 화면은 항상 입구 정면(전체) — 부팅 때 setView('all')
         self.assertIn("setView('all');", html)
-        self.assertRegex(html, r"buildMap\(\);\s*\n\s*buildBoard\(\);\s*\n\s*renderCells\(\);")
-        # 구역 확대 보기는 나머지 구역을 감춘다
-        for sel in ('#board.view-A .zone:not(.z-A)', '#board.view-BC .zone:not(.z-B):not(.z-C)',
-                    '#board.view-D .zone:not(.z-D)', '#board.view-E .zone:not(.z-E)'):
-            self.assertIn(sel, html, sel)
-        # 전체 보기 = 16:9 지도 한 판, 구역 보기 = 카드 그리드
-        self.assertIn("#stage[data-view=\"all\"] #zoomWrap{display:none;}", html)
-        self.assertIn("#stage:not([data-view=\"all\"]) #mapWrap{display:none;}", html)
-        self.assertIn('aspect-ratio:16/9', html)
+        self.assertRegex(html, r"buildMap\(\);\s*\n\s*renderCells\(\);")
         # 칸 클릭 → 편집 패널, 구역 버튼 → 보기 전환
         self.assertIn("el.addEventListener('click', function () { selectBay(id); });", html)
         self.assertIn("b.addEventListener('click', function () { setView(this.getAttribute('data-view')); });", html)
 
-    def test_03b_map_fit_16_9_no_crop(self):
+    def test_03b_zone_view_zooms_map(self):
+        """구역 버튼 = 카드 목록이 아니라 지도 자체 확대(scale·translate) + 부드러운 전환"""
+        html = self.html
+        self.assertIn('function applyZoom() {', html)
+        self.assertIn("var ZOOM_BOOST = 1.35;", html)
+        self.assertRegex(html, r"var s = Math\.min\(fit \* ZOOM_BOOST, cover\);")
+        self.assertRegex(html, r"inner\.style\.transform = 'translate\(' \+ tx\.toFixed\(2\) \+ 'px,' \+ ty\.toFixed\(2\) \+ 'px\) scale\('")
+        # 확대·복귀가 부드럽게 (transition)
+        self.assertIn('#mapInner{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;', html)
+        self.assertIn('transition:transform .42s cubic-bezier(.22,.61,.36,1)', html)
+        # 고른 구역만 또렷, 나머지는 가라앉힌다
+        self.assertIn('#mapInner.zoom-A .mapZone:not(.mz-A),', html)
+        self.assertIn('#mapInner.zoom-BC .mapZone:not(.mz-B):not(.mz-C),', html)
+        self.assertIn('#mapInner.zoom-D .mapZone:not(.mz-D){opacity:.28;', html)
+        self.assertIn("inner.className = v === 'all' ? '' : ('zoom-' + v);", html)
+        # 전체 보기에서는 지도가 16:9 한 판, 구역 보기에서도 지도가 사라지지 않는다
+        self.assertIn('aspect-ratio:16/9', html)
+        self.assertNotIn('#stage:not([data-view="all"]) #mapWrap{display:none;}', html)
+        # 모바일 구역 확대는 지도를 더 크게(그림은 cover 로 꽉 채운다)
+        self.assertIn('#stage:not([data-view="all"]) #mapFrame{aspect-ratio:auto;height:min(56vh,420px);}', html)
+        self.assertIn('function layoutInner() {', html)
+
+    def test_03c_map_fit_16_9_no_crop(self):
         """16:9 한 판이 가로·세로 어느 쪽에도 잘리지 않게 폭을 줄여 맞춘다(모바일 좌우 잘림 방지)"""
         html = self.html
         self.assertIn('function fitMap() {', html)
         self.assertIn("var w = Math.min(aw, ah * 16 / 9);", html)
         self.assertIn("frame.style.width = Math.max(1, Math.floor(w)) + 'px';", html)
-        self.assertIn("window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); });", html)
+        self.assertIn('window.addEventListener(\'resize\', function () {', html)
+        self.assertIn('resizeTimer = setTimeout(function () { fitMap(); layoutZones(); applyZoom(); }, 90);', html)
         # 좌우로 넘치는 값이 생기지 않도록 문서/앱 폭을 100%로 고정
         self.assertIn('html,body{width:100%;max-width:100%;', html)
         self.assertIn('#app{display:flex;flex-direction:column;width:100%;max-width:100%;', html)
@@ -114,8 +135,8 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn('#mapFrame{width:100%;border-radius:0;border-left:0;border-right:0;', html)
 
     # ── 2. 구역·칸 배치 ──────────────────────────────────────────────────
-    def test_04_cell_matrix_64(self):
-        """A열 8×3 · B열 5×2 · C열 5×3 · D열 6×2 · E구역 3 = 64칸 (2026-12-15 칸수 개편 그대로)"""
+    def test_04_cell_matrix_61(self):
+        """A열 8×3=24 · C열 5×3=15 · B열 5×2=10 · D열 6×2=12 = 61칸 (후면 E구역 3칸 제거)"""
         html = self.html
         def count(prefix, cols, levels):
             return sum(1 for c in range(1, cols + 1) for l in range(1, levels + 1)
@@ -124,40 +145,55 @@ class Warehouse2D(unittest.TestCase):
         self.assertEqual(count('B', 5, 2), 10, 'B열 5베이×2단')
         self.assertEqual(count('C', 5, 3), 15, 'C열 5베이×3단')
         self.assertEqual(count('D', 6, 2), 12, 'D열 6베이×2단')
-        for i in (1, 2, 3):
-            self.assertIn("'E-%d'" % i, html)
+        # 옛 E구역 칸은 기본 적재표·칸 목록에 없다(옛 서명 대조표에만 흔적을 남긴다)
+        seed = re.search(r'var SEED = \[(.*?)\n  \];', html, re.S).group(1)
+        self.assertNotIn("['E-", seed, '기본 적재표에 E구역 칸이 남았다')
+        self.assertNotIn("pushCell('E'", html)
+        self.assertNotIn("z.k === 'E'", html)
         self.assertNotIn("'A-9-1'", html)
         self.assertNotIn("'B-6-1'", html)
         self.assertNotIn("'C-6-1'", html)
         self.assertNotIn("'D-7-1'", html)
-        self.assertEqual(24 + 10 + 15 + 12 + 3, 64)
-        # 지도·카드 모두 같은 칸 목록에서 생성된다(칸이 두 곳에 중복 정의되지 않음)
-        self.assertIn('var cells = [];              /* [{id, zone, bay, level}] — 64칸 */', html)
+        self.assertEqual(24 + 10 + 15 + 12, 61)
+        # 지도 칸은 같은 칸 목록에서 생성된다
+        self.assertIn('var cells = [];              /* [{id, zone, bay, level}] — 61칸 */', html)
         self.assertIn('function pushCell(zone, bay, level) {', html)
-        bays = re.search(r"bays: (\d), levels: (\d)", html)
-        self.assertIsNotNone(bays)
-        self.assertIn('좌측 A열 8×3 · 중앙 C열 5×3 · 중앙 B열 5×2 · 우측 D열 6×2 · 후면 E구역 3', html)
+        self.assertIn('좌측 A열 8×3 · 중앙 C열 5×3 · 중앙 B열 5×2 · 우측 D열 6×2 — 총 61칸', html)
         for spec in ('8베이 × 3단', '5베이 × 2단', '5베이 × 3단', '6베이 × 2단'):
             self.assertIn(spec, html, spec)
+        # 옛 저장값·RTDB 에 E구역이 남아 있어도 무시한다(오류 없이)
+        self.assertIn('function isKnownId(id) { return !!SEED_BY_ID[id]; }', html)
+        self.assertIn('if (!b || !b.id || !isKnownId(b.id)) return;', html)
 
-    def test_04b_map_geo_overlay(self):
-        """지도 위 64칸 오버레이 좌표(구역별 중심·폭·회전)와 E구역 3칸 사각형"""
+    def test_04b_map_geo_perspective_overlay(self):
+        """지도 위 61칸 오버레이 = 그림 속 랙 네 모서리(원근 변환)와 칸번호 좌표"""
         html = self.html
         geo = re.search(r'var MAP_GEO = \{(.*?)\n  \};', html, re.S).group(1)
         for k in ('A', 'C', 'B', 'D'):
             self.assertIn("%s: {" % k, geo, k)
         self.assertEqual(len(re.findall(r'(?:A|C|B|D): \{ cx:', geo)), 4)
-        self.assertIn('rot: 16.57', geo)          # 좌측 A열 랙 기울기
-        self.assertIn('rot: -14.24', geo)         # 우측 D열 랙 기울기
-        self.assertIn('rot: 0 }', geo)            # 중앙 C·B열
-        self.assertIn("sec.style.transform = 'translate(-50%,-50%) rotate(' + g.rot + 'deg)';", html)
-        e = re.search(r'var MAP_E = \[(.*?)\n  \];', html, re.S).group(1)
-        self.assertEqual(len(re.findall(r"id: 'E-\d'", e)), 3, 'E구역 3칸')
-        # 지도 위 칸은 구역 프레임 안에서 베이(가로) × 단(세로)으로 나뉜다
-        self.assertIn('.mapZone .mbay{flex:1 1 0;min-height:0;display:flex;flex-direction:row;', html)
+        # 구역마다 네 모서리(q)가 있고, A·D 는 벽면 랙을 따라가도록 기울어진다
+        for k in ('A', 'C', 'B', 'D'):
+            block = re.search(r"%s: \{.*?q: \[\[(.*?)\]\] \}" % k, geo, re.S)
+            self.assertIsNotNone(block, k + ' q 좌표')
+            pts = re.findall(r'\[([\d.]+), ([\d.]+)\]', '[' + block.group(1) + ']')
+            self.assertEqual(len(pts), 4, k + ' 네 모서리')
+        self.assertIn('q: [[26.5, 12.5], [5.5, 50.0], [4.2, 92.0], [24.5, 42.0]]', geo)   # 좌측 A열
+        self.assertIn('q: [[50.3, 14.0], [50.6, 88.0], [41.6, 88.0], [41.4, 14.0]]', geo)  # 중앙 C열
+        self.assertIn('q: [[58.6, 12.0], [58.8, 86.0], [50.6, 86.0], [50.4, 12.0]]', geo)  # 중앙 B열
+        self.assertIn('q: [[74.8, 14.5], [94.0, 47.0], [94.5, 92.0], [75.0, 57.0]]', geo)  # 우측 D열
+        # 원근 변환 = matrix3d, 칸번호는 변환 밖(#mapLabels)에서 칸 중심에
+        self.assertIn('function squareToQuad(q, W, H) {', html)
+        self.assertIn("sec.style.transform = 'matrix3d(' + [", html)
+        self.assertIn('h.a11 / W, h.a12 / W, 0, h.a13 / W,', html)
+        self.assertIn("sp.style.left = (p.x / W * 100).toFixed(3) + '%';", html)
+        self.assertIn('.mapZone.mz-A{flex-direction:row;}', html)
+        self.assertIn('.mapZone.mz-A .mbay{flex-direction:column;}', html)
+        # A열만 세로(단)가 세로로 쌓이고 나머지는 랙 길이축이 화면 세로다
+        self.assertIn('.mapZone .mbay{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:row;gap:1px;}', html)
 
     def test_05_status_colors_and_cell_contents(self):
-        """상태 5색 범례 + 칸마다 칸번호·상태색·품목·수량·사진 표시"""
+        """상태 5색 범례 + 칸마다 상태색·사진 아이콘·칸번호(라벨 레이어)"""
         html = self.html
         for k, c in (('normal', '#38bdf8'), ('ship', '#a855f7'), ('quality', '#f59e0b'),
                      ('urgent', '#ef4444'), ('empty', '#64748b')):
@@ -167,27 +203,40 @@ class Warehouse2D(unittest.TestCase):
             self.assertIn(label, html, label)
         shapes = re.search(r'var SHAPES = \[(.*?)\];', html, re.S).group(1)
         self.assertEqual(shapes.count("['"), 11, '적재 형태 11종')
-        # 셀 구성: 칸번호 · 상태 점 · 품목 · 수량 · 사진
         for part in ('class="c-id"', 'class="c-dot"', 'class="c-item"', 'class="c-qty"', 'class="c-cam"'):
             self.assertIn(part, html, part)
         self.assertIn("function shortId(id) { return String(id).replace(/-/g, ''); }", html)
         self.assertIn("var qtyTxt = (!empty && b.qty) ? (b.qty + ' ' + (b.unit || '')) : '';", html)
-        # 마법공학 톤(금빛·청록) + 어두운 유리 칸
-        self.assertIn('--gold:#c8aa6e;', html)
-        self.assertIn('--cyan2:#4de8ff;', html)
-        self.assertIn('.cell.is-sel{border-color:#f0e6d2;', html)
-        # 좁은 지도(폭 760px 이하)에서는 칸번호를 감추고 상태 색 띠로만 구분한다
-        self.assertIn('@container (max-width:760px){', html)
+        # 지도 위 칸은 상태 색 띠·점만, 번호는 라벨 레이어
         self.assertIn('.map-cell .c-id{display:none;}', html)
+        self.assertIn('.clabel{position:absolute;transform:translate(-50%,-50%);', html)
 
-    # ── 3. 실내 창고 — 비·눈·날씨 연출 0 (2026-12-16 저녁 제거) ───────────
+    # ── 2b. 대시보드 '자세히보기' 파스텔 톤으로 통일 (2026-12-16 저녁 지시) ──
+    def test_05d_pastel_detail_palette(self):
+        """자세히보기 카드와 같은 크림·화이트 유리 + 따뜻한 골드 (혼자 시퍼런 네이비/형광파랑 금지)"""
+        html = self.html
+        # 크림·라떼 종이 톤 + 골드 하이라이트
+        for c in ('--paper-top:#faf7e6;', '--paper-bot:#f6f4ec;', '--card:#fffdf7;',
+                  '--ink:#1f1f1d;', '--sub:#74726b;', '--gold:#b8912f;', '--gold-soft:#f3e3b8;',
+                  '--glow:rgba(245,178,60,.55);'):
+            self.assertIn(c, html, c)
+        # 선택 불빛 = 따뜻한 골드/앰버
+        self.assertIn('.cell.is-sel{border-color:#f6d98a;', html)
+        self.assertIn('box-shadow:0 0 0 2px rgba(246,217,138,.92), 0 0 18px rgba(245,170,40,.78)', html)
+        self.assertIn('#viewTabs button.is-on{background:linear-gradient(180deg,var(--gold-top) 0%,var(--gold-bot) 100%);', html)
+        self.assertIn('.zbadge{position:absolute;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;', html)
+        # 시퍼런 네이비·형광파랑 판때기 색은 남기지 않는다
+        for gone in ('--gold:#c8aa6e;', '--cyan2:#4de8ff;', '--cyan:#0ac8b9;',
+                     '#070c16', '#0c1524', '#111d33', 'rgba(10,200,255,', 'translate(-50%,-50%) rotate('):
+            self.assertNotIn(gone, html, gone + ' — 자세히보기 톤으로 통일하며 걷어낸 색')
+
+    # ── 3. 실내 창고 — 비·눈·날씨 연출 0 ─────────────────────────────────
     def test_05b_no_weather_layers(self):
         """비·눈 캔버스·대기 비네팅·번개·비 오는 날 조명·날씨 필터가 하나도 남지 않는다"""
         html = self.html
-        # 지도 위에는 사진(z1)과 64칸 오버레이(z20)·배지(z22)만 — 날씨 레이어 자리 없음
         self.assertIn('#mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;', html)
         self.assertIn('z-index:1;}', html)
-        self.assertIn('.mapZone{position:absolute;display:flex;flex-direction:column;gap:1.5px;z-index:20;}', html)
+        self.assertIn('.mapZone{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;gap:1px;', html)
         self.assertIn('#mapBadges{position:absolute;inset:0;pointer-events:none;z-index:22;}', html)
         for gone in ('weather-fx', 'atmo-overlay', 'lightning-flash', 'rain-tint-overlay',
                      'rain-lighting-overlay', 'rl-lamp', 'rl-win', 'rl-pool', 'rl-gate', 'rl-door',
@@ -196,38 +245,34 @@ class Warehouse2D(unittest.TestCase):
                      'id="whAtmo"', 'id="whRainTint"', 'id="whRainLight"', 'id="whFlash"', 'id="whWx"',
                      '<canvas', 'filter:brightness(.92)', 'filter:brightness(1.06)'):
             self.assertNotIn(gone, html, gone + ' — 실내 창고에서 걷어내야 한다')
-        # stage 태그에도 날씨 상태를 두지 않는다
         self.assertIn('<section id="stage" data-view="all">', html)
         self.assertNotIn('data-weather', html)
-        # 지도 사진 위에는 오버레이 두 겹(칸·배지)만 남는다
+        # 지도 안에는 사진·칸번호 겹만 남는다
         frame = html[html.index('<div id="mapFrame"'):html.index('<div id="hoverTip">')]
-        self.assertEqual(frame.count('<div class="'), 0, '지도 프레임 안에 날씨 레이어 div 가 남았다')
-        for el in ('id="mapImg"', 'id="mapBadges"'):
+        for el in ('id="mapImg"', 'id="mapInner"', 'id="mapLabels"', 'id="mapBadges"'):
             self.assertIn(el, frame, el)
-        # 실내 창고라는 사실을 코드에도 남긴다
+        self.assertEqual(frame.count('<canvas'), 0)
         self.assertIn('실내 창고라 날씨 레이어(비·눈·번개)를 두지 않는다', html)
 
     def test_05c_weather_engine_removed(self):
         """빗줄기/눈 엔진·번개·met.no 조회·부모 지도 날씨 브리지가 자식·부모 양쪽에서 사라졌다"""
         html, idx = self.html, self.index
-        # 자식: 날씨 엔진·상태·조회·저장값
         for gone in ('applyWeather', 'weatherNow', 'wxDrawRain', 'wxDrawSnow', 'wxBuild',
                      'wxFrame', 'wxStart', 'wxStop', 'wxSize', 'WXP', 'WEATHER =',
                      'fetchWeatherSelf', 'stateOfMet', 'api.met.no',
                      "'jisu-warehouse-weather'", '?weather=', 'prefers-reduced-motion'):
             self.assertNotIn(gone, html, gone + ' (자식)')
-        # 자식: 부모 메시지 중계 코드와 점검용 핸들에서도 날씨가 빠졌다
         self.assertNotIn("'JISU_WAREHOUSE_3D_WEATHER'", html)
         self.assertNotIn('weather:', html)
         self.assertIn('mapGeo: function () { return MAP_GEO; },', html)
-        # 부모: INIT 에 날씨를 싣지 않고, 지도 날씨 변화를 중계하지 않는다
         self.assertIn("readonly: kiosk() });", idx)
-        for gone in ('weatherNow', "'JISU_WAREHOUSE_3D_WEATHER'", 'attributeFilter: [\'data-weather\']'):
+        for gone in ('weatherNow', "'JISU_WAREHOUSE_3D_WEATHER'"):
             self.assertNotIn(gone, idx, gone + ' (부모)')
-        # 캐시에 남은 옛 창고 뷰어(비 뿌리는 판)가 열리지 않게 iframe 꼬리표를 올렸다
+        # 캐시에 남은 옛 창고 뷰어가 열리지 않게 iframe 꼬리표를 올렸다
         m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})'", idx)
         self.assertIsNotNone(m)
-        self.assertNotEqual('202612161845', m.group(1), '비·날씨 레이어가 있던 판의 꼬리표가 그대로다')
+        self.assertNotIn(m.group(1), ('202612161845', '202612161930'),
+                         '옛 판의 꼬리표가 그대로다')
 
     # ── 4. 사진·저장·동기화 ──────────────────────────────────────────────
     def test_06_photo_pipeline(self):
@@ -253,7 +298,6 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn('posco_m_warehouse_3d_bays_v3', self.html)
         self.assertRegex(self.index, r"return \{ v: json, t: nowStamp\(\), by: userName\(\) \}")
         self.assertIn('if (t > rev) return;', self.index)
-        # 부모 INIT/SYNC 를 받으면 지도 칸과 카드에 바로 반영된다
         self.assertIn("if (d.type === 'JISU_WAREHOUSE_3D_INIT')", self.html)
         self.assertIn("if (applied) { renderCells(); renderList(); renderStats(); if (state.selected) selectBay(state.selected); }", self.html)
         self.assertIn('if (applyServer(d.data, d.rev || 0)) {', self.html)
@@ -293,7 +337,6 @@ class Warehouse2D(unittest.TestCase):
     def test_10_no_push_no_ops_write(self):
         for bad in ('/api/push', 'ntfy.sh', 'databaseURL', 'initializeApp', 'firebase.database', '.ref('):
             self.assertNotIn(bad, self.html, bad + ' — 뷰어가 직접 호출하면 안 된다')
-        # 날씨를 포함해 바깥으로 나가는 요청 자체가 없다
         self.assertNotIn('fetch(', self.html, '창고 뷰어가 바깥 요청을 하면 안 된다')
 
     def test_11_service_worker_no_interference(self):
@@ -308,11 +351,11 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn(build, lg)
         self.assertGreaterEqual(self.index.count(build), 15)
 
-    # ── 6. 실사 사진 기준 기본 적재표(64칸) · 마이그레이션 ────────────────
+    # ── 6. 실사 사진 기준 기본 적재표(61칸) · 마이그레이션 ────────────────
     def test_13_photo_based_seed(self):
         seed = re.search(r'var SEED = \[(.*?)\n  \];', self.html, re.S).group(1)
         rows = re.findall(r"\['([A-E]-\d+(?:-\d)?)', '([^']*)', '(\w+)'", seed)
-        self.assertEqual(len(rows), 64, '기본 적재표 64칸')
+        self.assertEqual(len(rows), 61, '기본 적재표 61칸')
         by_id = {r[0]: (r[1], r[2]) for r in rows}
         self.assertEqual(by_id['A-1-3'], ('목재 상자', 'carton'))
         self.assertEqual(by_id['A-8-3'], ('목재 상자', 'carton'))
@@ -321,14 +364,12 @@ class Warehouse2D(unittest.TestCase):
         self.assertEqual(by_id['C-4-3'], ('', 'carton'))
         self.assertEqual(by_id['D-6-2'], ('노란 스트랩 코일', 'coil'))
         self.assertEqual(by_id['D-6-1'], ('은색 랩핑 자재', 'mixed'))
-        self.assertEqual(by_id['E-1'], ('흰 랩핑 톤백', 'tonebag'))
-        self.assertEqual(by_id['E-2'], ('접힌 크라프트 골판지', 'mixed'))
-        self.assertEqual(by_id['E-3'], ('크라프트 톤백', 'tonebag'))
+        self.assertNotIn('E-1', by_id, '후면 E구역 기본값은 제거')
 
     def test_14_seed_migration(self):
         html = self.html
         self.assertIn('function migrateSeed(', html)
-        self.assertIn('var SEED_REV = 3;', html)
+        self.assertIn('var SEED_REV = 4;', html)
         self.assertIn('var LEGACY_SIG_BY_ID = {};', html)
         self.assertIn('var legacy = b && LEGACY_SIG_BY_ID[b.id];', html)
         self.assertIn('if (cur !== legacy) return;', html)

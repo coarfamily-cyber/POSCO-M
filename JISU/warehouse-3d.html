@@ -3,372 +3,366 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070c16">
+<meta name="theme-color" content="#faf7e6">
 <title>창고 배치도 · POSCO-M</title>
 <!--
-  POSCO-M 창고 배치도 (2026-12-16 개편 — 롤(마법공학) 스타일 2D 창고 지도)
+  POSCO-M 창고 배치도 (2026-12-16 저녁 — 창고 그림 위 61칸 정밀 매핑 · 자세히보기 파스텔 톤)
   ---------------------------------------------------------------------------
   · 지수 대시보드(JISU/index.html)의 우측 상단 `창고` 배지에서 지연 로드되는 단독 뷰어.
     파일 이름·주소(JISU/warehouse-3d.html)는 모달·iframe·링크 호환을 위해 그대로 둔다.
-  · 2026-12-16 사용자 지시 "창고 2D 지도처럼 롤스타일로 만들어줘" · "전체 2D 로 상단에
-    보여줘야 쉽게 알고 찾디" · "칸수는 똑같이 맞춰야되" → 대시보드 메인 지도(마법공학 1안)와
-    같은 롤(필트오버 헥스텍) 스타일 창고 일러스트(assets/warehouse-hextech-map.webp) 위에
-    64칸을 1:1 매핑한 인터랙티브 2D 지도를 화면 상단에 16:9 한 판으로 그린다.
-  · 지도 칼 배열(입구 정면): 상단 뒷벽 창가 E구역 3칸 / 좌측 A열 8×3=24 / 중앙 왼쪽 C열 5×3=15 /
-    중앙 오른쪽 B열 5×2=10 / 우측 D열 6×2=12 / 하단 중앙 입구. 합계 64칸.
-  · 구역 버튼(입구 정면 전체 / 좌측 A열 / 중앙 B·C열 / 우측 D열 / 후면 E구역): 전체 보기에서는
-    64칸 지도 한 판, 구역 보기에서는 해당 구역을 큰 카드 그리드로 확대한다. 시작은 항상 전체.
+  · 2026-12-16 사용자 지시
+      "창고 2D 지도처럼 롤스타일로 만들어줘" · "전체 2D 로 상단에 보여줘야 쉽게 알고 찾디"
+      "칸수는 똑같이 맞춰야되" · "이 이미지로 해줘" · "A bc d버튼만 남기고 후면은 없애"
+      "A bc d 누르면 화면 확돼되게 해서 보이게 해줘" · "대시보드 자세히보기 색상으로 적용해줘 통일되게"
+    → 수뽕 님이 직접 보낸 창고 일러스트(assets/warehouse-hextech-map.webp) 위에 61칸을 1:1 매핑한
+      2D 지도를 16:9 한 판으로 그리고, 구역 버튼을 누르면 지도가 그 구역으로 확대(scale·translate)된다.
+  · 그림은 3/4 투시라 구역마다 네 모서리(px %)를 찍어 원근 변환(matrix3d 호모그래피)으로 칸을 얹는다.
+      MAP_GEO.A/C/B/D.q = [ (bay1,단3), (bayN,단3), (bayN,단1), (bay1,단1) ] 네 모서리 %.
+      칸번호는 원근 변환 밖(#mapLabels)에 칸 중심 좌표로 따로 얹어 글씨가 휘지 않는다.
+  · 지도 칸 배열(입구 정면): 좌측 A열 8×3=24 / 중앙 왼쪽 C열 5×3=15 / 중앙 오른쪽 B열 5×2=10 /
+    우측 D열 6×2=12 = 61칸. 후면 E구역 3칸은 2026-12-16 저녁 사용자 지시로 완전히 제거했다
+    (예전 저장값·RTDB 에 E1~E3 이 남아 있어도 화면·통계·목록에서 무시한다).
+  · 색은 대시보드 지도 '자세히보기' 카드(INBOUND 파스텔 UI · 전 구역 파스텔 유리)와 같은
+    밝은 크림-라떼·화이트 유리 + 따뜻한 골드 하이라이트로 통일했다(상태 점 색만 범례 색 유지).
   · 데이터: localStorage('posco_m_warehouse_3d_bays_v3') 기본 캐시 + 부모 창 postMessage 브리지
     (JISU_WAREHOUSE_3D_INIT / _SYNC / _SAVE) → 부모가 Firebase jisu/state/jisu-warehouse-3d-v1 에
     {v,t} 봉투로 저장하고 실시간 반영한다. 부모가 없으면(단독 실행) 로컬 전용으로 동작한다.
   · 기본 적재표(SEED·SEED_REV)·migrateSeed·사진 800px JPEG 압축·키오스크(?kiosk=1) 읽기 전용·
     칸별 편집 패널·목록·도구·JSON 내보내기/불러오기/초기화는 그대로 보존했다.
-  · 2026-12-16 저녁 사용자 지시 "창고에 비는 왜오는거야 없애" — 창고는 실내라서 비·눈을 뿌리지
-    않는다. 지도 위 날씨 레이어(대기 비네팅·비 오는 날 조명·빗줄기/눈 캔버스·번개)·날씨 필터·
-    met.no 실시간 날씨 조회·부모 지도 날씨 브리지(JISU_WAREHOUSE_3D_WEATHER)를 모두 걷어냈다.
-    지도는 사진 한 장 + 64칸 오버레이로만 그린다(밝은 실내 그대로).
+  · 창고는 실내라서 비·눈·날씨 연출은 두지 않는다(2026-12-16 저녁 제거 그대로).
 -->
 <link rel="preload" as="image" href="assets/warehouse-hextech-map.webp">
 <style>
+  /* ── 대시보드 '자세히보기' 파스텔 팔레트 (INBOUND 파스텔 UI · 전 구역 파스텔 유리와 같은 토큰) ── */
   :root{
-    --bg:#070c16; --bg2:#0a1220;
-    --panel:#0c1524; --panel2:#111d33;
-    --gold:#c8aa6e; --gold2:#f0e6d2; --goldHi:#f6e7bd;
-    --cyan:#0ac8b9; --cyan2:#4de8ff;
-    --line:rgba(200,170,110,.20); --line2:rgba(200,170,110,.42);
-    --ink:#e8eef8; --sub:#93a4bd; --accent:#4de8ff;
-    --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --ship:#c084fc; --idle:#64748b;
+    --paper-top:#faf7e6; --paper-bot:#f6f4ec;
+    --stage-top:#f8f4e6; --stage-bot:#efe9da;
+    --card:#fffdf7; --card2:#f9f8f3;
+    --ink:#1f1f1d; --sub:#74726b; --dim:rgba(31,31,29,.42);
+    --hair:rgba(31,31,29,.10); --hair2:rgba(31,31,29,.18);
+    --gold:#b8912f; --gold-deep:#8a6a1f; --gold-soft:#f3e3b8; --gold-line:rgba(184,145,47,.42);
+    --gold-top:#f7e8bd; --gold-bot:#e2c481;
+    --glow:rgba(245,178,60,.55); --glow-soft:rgba(245,178,60,.30);
+    --mint:#cdeee1; --mint-deep:#143625;
+    --neutral:#e7e5dd;
+    /* 상태 색 — 범례 그대로(정상·출하예정·품질대기·긴급·빈칸) */
+    --ok:#38bdf8; --ship:#a855f7; --quality:#f59e0b; --bad:#ef4444; --idle:#64748b;
+    --accent:#b8912f;
   }
   *{box-sizing:border-box;}
-  html,body{width:100%;max-width:100%;height:100%;margin:0;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  html,body{width:100%;max-width:100%;height:100%;margin:0;color:var(--ink);
+    background:linear-gradient(180deg,var(--paper-top) 0%,var(--paper-bot) 100%);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI",system-ui,"Malgun Gothic",sans-serif;
     -webkit-text-size-adjust:100%;overflow:hidden;}
-  button,input,select,textarea{font-family:inherit;}
+  button,input,select,textarea{font-family:inherit;color:var(--ink);}
   button{-webkit-tap-highlight-color:transparent;}
   /* 부모(지수 대시보드) 모달 안에서는 부모 상단바가 제목·닫기를 맡으므로 이중 표시를 없앤다 */
   body.is-embedded #top{display:none;}
-  #app{display:flex;flex-direction:column;width:100%;max-width:100%;height:100dvh;height:100vh;min-height:0;overflow:hidden;}
+  #app{display:flex;flex-direction:column;width:100%;max-width:100%;height:100dvh;height:100vh;min-height:0;overflow:hidden;
+    background:linear-gradient(180deg,var(--paper-top) 0%,var(--paper-bot) 100%);}
 
   /* ── 상단 바(단독 실행) ─────────────────────────────────────────────── */
-  #top{flex:0 0 auto;display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;
-    background:linear-gradient(180deg,rgba(16,26,44,.98),rgba(8,14,26,.98));border-bottom:1px solid var(--line);}
-  #top .ttl{font-size:13.5px;font-weight:900;letter-spacing:.01em;white-space:nowrap;color:var(--goldHi);}
-  #top .ttl small{font-weight:700;color:var(--sub);font-size:11px;margin-left:6px;}
+  #top{flex:0 0 auto;display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;
+    background:linear-gradient(180deg,rgba(255,253,247,.96),rgba(247,243,232,.96));
+    border-bottom:1px solid var(--hair);}
+  #top .ttl{font-size:13.5px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;color:var(--ink);}
+  #top .ttl small{font-weight:600;color:var(--sub);font-size:11px;margin-left:6px;}
   #top .grow{flex:1;}
-  .chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;
-    background:rgba(10,18,32,.8);border:1px solid var(--line2);color:var(--sub);font-size:11px;font-weight:700;white-space:nowrap;}
+  .chip{display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 10px;border-radius:999px;
+    background:rgba(255,255,255,.80);border:1px solid var(--hair2);color:var(--sub);font-size:11px;font-weight:700;white-space:nowrap;}
   .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--idle);box-shadow:0 0 6px currentColor;}
-  .chip.is-live{color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.12);}
+  .chip.is-live{color:#1f6b3f;border-color:rgba(34,197,94,.42);background:rgba(205,238,225,.70);}
   .chip.is-live .dot{background:#22c55e;}
-  .chip.is-local{color:#fcd34d;border-color:rgba(217,119,6,.45);background:rgba(217,119,6,.12);}
-  .chip.is-local .dot{background:#f59e0b;}
-  .chip.is-ro{color:#c4b5fd;border-color:rgba(139,92,246,.45);background:rgba(139,92,246,.14);}
-  #btnClose{display:none;border:1px solid rgba(248,113,113,.45);background:rgba(220,38,38,.15);color:#fecaca;
-    border-radius:8px;height:26px;padding:0 10px;font-size:11.5px;font-weight:800;cursor:pointer;}
+  .chip.is-local{color:#7a5a12;border-color:var(--gold-line);background:var(--gold-soft);}
+  .chip.is-local .dot{background:var(--gold);}
+  .chip.is-ro{color:#5b4636;border-color:rgba(120,90,60,.35);background:rgba(233,222,199,.72);}
+  #btnClose{display:none;border:1px solid var(--hair2);background:rgba(255,255,255,.9);color:#8a4a3a;
+    border-radius:10px;height:27px;padding:0 11px;font-size:11.5px;font-weight:800;cursor:pointer;}
+  #btnClose:hover{background:#fff3ee;border-color:rgba(180,90,60,.45);}
 
   /* ── 본문: 지도 스테이지 + 패널 ─────────────────────────────────────── */
   #main{flex:1;display:flex;min-height:0;min-width:0;width:100%;overflow:hidden;}
   #stage{position:relative;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;
     background:
-      radial-gradient(95% 70% at 50% 0%, rgba(24,78,120,.34), transparent 62%),
-      radial-gradient(70% 60% at 50% 100%, rgba(120,90,30,.20), transparent 62%),
-      linear-gradient(180deg,#08101d 0%,#050a13 72%);}
+      radial-gradient(90% 70% at 50% 0%, rgba(255,255,255,.72), transparent 62%),
+      radial-gradient(70% 60% at 50% 100%, rgba(226,213,178,.42), transparent 64%),
+      linear-gradient(180deg,var(--stage-top) 0%,var(--stage-bot) 100%);}
 
-  /* 구역 버튼 (롤 마법공학 탭) */
-  #viewTabs{flex:0 0 auto;display:flex;gap:5px;padding:9px 10px 7px;min-width:0;
-    background:linear-gradient(180deg,rgba(12,20,36,.92),rgba(8,14,26,.55));
-    border-bottom:1px solid var(--line);}
-  #viewTabs button{flex:0 0 auto;min-width:0;height:30px;padding:0 12px;border-radius:9px;cursor:pointer;
-    background:linear-gradient(180deg,rgba(20,34,58,.92),rgba(10,18,32,.92));
-    border:1px solid var(--line2);color:#cdd8e8;font-size:11.5px;font-weight:800;white-space:nowrap;
-    box-shadow:0 1px 0 rgba(0,0,0,.4), inset 0 0 8px rgba(10,200,255,.06);
-    transition:border-color .12s ease, box-shadow .12s ease, color .12s ease, background .12s ease;}
-  #viewTabs button:hover{border-color:rgba(77,232,255,.65);color:var(--cyan2);}
-  #viewTabs button.is-on{background:linear-gradient(180deg,#f6e7bd 0%,#c8aa6e 100%);border-color:#f6e7bd;color:#1a1204;
-    box-shadow:0 0 14px rgba(200,170,110,.55), inset 0 1px 0 rgba(255,255,255,.5);}
-  #viewTabs button small{font-weight:800;opacity:.8;margin-left:3px;font-size:10px;}
+  /* 구역 버튼 — 자세히보기 카드 안 pill 과 같은 크림·골드 */
+  #viewTabs{flex:0 0 auto;display:flex;gap:6px;padding:10px 10px 8px;min-width:0;
+    background:linear-gradient(180deg,rgba(255,253,247,.92),rgba(250,247,238,.55));
+    border-bottom:1px solid var(--hair);}
+  #viewTabs button{flex:0 0 auto;min-width:0;height:32px;padding:0 13px;border-radius:11px;cursor:pointer;
+    background:rgba(255,255,255,.86);border:1px solid var(--hair2);color:#4a4740;
+    font-size:11.5px;font-weight:700;white-space:nowrap;
+    box-shadow:0 1px 2px rgba(31,31,29,.06);
+    transition:border-color .14s ease, box-shadow .14s ease, color .14s ease, background .14s ease;}
+  #viewTabs button:hover{border-color:var(--gold-line);color:var(--gold-deep);box-shadow:0 2px 8px rgba(184,145,47,.18);}
+  #viewTabs button.is-on{background:linear-gradient(180deg,var(--gold-top) 0%,var(--gold-bot) 100%);
+    border-color:#d9b96d;color:#3d2f10;font-weight:800;
+    box-shadow:0 0 0 1px rgba(255,255,255,.6) inset, 0 3px 12px var(--glow-soft), 0 0 16px rgba(245,178,60,.28);}
+  #viewTabs button small{font-weight:700;opacity:.78;margin-left:3px;font-size:10px;}
 
-  /* ── 상단 전체 2D 롤 지도 (16:9 한 판) ──────────────────────────────── */
+  /* ── 61칸 전체 2D 지도 (16:9 한 판) ─────────────────────────────────── */
   #mapWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;
     padding:10px 14px 6px;overflow:hidden;}
-  #stage[data-view="all"] #zoomWrap{display:none;}
-  #stage:not([data-view="all"]) #mapWrap{display:none;}
   #mapFrame{position:relative;width:100%;max-width:100%;aspect-ratio:16/9;height:auto;flex:0 0 auto;
-    container-type:inline-size;overflow:hidden;border-radius:14px;background:#050a12;
-    border:1px solid rgba(200,170,110,.55);
-    box-shadow:0 0 0 1px rgba(10,200,255,.14), 0 18px 46px rgba(0,0,0,.66), 0 0 28px rgba(10,200,255,.10);}
+    container-type:inline-size;overflow:hidden;border-radius:18px;background:#0e141b;
+    border:1px solid rgba(255,255,255,.70);
+    box-shadow:0 18px 46px rgba(58,48,28,.28), 0 0 0 1px rgba(31,31,29,.10), 0 0 26px rgba(245,178,60,.12);}
   #mapFrame::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:8;
-    box-shadow:inset 0 0 46px rgba(3,7,14,.78), inset 0 0 0 2px rgba(200,170,110,.20);}
+    box-shadow:inset 0 0 40px rgba(20,16,8,.40), inset 0 0 0 1.5px rgba(255,244,214,.34);}
+
+  /* 지도 한 겹(사진 + 61칸 오버레이 + 칸번호) — 구역 버튼을 누르면 이 겹이 통째로 확대·이동한다
+     상자 비율이 16:9 가 아닐 때(모바일 구역 확대)도 그림과 칸 좌표가 어긋나지 않도록
+     이 겹의 크기는 JS 가 그림 비율(1920×1080)에 맞춰 잡는다(cover). */
+  #mapInner{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform;
+    transition:transform .42s cubic-bezier(.22,.61,.36,1);}
   #mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
     user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;z-index:1;}
 
-  /* ── 실내 창고 — 지도 사진(z1) 위에 64칸·구역 오버레이(z20~)와 배지(z22)만 얹는다 ──────
+  /* ── 실내 창고 — 지도 사진(z1) 위에 61칸·구역 오버레이(z20)와 배지(z22)만 얹는다 ──────
      · 창고는 실내라서 비·눈·번개·날씨 필터를 쓰지 않는다(2026-12-16 사용자 지시로 전부 제거).
      · 오버레이는 모두 pointer-events:none — 칸 클릭을 가로막지 않는다. */
 
   #mapBadges{position:absolute;inset:0;pointer-events:none;z-index:22;}
-  .zbadge{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border-radius:999px;
-    background:linear-gradient(180deg,rgba(12,20,36,.90),rgba(5,9,18,.94));
-    border:1px solid rgba(200,170,110,.78);color:var(--gold2);
-    font-size:clamp(7px,.84cqw,11.5px);font-weight:800;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;
-    box-shadow:0 0 10px rgba(0,0,0,.6), inset 0 0 6px rgba(10,200,255,.14);}
-  .zbadge.ent{border-color:rgba(246,231,189,.92);color:#f6e7bd;
-    background:linear-gradient(180deg,rgba(40,30,12,.90),rgba(14,10,4,.94));
-    box-shadow:0 0 12px rgba(200,170,110,.5), inset 0 0 6px rgba(200,170,110,.25);}
+  .zbadge{position:absolute;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;
+    background:linear-gradient(180deg,rgba(255,253,246,.96),rgba(247,238,214,.96));
+    border:1px solid var(--gold-line);color:#5d4715;
+    font-size:calc(clamp(7px,.84cqw,11.5px) / var(--zsf,1));font-weight:800;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;
+    box-shadow:0 2px 8px rgba(60,44,14,.35), inset 0 1px 0 rgba(255,255,255,.85);}
+  .zbadge.ent{border-color:#d9b96d;color:#3d2f10;
+    background:linear-gradient(180deg,#fbeec6,#e8cb8d);
+    box-shadow:0 2px 10px rgba(160,120,30,.45), 0 0 14px rgba(245,178,60,.35), inset 0 1px 0 rgba(255,255,255,.85);}
 
-  /* 지도 위 64칸 오버레이 — 칸 묶음(구역 프레임) */
-  .mapZone{position:absolute;display:flex;flex-direction:column;gap:1.5px;z-index:20;}
-  .mapZone .mbay{flex:1 1 0;min-height:0;display:flex;flex-direction:row;gap:1.5px;}
+  /* 지도 위 61칸 오버레이 — 칸 묶음(구역 프레임)
+     구역 프레임은 지도 크기의 100% 상자를 두고, 그 상자를 그림 속 랙 네 모서리로 원근 변환(matrix3d)한다.
+     A열만 세로(단)가 세로로 쌓이고, 중앙·우측 랙은 랙 길이축이 화면 세로라 베이가 세로로 쌓인다. */
+  .mapZone{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;gap:1px;
+    transform-origin:0 0;z-index:20;transition:opacity .26s ease, filter .26s ease;}
+  .mapZone.mz-A{flex-direction:row;}
+  .mapZone .mbay{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:row;gap:1px;}
+  .mapZone.mz-A .mbay{flex-direction:column;}
   .mapZone .cell{flex:1 1 0;min-width:0;}
+  /* 구역 확대 — 고른 구역만 또렷하게, 나머지는 살짝 가라앉힌다 */
+  #mapInner.zoom-A .mapZone:not(.mz-A),
+  #mapInner.zoom-BC .mapZone:not(.mz-B):not(.mz-C),
+  #mapInner.zoom-D .mapZone:not(.mz-D){opacity:.28;filter:saturate(.45) brightness(.62);}
 
-  /* 칸 셀 공통 (지도 오버레이 + 확대 카드) */
-  .cell{position:relative;margin:0;padding:0;border-radius:4px;cursor:pointer;overflow:hidden;text-align:left;
-    font:inherit;color:var(--ink);background:linear-gradient(180deg,rgba(12,22,40,.58),rgba(5,10,20,.76));
-    border:1px solid rgba(200,170,110,.62);
-    box-shadow:inset 0 0 8px rgba(10,200,255,.10), 0 0 0 1px rgba(0,0,0,.32);
-    transition:border-color .12s ease, box-shadow .12s ease, background .12s ease;}
+  /* 칸번호는 원근 변환 밖에 따로 얹어 글씨가 휘지 않게 한다(칸 중심 좌표에 절대 배치) */
+  #mapLabels{position:absolute;inset:0;pointer-events:none;z-index:21;}
+  .clabel{position:absolute;transform:translate(-50%,-50%);font-weight:800;line-height:1;
+    font-size:calc(clamp(6px,.74cqw,10.5px) / var(--zsf,1));color:#fffdf3;letter-spacing:-.02em;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.85), 0 0 5px rgba(0,0,0,.65);}
+  .clabel[data-st="empty"]{color:rgba(255,253,243,.60);}
+  .clabel.is-sel{color:#3d2f10;text-shadow:0 0 6px rgba(255,226,150,.95);}
+
+  /* 칸 셀 공통 */
+  .cell{position:relative;margin:0;padding:0;border-radius:5px;cursor:pointer;overflow:hidden;text-align:left;
+    font:inherit;color:#fffdf3;background:linear-gradient(180deg,rgba(255,250,235,.16),rgba(255,248,228,.06));
+    border:1px solid rgba(255,246,222,.52);
+    box-shadow:inset 0 0 0 1px rgba(31,24,8,.14);
+    transition:border-color .14s ease, box-shadow .14s ease, background .14s ease;}
   .cell::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;z-index:1;
     background:var(--st,#64748b);box-shadow:0 0 6px var(--st,#64748b);}
-  .cell:hover{border-color:rgba(77,232,255,.85);
-    background:linear-gradient(180deg,rgba(20,50,80,.72),rgba(8,18,34,.82));
-    box-shadow:0 0 10px rgba(80,220,255,.42);z-index:4;}
-  .cell:focus-visible{outline:2px solid var(--cyan2);outline-offset:1px;z-index:6;}
-  .cell.is-sel{border-color:#f0e6d2;
-    background:linear-gradient(180deg,rgba(64,48,16,.74),rgba(20,14,4,.84));
-    box-shadow:0 0 0 1px #c8aa6e, 0 0 14px rgba(77,232,255,.75), inset 0 0 12px rgba(200,170,110,.35);z-index:5;}
+  .cell:hover{border-color:#f7e2a8;
+    background:linear-gradient(180deg,rgba(255,236,186,.34),rgba(255,226,150,.14));
+    box-shadow:0 0 12px var(--glow), inset 0 0 10px rgba(255,226,150,.22);z-index:4;}
+  .cell:focus-visible{outline:2px solid #e8c472;outline-offset:1px;z-index:6;}
+  .cell.is-sel{border-color:#f6d98a;
+    background:linear-gradient(180deg,rgba(255,231,169,.44),rgba(255,214,120,.20));
+    box-shadow:0 0 0 2px rgba(246,217,138,.92), 0 0 18px rgba(245,170,40,.78), inset 0 0 14px rgba(255,226,150,.45);z-index:5;}
   .cell[data-st="empty"]{border-style:dashed;}
   .cell .c-dot{position:absolute;border-radius:50%;background:var(--st,#64748b);box-shadow:0 0 5px var(--st,#64748b);}
 
-  /* 지도 위 칸은 번호·상태 띠·사진 아이콘만 (품목·수량은 툴팁/확대 카드에서) */
+  /* 지도 위 칸은 상태 띠·상태 점·사진 아이콘만 (번호는 #mapLabels, 품목·수량은 툴팁에서) */
   .map-cell{display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(180deg, rgba(10,20,36,.20), rgba(5,10,20,.46));
-    border-color:rgba(206,178,120,.38);}
-  .map-cell .c-id{font-size:clamp(6px,.74cqw,10.5px);font-weight:900;color:#fbf1d8;
-    text-shadow:0 1px 2px rgba(0,0,0,.85), 0 0 4px rgba(0,0,0,.6);
-    letter-spacing:-.03em;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:100%;}
-  .map-cell .c-dot{right:2px;top:2px;width:clamp(3px,.42cqw,6px);height:clamp(3px,.42cqw,6px);}
+    background:linear-gradient(180deg,rgba(255,250,235,.16),rgba(255,248,228,.06));
+    border-color:rgba(255,246,222,.62);}
+  .map-cell .c-id{display:none;}
+  .map-cell .c-dot{right:2px;top:2px;width:clamp(3px,.42cqw,6px);height:clamp(3px,.42cqw,6px);
+    box-shadow:0 0 6px var(--st,#64748b), 0 0 1px rgba(0,0,0,.5);}
   .map-cell .c-cam{position:absolute;right:1px;bottom:0;font-size:clamp(6px,.62cqw,9px);line-height:1;}
   .map-cell .c-cam[hidden]{display:none;}
   .map-cell .c-item,.map-cell .c-qty{display:none;}
-  .map-cell[data-st="empty"] .c-id{color:rgba(200,210,225,.55);}
-  .map-cell.e-cell{border-radius:6px;}
-  .map-cell.e-cell .c-id{font-size:clamp(7px,.86cqw,11.5px);}
-  /* 작은 화면(폭 760px 이하 지도) — 64칸이 좌우 10px 안팎으로 좁아지므로
-     칸번호·상태점은 감추고 상태 색 띠로만 구분한다(손가락으로도 집기 쉽게 칸이 또렷) */
+  /* 작은 화면(폭 760px 이하 지도) — 칸이 좁아지므로 칸번호·상태점은 감추고 상태 색 띠로만 구분한다 */
   @container (max-width:760px){
-    .map-cell .c-id{display:none;}
+    #mapLabels{display:none;}
+    /* 구역 확대 중에는 칸이 크게 보이므로 칸번호를 다시 보여 준다 */
+    #mapInner.zoom-A #mapLabels,#mapInner.zoom-BC #mapLabels,#mapInner.zoom-D #mapLabels{display:block;}
+    #mapInner[class*="zoom-"] .clabel{font-size:10px;}
     .map-cell .c-dot{display:none;}
-    .map-cell{border-radius:3px;border-color:rgba(200,170,110,.30);}
-    .map-cell::before{width:100%;left:0;right:0;background:linear-gradient(180deg, var(--st,#64748b), color-mix(in srgb, var(--st,#64748b) 55%, #050a12));opacity:.30;}
-    .map-cell.is-sel::before{opacity:.9;}
+    .map-cell{border-radius:3px;border-color:rgba(255,246,222,.34);}
+    /* 상태 색은 칸 위쪽 얇은 때로만(칸 내용·그림을 가리지 않게) */
+    .map-cell::before{width:100%;left:0;right:0;top:0;bottom:auto;height:3px;
+      background:var(--st,#64748b);box-shadow:0 0 5px var(--st,#64748b);opacity:.85;}
+    .map-cell.is-sel::before{opacity:1;height:4px;}
     .mapZone,.mapZone .mbay{gap:1px;}
-    .map-cell.e-cell .c-id{display:block;font-size:clamp(7px,2.4cqw,10px);}
   }
-  /* 지도가 좌우로 좁아지면(폭 640px 이하) 구역 머리말 배지는 숨기고 입구 배지만 남긴다 —
+  /* 지도가 좌우로 좁아지면(폭 640px 이하) 구역 배지는 숨기고 입구 배지만 남긴다 —
      구역 이동은 위 탭 버튼이 맡으므로 지도 위 글씨가 그림을 가리지 않게 */
   @container (max-width:640px){
     #mapBadges .zbadge:not(.ent){display:none;}
-    #mapBadges .zbadge.ent{font-size:clamp(7px,2.2cqw,10px);padding:1px 5px;}
+    #mapBadges .zbadge.ent{font-size:calc(clamp(7px,2.2cqw,10px) / var(--zsf,1));padding:1px 6px;}
   }
-  .e-cell{position:absolute;z-index:20;}
 
-  /* 호버 툴팁 */
-  #hoverTip{position:absolute;z-index:40;display:none;max-width:236px;padding:8px 10px;border-radius:10px;
-    background:linear-gradient(180deg,rgba(14,24,42,.98),rgba(7,12,22,.98));border:1px solid rgba(200,170,110,.7);
-    box-shadow:0 14px 34px rgba(0,0,0,.6), 0 0 14px rgba(10,200,255,.18);
+  /* 호버 툴팁 — 자세히보기 카드와 같은 크림 종이 */
+  #hoverTip{position:absolute;z-index:40;display:none;max-width:238px;padding:9px 11px;border-radius:14px;
+    background:linear-gradient(180deg,#fffdf7,#f8f4e7);border:1px solid rgba(255,255,255,.9);
+    box-shadow:0 14px 34px rgba(58,48,28,.34), 0 0 0 1px rgba(31,31,29,.08);
     font-size:11.5px;line-height:1.45;color:var(--ink);pointer-events:none;}
-  #hoverTip .ht-id{font-weight:900;color:var(--goldHi);font-size:12px;letter-spacing:.02em;}
+  #hoverTip .ht-id{font-weight:800;color:#5d4715;font-size:12px;letter-spacing:.02em;}
   #hoverTip .ht-sub{color:var(--sub);font-size:10.5px;}
-  #hoverTip .ht-nm{font-weight:800;color:#fff;}
-  #hoverTip img{display:block;margin-top:6px;width:100%;max-height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line);}
+  #hoverTip .ht-nm{font-weight:800;color:var(--ink);}
+  #hoverTip img{display:block;margin-top:6px;width:100%;max-height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--hair);}
 
   /* 범례 · 안내 */
   #legend{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px;
-    padding:5px 10px 8px;font-size:10.5px;font-weight:800;color:#b8c6da;min-width:0;}
+    padding:6px 10px 9px;font-size:10.5px;font-weight:700;color:#5c594f;min-width:0;}
   #legend span{display:inline-flex;align-items:center;white-space:nowrap;}
   #legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;box-shadow:0 0 6px currentColor;}
   #hint{position:absolute;right:14px;bottom:4px;z-index:5;font-size:10.5px;color:var(--sub);pointer-events:none;}
-  #hint b{color:var(--goldHi);font-weight:800;}
-
-  /* ── 구역 확대 카드 그리드 ─────────────────────────────────────────── */
-  #zoomWrap{flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:10px 12px 14px;
-    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
-  #board{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%;max-width:1180px;margin:0 auto;}
-  #board.view-A .zone:not(.z-A),
-  #board.view-D .zone:not(.z-D),
-  #board.view-E .zone:not(.z-E),
-  #board.view-BC .zone:not(.z-B):not(.z-C){display:none;}
-  .zone{min-width:0;display:flex;flex-direction:column;}
-  .zh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;margin-bottom:6px;}
-  .zh-name{color:var(--goldHi);font-weight:900;font-size:13px;letter-spacing:-.01em;white-space:nowrap;}
-  .zh-pos{font-size:10px;font-weight:900;color:#1a1204;background:linear-gradient(180deg,#f6e7bd,#c8aa6e);
-    border-radius:999px;padding:1px 7px;white-space:nowrap;}
-  .zh-spec{color:var(--sub);font-weight:700;font-size:10.5px;white-space:nowrap;}
-  .zh-stat{margin-left:auto;color:var(--cyan2);font-weight:900;font-size:10.5px;white-space:nowrap;}
-  .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;min-width:0;}
-  .bay{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px;border-radius:10px;
-    background:linear-gradient(180deg,rgba(18,30,52,.72),rgba(8,14,26,.82));border:1px solid var(--line);}
-  .bay-no{font-size:9.5px;font-weight:900;color:rgba(200,170,110,.9);letter-spacing:.02em;padding-left:2px;line-height:1.1;}
-  .z-E .bays{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
-
-  .card-cell{display:flex;flex-direction:column;gap:2px;min-height:74px;width:100%;padding:6px 7px 6px 11px;
-    border-radius:7px;background:linear-gradient(180deg,rgba(20,34,58,.88),rgba(9,16,30,.94));
-    border-color:rgba(200,170,110,.45);box-shadow:inset 0 0 10px rgba(10,200,255,.08), 0 2px 6px rgba(0,0,0,.35);}
-  .card-cell:hover{background:linear-gradient(180deg,rgba(26,48,78,.92),rgba(10,20,36,.96));}
-  .card-cell.is-sel{background:linear-gradient(180deg,rgba(64,48,16,.84),rgba(22,16,6,.94));}
-  .card-cell .c-id{font-size:11px;font-weight:900;color:var(--goldHi);letter-spacing:.01em;line-height:1.2;}
-  .card-cell .c-dot{right:6px;top:7px;width:7px;height:7px;}
-  .card-cell .c-item{font-size:11.5px;line-height:1.25;font-weight:800;color:#e8eef8;word-break:keep-all;
-    overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;min-height:0;}
-  .card-cell .c-qty{font-size:10px;font-weight:800;color:var(--cyan2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .card-cell .c-cam{position:absolute;right:5px;bottom:4px;font-size:10px;line-height:1;}
-  .card-cell .c-cam[hidden]{display:none;}
-  .card-cell[data-st="empty"] .c-item{color:#7f8da3;font-weight:700;}
-  #stage.hide-ids .cell .c-id{visibility:hidden;}
+  #hint b{color:var(--gold-deep);font-weight:800;}
 
   /* ── 오른쪽 패널 ──────────────────────────────────────────────────────── */
-  #panel{flex:0 0 348px;width:348px;min-width:0;min-height:0;display:flex;flex-direction:column;
-    background:linear-gradient(180deg,rgba(13,22,38,.98),rgba(8,14,26,.99));border-left:1px solid var(--line);}
-  #tabs{flex:0 0 auto;display:flex;gap:4px;padding:8px 8px 0;min-width:0;}
-  #tabs button{flex:1 1 0;min-width:0;height:32px;border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:0;
-    background:transparent;color:var(--sub);font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;}
-  #tabs button.is-on{background:var(--panel2);border-color:var(--line);color:var(--goldHi);}
-  #panes{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:10px;
-    background:linear-gradient(180deg,rgba(17,28,48,.92),rgba(10,18,32,.96));border-top:1px solid var(--line);
+  #panel{flex:0 0 352px;width:352px;min-width:0;min-height:0;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,rgba(255,253,247,.98),rgba(249,246,236,.99));border-left:1px solid var(--hair);}
+  #tabs{flex:0 0 auto;display:flex;gap:4px;padding:9px 9px 0;min-width:0;}
+  #tabs button{flex:1 1 0;min-width:0;height:33px;border-radius:11px 11px 0 0;border:1px solid transparent;border-bottom:0;
+    background:transparent;color:var(--sub);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+  #tabs button.is-on{background:linear-gradient(180deg,#fffdf7,#f8f4e6);border-color:var(--hair);color:#3d2f10;font-weight:800;}
+  #panes{flex:1;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;padding:11px;
+    background:linear-gradient(180deg,rgba(255,253,247,.96),rgba(248,245,235,.98));border-top:1px solid var(--hair);
     -webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
   .pane{display:none;min-width:0;}
   .pane.is-on{display:block;}
 
-  .sec{margin-bottom:12px;min-width:0;}
-  .sec h4{margin:0 0 6px;font-size:11px;font-weight:900;color:var(--gold);letter-spacing:.04em;text-transform:uppercase;}
-  .sel-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px;min-width:0;}
-  .sel-head .lb{font-size:18px;font-weight:900;color:var(--goldHi);letter-spacing:.01em;line-height:1.15;}
-  .sel-head .zn{font-size:11px;font-weight:800;color:var(--sub);min-width:0;}
-  .sel-head .st{margin-left:auto;font-size:10.5px;font-weight:900;padding:3px 8px;border-radius:999px;
-    background:rgba(10,18,32,.8);border:1px solid var(--line2);color:var(--gold2);white-space:nowrap;}
-  .empty-note{padding:16px 12px;border:1px dashed var(--line2);border-radius:10px;color:var(--sub);
-    font-size:12px;line-height:1.6;text-align:center;background:rgba(10,18,32,.6);}
+  .sec{margin-bottom:13px;min-width:0;}
+  .sec h4{margin:0 0 7px;font-size:11px;font-weight:800;color:var(--gold-deep);letter-spacing:.05em;text-transform:uppercase;}
+  .sel-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;min-width:0;}
+  .sel-head .lb{font-size:18px;font-weight:800;color:#3d2f10;letter-spacing:.01em;line-height:1.15;}
+  .sel-head .zn{font-size:11px;font-weight:700;color:var(--sub);min-width:0;}
+  .sel-head .st{margin-left:auto;font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;
+    background:rgba(255,255,255,.9);border:1px solid var(--hair2);color:#4a4740;white-space:nowrap;}
+  .empty-note{padding:16px 12px;border:1px dashed var(--hair2);border-radius:14px;color:var(--sub);
+    font-size:12px;line-height:1.6;text-align:center;background:rgba(255,255,255,.62);}
 
   .field{margin-bottom:9px;min-width:0;}
-  .field>label{display:block;font-size:11px;font-weight:800;color:#b9c6d9;margin-bottom:4px;}
-  .inp,textarea.inp,select.inp{width:100%;max-width:100%;min-width:0;height:34px;padding:0 9px;border-radius:8px;
-    background:#0b1526;border:1px solid var(--line2);color:var(--ink);font-size:12.5px;outline:none;}
-  textarea.inp{height:56px;padding:7px 9px;resize:vertical;line-height:1.5;}
-  .inp::placeholder{color:#5b6b82;}
-  .inp:focus{border-color:rgba(77,232,255,.7);box-shadow:0 0 0 2px rgba(77,232,255,.16);}
+  .field>label{display:block;font-size:11px;font-weight:700;color:#5c594f;margin-bottom:4px;}
+  .inp,textarea.inp,select.inp{width:100%;max-width:100%;min-width:0;height:35px;padding:0 10px;border-radius:11px;
+    background:#fffefb;border:1px solid var(--hair2);color:var(--ink);font-size:12.5px;font-weight:600;outline:none;}
+  textarea.inp{height:58px;padding:8px 10px;resize:vertical;line-height:1.5;font-weight:500;}
+  .inp::placeholder{color:#a9a49a;font-weight:500;}
+  .inp:focus{border-color:#dfbe76;box-shadow:0 0 0 3px rgba(245,178,60,.20);}
   .inp:disabled{opacity:.55;}
   .row2{display:flex;gap:8px;min-width:0;}
   .row2>*{flex:1 1 0;min-width:0;}
   .color-wrap{display:flex;align-items:center;gap:8px;}
-  .color-wrap input[type=color]{width:44px;height:34px;padding:2px;border-radius:8px;border:1px solid var(--line2);background:#0b1526;cursor:pointer;}
+  .color-wrap input[type=color]{width:46px;height:35px;padding:2px;border-radius:11px;border:1px solid var(--hair2);background:#fffefb;cursor:pointer;}
   .color-wrap .hex{font-size:11.5px;color:var(--sub);font-weight:700;}
 
-  .btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);
-    background:linear-gradient(180deg,rgba(24,40,66,.92),rgba(12,22,40,.92));color:var(--gold2);
-    font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;}
-  .btn:hover{border-color:rgba(77,232,255,.6);color:var(--cyan2);}
-  .btn.pri{background:linear-gradient(180deg,#f6e7bd,#c8aa6e);border-color:#f6e7bd;color:#1a1204;}
-  .btn.pri:hover{background:linear-gradient(180deg,#fff3cf,#d8ba7c);color:#1a1204;}
-  .btn.danger{background:rgba(220,38,38,.12);border-color:rgba(248,113,113,.45);color:#fecaca;}
-  .btn.danger:hover{background:rgba(220,38,38,.22);color:#fff;}
-  .btn.sm{height:29px;padding:0 9px;font-size:11px;}
+  .btn{height:35px;padding:0 13px;border-radius:11px;border:1px solid var(--hair2);
+    background:linear-gradient(180deg,#fffefb,#f2efe4);color:#3f3c35;
+    font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(31,31,29,.06);}
+  .btn:hover{border-color:var(--gold-line);color:var(--gold-deep);box-shadow:0 2px 8px rgba(184,145,47,.18);}
+  .btn.pri{background:linear-gradient(180deg,var(--gold-top),var(--gold-bot));border-color:#d9b96d;color:#3d2f10;font-weight:800;
+    box-shadow:0 3px 12px var(--glow-soft), inset 0 1px 0 rgba(255,255,255,.7);}
+  .btn.pri:hover{background:linear-gradient(180deg,#fdefc9,#e9cf95);color:#3d2f10;}
+  .btn.danger{background:rgba(255,244,240,.9);border-color:rgba(180,90,60,.32);color:#a04b32;}
+  .btn.danger:hover{background:#fff0ea;color:#8d3d26;}
+  .btn.sm{height:30px;padding:0 10px;font-size:11px;}
   .btn:disabled{opacity:.45;cursor:not-allowed;}
   .btnrow{display:flex;gap:6px;flex-wrap:wrap;min-width:0;}
 
   /* 사진 */
   #photoRow{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px;}
-  .ph{position:relative;width:74px;height:56px;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#0b1526;}
+  .ph{position:relative;width:74px;height:56px;border-radius:10px;overflow:hidden;border:1px solid var(--hair2);background:#fffefb;}
   .ph img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in;}
   .ph .del{position:absolute;right:2px;top:2px;width:17px;height:17px;border-radius:50%;border:0;cursor:pointer;
-    background:rgba(255,255,255,.92);color:#b91c1c;font-size:11px;font-weight:900;line-height:17px;padding:0;}
+    background:rgba(255,255,255,.94);color:#b91c1c;font-size:11px;font-weight:900;line-height:17px;padding:0;}
   .ph .del:hover{background:#dc2626;color:#fff;}
   .ph-empty{font-size:11px;color:var(--sub);padding:6px 0;}
 
   /* 목록 */
   #searchWrap{position:relative;margin-bottom:8px;min-width:0;}
-  .lst-zone{margin:10px 0 4px;font-size:11px;font-weight:900;color:var(--gold);display:flex;align-items:center;gap:6px;}
-  .lst-zone::after{content:"";flex:1;height:1px;background:var(--line);}
+  .lst-zone{margin:10px 0 4px;font-size:11px;font-weight:800;color:var(--gold-deep);display:flex;align-items:center;gap:6px;}
+  .lst-zone::after{content:"";flex:1;height:1px;background:var(--hair);}
   .lst{display:flex;flex-direction:column;gap:3px;min-width:0;}
-  .li{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;min-width:0;
-    background:rgba(14,24,42,.85);border:1px solid var(--line);cursor:pointer;font-size:11.5px;}
-  .li:hover{border-color:var(--line2);background:rgba(20,34,58,.9);}
-  .li.is-sel{background:rgba(200,170,110,.14);border-color:rgba(200,170,110,.65);}
-  .li .id{font-weight:900;color:var(--cyan2);min-width:47px;white-space:nowrap;}
+  .li{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:11px;min-width:0;
+    background:rgba(255,255,255,.86);border:1px solid var(--hair);cursor:pointer;font-size:11.5px;}
+  .li:hover{border-color:var(--gold-line);background:#fffdf7;}
+  .li.is-sel{background:linear-gradient(180deg,#fbeec6,#f6e6c0);border-color:#d9b96d;}
+  .li .id{font-weight:800;color:#5d4715;min-width:47px;white-space:nowrap;}
   .li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);}
-  .li .qty{font-size:10.5px;color:var(--sub);font-weight:800;white-space:nowrap;}
+  .li .qty{font-size:10.5px;color:var(--sub);font-weight:700;white-space:nowrap;}
   .li .dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;}
   .li .ph-ico{font-size:10.5px;}
   .lst-none{padding:14px;text-align:center;color:var(--sub);font-size:11.5px;}
 
   /* 도구 */
-  .tg{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-radius:9px;
-    background:rgba(14,24,42,.85);border:1px solid var(--line);margin-bottom:6px;font-size:12px;font-weight:700;color:var(--ink);}
-  .tg .sw{position:relative;width:38px;height:21px;border-radius:999px;background:#243349;border:1px solid var(--line2);cursor:pointer;flex:0 0 auto;}
-  .tg .sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#8ea2bd;transition:transform .16s ease,background .16s ease;}
-  .tg .sw.on{background:rgba(10,200,185,.35);border-color:var(--cyan2);}
-  .tg .sw.on::after{transform:translateX(17px);background:var(--cyan2);}
+  .tg{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:12px;
+    background:rgba(255,255,255,.86);border:1px solid var(--hair);margin-bottom:6px;font-size:12px;font-weight:700;color:var(--ink);}
+  .tg .sw{position:relative;width:38px;height:21px;border-radius:999px;background:#e4e0d4;border:1px solid var(--hair2);cursor:pointer;flex:0 0 auto;}
+  .tg .sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(31,31,29,.25);transition:transform .16s ease,background .16s ease;}
+  .tg .sw.on{background:linear-gradient(180deg,var(--gold-top),var(--gold-bot));border-color:#d9b96d;}
+  .tg .sw.on::after{transform:translateX(17px);background:#fffdf5;}
   .stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 12px;min-width:0;}
-  .stat div{min-width:0;background:rgba(14,24,42,.85);border:1px solid var(--line);border-radius:9px;padding:7px 9px;}
-  .stat b{display:block;font-size:16px;font-weight:900;color:var(--goldHi);line-height:1.2;white-space:nowrap;}
+  .stat div{min-width:0;background:rgba(255,255,255,.9);border:1px solid var(--hair);border-radius:12px;padding:8px 10px;}
+  .stat b{display:block;font-size:16px;font-weight:800;color:#3d2f10;line-height:1.2;white-space:nowrap;}
   .stat span{font-size:10.5px;color:var(--sub);font-weight:700;}
 
   /* 라이트박스 */
-  #lightbox{position:fixed;inset:0;z-index:99999;background:rgba(4,8,14,.9);display:flex;align-items:center;justify-content:center;padding:18px;}
+  #lightbox{position:fixed;inset:0;z-index:99999;background:rgba(28,24,14,.52);backdrop-filter:blur(3px);
+    display:flex;align-items:center;justify-content:center;padding:18px;}
   #lightbox[hidden]{display:none;}
-  #lightbox img{max-width:100%;max-height:100%;border-radius:10px;border:1px solid rgba(200,170,110,.5);box-shadow:0 20px 60px rgba(0,0,0,.6);}
-  #lightbox .x{position:absolute;right:14px;top:12px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(200,170,110,.5);
-    background:rgba(10,18,32,.92);color:var(--goldHi);font-size:16px;font-weight:900;cursor:pointer;}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:14px;border:1px solid rgba(255,255,255,.8);box-shadow:0 20px 60px rgba(30,24,10,.5);}
+  #lightbox .x{position:absolute;right:14px;top:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--hair2);
+    background:rgba(255,253,247,.96);color:#3d2f10;font-size:16px;font-weight:800;cursor:pointer;}
 
   /* 토스트 */
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(14px);z-index:100000;
-    padding:9px 14px;border-radius:10px;background:rgba(10,18,32,.96);border:1px solid rgba(200,170,110,.6);
-    color:var(--goldHi);font-size:12px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;max-width:86vw;text-align:center;}
+    padding:10px 15px;border-radius:13px;background:linear-gradient(180deg,#fffdf7,#f7f1de);border:1px solid rgba(255,255,255,.9);
+    color:#3d2f10;font-size:12px;font-weight:700;opacity:0;pointer-events:none;
+    box-shadow:0 10px 26px rgba(58,48,28,.28), 0 0 0 1px rgba(31,31,29,.08);
+    transition:opacity .18s ease,transform .18s ease;max-width:86vw;text-align:center;}
   #toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
 
-  /* ── 모바일(≤900px): 위 16:9 전체 지도 + 아래 패널 ─────────────────── */
+  /* ── 모바일(≤900px): 위 지도 + 아래 패널 ───────────────────────────── */
   @media (max-width:900px){
-    #top{height:44px;padding:0 9px;gap:7px;}
+    #top{height:46px;padding:0 9px;gap:7px;}
     #top .ttl{font-size:12.5px;}
     #top .ttl small{display:none;}
     #main{flex-direction:column;}
     #stage{flex:0 0 auto;min-height:0;}
-    #app.is-zone #stage{flex:1 1 auto;min-height:0;}
-    #panel{flex:1 1 auto;width:100%;min-height:0;border-left:0;border-top:1px solid var(--line2);}
-    #app.is-zone #panel{flex:0 0 42%;}
-    #tabs{padding:6px 6px 0;}
-    #panes{padding:8px 9px 12px;}
-    #viewTabs{padding:6px 7px 5px;gap:4px;}
-    #viewTabs button{height:30px;padding:0 8px;font-size:11px;}
+    #panel{flex:1 1 auto;width:100%;min-height:0;border-left:0;border-top:1px solid var(--hair);}
+    #tabs{padding:7px 7px 0;}
+    #panes{padding:9px 10px 14px;}
+    #viewTabs{padding:7px 7px 6px;gap:5px;}
+    #viewTabs button{height:31px;padding:0 9px;font-size:11px;}
     /* 상단 지도: 폭 100% · 16:9 한 판 (좌우 잘림 0) */
-    #mapWrap{flex:0 0 auto;padding:0;align-items:flex-start;justify-content:center;overflow:visible;}
-    #mapFrame{width:100%;border-radius:0;border-left:0;border-right:0;box-shadow:0 10px 26px rgba(0,0,0,.55);}
+    #mapWrap{flex:0 0 auto;padding:0;align-items:flex-start;justify-content:center;overflow:hidden;}
+    #mapFrame{width:100%;border-radius:0;border-left:0;border-right:0;
+      box-shadow:0 10px 24px rgba(58,48,28,.20);}
     #mapFrame::after{border-radius:0;}
-    #legend{padding:4px 8px 6px;gap:3px 9px;font-size:10px;}
+    /* 구역 확대 때는 지도를 더 크게 보여 칸을 손가락으로 누르기 쉽게(그림은 cover 로 꽉 채운다) */
+    #stage:not([data-view="all"]) #mapFrame{aspect-ratio:auto;height:min(56vh,420px);}
+    #legend{padding:5px 8px 7px;gap:3px 9px;font-size:10px;}
     #hint{display:none;}
-    #zoomWrap{padding:8px 8px 12px;}
-    .bays{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;}
-    .card-cell{min-height:70px;padding:5px 6px 5px 10px;}
-    .card-cell .c-item{font-size:11px;}
-    .zh-name{font-size:12.5px;}
-    .zh-spec{font-size:10px;}
-    .zh-stat{font-size:10px;}
     #hoverTip{display:none !important;}
     .ph{width:66px;height:50px;}
     .sel-head .lb{font-size:17px;}
   }
   @media (max-width:400px){
-    #viewTabs{padding:5px 5px 4px;gap:3px;}
-    #viewTabs button{padding:0 5px;font-size:10px;}
+    #viewTabs{padding:6px 5px 5px;gap:4px;}
+    #viewTabs button{padding:0 6px;font-size:10px;}
     #viewTabs button small{font-size:9px;margin-left:2px;}
-    .bays{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));}
-    .zh-spec{display:none;}
   }
 </style>
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <span class="ttl">창고 배치도<small>Hextech 2D 지도 · 입구 정면 · 칸별 편집</small></span>
+    <span class="ttl">창고 배치도<small>입구 정면 2D · 61칸 · 칸별 편집</small></span>
     <span class="grow"></span>
     <span class="chip is-local" id="syncChip"><span class="dot"></span><span id="syncTxt">로컬 저장</span></span>
     <button type="button" id="btnClose" title="창고 배치도 닫기">닫기 ✕</button>
@@ -381,13 +375,15 @@
         <button type="button" data-view="A" role="tab" aria-selected="false">좌측 A열</button>
         <button type="button" data-view="BC" role="tab" aria-selected="false">중앙 B·C열</button>
         <button type="button" data-view="D" role="tab" aria-selected="false">우측 D열</button>
-        <button type="button" data-view="E" role="tab" aria-selected="false">후면 E구역</button>
       </div>
 
       <div id="mapWrap">
         <div id="mapFrame" class="view-all">
-          <img id="mapImg" src="assets/warehouse-hextech-map.webp" alt="롤 마법공학 스타일 창고 2D 전체 지도" draggable="false">
-          <!-- 실내 창고라 날씨 레이어(비·눈·번개)를 두지 않는다 — 사진 + 64칸 오버레이만 -->
+          <div id="mapInner">
+            <img id="mapImg" src="assets/warehouse-hextech-map.webp" alt="창고 2D 전체 지도" draggable="false">
+            <!-- 실내 창고라 날씨 레이어(비·눈·번개)를 두지 않는다 — 사진 + 61칸 오버레이만 -->
+            <div id="mapLabels"></div>
+          </div>
           <div id="mapBadges"></div>
           <div id="hoverTip"></div>
         </div>
@@ -401,7 +397,6 @@
         <span><i style="background:#64748b;color:#64748b"></i>빈칸</span>
       </div>
 
-      <div id="zoomWrap"><div id="board" class="view-all"></div></div>
       <div id="hint"><b>칸 클릭</b> → 편집 · <b>구역 버튼</b>으로 확대 · <b>마우스 올리면</b> 품목·수량·메모</div>
     </section>
 
@@ -423,7 +418,7 @@
               <div><b id="edPhoto">0</b><span>사진 칸</span></div>
             </div>
             <div style="font-size:10.5px;color:var(--sub);line-height:1.7;margin-top:6px">
-              좌측 A열 8×3 · 중앙 C열 5×3 · 중앙 B열 5×2 · 우측 D열 6×2 · 후면 E구역 3 — 총 64칸. 칸을 누르면 바로 편집할 수 있습니다.
+              좌측 A열 8×3 · 중앙 C열 5×3 · 중앙 B열 5×2 · 우측 D열 6×2 — 총 61칸. 칸을 누르면 바로 편집할 수 있습니다.
             </div>
           </div>
           <div id="editBody" hidden>
@@ -469,7 +464,7 @@
               <textarea class="inp" id="fMemo" maxlength="200" placeholder="예: LOT 0012605240045B02D-08~09 · 품질대기"></textarea>
             </div>
             <div class="field">
-              <label>현장 사진 <span style="font-weight:700;color:#7c8899">(칸당 최대 2장 · 800px JPEG 자동 압축)</span></label>
+              <label>현장 사진 <span style="font-weight:600;color:#a9a49a">(칸당 최대 2장 · 800px JPEG 자동 압축)</span></label>
               <div class="btnrow">
                 <button type="button" class="btn sm pri" id="btnShot">📷 촬영</button>
                 <button type="button" class="btn sm" id="btnPick">🖼️ 첨부</button>
@@ -513,7 +508,7 @@
           <div class="sec">
             <h4>안내</h4>
             <div style="font-size:11px;color:var(--sub);line-height:1.7">
-              · 부모 대시보드에서 열면 Firebase <b style="color:var(--gold2)">jisu/state/jisu-warehouse-3d-v1</b> 로 실시간 동기화됩니다.<br>
+              · 부모 대시보드에서 열면 Firebase <b style="color:#5d4715">jisu/state/jisu-warehouse-3d-v1</b> 로 실시간 동기화됩니다.<br>
               · 사진은 칸당 2장까지 800px JPEG(약 40~80KB)로 압축해 저장합니다.<br>
               · 키오스크(읽기 전용)에서는 편집·초기화·사진 삭제가 잠깁니다.
             </div>
@@ -564,8 +559,7 @@
     A: { name: 'A열', place: '좌측 벽면 랙 · 8베이 × 3단' },
     B: { name: 'B열', place: '중앙 랙 오른쪽면 · 5베이 × 2단' },
     C: { name: 'C열', place: '중앙 랙 왼쪽면 · 5베이 × 3단' },
-    D: { name: 'D열', place: '우측 벽면 랙 · 6베이 × 2단' },
-    E: { name: 'E구역', place: '후면 창가 바닥 · 3구역' }
+    D: { name: 'D열', place: '우측 벽면 랙 · 6베이 × 2단' }
   };
 
   /* 배치도 평면 구성 — 입구(아래)에서 안쪽(위)을 바라본 정면도 순서 */
@@ -575,8 +569,7 @@
     { k: 'B', title: '중앙 B열', pos: '중앙 오른쪽', bays: 5, levels: 2, spec: '5베이 × 2단 · 10칸' },
     { k: 'D', title: '우측 D열', pos: '우측',     bays: 6, levels: 2, spec: '6베이 × 2단 · 12칸' }
   ];
-  var ZONE_E = { k: 'E', title: '후면 E구역', pos: '후면 창가', bays: 3, levels: 1, spec: '창가 바닥 · 3구역' };
-  var VIEWS = ['all', 'A', 'BC', 'D', 'E'];
+  var VIEWS = ['all', 'A', 'BC', 'D'];
 
   /* ══════════════════════════════════════════════════════════════════════
      1) 초기 실사 배치 — 실사 사진 4장 기준 칸별 기본값(2026-12-15 개정)
@@ -647,15 +640,11 @@
     ['D-5-1', '', 'carton', 0, 'BOX', 'empty', '#8b8f96', ''],
     ['D-5-2', '검정 플라스틱 파렛트 고단', 'pallet', 20, 'PLT', 'normal', '#2c3138', ''],
     ['D-6-1', '은색 랩핑 자재', 'mixed', 6, 'ROLL', 'normal', '#ccd3da', '6칸 확장분 · 랙 앞칸'],
-    ['D-6-2', '노란 스트랩 코일', 'coil', 27, 'ROLL', 'normal', '#e6d878', '노란 비닐 포장 3열'],
-    /* ── E구역 3칸 (후면 창가 바닥) ─────────────────────────────────────── */
-    ['E-1', '흰 랩핑 톤백', 'tonebag', 6, 'BAG', 'normal', '#eef0ea', '창가 흰 포장 더미'],
-    ['E-2', '접힌 크라프트 골판지', 'mixed', 3, 'EA', 'normal', '#c2a26f', '접힌 골판지 더미'],
-    ['E-3', '크라프트 톤백', 'tonebag', 6, 'BAG', 'normal', '#b5895c', '창가 바닥 3개 적재']
+    ['D-6-2', '노란 스트랩 코일', 'coil', 27, 'ROLL', 'normal', '#e6d878', '노란 비닐 포장 3열']
   ];
 
   /* 기본 적재표 개정 번호 — 저장된 옛 기본값을 새 사진 기준으로 한 번만 갈아 끼운다 */
-  var SEED_REV = 3;                 /* 3 = 2026-12-15 8·5·5·6칸(64칸) 개편 */
+  var SEED_REV = 4;                 /* 4 = 2026-12-16 저녁 8·5·5·6칸(61칸) · 후면 E구역 제거 */
   var SEED_BY_ID = {};
   SEED.forEach(function (s) { SEED_BY_ID[s[0]] = s; });
 
@@ -681,8 +670,8 @@
     '크라프트 톤백|24|normal|#c69c6d|바닥 2열 적재|', '크라프트 톤백|28|normal|#c69c6d|바닥 2열 적재|', '크라프트 톤백|20|ship|#c69c6d|출하 예정|'
   ];
 
-  /* 위 서명은 12-14 51칸(6·4·4·5·3) 순서와 1:1 이다 — 64칸(8·5·5·6)으로 늘면서
-     칸 번호만으로는 순서가 맞지 않으므로 칸 ID 기준으로 다시 묶어 둔다. */
+  /* 위 서명은 12-14 51칸(6·4·4·5·3) 순서와 1:1 이다 — 칸 번호만으로는 순서가 맞지 않으므로
+     칸 ID 기준으로 다시 묶어 둔다(옛 E구역 서명도 여기 남겨 두되, 이제 화면에는 쓰지 않는다). */
   var LEGACY_ORDER = (function () {
     var ids = [];
     [['A', 6, 3], ['B', 4, 2], ['C', 4, 3], ['D', 5, 2]].forEach(function (z) {
@@ -710,8 +699,10 @@
   function defaultData() {
     return { version: 3, seededRev: SEED_REV, savedAt: Date.now(), bays: seedBays() };
   }
+  /* 예전 판(후면 E구역 3칸)에서 저장된 값이 들어와도 화면·통계에 노출하지 않는다 */
+  function isKnownId(id) { return !!SEED_BY_ID[id]; }
 
-  /* 저장된 칸이 2026-12-14 기본값 그대로면(사용자가 손대지 않음) 새 사진 기준으로 갈아 끼운다.
+  /* 저장된 칸이 옛 기본값 그대로면(사용자가 손대지 않음) 새 기준으로 갈아 끼운다.
      사용자가 고친 칸·첨부 사진은 그대로 두고, 서버에는 아무것도 쓰지 않는다(이 화면의 기본값만 갱신). */
   function migrateSeed() {
     if (!DATA || !Array.isArray(DATA.bays)) return 0;
@@ -767,6 +758,7 @@
     var copy = { version: DATA.version, seededRev: SEED_REV, savedAt: DATA.savedAt, bays: [] };
     var used = 0, dropped = 0;
     (DATA.bays || []).forEach(function (b) {
+      if (!b || !isKnownId(b.id)) return;            /* 옛 E구역 칸은 다시 올리지 않는다 */
       var nb = { id: b.id, item: b.item, shape: b.shape, qty: b.qty, unit: b.unit,
                  status: b.status, color: b.color, memo: b.memo, photos: [] };
       (b.photos || []).forEach(function (p) {
@@ -821,18 +813,15 @@
     (DATA.bays || []).forEach(function (b) { if (b.photos && b.photos.length) localPhotos[b.id] = b.photos; });
     var incoming = {};
     obj.bays.forEach(function (b) {
-      if (!b || !b.id) return;
+      if (!b || !b.id || !isKnownId(b.id)) return;    /* 옛 E구역 등 사라진 칸은 무시 */
       if (!Array.isArray(b.photos)) b.photos = [];
       if (!b.photos.length && localPhotos[b.id]) b.photos = localPhotos[b.id].slice(0, PHOTO_PER_BAY);
       incoming[b.id] = b;
     });
-    /* 기존 칸 순서(기본 배치)를 유지하고, 서버에만 있는 칸은 뒤에 붙인다.
-       서버 값에 없는 새 칸(8·5·5·6 확장분)은 기본값으로 채워 빠지지 않게 한다 — 서버 쓰기 없음 */
-    var ids = SEED.map(function (s) { return s[0]; });
-    Object.keys(incoming).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
-    obj.bays = ids.map(function (id) { return incoming[id] || seedBayById(id); }).filter(Boolean);
+    /* 기존 칸 순서(기본 배치) 그대로, 없는 칸은 기본값으로 채운다 — 서버 쓰기 없음 */
+    obj.bays = SEED.map(function (s) { return incoming[s[0]] || seedBayById(s[0]); }).filter(Boolean);
     DATA = obj;
-    /* 서버에 남은 옛 기본값도 이 화면에서는 새 사진 기준으로 보여 준다(서버 쓰기 없음) */
+    /* 서버에 남은 옛 기본값도 이 화면에서는 새 기준으로 보여 준다(서버 쓰기 없음) */
     if (migrateSeed()) saveLocal(true);
     if (rev) SERVER_REV = Math.max(SERVER_REV, rev);
     indexBays();
@@ -845,9 +834,9 @@
       if (!raw) return false;
       var obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.bays)) return false;
-      /* 기본 배치(실사 기준)에 저장값을 덮어쓴다 — 칸이 늘어도 새 칸은 기본값 유지 */
+      /* 기본 배치(실사 기준)에 저장값을 덮어쓴다 — 사라진 칸(옛 E구역)은 자연히 빠진다 */
       var saved = {};
-      obj.bays.forEach(function (b) { if (b && b.id) saved[b.id] = b; });
+      obj.bays.forEach(function (b) { if (b && b.id && isKnownId(b.id)) saved[b.id] = b; });
       var bays = SEED.map(function (s) {
         var b = saved[s[0]];
         return {
@@ -870,7 +859,7 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
-     3) 롤(마법공학) 2D 지도 — 64칸 1:1 오버레이 + 구역 확대 카드
+     3) 창고 그림 위 61칸 1:1 오버레이 (원근 변환) + 구역 확대
      ══════════════════════════════════════════════════════════════════════ */
   var $ = function (id) { return document.getElementById(id); };
 
@@ -880,20 +869,19 @@
     });
   }
 
-  var cells = [];              /* [{id, zone, bay, level}] — 64칸 */
+  var cells = [];              /* [{id, zone, bay, level}] — 61칸 */
   var cellById = {};
   var mapCellEl = {};          /* id → 지도 위 오버레이 버튼 */
-  var cardCellEl = {};         /* id → 구역 확대 카드 버튼 */
+  var cellLabelEl = {};        /* id → 지도 위 칸번호 */
 
   ZONE_LAYOUT.forEach(function (z) {
     for (var b = 1; b <= z.bays; b++) {
       for (var lv = 1; lv <= z.levels; lv++) pushCell(z.k, b, lv);
     }
   });
-  for (var eb = 1; eb <= ZONE_E.bays; eb++) pushCell('E', eb, 1);
 
   function pushCell(zone, bay, level) {
-    var id = zone === 'E' ? ('E-' + bay) : (zone + '-' + bay + '-' + level);
+    var id = zone + '-' + bay + '-' + level;
     var meta = { id: id, zone: zone, bay: bay, level: level };
     cells.push(meta);
     cellById[id] = meta;
@@ -901,28 +889,53 @@
 
   function shortId(id) { return String(id).replace(/-/g, ''); }
 
-  /* 이미지(1672×941) 위 64칸 배치 좌표(%). 일러스트 구도 실측값.
-     A·D 는 벽면 랙이 비스듬해 프레임을 회전(rotate)해 랙 방향에 맞춘다.
-     A 8베이×3단=24 · C 5베이×3단=15 · B 5베이×2단=10 · D 6베이×2단=12 · E 3칸 */
+  /* 그림 속 랙 네 모서리(%). q = [ (bay1,맨윗단), (bayN,맨윗단), (bayN,맨아랫단), (bay1,맨아랫단) ]
+     2026-12-16 수뽕 님이 보낸 창고 일러스트(정면 대칭 3/4 투시) 실측값.
+     A 8베이×3단=24 · C 5베이×3단=15 · B 5베이×2단=10 · D 6베이×2단=12 = 61칸 */
   var MAP_GEO = {
-    A: { cx: 11.70, cy: 44.75, w: 6.6, h: 69.7, rot: 16.57 },
-    C: { cx: 40.00, cy: 56.25, w: 8.8, h: 59.3, rot: 0 },
-    B: { cx: 59.70, cy: 56.25, w: 8.8, h: 59.3, rot: 0 },
-    D: { cx: 87.65, cy: 43.15, w: 7.0, h: 68.6, rot: -14.24 }
+    A: { cx: 15.4, cy: 52.0, w: 22.3, h: 80.0, rot: 0,
+         q: [[26.5, 12.5], [5.5, 50.0], [4.2, 92.0], [24.5, 42.0]] },
+    C: { cx: 46.0, cy: 51.0, w: 8.9, h: 74.0, rot: 0,
+         q: [[50.3, 14.0], [50.6, 88.0], [41.6, 88.0], [41.4, 14.0]] },
+    B: { cx: 54.5, cy: 49.0, w: 8.2, h: 74.0, rot: 0,
+         q: [[58.6, 12.0], [58.8, 86.0], [50.6, 86.0], [50.4, 12.0]] },
+    D: { cx: 84.7, cy: 53.0, w: 19.7, h: 77.5, rot: 0,
+         q: [[74.8, 14.5], [94.0, 47.0], [94.5, 92.0], [75.0, 57.0]] }
   };
-  var MAP_E = [
-    { id: 'E-1', left: 25.8, top: 13.8, w: 11.2, h: 11.2 },
-    { id: 'E-2', left: 42.2, top: 13.8, w: 17.4, h: 11.2 },
-    { id: 'E-3', left: 62.5, top: 15.0, w: 14.8, h: 10.0 }
-  ];
   var MAP_BADGES = [
-    { txt: '후면 E구역(3)',  left: 51.2, top: 2.5 },
-    { txt: '좌측 A열(24)',   left: 6.4,  top: 3.1 },
-    { txt: '중앙 C열(15)',   left: 40.0, top: 88.1 },
-    { txt: '중앙 B열(10)',   left: 59.7, top: 88.1 },
-    { txt: '우측 D열(12)',   left: 93.2, top: 3.1 },
-    { txt: '입구 · 출입구 정면', cls: 'ent', left: 50.0, top: 92.4 }
+    { txt: '좌측 A열(24)',   left: 8.0,  top: 8.0 },
+    { txt: '중앙 C열(15)',   left: 45.6, top: 8.6 },
+    { txt: '중앙 B열(10)',   left: 55.4, top: 8.6 },
+    { txt: '우측 D열(12)',   left: 89.0, top: 8.0 },
+    { txt: '입구 · 출입구 정면', cls: 'ent', left: 50.0, top: 93.0 }
   ];
+
+  /* 단위 사각형 → 네 모서리 사영 변환(Heckbert). 좌표는 지도 상자 px. */
+  function squareToQuad(q, W, H) {
+    var p = q.map(function (c) { return [c[0] / 100 * W, c[1] / 100 * H]; });
+    var x0 = p[0][0], y0 = p[0][1], x1 = p[1][0], y1 = p[1][1],
+        x2 = p[2][0], y2 = p[2][1], x3 = p[3][0], y3 = p[3][1];
+    var dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+    var dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    var a11, a21, a31, a12, a22, a32, a13, a23;
+    if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) {
+      a11 = x1 - x0; a21 = x2 - x1; a31 = x0;
+      a12 = y1 - y0; a22 = y2 - y1; a32 = y0;
+      a13 = 0; a23 = 0;
+    } else {
+      var den = dx1 * dy2 - dx2 * dy1;
+      if (Math.abs(den) < 1e-12) den = 1e-12;
+      a13 = (dx3 * dy2 - dx2 * dy3) / den;
+      a23 = (dx1 * dy3 - dx3 * dy1) / den;
+      a11 = x1 - x0 + a13 * x1; a21 = x3 - x0 + a23 * x3; a31 = x0;
+      a12 = y1 - y0 + a13 * y1; a22 = y3 - y0 + a23 * y3; a32 = y0;
+    }
+    return { a11: a11, a21: a21, a31: a31, a12: a12, a22: a22, a32: a32, a13: a13, a23: a23 };
+  }
+  function project(h, u, v) {
+    var d = h.a13 * u + h.a23 * v + 1;
+    return { x: (h.a11 * u + h.a21 * v + h.a31) / d, y: (h.a12 * u + h.a22 * v + h.a32) / d };
+  }
 
   function cellInner(el) {
     el.innerHTML = '<span class="c-id"></span><span class="c-dot"></span>' +
@@ -949,19 +962,8 @@
     return el;
   }
 
-  function makeCardCell(id) {
-    var el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'cell card-cell';
-    el.setAttribute('data-id', id);
-    cellInner(el);
-    el.addEventListener('click', function () { selectBay(id); });
-    cardCellEl[id] = el;
-    return el;
-  }
-
   function buildMap() {
-    var frame = $('mapFrame');
+    var inner = $('mapInner');
     var badges = $('mapBadges');
     MAP_BADGES.forEach(function (b) {
       var s = document.createElement('span');
@@ -972,15 +974,9 @@
       badges.appendChild(s);
     });
     ZONE_LAYOUT.forEach(function (z) {
-      var g = MAP_GEO[z.k];
       var sec = document.createElement('div');
       sec.className = 'mapZone mz-' + z.k;
       sec.setAttribute('data-zone', z.k);
-      sec.style.left = g.cx + '%';
-      sec.style.top = g.cy + '%';
-      sec.style.width = g.w + '%';
-      sec.style.height = g.h + '%';
-      sec.style.transform = 'translate(-50%,-50%) rotate(' + g.rot + 'deg)';
       for (var b = 1; b <= z.bays; b++) {
         var bay = document.createElement('div');
         bay.className = 'mbay';
@@ -990,61 +986,71 @@
         }
         sec.appendChild(bay);
       }
-      frame.appendChild(sec);
+      inner.appendChild(sec);
     });
-    MAP_E.forEach(function (e) {
-      var el = makeMapCell(e.id);
-      el.classList.add('e-cell');
-      el.setAttribute('data-e', e.id);
-      el.style.left = e.left + '%';
-      el.style.top = e.top + '%';
-      el.style.width = e.w + '%';
-      el.style.height = e.h + '%';
-      frame.appendChild(el);
-    });
-    frame.appendChild($('hoverTip'));   /* 툴팁은 항상 맨 위 */
+    layoutZones();
   }
 
-  /* 구역 확대 카드 — 베이 카드 안에 높은 단 → 낮은 단 순서로 쌓는다 */
-  function buildZone(layout) {
-    var sec = document.createElement('section');
-    sec.className = 'zone z-' + layout.k;
-    sec.setAttribute('data-zone', layout.k);
+  /* 그림(1920×1080)이 지도 상자를 꽉 채우도록 겹의 크기·위치를 잡는다(cover) */
+  function layoutInner() {
+    var frame = $('mapFrame'), inner = $('mapInner');
+    if (!frame || !inner) return null;
+    var fw = frame.clientWidth, fh = frame.clientHeight;
+    if (!fw || !fh) return null;
+    var IW = 1920, IH = 1080;
+    var s = Math.max(fw / IW, fh / IH);
+    var w = IW * s, h = IH * s;
+    var left = (fw - w) / 2, top = (fh - h) / 2;
+    inner.style.width = w + 'px';
+    inner.style.height = h + 'px';
+    inner.style.left = left + 'px';
+    inner.style.top = top + 'px';
+    return { w: w, h: h, left: left, top: top, fw: fw, fh: fh };
+  }
 
-    var head = document.createElement('header');
-    head.className = 'zh';
-    var nm = document.createElement('span'); nm.className = 'zh-name'; nm.textContent = layout.title;
-    var pos = document.createElement('span'); pos.className = 'zh-pos'; pos.textContent = layout.pos;
-    var spec = document.createElement('span'); spec.className = 'zh-spec'; spec.textContent = layout.spec;
-    var stat = document.createElement('span'); stat.className = 'zh-stat'; stat.id = 'zstat-' + layout.k;
-    head.appendChild(nm); head.appendChild(pos); head.appendChild(spec); head.appendChild(stat);
-    sec.appendChild(head);
-
-    var bays = document.createElement('div');
-    bays.className = 'bays';
-    for (var b = 1; b <= layout.bays; b++) {
-      var bay = document.createElement('div');
-      bay.className = 'bay';
-      bay.setAttribute('data-bay', String(b));
-      var no = document.createElement('span');
-      no.className = 'bay-no';
-      no.textContent = b + '번 베이';
-      bay.appendChild(no);
-      for (var lv = layout.levels; lv >= 1; lv--) {
-        var id = layout.k === 'E' ? ('E-' + b) : (layout.k + '-' + b + '-' + lv);
-        bay.appendChild(makeCardCell(id));
+  /* 구역 상자를 그림 속 랙 네 모서리로 원근 변환 + 칸번호를 칸 중심에 배치 */
+  function layoutZones() {
+    var frame = $('mapFrame'), inner = $('mapInner'), labels = $('mapLabels');
+    if (!frame || !inner) return;
+    var box = layoutInner();
+    if (!box) return;
+    var W = box.w, H = box.h;   /* 겹(=그림) 크기 — 좌표 % 도 이 상자 기준 */
+    if (!W || !H) return;
+    if (labels) labels.innerHTML = '';
+    var homs = {};
+    ZONE_LAYOUT.forEach(function (z) {
+      var g = MAP_GEO[z.k];
+      if (!g) return;
+      var h = squareToQuad(g.q, W, H);
+      homs[z.k] = h;
+      var sec = inner.querySelector('.mapZone.mz-' + z.k);
+      if (!sec) return;
+      /* 로컬 px(x,y) → 지도 px: u = x/W, v = y/H */
+      sec.style.transform = 'matrix3d(' + [
+        h.a11 / W, h.a12 / W, 0, h.a13 / W,
+        h.a21 / H, h.a22 / H, 0, h.a23 / H,
+        0, 0, 1, 0,
+        h.a31, h.a32, 0, 1
+      ].map(function (n) { return Math.round(n * 1e6) / 1e6; }).join(',') + ')';
+      if (!labels) return;
+      var topLv = z.levels;
+      for (var b = 0; b < z.bays; b++) {
+        for (var lv = 0; lv < z.levels; lv++) {
+          var p = project(h, (b + 0.5) / z.bays, (lv + 0.5) / z.levels);
+          var sp = document.createElement('span');
+          sp.className = 'clabel';
+          sp.setAttribute('data-id', z.k + '-' + (b + 1) + '-' + (topLv - lv));
+          sp.style.left = (p.x / W * 100).toFixed(3) + '%';
+          sp.style.top = (p.y / H * 100).toFixed(3) + '%';
+          sp.textContent = shortId(z.k + '-' + (b + 1) + '-' + (topLv - lv));
+          labels.appendChild(sp);
+          cellLabelEl[z.k + '-' + (b + 1) + '-' + (topLv - lv)] = sp;
+        }
       }
-      bays.appendChild(bay);
-    }
-    sec.appendChild(bays);
-    return sec;
-  }
-
-  function buildBoard() {
-    var board = $('board');
-    board.innerHTML = '';
-    ZONE_LAYOUT.forEach(function (z) { board.appendChild(buildZone(z)); });
-    board.appendChild(buildZone(ZONE_E));
+    });
+    /* 라벨을 새로 만들었으니 상태 색·선택 표시를 다시 입힌다 */
+    cells.forEach(function (c) { updateCell(c.id); });
+    return homs;
   }
 
   function updateCell(id) {
@@ -1053,47 +1059,24 @@
     var empty = (b.status === 'empty') || !b.item;
     var qtyTxt = (!empty && b.qty) ? (b.qty + ' ' + (b.unit || '')) : '';
     var label = id + ' · ' + (empty ? '빈칸' : b.item) + (qtyTxt ? ' ' + qtyTxt : '') + ' · ' + st.label;
-    var mEl = mapCellEl[id], cEl = cardCellEl[id];
+    var mEl = mapCellEl[id];
     if (mEl) {
       mEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
       mEl.style.setProperty('--st', st.color);
       mEl.classList.toggle('is-sel', state.selected === id);
-      mEl.querySelector('.c-id').textContent = shortId(id);
       mEl.querySelector('.c-cam').hidden = !(b.photos && b.photos.length);
       mEl.title = label;
       mEl.setAttribute('aria-label', label);
     }
-    if (cEl) {
-      cEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
-      cEl.style.setProperty('--st', st.color);
-      cEl.classList.toggle('is-sel', state.selected === id);
-      cEl.querySelector('.c-id').textContent = id;
-      cEl.querySelector('.c-item').textContent = empty ? '빈칸' : String(b.item);
-      cEl.querySelector('.c-qty').textContent = qtyTxt;
-      cEl.querySelector('.c-cam').hidden = !(b.photos && b.photos.length);
-      cEl.title = label;
-      cEl.setAttribute('aria-label', label);
+    var lEl = cellLabelEl[id];
+    if (lEl) {
+      lEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
+      lEl.classList.toggle('is-sel', state.selected === id);
     }
   }
 
   function renderCells() {
     cells.forEach(function (c) { updateCell(c.id); });
-    updateZoneStats();
-  }
-
-  function updateZoneStats() {
-    ['A', 'B', 'C', 'D', 'E'].forEach(function (z) {
-      var el = $('zstat-' + z);
-      if (!el) return;
-      var total = 0, load = 0;
-      cells.forEach(function (c) {
-        if (c.zone !== z) return;
-        total++;
-        var b = bayOf(c.id) || {};
-        if (b.status !== 'empty' && b.item) load++;
-      });
-      el.textContent = '적재 ' + load + '/' + total;
-    });
   }
 
   /* ── 호버 요약 (지도 위 칸) ─────────────────────────────────────────── */
@@ -1102,7 +1085,6 @@
     var tip = $('hoverTip');
     if (!tip) return;
     if (window.matchMedia && window.matchMedia('(hover:none)').matches) return;
-    if (state.view !== 'all') return;
     var b = bayOf(id) || {};
     var meta = cellById[id] || {};
     var st = STATUS[b.status] || STATUS.normal;
@@ -1137,7 +1119,6 @@
   }
 
   function fitMap() {
-    if (state.view !== 'all') return;
     var wrap = $('mapWrap'), frame = $('mapFrame');
     if (!wrap || !frame) return;
     var cs = getComputedStyle(wrap);
@@ -1145,20 +1126,83 @@
     var padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     var aw = wrap.clientWidth - padX, ah = wrap.clientHeight - padY;
     if (aw <= 0 || ah <= 0) return;
+    var narrow = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
+    if (narrow) {
+      /* 모바일 — 전체 보기는 폭 100% · 16:9, 구역 확대는 CSS 가 정한 더 높은 상자를 쓴다 */
+      frame.style.width = '';
+      frame.style.height = '';
+      layoutZones(); applyZoom(); return;
+    }
+    frame.style.height = '';
     /* 16:9 한 판 — 가로·세로 어느 쪽에도 넘치지 않는 최대 폭 */
     var w = Math.min(aw, ah * 16 / 9);
     frame.style.width = Math.max(1, Math.floor(w)) + 'px';
+    layoutZones();
+    applyZoom();
+  }
+
+  /* 구역 버튼 → 지도 자체를 그 구역으로 확대(scale) + 이동(translate) */
+  var ZOOM_BOOST = 1.35;      /* 구역을 다 담는 배율보다 이만큼 더 당겨서 보여 준다(화면이 확 커 보이게) */
+  function applyZoom() {
+    var inner = $('mapInner'), frame = $('mapFrame');
+    if (!inner || !frame) return;
+    var lay = layoutInner();
+    if (!lay) return;
+    var v = state.view;
+    inner.className = v === 'all' ? '' : ('zoom-' + v);
+    if (v === 'all') {
+      inner.style.transition = '';
+      inner.style.transform = 'translate(0px,0px) scale(1)';
+      inner.style.setProperty('--zsf', '1');
+      return;
+    }
+    /* 지금 확대 배율을 잠시 되돌려 놓고 구역 자리를 잰다(확대→다른 구역 이동 시 오차 방지) */
+    inner.style.transition = 'none';
+    inner.style.transform = 'translate(0px,0px) scale(1)';
+    void inner.offsetWidth;
+    var fr = frame.getBoundingClientRect();
+    if (!fr.width || !fr.height) { inner.style.transition = ''; return; }
+    var view = { left: lay.left, top: lay.top, w: lay.w, h: lay.h };
+    var ids = v === 'BC' ? ['B', 'C'] : [v];
+    var box = null;
+    ids.forEach(function (k) {
+      var el = inner.querySelector('.mapZone.mz-' + k);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!box) box = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      else {
+        box.l = Math.min(box.l, r.left); box.t = Math.min(box.t, r.top);
+        box.r = Math.max(box.r, r.right); box.b = Math.max(box.b, r.bottom);
+      }
+    });
+    inner.style.transition = '';
+    if (!box) return;
+    var bw = Math.max(1, box.r - box.l), bh = Math.max(1, box.b - box.t);
+    var fit = Math.min(fr.width / bw, fr.height / bh);
+    var cover = Math.max(fr.width / bw, fr.height / bh);
+    var s = Math.min(fit * ZOOM_BOOST, cover);
+    s = Math.max(1.12, Math.min(s, 4.2));
+    var cx = box.l - fr.left + bw / 2, cy = box.t - fr.top + bh / 2;
+    /* 겹이 지도 상자 안에서 left/top 만큼 떨어져 있으므로 그만큼 보정한다 */
+    var tx = fr.width / 2 - view.left - (cx - view.left) * s;
+    var ty = fr.height / 2 - view.top - (cy - view.top) * s;
+    /* 그림 밖 빈 곳이 보이지 않게 이동 범위를 잡아 준다(겹 상자가 지도 상자를 덮도록) */
+    var minTx = fr.width - (view.left + view.w * s), maxTx = -view.left;
+    var minTy = fr.height - (view.top + view.h * s), maxTy = -view.top;
+    tx = Math.min(maxTx, Math.max(minTx, tx));
+    ty = Math.min(maxTy, Math.max(minTy, ty));
+    requestAnimationFrame(function () {
+      inner.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
+      inner.style.setProperty('--zsf', String(s.toFixed(4)));
+    });
   }
 
   function setView(v) {
     if (VIEWS.indexOf(v) < 0) v = 'all';
+    var changed = state.view !== v;
     state.view = v;
-    var board = $('board');
-    board.className = 'view-' + v;
     var stage = $('stage');
     stage.setAttribute('data-view', v);
-    var app = $('app');
-    if (app) app.classList.toggle('is-zone', v !== 'all');
     var mf = $('mapFrame');
     if (mf) mf.className = 'view-' + v;
     document.querySelectorAll('#viewTabs button').forEach(function (b) {
@@ -1167,14 +1211,12 @@
       b.setAttribute('aria-selected', String(on));
     });
     hideTip();
-    if (v === 'all') {
+    /* 구역 보기는 카드 목록으로 바꾸지 않고 지도 자체를 확대한다 */
+    requestAnimationFrame(function () {
       fitMap();
-      setTimeout(fitMap, 0);
-      setTimeout(fitMap, 60);
-    } else {
-      var zw = $('zoomWrap');
-      if (zw) zw.scrollTop = 0;
-    }
+      if (changed) { applyZoom(); }
+      setTimeout(function () { fitMap(); }, 60);
+    });
   }
 
   (function fillSelects() {
@@ -1210,11 +1252,6 @@
     renderPhotos(bay);
     markReadonly();
     renderList();
-
-    var el = cardCellEl[id];
-    if (el && state.view !== 'all' && el.scrollIntoView) {
-      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
-    }
   }
 
   function ensureBay(id) {
@@ -1232,7 +1269,6 @@
     var st = (STATUS[bay.status] || STATUS.normal);
     $('selStatus').textContent = st.label; $('selStatus').style.color = st.color;
     updateCell(state.selected);
-    updateZoneStats();
     saveLocal();
     queuePush();
     renderList(); renderStats();
@@ -1362,7 +1398,7 @@
     var body = $('listBody');
     var q = (state.search || '').trim().toLowerCase();
     var html = '';
-    ['A', 'B', 'C', 'D', 'E'].forEach(function (z) {
+    ['A', 'B', 'C', 'D'].forEach(function (z) {
       var list = cells.filter(function (c) { return c.zone === z; });
       var shown = list.filter(function (c) {
         if (!q) return true;
@@ -1370,7 +1406,7 @@
         return (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase().indexOf(q) >= 0;
       });
       if (!shown.length) return;
-      html += '<div class="lst-zone">' + ZONE_META[z].name + ' <span style="color:#5f6b7a;font-weight:700">' + shown.length + '</span></div><div class="lst">';
+      html += '<div class="lst-zone">' + ZONE_META[z].name + ' <span style="color:#a9a49a;font-weight:700">' + shown.length + '</span></div><div class="lst">';
       shown.forEach(function (c) {
         var b = bayOf(c.id) || {};
         var st = STATUS[b.status] || STATUS.normal;
@@ -1405,7 +1441,6 @@
     ['edTotal', 'edLoad', 'edEmpty', 'edPhoto'].forEach(function (id, i) {
       var el = $(id); if (el) el.textContent = [total, load, empty, photo][i];
     });
-    updateZoneStats();
   }
 
   /* 도구 — 칸번호 표시 / 빈칸 흐리게 */
@@ -1517,7 +1552,7 @@
       if (applied) { renderCells(); renderList(); renderStats(); if (state.selected) selectBay(state.selected); }
       markReadonly();
       if (!READONLY) setSyncChip(DB_LINKED ? 'live' : 'local', DB_LINKED ? '실시간 동기화' : '로컬 저장');
-    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {
+    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {
       if (d.error) {
         DB_LINKED = false;
         if (!READONLY) setSyncChip('local', '로컬 저장(연결 안 됨)');
@@ -1557,7 +1592,6 @@
   if (!Object.keys(BAY).length) indexBays();
 
   buildMap();
-  buildBoard();
   renderCells();
   renderStats();
   renderList();
@@ -1567,9 +1601,9 @@
   markReadonly();
   setSyncChip(READONLY ? 'ro' : 'local', READONLY ? '읽기 전용' : '로컬 저장');
   if (document.fonts && document.fonts.ready) {
-    try { document.fonts.ready.then(function () { if (state.view === 'all') fitMap(); }); } catch (_) {}
+    try { document.fonts.ready.then(function () { fitMap(); }); } catch (_) {}
   }
-  window.addEventListener('load', function () { if (state.view === 'all') fitMap(); });
+  window.addEventListener('load', function () { fitMap(); });
 
   /* 부모에게 준비됐다고 알린다(부모가 INIT 을 보낸다) */
   try {
@@ -1593,10 +1627,15 @@
     } catch (_) {}
   });
 
-  window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); });
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    hideTip();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { fitMap(); layoutZones(); applyZoom(); }, 90);
+  });
   if (window.ResizeObserver) {
     try {
-      var ro = new ResizeObserver(function () { if (state.view === 'all') fitMap(); });
+      var ro = new ResizeObserver(function () { fitMap(); });
       ro.observe($('mapWrap'));
     } catch (_) {}
   }
@@ -1610,6 +1649,8 @@
     preset: function (v) { setView(typeof v === 'number' ? (VIEWS[v] || 'all') : v); },
     fit: fitMap,
     mapGeo: function () { return MAP_GEO; },
+    zoom: applyZoom,
+    layout: layoutZones,
     ready: true, readonly: function () { return READONLY; },
     dbLinked: function () { return DB_LINKED; }
   };
