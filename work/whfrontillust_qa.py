@@ -277,20 +277,53 @@ async def main():
         show = await pg.evaluate("() => getComputedStyle(document.querySelector('.wh-front-hotspot .hf-num')).display")
         check('19 도구 › 칸번호 표시 끄기/켜기', hide == 'none' and show != 'none', (hide, show))
 
-        # ── 증적: PC ────────────────────────────────────────────────
-        await pg.evaluate("() => window.__wh3d.view('A')")
-        await pg.wait_for_timeout(420)
-        await pg.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontA-illust-pc-20261217.png'))
-        await pg.evaluate("() => window.__wh3d.view('BC')")
-        await pg.wait_for_timeout(420)
-        await pg.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontBC-illust-pc-20261217.png'))
-        await pg.evaluate("() => window.__wh3d.view('D')")
-        await pg.wait_for_timeout(420)
-        await pg.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontD-illust-pc-20261217.png'))
+        # ── 검색 하이라이트 — 목록 검색어에 걸린 칸이 골드로 ────────
+        await pg.click('#tabs button[data-tab="list"]')
+        await pg.wait_for_timeout(140)
+        await pg.fill('#search', '톤백')
+        await pg.wait_for_timeout(280)
+        fnd = await pg.evaluate("""() => { const hs = [...document.querySelectorAll('.fbBoard[data-board="A"] .wh-front-hotspot.is-find')];
+            return {n: hs.length, ids: hs.slice(0, 3).map(h => h.getAttribute('data-id')),
+                    sh: hs.length ? getComputedStyle(hs[0], '::after').boxShadow : ''}; }""")
+        check('19b 검색 하이라이트 — 걸린 칸에 골드 링', fnd['n'] > 0 and '201, 154, 46' in fnd['sh'], fnd)
+        await pg.fill('#search', '')
+        await pg.wait_for_timeout(220)
+        cleared = await pg.evaluate("() => document.querySelectorAll('.wh-front-hotspot.is-find').length")
+        check('19c 검색을 지우면 하이라이트도 사라짐', cleared == 0, cleared)
+        await pg.click('#tabs button[data-tab="edit"]')
+        await pg.wait_for_timeout(120)
+
         check('20 PC 가로 넘침 0',
               await pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               await pg.evaluate("() => document.documentElement.scrollWidth + '/' + window.innerWidth"))
         await ctx.close()
+
+        # ── 증적: PC (시험이 남긴 사진·품목이 없는 새 화면) ────────────
+        sctx = await browser.new_context(viewport={'width': 1920, 'height': 1080}, device_scale_factor=1)
+        sp = await sctx.new_page()
+        sp.on('pageerror', lambda e: errors.append('shot-pageerror: ' + str(e)))
+        await sp.route(re.compile(r'^https?://'), block)
+        await sp.goto(URL, wait_until='load')
+        await sp.wait_for_selector('#frontBoard .fbBoard', state='attached')
+        await sp.wait_for_timeout(500)
+        left = await sp.evaluate("() => [...document.querySelectorAll('.wh-front-hotspot .hf-photo')].filter(i => !i.hidden).length")
+        check('20b 증적 화면은 시험 사진이 남지 않은 기본 상태', left == 0, left)
+        await sp.evaluate("() => window.__wh3d.view('A')")
+        await sp.wait_for_timeout(420)
+        await sp.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontA-illust-pc-20261217.png'))
+        await sp.evaluate("() => window.__wh3d.view('BC')")
+        await sp.wait_for_timeout(420)
+        await sp.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontBC-illust-pc-20261217.png'))
+        await sp.evaluate("() => window.__wh3d.view('D')")
+        await sp.wait_for_timeout(420)
+        await sp.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontD-illust-pc-20261217.png'))
+        # 선택 골드 글로우 증적(같은 기본 화면에서 A-2-2 만 고른 상태)
+        await sp.evaluate("() => window.__wh3d.view('A')")
+        await sp.wait_for_timeout(320)
+        await sp.click('.fbBoard[data-board="A"] .wh-front-hotspot[data-id="A-2-2"]')
+        await sp.wait_for_timeout(450)
+        await sp.screenshot(path=os.path.join(OUT, 'posco-m-warehouse-frontA-illust-selected-pc-20261217.png'))
+        await sctx.close()
 
         # ══ 모바일 412×915 · 360×780 ═══════════════════════════════════
         for (vw, vh, tag) in ((412, 915, '412'), (360, 780, '360')):

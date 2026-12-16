@@ -241,7 +241,7 @@
      그 위에 실제 선반 기둥(파란 H빔)과 주황 빔 좌표를 픽셀 실측해 만든 투명 클릭 영역
      (button.wh-front-hotspot)만 얹는다.
      · 평상시: 격자선 없음(완전 투명) — 칸 번호만 아주 작고 은은한 반투명 뱃지(A13)로 구석에.
-     · hover / 선택: 크림·골드(#C99A2E) 테두리 글로우로 반짝임.
+     · hover / 선택 / 검색 하이라이트: 크림·골드(#C99A2E) 테두리 글로우로 반짝임.
      · 사용자가 직접 등록한 사진(칸 사진 · 품목명 기억 itemPhotos)이 있는 칸만 그 사진을 칸 안에
        표시한다. 기본 내장 조각 이미지(wh-item-*.webp)는 일러스트를 덮지 않는다(그림 그대로 감상). */
   #frontWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:8px 14px 4px;overflow:hidden;}
@@ -279,6 +279,9 @@
   .wh-front-hotspot:hover{background:rgba(255,238,196,.10);}
   .wh-front-hotspot:hover::after{box-shadow:inset 0 0 0 2px rgba(201,154,46,.72), inset 0 0 16px rgba(245,190,80,.34);}
   .wh-front-hotspot:focus-visible{outline:2px solid #C99A2E;outline-offset:-2px;z-index:5;}
+  /* 검색 하이라이트 — 목록 검색어에 걸린 칸을 은은한 골드 링으로 표시(선택이 있으면 선택이 덮는다) */
+  .wh-front-hotspot.is-find::after{box-shadow:inset 0 0 0 2px rgba(201,154,46,.80), inset 0 0 13px rgba(245,190,80,.30);}
+  .map-cell.is-find:not(.is-sel){box-shadow:0 0 10px rgba(245,178,60,.42);}
   .wh-front-hotspot.is-sel{z-index:4;
     background:radial-gradient(120% 120% at 50% 50%, rgba(255,240,200,.14), rgba(255,222,140,.06));}
   .wh-front-hotspot.is-sel::after{box-shadow:inset 0 0 0 2px #C99A2E, inset 0 0 22px rgba(245,190,80,.48);
@@ -1480,8 +1483,30 @@
     }
   }
 
+  /* 검색 하이라이트 — 목록 검색어(칸번호·품목·메모·단위)에 걸린 칸을 정면 그림·지도 양쪽에 표시한다 */
+  function searchIds() {
+    var q = (state.search || '').trim().toLowerCase();
+    if (!q) return null;
+    return cells.filter(function (c) {
+      var b = bayOf(c.id) || {};
+      return (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase().indexOf(q) >= 0;
+    }).map(function (c) { return c.id; });
+  }
+  function markSearch() {
+    var ids = searchIds();
+    var set = {};
+    if (ids) ids.forEach(function (id) { set[id] = 1; });
+    cells.forEach(function (c) {
+      var on = !!set[c.id] && state.selected !== c.id;
+      [mapCellEl[c.id], frontCellEl[c.id]].forEach(function (el) {
+        if (el) el.classList.toggle('is-find', on);
+      });
+    });
+  }
+
   function renderCells() {
     cells.forEach(function (c) { updateCell(c.id); });
+    markSearch();
   }
 
   /* ── 호버 요약 (지도 위 칸) ─────────────────────────────────────────── */
@@ -1846,7 +1871,7 @@
       el.addEventListener('click', function () { selectBay(this.getAttribute('data-id')); });
     });
   }
-  $('search').addEventListener('input', function () { state.search = this.value; renderList(); });
+  $('search').addEventListener('input', function () { state.search = this.value; renderList(); markSearch(); });
 
   function renderStats() {
     var total = cells.length, load = 0, empty = 0, photo = 0;

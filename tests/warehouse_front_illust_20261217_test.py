@@ -178,6 +178,14 @@ class WarehouseFrontIllustration(unittest.TestCase):
         self.assertIn(".wh-front-hotspot .hf-num{left:2px;top:2px;padding:0 3px;border-radius:4px;font-size:8px;}",
                       self.css, '좁은 그림(폰)에서는 더 작게')
 
+    def test_09b_search_highlight(self):
+        # 목록 검색어에 걸린 칸도 골드로 표시(선택이 있으면 선택이 덮는다)
+        self.assertIn('.wh-front-hotspot.is-find::after{box-shadow:inset 0 0 0 2px rgba(201,154,46,.80)', self.css)
+        self.assertIn('.map-cell.is-find:not(.is-sel){box-shadow:0 0 10px rgba(245,178,60,.42);}', self.css)
+        self.assertIn('function markSearch() {', self.html)
+        self.assertIn("$('search').addEventListener('input', function () { state.search = this.value; renderList(); markSearch(); });",
+                      self.html)
+
     def test_10_user_photo_only(self):
         # 사용자가 직접 등록한 사진(칸 사진 · 품목명 기억)만 칸을 덮는다
         self.assertIn("var img = (kind === 'bay' || kind === 'item') ? bayImgSrc(b) : '';", self.html)
