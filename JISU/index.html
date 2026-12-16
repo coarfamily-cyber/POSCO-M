@@ -6209,6 +6209,81 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   #mapStage .bldg-badge[data-bldg="C"]{font-size:8.0px !important;}
 }
 </style>
+<style id="rain-desktop-seamless-css">
+/* ═══ 비·눈일 때 데스크탑 지도 '사각형 테두리' 완전 제거 (2026-12-17 수뽕 님 지시) ═══════════════
+   "비오거나 눈올때 지도에 표시되잖아 그런데 지도 테두리 사각형 너무 티가나 데스크탑에서보면
+    배경들도 같이 지도처럼 불투명인지 뿌옇게 모두 적용하던지 해결해줘"
+
+   [원인 — 1920×1080 실측]  지도 카드 자체의 테두리·그림자는 이미 없었다(border 0px · box-shadow none ·
+   border-radius 0 · background transparent). 사각형으로 보인 원인은 **지도 사진과 바깥 숲의 톤 차이**였다.
+     ① 지도 사진(#mapStage > img.map-bg)에만 비·눈 톤(brightness .70 / 1.06 …)이 걸려 지도만 어둡거나 뽀얗고,
+        바깥 숲(body 의 forest-bg*.jpg 판)은 그 톤을 받지 않아 지도 경계에서 밝기가 뚝 끊겼다.
+        (비 바닥 경계 밝기 차 16, 눈 65 — 눈이 특히 심해 밝은 지도가 어두운 숲 위 사각형으로 떠 보였다)
+     ② 지도 사진의 페이드 마스크(map-edge-mask.png)가 왼쪽·위쪽만 녹아 있고 **아래·오른쪽은 0px 하드 컷**이라
+        아래 가장자리가 직선으로 잘려 보였다(눈: 지도 주차장 → 바깥 눈길에서 곧바로 단절).
+
+   [고침 — 데스크탑(min-width:901px) · 비/눈일 때만]
+     A. 지도 사진 네 가장자리를 **더 넓게** 페이드한다(왼 7% · 위 6% · 아래 14%). 아래 가장자리까지 녹여
+        직선 컷을 없앤다. (맑음은 기존 마스크 PNG 그대로 — 겨울·장마 때만 바뀐다)
+     B. 바깥 숲에도 지도와 **같은 톤·같은 뿌연 정도**를 준다: body::before 판이 지도 뒤(z 0)에 깔려 바깥 숲 판
+        (forest-bg-rain/snow.jpg)을 흐리게·어둡게(비) / 뽀얗게(눈) 만든다. 지도 사진은 그 위(z 1)라 선명하고,
+        지도가 페이드되는 자리에서 곧바로 뿌연 바깥 숲이 이어져 '한 장의 풍경'처럼 보인다.
+        → 판은 지도·사이드바·상단바보다 아래이고 pointer-events:none 이라 클릭·가독성은 그대로다.
+     C. 비는 아래로 갈수록 조금 더 어둡게(젖은 노면), 눈은 위는 뽀얗고 아래는 차분하게 그라데이션을 준다.
+
+   [그대로 둔 것]  지도 안 연출(사진 톤·대기 비네팅·우천 조명·빗줄기 캔버스·번개), 사이드바·상단 검색창·시계,
+   구역 버튼·동 표시, 하단 범례, 맑음 화면, 폰(≤900px)·키오스크(html.kiosk)·작업자 구역 창(html.worker-zone-only).
+   backdrop-filter 를 못 쓰는 브라우저와 상관없이(판은 filter + 이미지라 어디서나 같다) 동작하고,
+   판을 못 그리는 극단적 환경에서도 예전 화면 그대로다(폴백). */
+@media (min-width: 901px){
+  /* A. 지도 사진 가장자리 페이드 — 아래 가장자리 포함 */
+  html.weather-rain:not(.kiosk) body:not(.worker-zone-only) #mapStage > img.map-bg,
+  html.weather-snow:not(.kiosk) body:not(.worker-zone-only) #mapStage > img.map-bg{
+    -webkit-mask-image:
+      linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 7%, #000 100%),
+      linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 6%, #000 86%, rgba(0,0,0,0) 100%);
+    mask-image:
+      linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 7%, #000 100%),
+      linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 6%, #000 86%, rgba(0,0,0,0) 100%);
+    -webkit-mask-size:100% 100%, 100% 100%;
+    mask-size:100% 100%, 100% 100%;
+    -webkit-mask-repeat:no-repeat, no-repeat;
+    mask-repeat:no-repeat, no-repeat;
+    -webkit-mask-composite:source-in;   /* 두 페이드를 교집합으로 (모서리까지 자연스럽게) */
+    mask-composite:intersect;
+  }
+
+  /* B. 바깥 숲 톤·뿌연 정도를 지도와 맞춘다 (지도 사진 뒤 · 사이드바/상단바 아래)
+     · body 배경의 숲 판(forest-bg-rain/snow.jpg)을 같은 자리에 한 번 더 깔고 filter 로 흐리게·톤 맞춤.
+       (뒤에 깔린 body 판은 이 판에 가려 보이지 않는다)
+     · filter 는 정지된 판에 한 번만 그려지므로 빗줄기 애니메이션에 드는 비용이 없다.
+       backdrop-filter(매 프레임 뒤 배경을 다시 읽음)보다 가볍다. */
+  html.weather-rain:not(.kiosk) body:not(.worker-zone-only)::before,
+  html.weather-snow:not(.kiosk) body:not(.worker-zone-only)::before{
+    content:'';
+    position:fixed; inset:-16px;      /* blur 가장자리가 화면 밖으로 나가게 여유 */
+    z-index:0;                        /* #mapStage(1) 아래 · body 배경(숲 판) 위 */
+    pointer-events:none;
+    background-position:center center, center center;
+    background-size:100% 100%, cover;
+    background-repeat:no-repeat, no-repeat;
+  }
+  /* C-1. 비 — 지도 사진과 같은 어둡고 차분한 톤 + 젖은 노면처럼 아래로 더 어둡게 */
+  html.weather-rain:not(.kiosk) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(8,16,30,.12) 0%, rgba(6,12,24,.34) 100%),
+      url('./assets/forest-bg-rain.jpg?v=202612161040');
+    filter:blur(6px) brightness(.86) contrast(1.05) saturate(.90);
+  }
+  /* C-2. 눈 — 지도처럼 뽀얗게(채도 낮춤) 하고 위는 밝게, 아래는 차분하게 */
+  html.weather-snow:not(.kiosk) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(226,238,252,.12) 0%, rgba(22,34,50,.34) 100%),
+      url('./assets/forest-bg-snow.jpg?v=202612161040');
+    filter:blur(6px) brightness(.80) saturate(.60);
+  }
+}
+</style>
 <style id="veh-lights-css">
 /* ── 차량 불빛 연출 (11-22) ─────────────────────────────────────────────
    조감도 위(z 1, 사진 다음 순서)·날씨 캔버스(z 2)와 버튼 아래. 클릭을 가로막지 않는다.
