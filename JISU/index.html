@@ -14062,12 +14062,29 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     (function(){
       const btn=document.getElementById('cmdImgBtn'), inp=document.getElementById('cmdImgInput');
       const wrap=document.getElementById('cmdImgWrap'), thumb=document.getElementById('cmdImgThumb'), clr=document.getElementById('cmdImgClear');
+      /* 사진 읽기·디코드에 실패하면 빈 catch 로 조용히 넘기지 않고 사용자에게 알린다 (2026-12-16 · 코드검토 PDF 4번)
+         — 실패한 파일은 새 첨부로 반영하지 않는다. 앞서 붙여 둔 사진이 있으면 그대로 유지하고 안내에 그 사실을
+           함께 적어 '사진이 사라졌다'고 오인하지 않게 하고, 없던 상태면 첨부 상자를 숨긴 채로 둔다. */
       async function attachCmdFile(f){
+        const had=pendingCmdImg;
         try{
-          pendingCmdImg=await window.jisuResizeImageFile(f,1400,0.84);
+          const next=await window.jisuResizeImageFile(f,1400,0.84);
+          pendingCmdImg=next;
           if(thumb) thumb.src=pendingCmdImg;
           if(wrap) wrap.style.display='block';
-        }catch(_){}
+        }catch(err){
+          console.error('작업지시 사진 첨부 실패', err);
+          pendingCmdImg=had||null;
+          if(pendingCmdImg){ if(thumb) thumb.src=pendingCmdImg; if(wrap) wrap.style.display='block'; }
+          else { if(thumb) thumb.src=''; if(wrap) wrap.style.display='none'; }
+          try{
+            const msg='사진을 불러오지 못했습니다. 다른 사진으로 다시 시도해 주세요.'
+              +(pendingCmdImg?' (앞서 붙인 사진은 그대로 남아 있습니다)':'');
+            const dr=window.jisuDailyReport;
+            if(dr&&typeof dr.notify==='function') dr.notify(msg);
+            else if(typeof window.alert==='function') window.alert(msg);
+          }catch(_){}
+        }
       }
       if(btn&&inp){ btn.addEventListener('click',()=>inp.click()); inp.addEventListener('change',()=>{ if(inp.files&&inp.files[0]) attachCmdFile(inp.files[0]); inp.value=''; }); }
       if(clr){ clr.addEventListener('click',()=>{ pendingCmdImg=null; if(wrap) wrap.style.display='none'; if(thumb) thumb.src=''; }); }
@@ -18875,7 +18892,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* 일일 엑셀용 정비완료 기록: 작업지시·예약은 completed로 이미 '금일 작업완료'에 잡히므로 기록하지 않고,
          공지·특이사항에서 끝낸 정비만 1건씩 '정비완료' 행으로 남긴다(같은 건 중복 없음). 30일 지난 기록은 정리. */
       if(n){
-        const keep=(function(){ const d=new Date(td+'T00:00:00+09:00'); d.setDate(d.getDate()-30); return d.toISOString().slice(0,10); })();
+        /* KST 날짜 td 에서 정확히 30일 전 (2026-12-16 · 코드검토 PDF 5번)
+           — 예전엔 KST 자정(+09:00) Date 를 toISOString()(UTC)으로 잘라 기기 시간대에 따라 하루 밀렸다(30일 대신 31일 보존).
+             이제 td 를 UTC 자정으로 읽어 30×86400000ms 만 빼므로 기기 시간대와 무관하게 정확히 30일 경계가 나온다. */
+        const keep=(function(){ const t=Date.parse(String(td)+'T00:00:00Z'); return isFinite(t)?new Date(t-30*86400000).toISOString().slice(0,10):String(td||''); })();
         log=arr('jisu-maint-log-v1').filter(r=>r&&r.day&&r.day>=keep);
         items.forEach(i=>{
           const isNotice=(i.src==='cmd'&&i.notice);
