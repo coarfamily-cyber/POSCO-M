@@ -126,7 +126,7 @@ class Warehouse2D(unittest.TestCase):
         # 밝은 화이트 2D 도면 톤 + 파란/주황 랙 포인트
         self.assertIn('--rack:#1d4ed8;', html)
         self.assertIn('--beam:#f59e0b;', html)
-        self.assertIn('#board{--cell-h:88px;', html)
+        self.assertIn('#board{--cell-h:clamp(56px,5.6cqw,88px);', html)   # 폭에 따라 칸 높이가 따라간다
         self.assertIn('rgba(29,78,216,.045)', html)      # 옅은 도면 그리드
 
     # ── 3. 사진·저장·동기화 ──────────────────────────────────────────────
