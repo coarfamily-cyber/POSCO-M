@@ -46,7 +46,7 @@ async () => {
   const log = [];
   const notifyMsgs = [];
   const orig = window.jisuDailyReport && window.jisuDailyReport.notify;
-  if (window.jisuDailyReport) window.jisuDailyReport.notify = (m) => { notifyMsgs.push(String(m)); };
+  if (window.jisuDailyReport) window.jisuDailyReport.notify = (m) => { notifyMsgs.push(String(m)); return orig.call(window.jisuDailyReport, m); };
   const inp = document.getElementById('cmdImgInput');
   const wrap = document.getElementById('cmdImgWrap');
   const thumb = document.getElementById('cmdImgThumb');
@@ -75,7 +75,16 @@ async () => {
   // (b) 실패 파일 — 앞 사진이 있는 상태
   setFile(new File([new Uint8Array([1, 2, 3, 4])], 'broken.txt', { type: 'text/plain' }));
   await wait(400);
-  log.push({ stage: 'fail-with-prior', ...state(), thumbUnchanged: (thumb.getAttribute('src') || '') === goodThumb });
+  const toastEl = document.querySelector('.jisu-dl-toast');
+  let toastBox = null;
+  if (toastEl) {
+    const cs = getComputedStyle(toastEl);
+    const r = toastEl.getBoundingClientRect();
+    toastBox = { position: cs.position, bottom: cs.bottom, z: cs.zIndex,
+                 y: Math.round(r.y), h: Math.round(r.height), vh: innerHeight,
+                 onScreen: r.y >= 0 && r.y + r.height <= innerHeight && r.width > 40 };
+  }
+  log.push({ stage: 'fail-with-prior', ...state(), thumbUnchanged: (thumb.getAttribute('src') || '') === goodThumb, toast: toastBox });
 
   // (c) 지우기
   clr.click();
@@ -170,8 +179,20 @@ async def main():
                 else:
                     await route.abort()
 
-            await page.route('http://**', route_http)
-            await page.route('https://**', block)
+            if args.live:
+                host = re.sub(r'^https?://([^/]+).*$', r'\1', args.url)
+
+                async def route_https(route):
+                    if host in route.request.url:
+                        await route.continue_()
+                    else:
+                        await route.abort()
+
+                await page.route('http://**', block)
+                await page.route('https://**', route_https)
+            else:
+                await page.route('http://**', route_http)
+                await page.route('https://**', block)
             await page.goto(args.url, wait_until='load', timeout=60000)
             await page.wait_for_timeout(1500)
 
@@ -220,6 +241,10 @@ async def main():
                       and '사진을 불러오지 못했습니다' in f1['notifies'][0]
                       and '앞서 붙인 사진은 그대로 남아 있습니다' in f1['notifies'][0],
                       f1['notifies'])
+                tb = f1.get('toast') or {}
+                check('%s: 안내가 화면에 보이는 토스트(고정 바닥)' % name,
+                      tb.get('position') == 'fixed' and tb.get('onScreen') is True,
+                      tb)
                 check('%s: 지우기 → 미리보기 숨김' % name,
                       steps['cleared']['wrap'] == 'none' and steps['cleared']['thumb'] == '',
                       steps['cleared'])

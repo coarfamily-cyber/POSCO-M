@@ -85,11 +85,12 @@ class PhotoAttachAndDateBoundary(unittest.TestCase):
         self.assertIn('}catch(err){', ATTACH, 'catch 가 err 를 받지 않는다')
         self.assertIn("console.error('작업지시 사진 첨부 실패', err)", ATTACH,
                       '실패가 콘솔에 남지 않는다')
-        # 남아 있는 빈 catch 는 알림 자체를 감싸는 1곳뿐(알림 실패가 첨부를 막지 않게) —
+        # 남아 있는 빈 catch 는 모두 '안내를 띄우는 알림 자체'를 감싸는 곳이다 —
         # 리사이즈 실패는 더 이상 빈 catch 로 빠지지 않는다.
-        self.assertEqual(1, ATTACH.count('catch(_){}'), ATTACH)
-        self.assertGreater(ATTACH.index('catch(_){}'), ATTACH.index('window.alert'),
-                           '빈 catch 가 리사이즈 실패 경로에 남아 있다')
+        idx_err = ATTACH.index("console.error('작업지시 사진 첨부 실패'")
+        for m in re.finditer(r'catch\(_\)\{\}', ATTACH):
+            self.assertGreater(m.start(), idx_err, '빈 catch 가 리사이즈 실패 경로에 남아 있다')
+        self.assertIn('}catch(err){', ATTACH, '리사이즈 try 의 catch 가 err 를 받지 않는다')
 
     def test_02_user_notice_via_dashboard_notify(self):
         """② 대시보드 공통 알림(jisuDailyReport.notify)으로 실패를 알린다 — 주변 코드와 같은 방식."""
@@ -101,6 +102,10 @@ class PhotoAttachAndDateBoundary(unittest.TestCase):
                          'jisuDailyReport 를 지역 변수로 잡지 않는다')
         # 알림이 없을 때만 alert 로 떨어진다(무음 실패 방지)
         self.assertIn("else if(typeof window.alert==='function') window.alert(msg);", ATTACH)
+        # 알림 토스트 규칙이 아직 없으면(보고서 확인창 전) 같은 규칙을 넣어 실제로 보이게 한다
+        self.assertIn("if(!hasToastRule&&!document.getElementById('jisuDlToastStyle')){", ATTACH)
+        self.assertIn("st.id='jisuDlToastStyle';", ATTACH)
+        self.assertIn('.jisu-dl-toast{position:fixed;left:50%;bottom:26px;', ATTACH)
 
     def test_03_failed_file_not_applied(self):
         """③ 실패한 파일은 새 첨부로 반영하지 않고, 앞서 붙인 사진은 유지한다."""
@@ -172,11 +177,12 @@ class PhotoAttachAndDateBoundary(unittest.TestCase):
 
     # ── 불변 · 무접촉 ──────────────────────────────────────────────────────────
     def test_09_only_index_html_changed(self):
-        """⑨ 이 작업은 JISU/index.html 만 바꾼다(작업 트리 기준)."""
+        """⑨ 앱 코드 변경은 JISU/index.html 뿐 — 검사·검증 스크립트(tests/·work/)만 함께 바뀐다."""
         out = subprocess.run(['git', 'diff', '--name-only', 'HEAD'], cwd=ROOT,
                              capture_output=True, text=True)
         changed = [x for x in out.stdout.split('\n') if x.strip()]
-        self.assertTrue(all(p == 'JISU/index.html' for p in changed), changed)
+        app = [p for p in changed if not (p.startswith('tests/') or p.startswith('work/'))]
+        self.assertTrue(all(p == 'JISU/index.html' for p in app), app)
 
     def test_10_protected_files_untouched(self):
         """⑩ auth.js·login-gate.js·signup.html·admin.html·database.rules.json·warehouse-3d.html·api/ 무수정."""

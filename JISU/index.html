@@ -14080,6 +14080,17 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
           try{
             const msg='사진을 불러오지 못했습니다. 다른 사진으로 다시 시도해 주세요.'
               +(pendingCmdImg?' (앞서 붙인 사진은 그대로 남아 있습니다)':'');
+            /* 알림 토스트(.jisu-dl-toast) 규칙은 보고서 다운로드 확인창을 한 번 열어야 들어간다 —
+               그 전에는 안내가 문서 맨 끝 일반 글로만 붙어 화면에 안 보인다. 그래서 없으면 같은 규칙을 한 번 넣는다. */
+            try{
+              const hasToastRule=[].some.call(document.styleSheets||[],function(ss){ try{ return [].some.call(ss.cssRules||[],function(r){ return r&&r.selectorText==='.jisu-dl-toast'; }); }catch(_){ return false; } });
+              if(!hasToastRule&&!document.getElementById('jisuDlToastStyle')){
+                const st=document.createElement('style'); st.id='jisuDlToastStyle';
+                st.textContent='.jisu-dl-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:2147483001;max-width:88vw;padding:11px 16px;border-radius:14px;background:rgba(15,23,42,.94);border:1px solid rgba(148,163,184,.34);color:#f8fafc;font-size:12.5px;font-weight:800;box-shadow:0 14px 34px rgba(0,0,0,.45);transition:opacity .5s ease,transform .5s ease;}'
+                  +'.jisu-dl-toast.out{opacity:0;transform:translateX(-50%) translateY(8px);}';
+                document.head.appendChild(st);
+              }
+            }catch(_){}
             const dr=window.jisuDailyReport;
             if(dr&&typeof dr.notify==='function') dr.notify(msg);
             else if(typeof window.alert==='function') window.alert(msg);
