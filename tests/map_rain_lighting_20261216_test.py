@@ -220,8 +220,13 @@ class RainLightingTest(unittest.TestCase):
         for rel in ('lib/jisu-auth.js', 'database.rules.json'):
             body = io.open(os.path.join(ROOT, rel), encoding='utf-8').read()
             self.assertNotIn('rain-lighting', body, rel + ' 가 수정됐다')
+        # 창고 지도는 2026-12-16 롤 2D 지도 개편으로 같은 조명 구조를 따로 갖는다
+        #   (메인 지도 CSS 클래스 `rain-lighting` 을 그대로 복사하지 않고 창고 전용 `whRainLight` 레이어를 쓴다)
         wh = io.open(os.path.join(JISU, 'warehouse-3d.html'), encoding='utf-8').read()
-        self.assertNotIn('rain-lighting', wh, '창고 3D 가 수정됐다')
+        self.assertNotIn('rain-lighting-css', wh, '창고 지도가 메인 지도 CSS 블록을 그대로 끌어다 썼다')
+        self.assertIn('id="whRainLight"', wh, '창고 지도 조명 레이어가 없다')
+        self.assertIn('id="whAtmo"', wh)
+        self.assertIn('id="whWx"', wh)
         self.assertRegex(INDEX, r'id="cbCallRow"', '#cbCallRow 가 없다')
         self.assertIn('chief-send-lime.webp', INDEX, '라임 구름 전송 버튼이 없다')
         self.assertIn("st-carry", INDEX, '이월 핑크 클래스가 없다')
