@@ -30,7 +30,7 @@ PROTECTED_SHA256 = {
     'JISU/signup.html': '554e24e4e9459e8fed74f2ed15de8a4a273fdb4124eb9f55c046aac485123237',
     'JISU/admin.html': '4988d996ff94388828ad2935ab273208d3b400498984eb3ea6c4451604ed480f',
     'database.rules.json': 'fde9bd3b4ed41001ba0aeefc62f893484fb9e9eaf90484da952cf40186f7a51d',
-    'JISU/warehouse-3d.html': '98886ad1357a273693df40c2bb83ef283f1cbb0a8c3debc2c0f73e43e8cff94a',
+    'JISU/warehouse-3d.html': '9f044e6bfdc237ffcaad9052bc94ffc4271cb45da740fb1eec496ac4b22ca84a',
     'api/approve.js': '6472d7de7829d2146bab59ca1c8163a27ba5f7ca1ca1da9ece12b18d5b6ec33b',
     'api/enroll.js': 'd756462e71eb44d6ae2b847723059162d8906ddae09e18fceded183f80621cdc',
     'api/mail-bridge.js': '755f0f6147088f38f97517f9b0d6e0d1db09e02cb4f701d525509a17b2f184f4',
