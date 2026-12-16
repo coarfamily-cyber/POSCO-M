@@ -98,25 +98,27 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn("b.addEventListener('click', function () { setView(this.getAttribute('data-view')); });", html)
 
     def test_03b_zone_view_front_elevation(self):
-        """구역 버튼 = 그림 확대가 아니라 그 열의 면만 화면 정면(직사각형 2D 선반 입면도)으로 펼친다.
+        """구역 버튼 = 그림 확대가 아니라 그 열의 면만 화면 정면으로 펼친다.
 
         2026-12-16 밤 수뽕 님 지시
           "각각 버튼누르면 a 누르면 화면에 a 면만 정면에서 보이게 b·c, d 모두 마찬가지 화면 정면으로 보이게"
+        2026-12-17 수뽕 님 지시 — 그 정면을 수뽕 님이 보내주신 정면 일러스트 4장으로 채우고,
+          칸은 그림 위 투명 클릭 영역(`button.wh-front-hotspot`)으로 얹는다(그림은 그대로 감상).
         """
         html = self.html
-        # 정면 입면도 판·랙·칸 생성
+        # 정면 판·그림·클릭 영역 생성
         for need in ('id="frontWrap"', 'id="frontBoard"', 'id="mapWrap"',
-                     'var FRONT_LAYOUT = (function () {', 'function buildFront() {',
-                     'function makeFrontCell(id) {', 'function buildRackFrame(rack, bays, levels, withLevels) {',
+                     'var FRONT_LAYOUT = [', 'function buildFront() {',
+                     'function makeFrontHotspot(id) {', 'var FRONT_GEO = {',
                      'var frontCellEl = {};', 'frontCellEl[id] = el;'):
             self.assertIn(need, html, need)
-        # 구역별 판 — A / 중앙(C면 + B면) / D
+        # 구역별 판 — A / 중앙(B열 위 + C열 아래) / D
         for k in ('A', 'BC', 'D'):
             self.assertIn('data-board="%s"' % k, html, k)
-        self.assertIn("{ k: 'A', racks: [z('A')] },", html)
-        self.assertIn("{ k: 'BC', racks: [z('C'), z('B')] },", html)
-        self.assertIn("{ k: 'D', racks: [z('D')] }]", html)
-        # 지도 ↔ 정면 입면도 교체(둘 다 flex 라 hidden 규칙을 따로 둔다)
+        self.assertIn("{ k: 'A',  racks: ['A'] },", html)
+        self.assertIn("{ k: 'BC', racks: ['B', 'C'] },", html)
+        self.assertIn("{ k: 'D',  racks: ['D'] }", html)
+        # 지도 ↔ 정면 교체(둘 다 flex 라 hidden 규칙을 따로 둔다)
         self.assertIn("$('mapWrap').hidden = !all;", html)
         self.assertIn("$('frontWrap').hidden = all;", html)
         self.assertIn('#mapWrap[hidden]{display:none;}', html)
@@ -125,27 +127,20 @@ class Warehouse2D(unittest.TestCase):
         # 그림 확대(scale·translate) 기구는 걷어냈다 — 비스듬·잘림의 원인
         for gone in ('function applyZoom()', 'ZOOM_BOOST', '--zsf', '#mapInner.zoom-', "zoom-' + v",
                      '#stage:not([data-view="all"]) #mapFrame'):
-            self.assertNotIn(gone, html, gone + ' — 정면 입면도 개편에서 제거')
-        # 칸마다 번호·상태 점·품목·수량·사진 썸네일
-        for part in ('class="f-id"', 'class="f-dot"', 'class="f-nm"', 'class="f-qty"',
-                     'class="f-thumb"', 'class="f-cam"', 'class="f-memo"'):
+            self.assertNotIn(gone, html, gone + ' — 정면 개편에서 제거')
+        # 칸 = 투명 클릭 영역 + 작은 번호 뱃지 + (등록 사진이 있으면) 그 사진
+        for part in ("el.className = 'wh-front-hotspot';", 'class="hf-num"', 'class="hf-photo"', 'class="hf-shot"'):
             self.assertIn(part, html, part)
-        self.assertIn("fEl.querySelector('.f-id').textContent = shortId(id);", html)
-        self.assertIn("fEl.querySelector('.f-nm').textContent = empty ? '빈칸' : (b.item || '—');", html)
-        # 선반 프레임 = 파란 기둥 + 주황 빔, 층 표시는 맨 윗줄이 가장 높은 층
-        self.assertIn('.fbPost{position:absolute;top:0;bottom:0;', html)
-        self.assertIn('#4576be', html)
-        self.assertIn('.fbBeam{position:absolute;left:0;right:0;', html)
-        self.assertIn('#e0913f', html)
-        self.assertIn('for (var lv = z.levels; lv >= 1; lv--) {', html)
-        self.assertIn("tag.textContent = lv + '층';", html)
-        # 화면에 꽉 차게 — 칸 비율(폭:높이 = 1:1.6)을 JS 가 잡고 CSS 가 그대로 쓴다
-        self.assertIn("rack.style.setProperty('--fb-ar', (z.bays / (z.levels * 1.6)).toFixed(4));", html)
-        self.assertIn('aspect-ratio:var(--fb-ar,2)', html)
-        # 중앙은 C면 3단·B면 2단을 바닥선 맞춰 나란히 (폰은 세로로 쌓는다)
-        self.assertIn('.fbRow{display:flex;gap:24px;align-items:flex-end;', html)
-        self.assertIn('.fbRow{flex-direction:column;align-items:stretch;height:100%;gap:30px;}', html)
-        # 창고는 실내 — 정면 입면도에도 날씨 연출 없음
+        self.assertIn("fEl.querySelector('.hf-num').textContent = shortId(id);", html)
+        # 정면 일러스트 4장이 각 판에 걸려 있다(A · B · C · D)
+        for z in ('A', 'B', 'C', 'D'):
+            self.assertIn('assets/warehouse-front-%s.webp' % z, html, z)
+        # 화면에 꽉 차게 — 그림 비율(1958:1102) 그대로, 데스크탑 폭은 JS 가 잡는다
+        self.assertIn('aspect-ratio:1920/1152', html)
+        self.assertIn('function layoutFront() {', html)
+        self.assertIn("var AR = 1920 / 1152, gap = 10;", html)
+        self.assertIn("canvases.forEach(function (c) { c.style.setProperty('--fb-w', w + 'px'); });", html)
+        # 창고는 실내 — 정면 일러스트에도 날씨 연출 없음
         self.assertNotIn('data-weather', html)
         self.assertEqual(html[html.index('<div id="frontWrap"'):html.index('<div id="legend">')].count('<canvas'), 0)
 
@@ -156,7 +151,7 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn("var w = Math.min(aw, ah * 16 / 9);", html)
         self.assertIn("frame.style.width = Math.max(1, Math.floor(w)) + 'px';", html)
         self.assertIn('window.addEventListener(\'resize\', function () {', html)
-        self.assertIn('resizeTimer = setTimeout(function () { fitMap(); layoutZones(); }, 90);', html)
+        self.assertIn('resizeTimer = setTimeout(function () { fitMap(); layoutZones(); layoutFront(); }, 90);', html)
         # 좌우로 넘치는 값이 생기지 않도록 문서/앱 폭을 100%로 고정
         self.assertIn('html,body{width:100%;max-width:100%;', html)
         self.assertIn('#app{display:flex;flex-direction:column;width:100%;max-width:100%;', html)
@@ -287,10 +282,11 @@ class Warehouse2D(unittest.TestCase):
     def test_05c_weather_engine_removed(self):
         """빗줄기/눈 엔진·번개·met.no 조회·부모 지도 날씨 브리지가 자식·부모 양쪽에서 사라졌다"""
         html, idx = self.html, self.index
+        # (2026-12-17 정면 일러스트의 prefers-reduced-motion 은 골드 글로우 애니메이션용이라 날씨와 무관)
         for gone in ('applyWeather', 'weatherNow', 'wxDrawRain', 'wxDrawSnow', 'wxBuild',
                      'wxFrame', 'wxStart', 'wxStop', 'wxSize', 'WXP', 'WEATHER =',
                      'fetchWeatherSelf', 'stateOfMet', 'api.met.no',
-                     "'jisu-warehouse-weather'", '?weather=', 'prefers-reduced-motion'):
+                     "'jisu-warehouse-weather'", '?weather='):
             self.assertNotIn(gone, html, gone + ' (자식)')
         self.assertNotIn("'JISU_WAREHOUSE_3D_WEATHER'", html)
         self.assertNotIn('weather:', html)

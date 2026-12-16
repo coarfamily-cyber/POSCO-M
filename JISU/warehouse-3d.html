@@ -39,6 +39,13 @@
       평소에도 창고 일러스트가 100% 그대로). 투명 클릭 영역 61개·편집 패널·hover 골드·선택 골드
       불빛·상태 점(넓은 화면)·칸번호 토글은 그대로. 정면 입면도(`#frontWrap`)의 파란 기둥·주황 빔은
       이 지시와 무관하므로 손대지 않았다.
+  · 2026-12-17 사용자 지시 — 수뽕 님이 직접 보내주신 정면 일러스트 4장(assets/warehouse-front-A/B/C/D.webp,
+    우측 하단 Gemini 워터마크 ✦ 는 원본에서 잘라내 제거)을 정면 뷰(`좌측 A열`·`중앙 B·C열`·`우측 D열`)에
+    그대로 적용했다. 그림 1장이 화면에 꽉 차게(그림 비율 5:3) 보이고, 선반 기둥(파란 H빔)·주황 빔 좌표를 픽셀
+    단위로 실측한 투명 클릭 영역(`button.wh-front-hotspot`)만 위에 얹는다 — 평상시엔 그림 그대로,
+    칸 번호는 작은 반투명 뱃지, hover·선택 시 크림·골드(#C99A2E) 글로우. 사용자가 직접 등록한 사진
+    (칸 사진·품목명 기억 itemPhotos)이 있는 칸만 사진으로 덮고 기본 조각 이미지(wh-item-*)는 덮지 않는다.
+    `중앙 B·C열` 은 B열 정면(2단·10칸) 위 · C열 정면(3단·15칸) 아래로 두 장을 함께 보여준다.
   · 그림은 3/4 투시라 구역마다 네 모서리(px %)를 찍어 원근 변환(matrix3d 호모그래피)으로 칸을 얹는다.
       MAP_GEO.A/C/B/D.q = [ (bay1,단3), (bayN,단3), (bayN,단1), (bay1,단1) ] 네 모서리 %.
       칸번호는 원근 변환 밖(#mapLabels)에 칸 중심 좌표로 따로 얹어 글씨가 휘지 않는다.
@@ -228,141 +235,84 @@
     #mapBadges .zbadge.ent{font-size:clamp(7px,2.2cqw,10px);padding:1px 6px;}
   }
 
-  /* ── 구역 정면 입면도 (좌측 A열 · 중앙 B·C열 · 우측 D열) ────────────────────
-     2026-12-16 밤 지시 — 구역 버튼을 누르면 그림 확대가 아니라 그 열의 면만 화면 정면으로
-     반듯하게 펼친다(직사각형 2D 선반). 비스듬함 0 · 잘린 칸 0 · 가로 넘침 0.
-     선반 프레임은 파란 기둥 + 주황 빔, 바탕은 자세히보기 크림·화이트 유리 그대로. */
-  #frontWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:10px 14px 6px;overflow:hidden;}
+  /* ── 구역 정면 일러스트 (좌측 A열 · 중앙 B·C열 · 우측 D열) ─────────────────────
+     2026-12-17 수뽕 님 지시 — 직접 보내주신 정면 일러스트 4장(warehouse-front-A/B/C/D.webp)을
+     그 열의 정면 뷰로 그대로 펼친다. 그림 1장이 화면에 꽉 차게(16:9 비율 그대로 · 왜곡 0) 보이고,
+     그 위에 실제 선반 기둥(파란 H빔)과 주황 빔 좌표를 픽셀 실측해 만든 투명 클릭 영역
+     (button.wh-front-hotspot)만 얹는다.
+     · 평상시: 격자선 없음(완전 투명) — 칸 번호만 아주 작고 은은한 반투명 뱃지(A13)로 구석에.
+     · hover / 선택: 크림·골드(#C99A2E) 테두리 글로우로 반짝임.
+     · 사용자가 직접 등록한 사진(칸 사진 · 품목명 기억 itemPhotos)이 있는 칸만 그 사진을 칸 안에
+       표시한다. 기본 내장 조각 이미지(wh-item-*.webp)는 일러스트를 덮지 않는다(그림 그대로 감상). */
+  #frontWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:8px 14px 4px;overflow:hidden;}
   #frontWrap[hidden]{display:none;}
   #frontBoard{flex:1 1 auto;min-width:0;min-height:0;display:flex;}
-  .fbBoard{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;
-    border-radius:18px;border:1px solid rgba(255,255,255,.78);
-    background:
-      radial-gradient(120% 80% at 50% -18%, rgba(255,255,255,.90), transparent 62%),
-      linear-gradient(180deg,#fffdf7 0%,#f8f3e6 58%,#f0e9d7 100%);
-    box-shadow:0 18px 46px rgba(58,48,28,.22), 0 0 0 1px rgba(31,31,29,.08), inset 0 1px 0 rgba(255,255,255,.9);}
+  .fbBoard{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
   .fbBoard[hidden]{display:none;}
-  .fbHead{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 13px 8px;min-width:0;
-    border-bottom:1px solid var(--hair);}
-  .fbHead .fbName{flex:0 0 auto;font-size:13px;font-weight:800;color:#3d2f10;white-space:nowrap;letter-spacing:-.01em;}
-  .fbHead .fbSpec{flex:1 1 auto;min-width:0;font-size:11px;font-weight:700;color:var(--sub);
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .fbHead .fbTag{flex:0 0 auto;font-size:10px;font-weight:800;color:#7a5a12;background:var(--gold-soft);
-    border:1px solid var(--gold-line);border-radius:999px;padding:2px 8px;white-space:nowrap;}
-  .fbBody{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:18px 16px 12px 46px;overflow:hidden;}
-  /* C면과 B면은 한 줄에 두고 바닥선(아래)을 맞춘다 — 2단 B면이 3단 C면보다 낮게 선다(정면도).
-     줄 전체는 보드 가운데에 놓아 위아래 빈 자리가 고르게 남는다. */
-  .fbBody-BC{align-items:center;}
-  .fbRow{display:flex;gap:24px;align-items:flex-end;width:100%;min-width:0;min-height:0;}
-  .fbRow .fbSlot{align-self:flex-end;}
-  .fbSlot{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;}
-  .fbSlotName{position:absolute;left:0;bottom:100%;margin-bottom:7px;display:inline-flex;align-items:center;gap:5px;
-    height:19px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:800;color:#5d4715;
-    background:linear-gradient(180deg,rgba(255,253,246,.96),rgba(247,238,214,.96));
-    border:1px solid var(--gold-line);white-space:nowrap;
-    box-shadow:0 2px 8px rgba(60,44,14,.18), inset 0 1px 0 rgba(255,255,255,.85);}
-  .fbSlotName small{font-size:9.5px;font-weight:700;color:var(--sub);}
-  /* 칸 비율(높이 = 폭 × 1.35 ≈ 실제 베이 비율)은 JS 가 --fb-ar 로 넣는다 —
-     화면이 넓어도 칸이 지나치게 세로로 늘어나지 않고, 남는 자리는 가운데·바닥 정렬로 둔다 */
-  .fbRack{position:relative;width:100%;aspect-ratio:var(--fb-ar,2);max-height:100%;
-    display:grid;grid-column-gap:11px;grid-row-gap:10px;}
-  /* 선반 프레임 — 기둥은 베이 사이 빈틈에만, 빔은 층 사이 빈틈에만 놓아 칸을 가리지 않는다 */
-  .fbFrame{position:absolute;inset:0;pointer-events:none;z-index:2;}
-  .fbPost{position:absolute;top:0;bottom:0;width:9px;margin-left:-4.5px;border-radius:4px;
-    background:linear-gradient(180deg,#a8c4ea 0%,#4576be 20%,#2f5a9c 62%,#6f97d0 100%);
-    box-shadow:0 0 0 1px rgba(255,255,255,.55) inset, 0 2px 5px rgba(28,48,86,.30);}
-  .fbBeam{position:absolute;left:0;right:0;height:8px;margin-top:-4px;border-radius:4px;
-    background:linear-gradient(180deg,#f7c68d 0%,#e0913f 45%,#c8782a 100%);
-    box-shadow:0 0 0 1px rgba(255,255,255,.45) inset, 0 2px 5px rgba(120,64,18,.30);}
-  .fbBeam.is-floor{height:12px;margin-top:-6px;
-    background:linear-gradient(180deg,#e8dcc0 0%,#cdb995 55%,#b8a17a 100%);
-    box-shadow:0 0 0 1px rgba(255,255,255,.40) inset, 0 2px 6px rgba(80,64,36,.28);}
-  .fbLvl{position:absolute;right:100%;margin-right:11px;transform:translateY(-50%);
-    font-size:10px;font-weight:800;color:#8a6a1f;white-space:nowrap;letter-spacing:-.02em;}
-  /* ── 칸 — 2026-12-17 사용자 지시 "상단 메 입구정면 이미지처럼 a b c d 이미지로 정면에서 보이게" ─
-     칸을 품목 사진이 **꽉 채운다**(object-fit:cover) — 글자만 있는 표가 아니라 랙에 제품이 적재된
-     정면 뷰. 그 위에 칸번호·상태 점·품목명·수량을 크림 유리 배지로 얹어 읽기 쉽게 둔다.
-     사진이 없는 새 품목은 📷 사진 등록 배지가 칸 가운데에 뜨고, 빈칸은 빈 선반으로 보인다. */
-  .f-cell{container-type:inline-size;position:relative;display:block;padding:0;border-radius:8px;
-    color:#1f1f1d;overflow:hidden;text-align:left;
-    background:linear-gradient(180deg,#fffdf8 0%,#fbf7ec 60%,#f5efdd 100%);
-    border:1px solid rgba(31,31,29,.16);
-    box-shadow:0 2px 5px rgba(31,31,29,.10), inset 0 1px 0 rgba(255,255,255,.92);}
-  /* 적재물 색은 칸 아래쪽에 은은하게 깔리는 바탕으로만(사진 위에 옅게) */
-  .f-cell::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46%;z-index:2;
-    background:linear-gradient(180deg,rgba(255,255,255,0) 0%,var(--fill,#c9ced4) 100%);
-    opacity:.16;pointer-events:none;}
-  .f-cell[data-st="empty"]{background:linear-gradient(180deg,#fffefa,#f9f7ef);}
-  /* 빈칸 = 빈 선반 — 칸 아래쪽에 선반 널 세 줄과 기둥 그림자를 옅게 그린다 */
-  .f-cell[data-st="empty"]::after{display:block;height:58%;opacity:1;
-    background:
-      repeating-linear-gradient(180deg,
-        rgba(31,31,29,.16) 0 2px, rgba(31,31,29,0) 2px 33.3%),
-      linear-gradient(180deg, rgba(184,145,47,.05), rgba(31,31,29,.05));
-    box-shadow:inset 0 0 0 1px rgba(31,31,29,.06);}
-  .f-cell:hover{border-color:#e6c377;box-shadow:0 4px 14px rgba(184,145,47,.34), 0 0 0 1px rgba(246,217,138,.65);z-index:4;}
-  .f-cell.is-sel{border-color:#e0b95f;
-    box-shadow:0 0 0 2px rgba(246,217,138,.92), 0 0 20px rgba(245,170,40,.62), inset 0 0 0 2px rgba(255,236,186,.55);z-index:5;}
-  .f-cell>*{position:relative;z-index:3;}
-  /* 칸을 꽉 채우는 품목 사진 — 사진이 없으면 hidden */
-  .f-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
-    border:0;border-radius:inherit;box-shadow:none;display:block;}
-  .f-thumb[hidden]{display:none;}
-  /* 사진 위 글자 — 위(칸번호·상태 점), 아래(품목명·메모·수량) */
-  .f-top{position:absolute;left:4px;right:4px;top:4px;z-index:4;display:flex;align-items:center;gap:4px;min-width:0;}
-  .f-id{display:inline-block;max-width:100%;padding:1px 6px;border-radius:7px;
-    font-size:clamp(9px,10.4cqw,22px);font-weight:800;color:#3d2f10;line-height:1.14;
-    letter-spacing:-.01em;white-space:nowrap;
-    background:linear-gradient(180deg,rgba(255,253,246,.95),rgba(247,238,214,.93));
-    border:1px solid rgba(184,145,47,.44);
-    box-shadow:0 1px 4px rgba(30,22,6,.34), inset 0 1px 0 rgba(255,255,255,.85);}
-  .f-dot{flex:0 0 auto;width:clamp(6px,2.6cqw,13px);height:clamp(6px,2.6cqw,13px);border-radius:50%;
-    background:var(--st,#64748b);
-    box-shadow:0 0 0 2px rgba(255,253,246,.88), 0 0 7px var(--st,#64748b);}
-  /* 작은 📷 — 이 칸(또는 품목)에 사용자가 등록한 사진이 있다는 표시 */
-  .f-cam{display:none;margin-left:auto;font-size:clamp(7px,6.6cqw,14px);line-height:1;
-    filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));}
-  .f-cam:not([hidden]){display:inline-block;}
-  .f-info{position:absolute;left:4px;right:4px;bottom:4px;z-index:4;display:flex;flex-direction:column;
-    align-items:flex-start;gap:2px;min-width:0;}
-  .f-nm{display:block;max-width:100%;padding:1px 6px;border-radius:7px;
-    font-size:clamp(8px,9.8cqw,19px);font-weight:800;color:#26251f;line-height:1.2;
-    max-height:2.44em;overflow:hidden;word-break:break-all;overflow-wrap:anywhere;
-    background:linear-gradient(180deg,rgba(255,253,246,.95),rgba(250,244,228,.92));
-    border:1px solid rgba(184,145,47,.30);
-    box-shadow:0 1px 4px rgba(30,22,6,.28), inset 0 1px 0 rgba(255,255,255,.8);}
-  .f-cell[data-st="empty"] .f-nm{color:#8d887c;}
-  .f-memo{display:block;max-width:100%;padding:1px 5px;border-radius:6px;
-    font-size:clamp(7px,7cqw,14px);font-weight:700;color:#6d6455;line-height:1.24;
-    max-height:2.48em;overflow:hidden;word-break:break-all;overflow-wrap:anywhere;
-    background:rgba(255,253,246,.86);border:1px solid rgba(184,145,47,.20);}
-  .f-memo[hidden]{display:none;}
-  .f-foot{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100%;}
-  .f-qty{display:inline-block;max-width:100%;padding:1px 6px;border-radius:6px;
-    font-size:clamp(7px,8.6cqw,17px);font-weight:800;color:#5d4715;line-height:1.18;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis;
-    background:linear-gradient(180deg,rgba(255,246,218,.96),rgba(243,227,184,.94));
-    border:1px solid rgba(184,145,47,.34);box-shadow:0 1px 3px rgba(30,22,6,.24);}
-  /* 사진이 없는 새 품목 — 칸 가운데 📷 사진 등록 배지(누르면 그 칸 사진 등록) */
-  .f-shot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;
-    display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:3px 9px;border-radius:999px;
-    max-width:calc(100% - 4px);overflow:hidden;
-    font-size:clamp(7px,7.8cqw,14px);font-weight:800;color:#3d2f10;white-space:nowrap;cursor:pointer;
+  .fbScroll{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;
+    gap:10px;padding:6px 4px 8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+    scrollbar-color:rgba(184,145,47,.45) transparent;}
+  .fbScroll::-webkit-scrollbar{width:8px;}
+  .fbScroll::-webkit-scrollbar-thumb{background:rgba(184,145,47,.42);border-radius:999px;}
+  /* 정면 그림 한 장 — 비율 1920:1152(원본 일러스트 크롭 비율) 그대로, 데스크탑 폭은 JS(layoutFront)가 화면에 맞춰 잡는다 */
+  .fbCanvas{position:relative;flex:0 0 auto;width:var(--fb-w,100%);max-width:100%;
+    aspect-ratio:1920/1152;container-type:inline-size;overflow:hidden;border-radius:16px;background:#0e141b;
+    border:1px solid rgba(255,255,255,.72);
+    box-shadow:0 18px 44px rgba(58,48,28,.28), 0 0 0 1px rgba(31,31,29,.10), 0 0 24px rgba(245,178,60,.10);}
+  .fbArt{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
+    user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;z-index:0;}
+  /* 그림 위 작은 이름표 — 어느 열 정면인지 한 줄(그림을 거의 가리지 않는 최소 크기) */
+  .fbCap{position:absolute;left:10px;top:8px;z-index:2;pointer-events:none;display:inline-flex;align-items:center;gap:5px;
+    padding:2px 9px;border-radius:999px;font-size:clamp(8px,1.05cqw,12px);font-weight:800;color:#3d2f10;line-height:1.3;
+    background:linear-gradient(180deg,rgba(255,253,246,.88),rgba(247,238,214,.82));
+    border:1px solid rgba(201,154,46,.55);box-shadow:0 2px 8px rgba(30,22,6,.35), inset 0 1px 0 rgba(255,255,255,.8);
+    backdrop-filter:blur(2px);white-space:nowrap;}
+  .fbCap small{font-weight:700;color:#6b5a2c;font-size:.92em;}
+
+  /* 투명 클릭 영역 — 실제 기둥·빔 좌표(px 실측 → %)로 JS 가 left/top/width/height 를 넣는다 */
+  .wh-front-hotspot{position:absolute;margin:0;padding:0;display:block;background:transparent;border:0;
+    border-radius:6px;cursor:pointer;overflow:hidden;text-align:left;font:inherit;color:#1f1f1d;
+    -webkit-tap-highlight-color:transparent;transition:background .14s ease;}
+  /* 테두리·글로우는 등록 사진 위에도 보이도록 ::after 로 그린다 */
+  .wh-front-hotspot::after{content:'';position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;
+    box-shadow:inset 0 0 0 0 rgba(201,154,46,0);transition:box-shadow .14s ease;}
+  .wh-front-hotspot:hover{background:rgba(255,238,196,.10);}
+  .wh-front-hotspot:hover::after{box-shadow:inset 0 0 0 2px rgba(201,154,46,.72), inset 0 0 16px rgba(245,190,80,.34);}
+  .wh-front-hotspot:focus-visible{outline:2px solid #C99A2E;outline-offset:-2px;z-index:5;}
+  .wh-front-hotspot.is-sel{z-index:4;
+    background:radial-gradient(120% 120% at 50% 50%, rgba(255,240,200,.14), rgba(255,222,140,.06));}
+  .wh-front-hotspot.is-sel::after{box-shadow:inset 0 0 0 2px #C99A2E, inset 0 0 22px rgba(245,190,80,.48);
+    animation:hfGlow 1.5s ease-in-out infinite alternate;}
+  @keyframes hfGlow{
+    0%{box-shadow:inset 0 0 0 2px #C99A2E, inset 0 0 13px rgba(245,190,80,.32);}
+    100%{box-shadow:inset 0 0 0 2.5px #E3B54E, inset 0 0 28px rgba(255,214,120,.66);}
+  }
+  @media (prefers-reduced-motion:reduce){ .wh-front-hotspot.is-sel::after{animation:none;} }
+  /* 아주 작고 은은한 반투명 칸 번호 뱃지(평상시) — hover·선택 시 또렷하게 */
+  .wh-front-hotspot .hf-num{position:absolute;left:3px;top:3px;z-index:2;display:inline-block;padding:0 4px;border-radius:5px;
+    font-size:clamp(8px,1.05cqw,13px);font-weight:800;line-height:1.35;letter-spacing:-.01em;white-space:nowrap;
+    color:#3d2f10;background:rgba(255,250,236,.56);border:1px solid rgba(201,154,46,.26);
+    box-shadow:0 1px 3px rgba(20,14,4,.26);opacity:.80;pointer-events:none;transition:opacity .14s ease, background .14s ease;}
+  .wh-front-hotspot:hover .hf-num,.wh-front-hotspot.is-sel .hf-num{opacity:1;
+    background:linear-gradient(180deg,#fffdf4,#f4e6c2);border-color:rgba(201,154,46,.80);
+    box-shadow:0 1px 4px rgba(20,14,4,.40);}
+  .wh-front-hotspot.is-sel .hf-num{background:linear-gradient(180deg,#f7e8bd,#e2c481);color:#3d2f10;}
+  #stage.hide-ids .wh-front-hotspot .hf-num{display:none;}
+  /* 사용자가 직접 등록한 사진만 칸 안에 표시(기본 조각 이미지 wh-item-* 는 덮지 않는다) */
+  .wh-front-hotspot .hf-photo{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;display:block;
+    pointer-events:none;border-radius:inherit;}
+  .wh-front-hotspot .hf-photo[hidden]{display:none;}
+  /* 사진 없는 새 품목 — hover·선택일 때만 가운데 작은 📷 (평상시엔 그림 그대로) */
+  .wh-front-hotspot .hf-shot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;
+    display:none;align-items:center;justify-content:center;padding:2px 8px;border-radius:999px;
+    font-size:clamp(8px,1.05cqw,13px);font-weight:800;color:#3d2f10;white-space:nowrap;cursor:pointer;
     background:linear-gradient(180deg,var(--gold-top),var(--gold-bot));border:1px solid #d9b96d;
-    box-shadow:0 2px 10px rgba(160,120,30,.42), inset 0 1px 0 rgba(255,255,255,.7);}
-  .f-shot-t{display:inline;overflow:hidden;text-overflow:ellipsis;}
-  .f-shot:hover{background:linear-gradient(180deg,#fdefc9,#e9cf95);}
-  .f-shot[hidden]{display:none;}
-  /* 칸이 손가락 두 개 폭보다 좁은 화면(폰 8베이) — 사진이 보이도록 수량은 숨기고 번호·품목만 */
-  @container (max-width:76px){
-    .f-id{padding:0 3px;border-radius:4px;font-size:clamp(7px,12cqw,15px);}
-    .f-nm{padding:0 3px;border-radius:4px;font-size:clamp(6px,10.5cqw,13px);
-      max-height:2.24em;line-height:1.12;}
-    .f-qty{display:none;}            /* 좁은 칸은 사진을 살리고 수량은 편집·목록에서 */
-    .f-memo{display:none;}
-    .f-shot{padding:2px 4px;font-size:8px;border-radius:6px;}
-    .f-shot-t{display:none;}        /* 폰의 좁은 칸은 📷 아이콘만(누르면 그 칸 사진 등록) */
-    .f-dot{width:5px;height:5px;box-shadow:0 0 0 1px rgba(255,253,246,.85);}
+    box-shadow:0 2px 10px rgba(160,120,30,.45), inset 0 1px 0 rgba(255,255,255,.7);}
+  .wh-front-hotspot .hf-shot[hidden]{display:none !important;}
+  .wh-front-hotspot:hover .hf-shot:not([hidden]),.wh-front-hotspot.is-sel .hf-shot:not([hidden]){display:inline-flex;}
+  @container (max-width:560px){
+    .wh-front-hotspot .hf-num{left:2px;top:2px;padding:0 3px;border-radius:4px;font-size:8px;}
+    .fbCap{left:6px;top:5px;padding:1px 7px;}
   }
 
   /* 호버 툴팁 — 자세히보기 카드와 같은 크림 종이 */
@@ -513,31 +463,11 @@
     #mapFrame{width:100%;border-radius:0;border-left:0;border-right:0;
       box-shadow:0 10px 24px rgba(58,48,28,.20);}
     #mapFrame::after{border-radius:0;}
-    /* 정면 입면도: 폭 100% · 고정 높이(그 아래 편집 패널이 남도록) — 가로 넘침 0 */
-    #frontWrap{flex:0 0 auto;height:min(48vh,392px);padding:0;}
-    .fbBoard{border-radius:0;border-left:0;border-right:0;
-      box-shadow:0 10px 24px rgba(58,48,28,.20);}
-    .fbHead{padding:7px 10px 6px;gap:6px;}
-    .fbHead .fbName{font-size:12px;}
-    .fbHead .fbSpec{font-size:10px;}
-    .fbHead .fbTag{font-size:9px;padding:1px 6px;}
-    /* 위 여백은 슬롯 이름표(중앙 C면·B면)가 머리줄과 겹치지 않게 */
-    .fbBody{padding:26px 9px 10px 24px;}
-    /* 폰은 좁아서 C면 위·B면 아래로 쌓고, 높이는 남는 자리를 3:2 로 나눠 쓴다 */
-    .fbBody-BC{align-items:stretch;}
-    .fbRow{flex-direction:column;align-items:stretch;height:100%;gap:30px;}
-    .fbRow .fbSlot{align-self:stretch;flex:3 1 0;}
-    .fbRow .fbSlot[data-zone="B"]{flex:2 1 0;}
-    .fbRack{aspect-ratio:auto;max-height:none;flex:1 1 0;min-height:0;}
-    .fbSlotName{height:17px;padding:0 6px;font-size:9.5px;margin-bottom:5px;}
-    .fbSlotName small{font-size:8.5px;}
-    .fbRack{grid-column-gap:5px;grid-row-gap:5px;}
-    .fbPost{width:4px;margin-left:-2px;border-radius:2px;}
-    .fbBeam{height:4px;margin-top:-2px;border-radius:2px;}
-    .fbBeam.is-floor{height:6px;margin-top:-3px;}
-    .fbLvl{font-size:8px;margin-right:5px;}
-    .f-cell{padding:4px 5px 5px;border-radius:6px;gap:1px;}
-    .f-cell::before{width:2px;}
+    /* 정면 일러스트: 폭 100% · 비율 그대로(auto 높이), B·C 는 두 장을 위아래로 — 가로 넘침 0 */
+    #frontWrap{flex:0 0 auto;height:auto;max-height:58vh;padding:0;overflow:hidden;}
+    .fbScroll{gap:4px;padding:0;max-height:58vh;overflow-y:auto;}
+    .fbCanvas{width:100%;border-radius:0;border-left:0;border-right:0;
+      box-shadow:0 8px 20px rgba(58,48,28,.20);}
     #legend{padding:5px 8px 7px;gap:3px 9px;font-size:10px;}
     #hint{display:none;}
     #hoverTip{display:none !important;}
@@ -581,51 +511,37 @@
         </div>
       </div>
 
-      <!-- 구역 정면 입면도 — 좌측 A열 / 중앙 B·C열 / 우측 D열 버튼을 누를 때만 보인다 -->
+      <!-- 구역 정면 일러스트 — 좌측 A열 / 중앙 B·C열 / 우측 D열 버튼을 누를 때만 보인다.
+           2026-12-17 수뽕 님 정면 일러스트 4장: A · B(2단) · C(3단) · D — 클릭 영역(wh-front-hotspot)은 JS 가 실측 좌표로 채운다 -->
       <div id="frontWrap" hidden>
         <div id="frontBoard">
-          <section class="fbBoard" data-board="A" hidden aria-label="좌측 A열 정면 입면도">
-            <header class="fbHead">
-              <span class="fbName">좌측 A열</span>
-              <span class="fbSpec">좌측 벽면 랙 · 3단 × 8베이 · 24칸</span>
-              <span class="fbTag">정면 입면도</span>
-            </header>
-            <div class="fbBody">
-              <div class="fbSlot" data-zone="A">
-                <div class="fbRack" data-zone="A" data-bays="8" data-levels="3"></div>
+          <section class="fbBoard" data-board="A" hidden aria-label="좌측 A열 정면 일러스트">
+            <div class="fbScroll">
+              <div class="fbCanvas" data-zone="A">
+                <img class="fbArt" src="assets/warehouse-front-A.webp" alt="좌측 A열 선반 정면 일러스트" draggable="false">
+                <span class="fbCap">좌측 A열 정면 <small>3단 × 8베이 · 24칸</small></span>
               </div>
             </div>
           </section>
 
-          <section class="fbBoard" data-board="BC" hidden aria-label="중앙 B·C열 정면 입면도">
-            <header class="fbHead">
-              <span class="fbName">중앙 B·C열</span>
-              <span class="fbSpec">C면 3단×5베이 15칸 · B면 2단×5베이 10칸 — 바닥선을 맞춘 정면</span>
-              <span class="fbTag">정면 입면도</span>
-            </header>
-            <div class="fbBody fbBody-BC">
-              <div class="fbRow">
-              <div class="fbSlot" data-zone="C">
-                <span class="fbSlotName">중앙 C면 <small>3단 × 5베이 · 15칸</small></span>
-                <div class="fbRack" data-zone="C" data-bays="5" data-levels="3"></div>
+          <section class="fbBoard" data-board="BC" hidden aria-label="중앙 B·C열 정면 일러스트">
+            <div class="fbScroll fbScroll-BC">
+              <div class="fbCanvas" data-zone="B">
+                <img class="fbArt" src="assets/warehouse-front-B.webp" alt="중앙 B열 선반 정면 일러스트" draggable="false">
+                <span class="fbCap">중앙 B열 정면 <small>2단 × 5베이 · 10칸</small></span>
               </div>
-              <div class="fbSlot" data-zone="B">
-                <span class="fbSlotName">중앙 B면 <small>2단 × 5베이 · 10칸</small></span>
-                <div class="fbRack" data-zone="B" data-bays="5" data-levels="2"></div>
-              </div>
+              <div class="fbCanvas" data-zone="C">
+                <img class="fbArt" src="assets/warehouse-front-C.webp" alt="중앙 C열 선반 정면 일러스트" draggable="false">
+                <span class="fbCap">중앙 C열 정면 <small>3단 × 5베이 · 15칸</small></span>
               </div>
             </div>
           </section>
 
-          <section class="fbBoard" data-board="D" hidden aria-label="우측 D열 정면 입면도">
-            <header class="fbHead">
-              <span class="fbName">우측 D열</span>
-              <span class="fbSpec">우측 벽면 랙 · 2단 × 6베이 · 12칸</span>
-              <span class="fbTag">정면 입면도</span>
-            </header>
-            <div class="fbBody">
-              <div class="fbSlot" data-zone="D">
-                <div class="fbRack" data-zone="D" data-bays="6" data-levels="2"></div>
+          <section class="fbBoard" data-board="D" hidden aria-label="우측 D열 정면 일러스트">
+            <div class="fbScroll">
+              <div class="fbCanvas" data-zone="D">
+                <img class="fbArt" src="assets/warehouse-front-D.webp" alt="우측 D열 선반 정면 일러스트" draggable="false">
+                <span class="fbCap">우측 D열 정면 <small>2단 × 6베이 · 12칸</small></span>
               </div>
             </div>
           </section>
@@ -640,7 +556,7 @@
         <span><i style="background:#64748b;color:#64748b"></i>빈칸</span>
       </div>
 
-      <div id="hint"><b>칸 클릭</b> → 편집 · <b>구역 버튼</b> → 그 열 정면 입면도 · <b>입구 정면</b> → 전체 2D</div>
+      <div id="hint"><b>칸 클릭</b> → 편집 · <b>구역 버튼</b> → 그 열 정면 일러스트 · <b>입구 정면</b> → 전체 2D</div>
     </section>
 
     <aside id="panel">
@@ -1337,43 +1253,59 @@
   }
 
   /* ════════════════════════════════════════════════════════════════════
-     구역 정면 입면도 — 2026-12-16 밤 지시
-     "a 누르면 화면에 a 면만 정면에서 보이게 b·c, d 모두 마찬가지 화면 정면으로 보이게"
-       구역 버튼을 누르면 그림 확대가 아니라 그 열의 면만 직사각형 2D 선반으로 펼친다.
-       A 3단×8베이 / 중앙 C면 3단×5베이 + B면 2단×5베이(바닥선 정렬) / D 2단×6베이
+     구역 정면 일러스트 — 2026-12-17 수뽕 님 지시
+       "좌측 A bc d 누르면 정면 입면도 나오잖아 상단 메 입구정면 이미지처럼 a b c d 이미지로 정면에서
+        보이게 …" + 수뽕 님이 직접 보내주신 정면 일러스트 4장
+       (JISU/assets/warehouse-front-A/B/C/D.webp · 우측 하단 Gemini 워터마크는 크롭으로 제거).
+     그림 1장이 화면에 꽉 차게(16:9 비율 그대로) 보이고, 그 위에 선반 기둥(파란 H빔)과 주황 빔
+     좌표를 **원본 이미지 픽셀 단위로 실측**(크롭 후 1920×1152px 기준)한 투명 클릭 영역
+     `button.wh-front-hotspot` 만 얹는다 — 좌표는 % 로 바꿔 넣는다.
+       · A열 8베이 × 3단 = 24칸 — 기둥 9개(170·532·709·939.5·1119·1295·1469·1632·1898.5px),
+                                   세로 352(기둥 머리)·610·795(빔 중심)·970(바닥)px 그대로.
+       · B열 5베이 × 2단 = 10칸 — 이 그림의 실제 기둥은 4개(346.5·796.5·1250·1700px)라,
+                                   기둥은 모두 칸 경계로 두고 양 바깥 베이만 반씩 나눠 5베이(571.5·1475px),
+                                   세로 395·696·1012px.
+       · C열 5베이 × 3단 = 15칸 — 기둥 4개(332.5·792·1254.5·1715px) + 바깥 베이 반 나눔(562.25·1484.75px),
+                                   세로 388·517·725·985px.
+       · D열 6베이 × 2단 = 12칸 — 기둥 7개(159·496.5·756.5·1079·1303·1503.5·1894.5px) 그대로 6베이,
+                                   윗줄 455~706px(2층) · 빔 아래 선반 706~1024px(1층).
+     · 칸 번호는 아주 작은 반투명 뱃지(A13) — hover·선택 시에만 골드 테두리 글로우로 반짝인다.
+     · 사용자가 직접 등록한 사진(칸 사진 · 품목명 기억 itemPhotos)만 칸 안에 표시하고, 기본 내장
+       조각 이미지(wh-item-*.webp)는 그림을 덮지 않는다(일러스트 그대로 감상).
      ════════════════════════════════════════════════════════════════════ */
-  var FRONT_LAYOUT = (function () {
-    function z(k) {
-      var f = ZONE_LAYOUT.filter(function (x) { return x.k === k; })[0];
-      return { k: k, bays: f.bays, levels: f.levels };
-    }
-    return [{ k: 'A', racks: [z('A')] },
-            { k: 'BC', racks: [z('C'), z('B')] },
-            { k: 'D', racks: [z('D')] }];
-  })();
+  var FRONT_GEO = {
+    A: { W: 1920, H: 1152,
+         xs: [170, 532, 709, 939.5, 1119, 1295, 1469, 1632, 1898.5],
+         ys: [352, 610, 795, 970] },
+    B: { W: 1920, H: 1152,
+         xs: [346.5, 571.5, 796.5, 1250, 1475, 1700],
+         ys: [395, 696, 1012] },
+    C: { W: 1920, H: 1152,
+         xs: [332.5, 562.25, 792, 1254.5, 1484.75, 1715],
+         ys: [388, 517, 725, 985] },
+    D: { W: 1920, H: 1152,
+         xs: [159, 496.5, 756.5, 1079, 1303, 1503.5, 1894.5],
+         ys: [455, 706, 1024] }
+  };
+  var FRONT_LAYOUT = [
+    { k: 'A',  racks: ['A'] },
+    { k: 'BC', racks: ['B', 'C'] },
+    { k: 'D',  racks: ['D'] }
+  ];
 
-  function makeFrontCell(id) {
-    /* 칸을 통째로 누를 수 있는 영역(div + role=button) — 안쪽 `📷 사진 등록` 배지는 따로 눌러
-       그 칸 사진을 바로 찍을 수 있어야 해서 button 중첩 대신 div 로 둔다 */
-    var el = document.createElement('div');
-    el.className = 'cell f-cell';
+  function makeFrontHotspot(id) {
+    /* 투명 클릭 영역 — button.wh-front-hotspot (안쪽 📷 배지는 stopPropagation 으로 따로 동작) */
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'wh-front-hotspot';
     el.setAttribute('data-id', id);
-    el.setAttribute('role', 'button');
-    el.setAttribute('tabindex', '0');
-    el.innerHTML = '<img class="f-thumb" alt="" hidden>' +
-                   '<span class="f-top"><span class="f-id"></span><span class="f-dot"></span>' +
-                   '<span class="f-cam" hidden>📷</span></span>' +
-                   '<span class="f-info"><span class="f-nm"></span>' +
-                   '<span class="f-memo" hidden></span>' +
-                   '<span class="f-foot"><span class="f-qty"></span></span></span>' +
-                   '<span class="f-shot" hidden><span class="f-shot-ic">📷</span>' +
-                   '<span class="f-shot-t">사진 등록</span></span>';
+    el.setAttribute('aria-label', id);
+    el.innerHTML = '<span class="hf-num"></span>' +
+                   '<img class="hf-photo" alt="" hidden>' +
+                   '<span class="hf-shot" hidden>📷</span>';
     el.addEventListener('click', function () { selectBay(id); });
-    el.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectBay(id); }
-    });
-    /* 칸 안 `📷 사진 등록` — 그 칸을 고르고 바로 카메라·앨범을 연다(같은 품목 이름에 기억된다) */
-    var shot = el.querySelector('.f-shot');
+    /* 사진 없는 새 품목 — hover·선택일 때만 보이는 가운데 📷: 누르면 그 칸을 고르고 카메라·앨범을 연다 */
+    var shot = el.querySelector('.hf-shot');
     shot.addEventListener('click', function (ev) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -1384,50 +1316,61 @@
     return el;
   }
 
-  /* 선반 프레임(파란 기둥) + 층 빔(주황) + 층 표시 — 칸과 칸 사이 빈틈에만 그려 칸을 가리지 않는다 */
-  function buildRackFrame(rack, bays, levels, withLevels) {
-    var frame = document.createElement('div');
-    frame.className = 'fbFrame';
-    for (var i = 0; i <= bays; i++) {
-      var post = document.createElement('i');
-      post.className = 'fbPost';
-      post.style.left = (i / bays * 100) + '%';
-      frame.appendChild(post);
-    }
-    for (var j = 0; j <= levels; j++) {
-      var beam = document.createElement('i');
-      beam.className = 'fbBeam' + (j === levels ? ' is-floor' : '');
-      beam.style.top = (j / levels * 100) + '%';
-      frame.appendChild(beam);
-    }
-    rack.appendChild(frame);
-    if (withLevels === false) return;      /* 나란히 선 옆 랙(B면)은 층 표시를 겹치지 않게 생략 */
-    for (var lv = 1; lv <= levels; lv++) {
-      var tag = document.createElement('span');
-      tag.className = 'fbLvl';
-      tag.style.top = ((levels - lv + 0.5) / levels * 100) + '%';   /* 위가 가장 높은 층 */
-      tag.textContent = lv + '층';
-      rack.appendChild(tag);
-    }
-  }
-
+  /* 실측 좌표(px) → 칸 영역(%). 위에서부터 rows, 왼쪽부터 bays — 칸번호는 bay 1..N, level 1(아래)..levels(위) */
   function buildFront() {
     FRONT_LAYOUT.forEach(function (board) {
       var host = document.querySelector('#frontBoard .fbBoard[data-board="' + board.k + '"]');
       if (!host) return;
-      board.racks.forEach(function (z) {
-        var rack = host.querySelector('.fbRack[data-zone="' + z.k + '"]');
-        if (!rack) return;
-        rack.style.gridTemplateColumns = 'repeat(' + z.bays + ', minmax(0,1fr))';
-        rack.style.gridTemplateRows = 'repeat(' + z.levels + ', minmax(0,1fr))';
-        /* 칸 하나가 폭:높이 = 1:1.6 이 되게 랙 전체 비율을 잡는다(넓은 화면에서 세로로 늘어남 방지) */
-        rack.style.setProperty('--fb-ar', (z.bays / (z.levels * 1.6)).toFixed(4));
-        for (var lv = z.levels; lv >= 1; lv--) {      /* 맨 위 줄이 가장 높은 층 */
-          for (var b = 1; b <= z.bays; b++) rack.appendChild(makeFrontCell(z.k + '-' + b + '-' + lv));
+      board.racks.forEach(function (zone) {
+        var g = FRONT_GEO[zone];
+        var canvas = host.querySelector('.fbCanvas[data-zone="' + zone + '"]');
+        if (!g || !canvas) return;
+        var bays = g.xs.length - 1, levels = g.ys.length - 1;
+        canvas.setAttribute('data-bays', String(bays));
+        canvas.setAttribute('data-levels', String(levels));
+        for (var r = 0; r < levels; r++) {
+          var lv = levels - r;                       /* 맨 위 줄이 가장 높은 층 */
+          for (var b = 1; b <= bays; b++) {
+            var id = zone + '-' + b + '-' + lv;
+            var el = makeFrontHotspot(id);
+            el.style.left = (g.xs[b - 1] / g.W * 100).toFixed(3) + '%';
+            el.style.top = (g.ys[r] / g.H * 100).toFixed(3) + '%';
+            el.style.width = ((g.xs[b] - g.xs[b - 1]) / g.W * 100).toFixed(3) + '%';
+            el.style.height = ((g.ys[r + 1] - g.ys[r]) / g.H * 100).toFixed(3) + '%';
+            canvas.appendChild(el);
+          }
         }
-        buildRackFrame(rack, z.bays, z.levels, board.k !== 'BC' || z.k === 'C');
       });
     });
+  }
+
+  /* 정면 일러스트 크기 — 비율(1920:1152) 그대로, 데스크탑에서는 화면에 꽉 차게.
+     · A·D: 한 장이 영역 전체에 들어가는 가장 큰 크기(width = min(폭, 높이×비율))
+     · B·C: 두 장(B 위 · C 아래)을 위아래로 나란히 — 각 높이를 반씩 써서 둘 다 한 화면에 보이게
+     · 모바일(≤900px)은 CSS 가 폭 100% 로 잡는다(--fb-w 제거) */
+  function layoutFront() {
+    var wrap = $('frontWrap');
+    if (!wrap || wrap.hidden) return;
+    var board = document.querySelector('#frontBoard .fbBoard:not([hidden])');
+    if (!board) return;
+    var narrow = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
+    var canvases = board.querySelectorAll('.fbCanvas');
+    if (narrow) {
+      canvases.forEach(function (c) { c.style.removeProperty('--fb-w'); });
+      return;
+    }
+    var scroll = board.querySelector('.fbScroll');
+    if (!scroll) return;
+    var cs = getComputedStyle(scroll);
+    var aw = scroll.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var ah = scroll.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (aw <= 0 || ah <= 0) return;
+    var AR = 1920 / 1152, gap = 10;
+    var w;
+    if (canvases.length > 1) w = Math.min(aw, Math.max(240, (ah - gap) / canvases.length) * AR);
+    else w = Math.min(aw, ah * AR);
+    w = Math.floor(Math.max(1, w));
+    canvases.forEach(function (c) { c.style.setProperty('--fb-w', w + 'px'); });
   }
 
   /* 그림(1920×1080)이 지도 상자를 꽉 채우도록 겹의 크기·위치를 잡는다(cover) */
@@ -1512,35 +1455,26 @@
       lEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
       lEl.classList.toggle('is-sel', state.selected === id);
     }
-    /* 정면 입면도 칸 — 품목 사진이 칸을 꽉 채우고, 그 위에 번호·품목·수량·상태 점 배지 */
+    /* 정면 일러스트 투명 클릭 영역 — 번호 뱃지 · 사용자 등록 사진(칸 사진 / 품목명 기억)만 표시 */
     var fEl = frontCellEl[id];
     if (fEl) {
       fEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
       fEl.style.setProperty('--st', st.color);
-      fEl.style.setProperty('--fill', b.color || '#c9ced4');
       fEl.classList.toggle('is-sel', state.selected === id);
-      fEl.querySelector('.f-id').textContent = shortId(id);
-      fEl.querySelector('.f-nm').textContent = empty ? '빈칸' : (b.item || '—');
-      fEl.querySelector('.f-qty').textContent = empty ? '' : (qtyTxt || ('0 ' + (b.unit || '')));
-      var mem = fEl.querySelector('.f-memo');
-      mem.textContent = b.memo || '';
-      mem.hidden = !b.memo;
-      /* 사진 — 이 칸 사진 → 같은 이름으로 기억된 사진 → 기본 품목 이미지 */
+      fEl.querySelector('.hf-num').textContent = shortId(id);
+      /* 사진 — 이 칸 사진 · 같은 이름으로 기억된 사진만. 기본 조각 이미지(wh-item-*)는 그림을 덮지 않는다 */
       var kind = bayImgKind(b);
-      var img = bayImgSrc(b);
-      var th = fEl.querySelector('.f-thumb');
-      var cam = fEl.querySelector('.f-cam');
-      var shot = fEl.querySelector('.f-shot');
+      var img = (kind === 'bay' || kind === 'item') ? bayImgSrc(b) : '';
+      var ph = fEl.querySelector('.hf-photo');
       if (img) {
-        if (th.getAttribute('src') !== img) th.setAttribute('src', img);
-        th.hidden = false;
+        if (ph.getAttribute('src') !== img) ph.setAttribute('src', img);
+        ph.hidden = false;
       } else {
-        th.hidden = true;
-        th.removeAttribute('src');
+        ph.hidden = true;
+        ph.removeAttribute('src');
       }
       fEl.setAttribute('data-img', kind);       /* bay · item · default · miss · none */
-      cam.hidden = !(kind === 'bay' || kind === 'item');   /* 사용자가 등록한 사진일 때만 📷 */
-      shot.hidden = (kind !== 'miss');                   /* 새 품목 — 📷 사진 등록 안내 */
+      fEl.querySelector('.hf-shot').hidden = (kind !== 'miss');   /* 새 품목 — hover·선택 시 📷 */
       fEl.title = label;
       fEl.setAttribute('aria-label', label);
     }
@@ -1640,6 +1574,12 @@
       requestAnimationFrame(function () {
         fitMap();
         setTimeout(function () { fitMap(); }, 60);
+      });
+    } else {
+      /* 정면 일러스트 — 숨김 동안 0 이었던 상자 크기를 다시 재서 그림을 화면에 꽉 차게 */
+      requestAnimationFrame(function () {
+        layoutFront();
+        setTimeout(function () { layoutFront(); }, 60);
       });
     }
   }
@@ -1938,7 +1878,7 @@
   }
   function toggleEmpty() {
     state.dimEmpty = !state.dimEmpty;
-    document.querySelectorAll('.cell[data-st="empty"]').forEach(function (el) {
+    document.querySelectorAll('.map-cell[data-st="empty"], .wh-front-hotspot[data-st="empty"]').forEach(function (el) {
       el.style.opacity = state.dimEmpty ? '.45' : '';
     });
     $('swWalls').classList.toggle('on', state.dimEmpty);
@@ -2079,13 +2019,14 @@
   renderList();
   setView('all');
   fitMap();
+  layoutFront();
   /* 창고는 실내 — 날씨 조회·비/눈 효과 없음(2026-12-16 제거). 지도는 항상 맑은 실내 그대로. */
   markReadonly();
   setSyncChip(READONLY ? 'ro' : 'local', READONLY ? '읽기 전용' : '로컬 저장');
   if (document.fonts && document.fonts.ready) {
-    try { document.fonts.ready.then(function () { fitMap(); }); } catch (_) {}
+    try { document.fonts.ready.then(function () { fitMap(); layoutFront(); }); } catch (_) {}
   }
-  window.addEventListener('load', function () { fitMap(); });
+  window.addEventListener('load', function () { fitMap(); layoutFront(); });
 
   /* 부모에게 준비됐다고 알린다(부모가 INIT 을 보낸다) */
   try {
@@ -2113,12 +2054,13 @@
   window.addEventListener('resize', function () {
     hideTip();
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { fitMap(); layoutZones(); }, 90);
+    resizeTimer = setTimeout(function () { fitMap(); layoutZones(); layoutFront(); }, 90);
   });
   if (window.ResizeObserver) {
     try {
-      var ro = new ResizeObserver(function () { fitMap(); });
+      var ro = new ResizeObserver(function () { fitMap(); layoutFront(); });
       ro.observe($('mapWrap'));
+      ro.observe($('frontWrap'));
     } catch (_) {}
   }
 
@@ -2133,6 +2075,8 @@
     mapGeo: function () { return MAP_GEO; },
     front: function () { return frontCellEl; },
     frontLayout: function () { return FRONT_LAYOUT; },
+    frontGeo: function () { return FRONT_GEO; },
+    layoutFront: layoutFront,
     layout: layoutZones,
     /* 품목 사진 기억 점검용(읽기 전용) */
     itemPhotos: function () { return itemPhotosMap(); },

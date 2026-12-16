@@ -18,7 +18,7 @@ import os, re, subprocess, unittest
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WH = os.path.join(BASE, 'JISU', 'warehouse-3d.html')
-BASE_COMMIT = 'ed3c00d'          # 이 지시 직전 커밋(창고 정면 입면도 테스트 목록 추가)
+BASE_COMMIT = '758ce0e'          # 이 지시 직전 커밋(12-17 초지능 v4 통합 — 창고와 무관해 index.html 만 바뀐 커밋)
 
 
 def read(p):
@@ -101,24 +101,34 @@ class WarehouseNoBlueLine(unittest.TestCase):
                      "k: 'D', title: '우측 D열', pos: '우측',     bays: 6, levels: 2"):
             self.assertIn(need, self.html, '칸 구성 유지 — ' + need)
 
-    # ── 3. 정면 입면도는 무접촉 ─────────────────────────────────────────
-    def test_08_front_board_untouched(self):
-        fcell = rule(self.css, '.f-cell')
-        self.assertIsNotNone(fcell)
-        self.assertIn('border:1px solid rgba(31,31,29,.16)', fcell, '정면 입면도 칸 카드는 그대로')
-        self.assertIn('linear-gradient(180deg,#fffdf8 0%,#fbf7ec 60%,#f5efdd 100%)', fcell)
-        post = rule(self.css, '.fbPost')
-        self.assertIn('#4576be', post, '정면 입면도 파란 기둥 유지')
-        beam = rule(self.css, '.fbBeam')
-        self.assertIn('#e0913f', beam, '정면 입면도 주황 빔 유지')
-        # 정면 입면도 칸의 상태 색 띠는 살아 있다(.cell::before · 좁은 화면 .f-cell::before{width:2px})
-        self.assertIn('.cell::before{content:\'\';position:absolute;left:0;top:0;bottom:0;width:3px;', self.css)
-        self.assertIn('.f-cell::before{width:2px;}', self.css)
+    # ── 3. 정면은 정면 일러스트 — 그림 위에도 격자선 없음 ───────────────
+    def test_08_front_board_illustration(self):
+        # 2026-12-17 정면 일러스트 지시로 정면 판은 바뀌었다(칸 카드 → 그림 + 투명 클릭 영역).
+        # 여기서는 "그림 위에 파란 격자선·바탕을 그리지 않는다"는 이 지시의 핵심만 지킨다.
+        hot = rule(self.css, '.wh-front-hotspot')
+        self.assertIsNotNone(hot, '정면 투명 클릭 영역 규칙이 없다')
+        for need in ('background:transparent', 'border:0', 'position:absolute'):
+            self.assertIn(need, hot, '정면 클릭 영역은 투명해야 한다 — ' + need)
+        self.assertNotIn('.wh-front-hotspot::before', self.css, '정면 칸에 상태 색 띠를 그리지 않는다')
+        # hover·선택은 크림·골드 글로우(#C99A2E)만
+        hover = rule(self.css, '.wh-front-hotspot:hover::after')
+        self.assertIn('rgba(201,154,46,.72)', hover, 'hover 골드 테두리')
+        sel = rule(self.css, '.wh-front-hotspot.is-sel::after')
+        self.assertIn('#C99A2E', sel, '선택 골드 테두리')
+        # 같은 지시로 지도 위 61칸도 계속 투명하다
+        mapcell = rule(self.css, '.map-cell')
+        for need in ('background:none', 'border-color:transparent', 'box-shadow:none'):
+            self.assertIn(need, mapcell)
+        self.assertIn('.map-cell::before{display:none;}', self.css)
+        # 지도 전용 규칙(.map-cell)은 그대로 있고 공통 .cell 은 지도 밖에서만 쓴다
+        self.assertIn('#mapLabels{display:none;}', self.css)
 
     def test_09_front_view_switch(self):
-        for need in ("{ k: 'A', racks: [z('A')] }", "{ k: 'BC', racks: [z('C'), z('B')] }",
-                     "{ k: 'D', racks: [z('D')] }"):
-            self.assertIn(need, self.html, '정면 입면도 구성 유지 — ' + need)
+        for need in ("{ k: 'A',  racks: ['A'] }", "{ k: 'BC', racks: ['B', 'C'] }",
+                     "{ k: 'D',  racks: ['D'] }"):
+            self.assertIn(need, self.html, '정면 구성 유지 — ' + need)
+        for z in ('A', 'B', 'C', 'D'):
+            self.assertIn('assets/warehouse-front-%s.webp' % z, self.html, z)
 
     # ── 4. 무접촉·무발신 ────────────────────────────────────────────────
     def test_10_only_warehouse_changed(self):
@@ -126,9 +136,11 @@ class WarehouseNoBlueLine(unittest.TestCase):
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
         # 2026-12-17 같은 날 이어진 '정면 입면도 품목별 이미지 기억·표시' 지시(#50695)가
-        # 기본 품목 이미지 `JISU/assets/wh-item-*.webp` 를 함께 추가하므로, 그 파일들은 허용한다
-        # (창고 배치도 본문은 이 파일 하나 — 창고 테스트는 tests/warehouse_item_img_20261217_test 가 맡는다).
-        changed = [c for c in changed if not re.match(r'JISU/assets/wh-item-', c)]
+        # 기본 품목 이미지 `JISU/assets/wh-item-*.webp` 를, '정면 일러스트 4장' 지시가
+        # `JISU/assets/warehouse-front-*.webp` 를 함께 추가하므로, 그 파일들은 허용한다
+        # (창고 배치도 본문은 이 파일 하나 — 창고 테스트는 tests/warehouse_item_img_20261217_test 와
+        #  tests/warehouse_front_illust_20261217_test 가 맡는다).
+        changed = [c for c in changed if not re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 
