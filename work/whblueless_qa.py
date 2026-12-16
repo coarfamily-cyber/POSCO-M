@@ -22,7 +22,7 @@ from PIL import Image, ImageChops
 from playwright.async_api import async_playwright
 
 ROOT = '/workspace/repos/POSCO-M'
-FILE = 'file://' + ROOT + '/JISU/warehouse-3d.html'
+FILE = os.environ.get('WH_URL') or ('file://' + ROOT + '/JISU/warehouse-3d.html')
 OUT = '/workspace/downloads'
 TMP = '/workspace/tmp/whblueless'
 
@@ -35,7 +35,11 @@ def check(name, ok, detail=''):
 
 
 async def block(route):
-    await route.abort()
+    # 라이브 확인 모드(WH_URL)일 때는 github.io 문서만 통과, 운영 Firebase·푸시·CDN 은 차단
+    if route.request.url.startswith('https://coarfamily-cyber.github.io/'):
+        await route.continue_()
+    else:
+        await route.abort()
 
 
 MAP_STYLE_JS = """() => {
@@ -107,7 +111,8 @@ async def main():
             pg.on('pageerror', lambda e: errs.append('pageerror:%s' % e))
             await pg.route('http://**', block)
             await pg.route('https://**', block)
-            await pg.goto(FILE, wait_until='load')
+            url = FILE + ('?t=20261217b' if FILE.startswith('http') else '')
+            await pg.goto(url, wait_until='load')
             await pg.wait_for_timeout(700)
 
             st = await pg.evaluate(MAP_STYLE_JS)
