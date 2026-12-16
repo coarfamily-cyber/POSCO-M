@@ -15,7 +15,15 @@
       "칸수는 똑같이 맞춰야되" · "이 이미지로 해줘" · "A bc d버튼만 남기고 후면은 없애"
       "A bc d 누르면 화면 확돼되게 해서 보이게 해줘" · "대시보드 자세히보기 색상으로 적용해줘 통일되게"
     → 수뽕 님이 직접 보낸 창고 일러스트(assets/warehouse-hextech-map.webp) 위에 61칸을 1:1 매핑한
-      2D 지도를 16:9 한 판으로 그리고, 구역 버튼을 누르면 지도가 그 구역으로 확대(scale·translate)된다.
+      2D 지도를 16:9 한 판으로 그린다(입구 정면 = 전체).
+  · 2026-12-16 밤 사용자 지시
+      "각각 버튼누르면 a 누르면 화면에 a 면만 정면에서 보이게 b·c, d 모두 마찬가지 화면 정면으로 보이게"
+    → 구역 버튼(좌측 A열 / 중앙 B·C열 / 우측 D열)은 그림 확대가 아니라 **그 열의 면만 화면 정면으로**
+      반듯한 2D 선반 입면도(#frontWrap)로 펼친다 — 비스듬함 0 · 잘린 칸 0 · 가로 넘침 0.
+      A 3단×8베이 24칸 / 중앙 C면 3단×5베이 15칸 + B면 2단×5베이 10칸(바닥선 정렬로 나란히) /
+      D 2단×6베이 12칸. 칸마다 파란 기둥·주황 빔 선반 프레임 안에 칸번호(A11)·품목명·수량·
+      상태 점(범례 5색)·사진 썸네일을 그대로 보여 주고, 칸을 누르면 골드 불빛 선택 + 오른쪽
+      (모바일은 아래) 편집 패널이 그대로 열린다. 창고는 실내라 날씨 연출은 넣지 않는다.
   · 그림은 3/4 투시라 구역마다 네 모서리(px %)를 찍어 원근 변환(matrix3d 호모그래피)으로 칸을 얹는다.
       MAP_GEO.A/C/B/D.q = [ (bay1,단3), (bayN,단3), (bayN,단1), (bay1,단1) ] 네 모서리 %.
       칸번호는 원근 변환 밖(#mapLabels)에 칸 중심 좌표로 따로 얹어 글씨가 휘지 않는다.
@@ -106,6 +114,7 @@
   /* ── 61칸 전체 2D 지도 (16:9 한 판) ─────────────────────────────────── */
   #mapWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;
     padding:10px 14px 6px;overflow:hidden;}
+  #mapWrap[hidden]{display:none;}
   #mapFrame{position:relative;width:100%;max-width:100%;aspect-ratio:16/9;height:auto;flex:0 0 auto;
     container-type:inline-size;overflow:hidden;border-radius:18px;background:#0e141b;
     border:1px solid rgba(255,255,255,.70);
@@ -113,11 +122,9 @@
   #mapFrame::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:8;
     box-shadow:inset 0 0 40px rgba(20,16,8,.40), inset 0 0 0 1.5px rgba(255,244,214,.34);}
 
-  /* 지도 한 겹(사진 + 61칸 오버레이 + 칸번호) — 구역 버튼을 누르면 이 겹이 통째로 확대·이동한다
-     상자 비율이 16:9 가 아닐 때(모바일 구역 확대)도 그림과 칸 좌표가 어긋나지 않도록
-     이 겹의 크기는 JS 가 그림 비율(1920×1080)에 맞춰 잡는다(cover). */
-  #mapInner{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform;
-    transition:transform .42s cubic-bezier(.22,.61,.36,1);}
+  /* 지도 한 겹(사진 + 61칸 오버레이 + 칸번호) — 상자 비율이 16:9 가 아닐 때도
+     그림과 칸 좌표가 어긋나지 않도록 이 겹의 크기는 JS 가 그림 비율(1920×1080)에 맞춰 잡는다(cover). */
+  #mapInner{position:absolute;left:0;top:0;width:100%;height:100%;}
   #mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
     user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;z-index:1;}
 
@@ -129,7 +136,7 @@
   .zbadge{position:absolute;transform:translate(-50%,-50%);padding:2px 8px;border-radius:999px;
     background:linear-gradient(180deg,rgba(255,253,246,.96),rgba(247,238,214,.96));
     border:1px solid var(--gold-line);color:#5d4715;
-    font-size:calc(clamp(7px,.84cqw,11.5px) / var(--zsf,1));font-weight:800;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;
+    font-size:clamp(7px,.84cqw,11.5px);font-weight:800;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;
     box-shadow:0 2px 8px rgba(60,44,14,.35), inset 0 1px 0 rgba(255,255,255,.85);}
   .zbadge.ent{border-color:#d9b96d;color:#3d2f10;
     background:linear-gradient(180deg,#fbeec6,#e8cb8d);
@@ -144,15 +151,11 @@
   .mapZone .mbay{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:row;gap:1px;}
   .mapZone.mz-A .mbay{flex-direction:column;}
   .mapZone .cell{flex:1 1 0;min-width:0;}
-  /* 구역 확대 — 고른 구역만 또렷하게, 나머지는 살짝 가라앉힌다 */
-  #mapInner.zoom-A .mapZone:not(.mz-A),
-  #mapInner.zoom-BC .mapZone:not(.mz-B):not(.mz-C),
-  #mapInner.zoom-D .mapZone:not(.mz-D){opacity:.28;filter:saturate(.45) brightness(.62);}
 
   /* 칸번호는 원근 변환 밖에 따로 얹어 글씨가 휘지 않게 한다(칸 중심 좌표에 절대 배치) */
   #mapLabels{position:absolute;inset:0;pointer-events:none;z-index:21;}
   .clabel{position:absolute;transform:translate(-50%,-50%);font-weight:800;line-height:1;
-    font-size:calc(clamp(6px,.74cqw,10.5px) / var(--zsf,1));color:#fffdf3;letter-spacing:-.02em;white-space:nowrap;
+    font-size:clamp(6px,.74cqw,10.5px);color:#fffdf3;letter-spacing:-.02em;white-space:nowrap;
     text-shadow:0 1px 2px rgba(0,0,0,.85), 0 0 5px rgba(0,0,0,.65);}
   .clabel[data-st="empty"]{color:rgba(255,253,243,.60);}
   .clabel.is-sel{color:#3d2f10;text-shadow:0 0 6px rgba(255,226,150,.95);}
@@ -190,9 +193,6 @@
   /* 작은 화면(폭 760px 이하 지도) — 칸이 좁아지므로 칸번호·상태점은 감추고 상태 색 띠로만 구분한다 */
   @container (max-width:760px){
     #mapLabels{display:none;}
-    /* 구역 확대 중에는 칸이 크게 보이므로 칸번호를 다시 보여 준다 */
-    #mapInner.zoom-A #mapLabels,#mapInner.zoom-BC #mapLabels,#mapInner.zoom-D #mapLabels{display:block;}
-    #mapInner[class*="zoom-"] .clabel{font-size:10px;}
     .map-cell .c-dot{display:none;}
     .map-cell{border-radius:3px;border-color:rgba(255,246,222,.34);}
     /* 상태 색은 칸 위쪽 얇은 때로만(칸 내용·그림을 가리지 않게) */
@@ -205,7 +205,105 @@
      구역 이동은 위 탭 버튼이 맡으므로 지도 위 글씨가 그림을 가리지 않게 */
   @container (max-width:640px){
     #mapBadges .zbadge:not(.ent){display:none;}
-    #mapBadges .zbadge.ent{font-size:calc(clamp(7px,2.2cqw,10px) / var(--zsf,1));padding:1px 6px;}
+    #mapBadges .zbadge.ent{font-size:clamp(7px,2.2cqw,10px);padding:1px 6px;}
+  }
+
+  /* ── 구역 정면 입면도 (좌측 A열 · 중앙 B·C열 · 우측 D열) ────────────────────
+     2026-12-16 밤 지시 — 구역 버튼을 누르면 그림 확대가 아니라 그 열의 면만 화면 정면으로
+     반듯하게 펼친다(직사각형 2D 선반). 비스듬함 0 · 잘린 칸 0 · 가로 넘침 0.
+     선반 프레임은 파란 기둥 + 주황 빔, 바탕은 자세히보기 크림·화이트 유리 그대로. */
+  #frontWrap{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:10px 14px 6px;overflow:hidden;}
+  #frontWrap[hidden]{display:none;}
+  #frontBoard{flex:1 1 auto;min-width:0;min-height:0;display:flex;}
+  .fbBoard{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;
+    border-radius:18px;border:1px solid rgba(255,255,255,.78);
+    background:
+      radial-gradient(120% 80% at 50% -18%, rgba(255,255,255,.90), transparent 62%),
+      linear-gradient(180deg,#fffdf7 0%,#f8f3e6 58%,#f0e9d7 100%);
+    box-shadow:0 18px 46px rgba(58,48,28,.22), 0 0 0 1px rgba(31,31,29,.08), inset 0 1px 0 rgba(255,255,255,.9);}
+  .fbBoard[hidden]{display:none;}
+  .fbHead{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 13px 8px;min-width:0;
+    border-bottom:1px solid var(--hair);}
+  .fbHead .fbName{flex:0 0 auto;font-size:13px;font-weight:800;color:#3d2f10;white-space:nowrap;letter-spacing:-.01em;}
+  .fbHead .fbSpec{flex:1 1 auto;min-width:0;font-size:11px;font-weight:700;color:var(--sub);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fbHead .fbTag{flex:0 0 auto;font-size:10px;font-weight:800;color:#7a5a12;background:var(--gold-soft);
+    border:1px solid var(--gold-line);border-radius:999px;padding:2px 8px;white-space:nowrap;}
+  .fbBody{flex:1 1 auto;min-height:0;min-width:0;display:flex;padding:18px 16px 12px 46px;overflow:hidden;}
+  /* C면과 B면은 한 줄에 두고 바닥선(아래)을 맞춘다 — 2단 B면이 3단 C면보다 낮게 선다(정면도).
+     줄 전체는 보드 가운데에 놓아 위아래 빈 자리가 고르게 남는다. */
+  .fbBody-BC{align-items:center;}
+  .fbRow{display:flex;gap:24px;align-items:flex-end;width:100%;min-width:0;min-height:0;}
+  .fbRow .fbSlot{align-self:flex-end;}
+  .fbSlot{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;}
+  .fbSlotName{position:absolute;left:0;bottom:100%;margin-bottom:7px;display:inline-flex;align-items:center;gap:5px;
+    height:19px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:800;color:#5d4715;
+    background:linear-gradient(180deg,rgba(255,253,246,.96),rgba(247,238,214,.96));
+    border:1px solid var(--gold-line);white-space:nowrap;
+    box-shadow:0 2px 8px rgba(60,44,14,.18), inset 0 1px 0 rgba(255,255,255,.85);}
+  .fbSlotName small{font-size:9.5px;font-weight:700;color:var(--sub);}
+  /* 칸 비율(높이 = 폭 × 1.35 ≈ 실제 베이 비율)은 JS 가 --fb-ar 로 넣는다 —
+     화면이 넓어도 칸이 지나치게 세로로 늘어나지 않고, 남는 자리는 가운데·바닥 정렬로 둔다 */
+  .fbRack{position:relative;width:100%;aspect-ratio:var(--fb-ar,2);max-height:100%;
+    display:grid;grid-column-gap:11px;grid-row-gap:10px;}
+  /* 선반 프레임 — 기둥은 베이 사이 빈틈에만, 빔은 층 사이 빈틈에만 놓아 칸을 가리지 않는다 */
+  .fbFrame{position:absolute;inset:0;pointer-events:none;z-index:2;}
+  .fbPost{position:absolute;top:0;bottom:0;width:9px;margin-left:-4.5px;border-radius:4px;
+    background:linear-gradient(180deg,#a8c4ea 0%,#4576be 20%,#2f5a9c 62%,#6f97d0 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.55) inset, 0 2px 5px rgba(28,48,86,.30);}
+  .fbBeam{position:absolute;left:0;right:0;height:8px;margin-top:-4px;border-radius:4px;
+    background:linear-gradient(180deg,#f7c68d 0%,#e0913f 45%,#c8782a 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.45) inset, 0 2px 5px rgba(120,64,18,.30);}
+  .fbBeam.is-floor{height:12px;margin-top:-6px;
+    background:linear-gradient(180deg,#e8dcc0 0%,#cdb995 55%,#b8a17a 100%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.40) inset, 0 2px 6px rgba(80,64,36,.28);}
+  .fbLvl{position:absolute;right:100%;margin-right:11px;transform:translateY(-50%);
+    font-size:10px;font-weight:800;color:#8a6a1f;white-space:nowrap;letter-spacing:-.02em;}
+  /* 칸 — 칸번호 · 상태 점 · 품목명 · 수량 · 사진 썸네일을 한눈에 */
+  .f-cell{container-type:inline-size;display:flex;flex-direction:column;justify-content:center;gap:5px;
+    padding:8px 9px;border-radius:8px;color:#1f1f1d;overflow:hidden;text-align:left;
+    background:linear-gradient(180deg,#fffdf8 0%,#fbf7ec 60%,#f5efdd 100%);
+    border:1px solid rgba(31,31,29,.16);
+    box-shadow:0 2px 5px rgba(31,31,29,.10), inset 0 1px 0 rgba(255,255,255,.92);}
+  /* 적재물 색은 칸 아래쪽에 은은하게 깔리는 바탕으로만(칸 내용·사진을 가리지 않게) */
+  .f-cell::after{content:'';position:absolute;left:0;right:0;bottom:0;height:46%;z-index:0;
+    background:linear-gradient(180deg,rgba(255,255,255,0) 0%,var(--fill,#c9ced4) 100%);
+    opacity:.22;pointer-events:none;}
+  .f-cell[data-st="empty"]{background:linear-gradient(180deg,#fffefa,#f9f7ef);}
+  .f-cell[data-st="empty"]::after{display:none;}
+  .f-cell:hover{border-color:#e6c377;background:linear-gradient(180deg,#fffdf6,#fbf2d9);
+    box-shadow:0 4px 14px rgba(184,145,47,.28), inset 0 0 0 1px rgba(246,217,138,.55);z-index:4;}
+  .f-cell.is-sel{border-color:#e0b95f;background:linear-gradient(180deg,#fdf1cd,#f7e3ae);
+    box-shadow:0 0 0 2px rgba(246,217,138,.92), 0 0 20px rgba(245,170,40,.62), inset 0 0 14px rgba(255,226,150,.5);z-index:5;}
+  .f-cell>*{position:relative;z-index:1;}
+  .f-top{display:flex;align-items:center;gap:6px;min-width:0;}
+  .f-id{display:inline-block;max-width:100%;padding:1px 7px;border-radius:7px;font-size:clamp(9px,10.2cqw,30px);
+    font-weight:800;color:#3d2f10;line-height:1.12;letter-spacing:-.01em;white-space:nowrap;
+    background:rgba(184,145,47,.14);box-shadow:inset 0 0 0 1px rgba(184,145,47,.26);}
+  .f-dot{flex:0 0 auto;width:clamp(6px,2.6cqw,14px);height:clamp(6px,2.6cqw,14px);border-radius:50%;
+    background:var(--st,#64748b);box-shadow:0 0 6px var(--st,#64748b);}
+  .f-nm{display:block;font-size:clamp(8px,10.4cqw,30px);font-weight:700;color:#26251f;line-height:1.26;
+    max-height:2.52em;overflow:hidden;word-break:break-all;overflow-wrap:anywhere;}
+  .f-cell[data-st="empty"] .f-nm{color:#8d887c;}
+  .f-memo{display:block;font-size:clamp(7px,6.6cqw,17px);font-weight:700;color:#9a8f76;line-height:1.3;
+    max-height:2.6em;overflow:hidden;word-break:break-all;overflow-wrap:anywhere;
+    padding-left:7px;border-left:2px solid rgba(184,145,47,.30);}
+  .f-memo[hidden]{display:none;}
+  .f-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;min-width:0;}
+  .f-qty{font-size:clamp(7px,9.6cqw,26px);font-weight:800;color:#7a6242;line-height:1.15;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;}
+  .f-thumb{flex:0 0 auto;width:clamp(11px,17cqw,92px);height:clamp(9px,13cqw,72px);object-fit:cover;border-radius:6px;
+    border:1px solid rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(20,14,4,.30);}
+  .f-thumb[hidden]{display:none;}
+  /* 좁은 칸(폰)은 썸네일 대신 📷 로 사진이 있다는 것만 알린다 */
+  .f-cam{display:none;font-size:clamp(7px,6.6cqw,15px);line-height:1;}
+  /* 칸이 손가락 두 개 폭보다 좁은 화면(폰 8베이) — 글씨만 남기고 사진 썸네일·메모는 숨긴다 */
+  @container (max-width:76px){
+    .f-id{padding:0 4px;border-radius:4px;}
+    .f-thumb{display:none;}
+    .f-cam:not([hidden]){display:inline-block;}
+    .f-memo{display:none;}
+    .f-nm{max-height:3.54em;line-height:1.18;}
   }
 
   /* 호버 툴팁 — 자세히보기 카드와 같은 크림 종이 */
@@ -346,8 +444,31 @@
     #mapFrame{width:100%;border-radius:0;border-left:0;border-right:0;
       box-shadow:0 10px 24px rgba(58,48,28,.20);}
     #mapFrame::after{border-radius:0;}
-    /* 구역 확대 때는 지도를 더 크게 보여 칸을 손가락으로 누르기 쉽게(그림은 cover 로 꽉 채운다) */
-    #stage:not([data-view="all"]) #mapFrame{aspect-ratio:auto;height:min(56vh,420px);}
+    /* 정면 입면도: 폭 100% · 고정 높이(그 아래 편집 패널이 남도록) — 가로 넘침 0 */
+    #frontWrap{flex:0 0 auto;height:min(48vh,392px);padding:0;}
+    .fbBoard{border-radius:0;border-left:0;border-right:0;
+      box-shadow:0 10px 24px rgba(58,48,28,.20);}
+    .fbHead{padding:7px 10px 6px;gap:6px;}
+    .fbHead .fbName{font-size:12px;}
+    .fbHead .fbSpec{font-size:10px;}
+    .fbHead .fbTag{font-size:9px;padding:1px 6px;}
+    /* 위 여백은 슬롯 이름표(중앙 C면·B면)가 머리줄과 겹치지 않게 */
+    .fbBody{padding:26px 9px 10px 24px;}
+    /* 폰은 좁아서 C면 위·B면 아래로 쌓고, 높이는 남는 자리를 3:2 로 나눠 쓴다 */
+    .fbBody-BC{align-items:stretch;}
+    .fbRow{flex-direction:column;align-items:stretch;height:100%;gap:30px;}
+    .fbRow .fbSlot{align-self:stretch;flex:3 1 0;}
+    .fbRow .fbSlot[data-zone="B"]{flex:2 1 0;}
+    .fbRack{aspect-ratio:auto;max-height:none;flex:1 1 0;min-height:0;}
+    .fbSlotName{height:17px;padding:0 6px;font-size:9.5px;margin-bottom:5px;}
+    .fbSlotName small{font-size:8.5px;}
+    .fbRack{grid-column-gap:5px;grid-row-gap:5px;}
+    .fbPost{width:4px;margin-left:-2px;border-radius:2px;}
+    .fbBeam{height:4px;margin-top:-2px;border-radius:2px;}
+    .fbBeam.is-floor{height:6px;margin-top:-3px;}
+    .fbLvl{font-size:8px;margin-right:5px;}
+    .f-cell{padding:4px 5px 5px;border-radius:6px;gap:1px;}
+    .f-cell::before{width:2px;}
     #legend{padding:5px 8px 7px;gap:3px 9px;font-size:10px;}
     #hint{display:none;}
     #hoverTip{display:none !important;}
@@ -391,6 +512,57 @@
         </div>
       </div>
 
+      <!-- 구역 정면 입면도 — 좌측 A열 / 중앙 B·C열 / 우측 D열 버튼을 누를 때만 보인다 -->
+      <div id="frontWrap" hidden>
+        <div id="frontBoard">
+          <section class="fbBoard" data-board="A" hidden aria-label="좌측 A열 정면 입면도">
+            <header class="fbHead">
+              <span class="fbName">좌측 A열</span>
+              <span class="fbSpec">좌측 벽면 랙 · 3단 × 8베이 · 24칸</span>
+              <span class="fbTag">정면 입면도</span>
+            </header>
+            <div class="fbBody">
+              <div class="fbSlot" data-zone="A">
+                <div class="fbRack" data-zone="A" data-bays="8" data-levels="3"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="fbBoard" data-board="BC" hidden aria-label="중앙 B·C열 정면 입면도">
+            <header class="fbHead">
+              <span class="fbName">중앙 B·C열</span>
+              <span class="fbSpec">C면 3단×5베이 15칸 · B면 2단×5베이 10칸 — 바닥선을 맞춘 정면</span>
+              <span class="fbTag">정면 입면도</span>
+            </header>
+            <div class="fbBody fbBody-BC">
+              <div class="fbRow">
+              <div class="fbSlot" data-zone="C">
+                <span class="fbSlotName">중앙 C면 <small>3단 × 5베이 · 15칸</small></span>
+                <div class="fbRack" data-zone="C" data-bays="5" data-levels="3"></div>
+              </div>
+              <div class="fbSlot" data-zone="B">
+                <span class="fbSlotName">중앙 B면 <small>2단 × 5베이 · 10칸</small></span>
+                <div class="fbRack" data-zone="B" data-bays="5" data-levels="2"></div>
+              </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="fbBoard" data-board="D" hidden aria-label="우측 D열 정면 입면도">
+            <header class="fbHead">
+              <span class="fbName">우측 D열</span>
+              <span class="fbSpec">우측 벽면 랙 · 2단 × 6베이 · 12칸</span>
+              <span class="fbTag">정면 입면도</span>
+            </header>
+            <div class="fbBody">
+              <div class="fbSlot" data-zone="D">
+                <div class="fbRack" data-zone="D" data-bays="6" data-levels="2"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
       <div id="legend">
         <span><i style="background:#38bdf8;color:#38bdf8"></i>정상</span>
         <span><i style="background:#a855f7;color:#a855f7"></i>출하예정</span>
@@ -399,7 +571,7 @@
         <span><i style="background:#64748b;color:#64748b"></i>빈칸</span>
       </div>
 
-      <div id="hint"><b>칸 클릭</b> → 편집 · <b>구역 버튼</b>으로 확대 · <b>마우스 올리면</b> 품목·수량·메모</div>
+      <div id="hint"><b>칸 클릭</b> → 편집 · <b>구역 버튼</b> → 그 열 정면 입면도 · <b>입구 정면</b> → 전체 2D</div>
     </section>
 
     <aside id="panel">
@@ -875,6 +1047,7 @@
   var cellById = {};
   var mapCellEl = {};          /* id → 지도 위 오버레이 버튼 */
   var cellLabelEl = {};        /* id → 지도 위 칸번호 */
+  var frontCellEl = {};        /* id → 정면 입면도 칸 */
 
   ZONE_LAYOUT.forEach(function (z) {
     for (var b = 1; b <= z.bays; b++) {
@@ -993,6 +1166,84 @@
     layoutZones();
   }
 
+  /* ════════════════════════════════════════════════════════════════════
+     구역 정면 입면도 — 2026-12-16 밤 지시
+     "a 누르면 화면에 a 면만 정면에서 보이게 b·c, d 모두 마찬가지 화면 정면으로 보이게"
+       구역 버튼을 누르면 그림 확대가 아니라 그 열의 면만 직사각형 2D 선반으로 펼친다.
+       A 3단×8베이 / 중앙 C면 3단×5베이 + B면 2단×5베이(바닥선 정렬) / D 2단×6베이
+     ════════════════════════════════════════════════════════════════════ */
+  var FRONT_LAYOUT = (function () {
+    function z(k) {
+      var f = ZONE_LAYOUT.filter(function (x) { return x.k === k; })[0];
+      return { k: k, bays: f.bays, levels: f.levels };
+    }
+    return [{ k: 'A', racks: [z('A')] },
+            { k: 'BC', racks: [z('C'), z('B')] },
+            { k: 'D', racks: [z('D')] }];
+  })();
+
+  function makeFrontCell(id) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'cell f-cell';
+    el.setAttribute('data-id', id);
+    el.innerHTML = '<span class="f-top"><span class="f-id"></span><span class="f-dot"></span>' +
+                   '<span class="f-cam" hidden>📷</span></span>' +
+                   '<span class="f-nm"></span>' +
+                   '<span class="f-memo" hidden></span>' +
+                   '<span class="f-foot"><span class="f-qty"></span>' +
+                   '<img class="f-thumb" alt="현장 사진" hidden></span>';
+    el.addEventListener('click', function () { selectBay(id); });
+    frontCellEl[id] = el;
+    return el;
+  }
+
+  /* 선반 프레임(파란 기둥) + 층 빔(주황) + 층 표시 — 칸과 칸 사이 빈틈에만 그려 칸을 가리지 않는다 */
+  function buildRackFrame(rack, bays, levels, withLevels) {
+    var frame = document.createElement('div');
+    frame.className = 'fbFrame';
+    for (var i = 0; i <= bays; i++) {
+      var post = document.createElement('i');
+      post.className = 'fbPost';
+      post.style.left = (i / bays * 100) + '%';
+      frame.appendChild(post);
+    }
+    for (var j = 0; j <= levels; j++) {
+      var beam = document.createElement('i');
+      beam.className = 'fbBeam' + (j === levels ? ' is-floor' : '');
+      beam.style.top = (j / levels * 100) + '%';
+      frame.appendChild(beam);
+    }
+    rack.appendChild(frame);
+    if (withLevels === false) return;      /* 나란히 선 옆 랙(B면)은 층 표시를 겹치지 않게 생략 */
+    for (var lv = 1; lv <= levels; lv++) {
+      var tag = document.createElement('span');
+      tag.className = 'fbLvl';
+      tag.style.top = ((levels - lv + 0.5) / levels * 100) + '%';   /* 위가 가장 높은 층 */
+      tag.textContent = lv + '층';
+      rack.appendChild(tag);
+    }
+  }
+
+  function buildFront() {
+    FRONT_LAYOUT.forEach(function (board) {
+      var host = document.querySelector('#frontBoard .fbBoard[data-board="' + board.k + '"]');
+      if (!host) return;
+      board.racks.forEach(function (z) {
+        var rack = host.querySelector('.fbRack[data-zone="' + z.k + '"]');
+        if (!rack) return;
+        rack.style.gridTemplateColumns = 'repeat(' + z.bays + ', minmax(0,1fr))';
+        rack.style.gridTemplateRows = 'repeat(' + z.levels + ', minmax(0,1fr))';
+        /* 칸 하나가 폭:높이 = 1:1.6 이 되게 랙 전체 비율을 잡는다(넓은 화면에서 세로로 늘어남 방지) */
+        rack.style.setProperty('--fb-ar', (z.bays / (z.levels * 1.6)).toFixed(4));
+        for (var lv = z.levels; lv >= 1; lv--) {      /* 맨 위 줄이 가장 높은 층 */
+          for (var b = 1; b <= z.bays; b++) rack.appendChild(makeFrontCell(z.k + '-' + b + '-' + lv));
+        }
+        buildRackFrame(rack, z.bays, z.levels, board.k !== 'BC' || z.k === 'C');
+      });
+    });
+  }
+
   /* 그림(1920×1080)이 지도 상자를 꽉 채우도록 겹의 크기·위치를 잡는다(cover) */
   function layoutInner() {
     var frame = $('mapFrame'), inner = $('mapInner');
@@ -1075,6 +1326,34 @@
       lEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
       lEl.classList.toggle('is-sel', state.selected === id);
     }
+    /* 정면 입면도 칸 — 번호·품목·수량·상태 점·사진 썸네일 */
+    var fEl = frontCellEl[id];
+    if (fEl) {
+      fEl.setAttribute('data-st', STATUS[b.status] ? b.status : 'normal');
+      fEl.style.setProperty('--st', st.color);
+      fEl.style.setProperty('--fill', b.color || '#c9ced4');
+      fEl.classList.toggle('is-sel', state.selected === id);
+      fEl.querySelector('.f-id').textContent = shortId(id);
+      fEl.querySelector('.f-nm').textContent = empty ? '빈칸' : (b.item || '—');
+      fEl.querySelector('.f-qty').textContent = empty ? '' : (qtyTxt || ('0 ' + (b.unit || '')));
+      var mem = fEl.querySelector('.f-memo');
+      mem.textContent = b.memo || '';
+      mem.hidden = !b.memo;
+      var th = fEl.querySelector('.f-thumb');
+      var cam = fEl.querySelector('.f-cam');
+      var src = (b.photos && b.photos[0]) || '';
+      if (src) {
+        if (th.getAttribute('src') !== src) th.setAttribute('src', src);
+        th.hidden = false;
+        cam.hidden = false;
+      } else {
+        th.hidden = true;
+        cam.hidden = true;
+        th.removeAttribute('src');
+      }
+      fEl.title = label;
+      fEl.setAttribute('aria-label', label);
+    }
   }
 
   function renderCells() {
@@ -1130,79 +1409,24 @@
     if (aw <= 0 || ah <= 0) return;
     var narrow = window.matchMedia && window.matchMedia('(max-width:900px)').matches;
     if (narrow) {
-      /* 모바일 — 전체 보기는 폭 100% · 16:9, 구역 확대는 CSS 가 정한 더 높은 상자를 쓴다 */
+      /* 모바일 — 전체 보기(입구 정면)는 CSS 가 폭 100% · 16:9 로 잡는다 */
       frame.style.width = '';
       frame.style.height = '';
-      layoutZones(); applyZoom(); return;
+      layoutZones(); return;
     }
     frame.style.height = '';
     /* 16:9 한 판 — 가로·세로 어느 쪽에도 넘치지 않는 최대 폭 */
     var w = Math.min(aw, ah * 16 / 9);
     frame.style.width = Math.max(1, Math.floor(w)) + 'px';
     layoutZones();
-    applyZoom();
   }
 
-  /* 구역 버튼 → 지도 자체를 그 구역으로 확대(scale) + 이동(translate) */
-  var ZOOM_BOOST = 1.35;      /* 구역을 다 담는 배율보다 이만큼 더 당겨서 보여 준다(화면이 확 커 보이게) */
-  function applyZoom() {
-    var inner = $('mapInner'), frame = $('mapFrame');
-    if (!inner || !frame) return;
-    var lay = layoutInner();
-    if (!lay) return;
-    var v = state.view;
-    inner.className = v === 'all' ? '' : ('zoom-' + v);
-    if (v === 'all') {
-      inner.style.transition = '';
-      inner.style.transform = 'translate(0px,0px) scale(1)';
-      inner.style.setProperty('--zsf', '1');
-      return;
-    }
-    /* 지금 확대 배율을 잠시 되돌려 놓고 구역 자리를 잰다(확대→다른 구역 이동 시 오차 방지) */
-    inner.style.transition = 'none';
-    inner.style.transform = 'translate(0px,0px) scale(1)';
-    void inner.offsetWidth;
-    var fr = frame.getBoundingClientRect();
-    if (!fr.width || !fr.height) { inner.style.transition = ''; return; }
-    var view = { left: lay.left, top: lay.top, w: lay.w, h: lay.h };
-    var ids = v === 'BC' ? ['B', 'C'] : [v];
-    var box = null;
-    ids.forEach(function (k) {
-      var el = inner.querySelector('.mapZone.mz-' + k);
-      if (!el) return;
-      var r = el.getBoundingClientRect();
-      if (!box) box = { l: r.left, t: r.top, r: r.right, b: r.bottom };
-      else {
-        box.l = Math.min(box.l, r.left); box.t = Math.min(box.t, r.top);
-        box.r = Math.max(box.r, r.right); box.b = Math.max(box.b, r.bottom);
-      }
-    });
-    inner.style.transition = '';
-    if (!box) return;
-    var bw = Math.max(1, box.r - box.l), bh = Math.max(1, box.b - box.t);
-    var fit = Math.min(fr.width / bw, fr.height / bh);
-    var cover = Math.max(fr.width / bw, fr.height / bh);
-    var s = Math.min(fit * ZOOM_BOOST, cover);
-    s = Math.max(1.12, Math.min(s, 4.2));
-    var cx = box.l - fr.left + bw / 2, cy = box.t - fr.top + bh / 2;
-    /* 겹이 지도 상자 안에서 left/top 만큼 떨어져 있으므로 그만큼 보정한다 */
-    var tx = fr.width / 2 - view.left - (cx - view.left) * s;
-    var ty = fr.height / 2 - view.top - (cy - view.top) * s;
-    /* 그림 밖 빈 곳이 보이지 않게 이동 범위를 잡아 준다(겹 상자가 지도 상자를 덮도록) */
-    var minTx = fr.width - (view.left + view.w * s), maxTx = -view.left;
-    var minTy = fr.height - (view.top + view.h * s), maxTy = -view.top;
-    tx = Math.min(maxTx, Math.max(minTx, tx));
-    ty = Math.min(maxTy, Math.max(minTy, ty));
-    requestAnimationFrame(function () {
-      inner.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
-      inner.style.setProperty('--zsf', String(s.toFixed(4)));
-    });
-  }
-
+  /* 구역 버튼 — 2026-12-16 밤 지시로 그림 확대를 걷어내고 그 열의 면만 정면 입면도로 펼친다.
+     `입구 정면(전체)` 일 때만 지도(그림 + 61칸 오버레이)를 보여 준다. */
   function setView(v) {
     if (VIEWS.indexOf(v) < 0) v = 'all';
-    var changed = state.view !== v;
     state.view = v;
+    var all = (v === 'all');
     var stage = $('stage');
     stage.setAttribute('data-view', v);
     var mf = $('mapFrame');
@@ -1213,12 +1437,20 @@
       b.setAttribute('aria-selected', String(on));
     });
     hideTip();
-    /* 구역 보기는 카드 목록으로 바꾸지 않고 지도 자체를 확대한다 */
-    requestAnimationFrame(function () {
-      fitMap();
-      if (changed) { applyZoom(); }
-      setTimeout(function () { fitMap(); }, 60);
+    /* 지도 ↔ 정면 입면도 교체 — 둘 다 flex 라서 hidden 을 명시적으로 풀어 준다 */
+    $('mapWrap').hidden = !all;
+    $('frontWrap').hidden = all;
+    document.querySelectorAll('#frontBoard .fbBoard').forEach(function (b) {
+      b.hidden = b.getAttribute('data-board') !== v;
     });
+    renderCells();
+    if (all) {
+      /* 숨김 동안 상자 크기가 0 이었으므로 지도를 다시 재서 그린다 */
+      requestAnimationFrame(function () {
+        fitMap();
+        setTimeout(function () { fitMap(); }, 60);
+      });
+    }
   }
 
   (function fillSelects() {
@@ -1594,6 +1826,7 @@
   if (!Object.keys(BAY).length) indexBays();
 
   buildMap();
+  buildFront();
   renderCells();
   renderStats();
   renderList();
@@ -1633,7 +1866,7 @@
   window.addEventListener('resize', function () {
     hideTip();
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { fitMap(); layoutZones(); applyZoom(); }, 90);
+    resizeTimer = setTimeout(function () { fitMap(); layoutZones(); }, 90);
   });
   if (window.ResizeObserver) {
     try {
@@ -1651,7 +1884,8 @@
     preset: function (v) { setView(typeof v === 'number' ? (VIEWS[v] || 'all') : v); },
     fit: fitMap,
     mapGeo: function () { return MAP_GEO; },
-    zoom: applyZoom,
+    front: function () { return frontCellEl; },
+    frontLayout: function () { return FRONT_LAYOUT; },
     layout: layoutZones,
     ready: true, readonly: function () { return READONLY; },
     dbLinked: function () { return DB_LINKED; }

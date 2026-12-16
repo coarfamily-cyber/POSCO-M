@@ -21,7 +21,8 @@ JISU = os.path.join(ROOT, 'JISU')
 INDEX = io.open(os.path.join(JISU, 'index.html'), encoding='utf-8').read()
 BASE_COMMIT = 'f173217'   # 이번 작업의 기준 origin/main
 
-PROTECTED = ['warehouse-3d.html', 'auth.js', 'login-gate.js', 'signup.html',
+# warehouse-3d.html 은 2026-12-16 밤 '구역 정면 입면도' 개편으로 바뀐다(창고 전용 테스트가 지킨다)
+PROTECTED = ['auth.js', 'login-gate.js', 'signup.html',
              'admin.html', 'database.rules.json']
 
 
@@ -214,7 +215,8 @@ JSON.stringify({
         out = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
-        self.assertEqual(['JISU/index.html'], changed, 'JISU/ 안의 예상 밖 변경: ' + str(changed))
+        self.assertEqual(['JISU/index.html', 'JISU/warehouse-3d.html'], changed,
+                         'JISU/ 안의 예상 밖 변경: ' + str(changed))
         dirty = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'JISU'],
                                capture_output=True, text=True).stdout
         self.assertEqual('', dirty.strip(), 'JISU/ 에 커밋 안 된 변경이 남았다: ' + dirty)

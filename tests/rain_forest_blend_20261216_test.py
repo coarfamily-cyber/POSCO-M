@@ -86,7 +86,8 @@ class RainForestBlend(unittest.TestCase):
 
     def test_06_protected_and_build(self):
         """⑥ 보호 파일·빌드 꼬리표는 그대로."""
-        for rel in ('warehouse-3d.html', 'auth.js', 'login-gate.js', 'signup.html',
+        # warehouse-3d.html 은 2026-12-16 밤 '구역 정면 입면도' 개편으로 바뀐다(창고 전용 테스트가 지킨다)
+        for rel in ('auth.js', 'login-gate.js', 'signup.html',
                     'admin.html', 'database.rules.json'):
             path = rel if rel == 'database.rules.json' else 'JISU/' + rel
             out = subprocess.run(['git', '-C', ROOT, 'show', '%s:%s' % (BASE_COMMIT, path)],

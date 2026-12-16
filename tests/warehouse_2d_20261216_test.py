@@ -92,32 +92,62 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn("var VIEWS = ['all', 'A', 'BC', 'D'];", html)
         # 시작 화면은 항상 입구 정면(전체) — 부팅 때 setView('all')
         self.assertIn("setView('all');", html)
-        self.assertRegex(html, r"buildMap\(\);\s*\n\s*renderCells\(\);")
+        self.assertRegex(html, r"buildMap\(\);\s*\n\s*buildFront\(\);\s*\n\s*renderCells\(\);")
         # 칸 클릭 → 편집 패널, 구역 버튼 → 보기 전환
         self.assertIn("el.addEventListener('click', function () { selectBay(id); });", html)
         self.assertIn("b.addEventListener('click', function () { setView(this.getAttribute('data-view')); });", html)
 
-    def test_03b_zone_view_zooms_map(self):
-        """구역 버튼 = 카드 목록이 아니라 지도 자체 확대(scale·translate) + 부드러운 전환"""
+    def test_03b_zone_view_front_elevation(self):
+        """구역 버튼 = 그림 확대가 아니라 그 열의 면만 화면 정면(직사각형 2D 선반 입면도)으로 펼친다.
+
+        2026-12-16 밤 수뽕 님 지시
+          "각각 버튼누르면 a 누르면 화면에 a 면만 정면에서 보이게 b·c, d 모두 마찬가지 화면 정면으로 보이게"
+        """
         html = self.html
-        self.assertIn('function applyZoom() {', html)
-        self.assertIn("var ZOOM_BOOST = 1.35;", html)
-        self.assertRegex(html, r"var s = Math\.min\(fit \* ZOOM_BOOST, cover\);")
-        self.assertRegex(html, r"inner\.style\.transform = 'translate\(' \+ tx\.toFixed\(2\) \+ 'px,' \+ ty\.toFixed\(2\) \+ 'px\) scale\('")
-        # 확대·복귀가 부드럽게 (transition)
-        self.assertIn('#mapInner{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;', html)
-        self.assertIn('transition:transform .42s cubic-bezier(.22,.61,.36,1)', html)
-        # 고른 구역만 또렷, 나머지는 가라앉힌다
-        self.assertIn('#mapInner.zoom-A .mapZone:not(.mz-A),', html)
-        self.assertIn('#mapInner.zoom-BC .mapZone:not(.mz-B):not(.mz-C),', html)
-        self.assertIn('#mapInner.zoom-D .mapZone:not(.mz-D){opacity:.28;', html)
-        self.assertIn("inner.className = v === 'all' ? '' : ('zoom-' + v);", html)
-        # 전체 보기에서는 지도가 16:9 한 판, 구역 보기에서도 지도가 사라지지 않는다
-        self.assertIn('aspect-ratio:16/9', html)
-        self.assertNotIn('#stage:not([data-view="all"]) #mapWrap{display:none;}', html)
-        # 모바일 구역 확대는 지도를 더 크게(그림은 cover 로 꽉 채운다)
-        self.assertIn('#stage:not([data-view="all"]) #mapFrame{aspect-ratio:auto;height:min(56vh,420px);}', html)
-        self.assertIn('function layoutInner() {', html)
+        # 정면 입면도 판·랙·칸 생성
+        for need in ('id="frontWrap"', 'id="frontBoard"', 'id="mapWrap"',
+                     'var FRONT_LAYOUT = (function () {', 'function buildFront() {',
+                     'function makeFrontCell(id) {', 'function buildRackFrame(rack, bays, levels, withLevels) {',
+                     'var frontCellEl = {};', 'frontCellEl[id] = el;'):
+            self.assertIn(need, html, need)
+        # 구역별 판 — A / 중앙(C면 + B면) / D
+        for k in ('A', 'BC', 'D'):
+            self.assertIn('data-board="%s"' % k, html, k)
+        self.assertIn("{ k: 'A', racks: [z('A')] },", html)
+        self.assertIn("{ k: 'BC', racks: [z('C'), z('B')] },", html)
+        self.assertIn("{ k: 'D', racks: [z('D')] }]", html)
+        # 지도 ↔ 정면 입면도 교체(둘 다 flex 라 hidden 규칙을 따로 둔다)
+        self.assertIn("$('mapWrap').hidden = !all;", html)
+        self.assertIn("$('frontWrap').hidden = all;", html)
+        self.assertIn('#mapWrap[hidden]{display:none;}', html)
+        self.assertIn('#frontWrap[hidden]{display:none;}', html)
+        self.assertIn('.fbBoard[hidden]{display:none;}', html)
+        # 그림 확대(scale·translate) 기구는 걷어냈다 — 비스듬·잘림의 원인
+        for gone in ('function applyZoom()', 'ZOOM_BOOST', '--zsf', '#mapInner.zoom-', "zoom-' + v",
+                     '#stage:not([data-view="all"]) #mapFrame'):
+            self.assertNotIn(gone, html, gone + ' — 정면 입면도 개편에서 제거')
+        # 칸마다 번호·상태 점·품목·수량·사진 썸네일
+        for part in ('class="f-id"', 'class="f-dot"', 'class="f-nm"', 'class="f-qty"',
+                     'class="f-thumb"', 'class="f-cam"', 'class="f-memo"'):
+            self.assertIn(part, html, part)
+        self.assertIn("fEl.querySelector('.f-id').textContent = shortId(id);", html)
+        self.assertIn("fEl.querySelector('.f-nm').textContent = empty ? '빈칸' : (b.item || '—');", html)
+        # 선반 프레임 = 파란 기둥 + 주황 빔, 층 표시는 맨 윗줄이 가장 높은 층
+        self.assertIn('.fbPost{position:absolute;top:0;bottom:0;', html)
+        self.assertIn('#4576be', html)
+        self.assertIn('.fbBeam{position:absolute;left:0;right:0;', html)
+        self.assertIn('#e0913f', html)
+        self.assertIn('for (var lv = z.levels; lv >= 1; lv--) {', html)
+        self.assertIn("tag.textContent = lv + '층';", html)
+        # 화면에 꽉 차게 — 칸 비율(폭:높이 = 1:1.6)을 JS 가 잡고 CSS 가 그대로 쓴다
+        self.assertIn("rack.style.setProperty('--fb-ar', (z.bays / (z.levels * 1.6)).toFixed(4));", html)
+        self.assertIn('aspect-ratio:var(--fb-ar,2)', html)
+        # 중앙은 C면 3단·B면 2단을 바닥선 맞춰 나란히 (폰은 세로로 쌓는다)
+        self.assertIn('.fbRow{display:flex;gap:24px;align-items:flex-end;', html)
+        self.assertIn('.fbRow{flex-direction:column;align-items:stretch;height:100%;gap:30px;}', html)
+        # 창고는 실내 — 정면 입면도에도 날씨 연출 없음
+        self.assertNotIn('data-weather', html)
+        self.assertEqual(html[html.index('<div id="frontWrap"'):html.index('<div id="legend">')].count('<canvas'), 0)
 
     def test_03c_map_fit_16_9_no_crop(self):
         """16:9 한 판이 가로·세로 어느 쪽에도 잘리지 않게 폭을 줄여 맞춘다(모바일 좌우 잘림 방지)"""
@@ -126,7 +156,7 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn("var w = Math.min(aw, ah * 16 / 9);", html)
         self.assertIn("frame.style.width = Math.max(1, Math.floor(w)) + 'px';", html)
         self.assertIn('window.addEventListener(\'resize\', function () {', html)
-        self.assertIn('resizeTimer = setTimeout(function () { fitMap(); layoutZones(); applyZoom(); }, 90);', html)
+        self.assertIn('resizeTimer = setTimeout(function () { fitMap(); layoutZones(); }, 90);', html)
         # 좌우로 넘치는 값이 생기지 않도록 문서/앱 폭을 100%로 고정
         self.assertIn('html,body{width:100%;max-width:100%;', html)
         self.assertIn('#app{display:flex;flex-direction:column;width:100%;max-width:100%;', html)
