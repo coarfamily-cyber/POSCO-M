@@ -39112,10 +39112,10 @@ paint()})();</script>
 })();
 </script>
 <!-- ════════════════════════════════════════════════════════════════════════════
-     창고 3D 디지털 트윈 (2026-12-14)
+     창고 배치도 (2026-12-14 제작 · 2026-12-16 3D → 순수 2D 입구 정면 배치도)
      · 우측 상단 `창고`(data-bldg="W") 배지만 클릭 버튼으로 활성화한다 — 1~4동 라벨은 예전처럼 순수 라벨.
      · 누를 때만 iframe 에 ./warehouse-3d.html 을 지연 로드하고, 닫으면(✕·ESC·배경 클릭·자식 요청)
-       src='about:blank' 로 비워 WebGL/GPU 메모리를 즉시 돌려준다.
+       src='about:blank' 로 비운다(메모리 즉시 반납).
      · 데이터: 자식 창과 postMessage(JISU_WAREHOUSE_3D_INIT/_SYNC/_SAVE)로 주고받고,
        이 화면이 Firebase `jisu/state/jisu-warehouse-3d-v1` 에 {v,t} 봉투로 저장한다
        (기존 state 키와 같은 형식·같은 규칙 → 로그인 토큰 그대로 동작).
@@ -39147,7 +39147,7 @@ paint()})();</script>
     outline:2px solid rgba(56,189,248,.85); outline-offset:2px;
   }
 
-  /* 창고 3D 전체화면 모달 */
+  /* 창고 배치도 전체화면 모달 */
   #jisuWarehouse3dModal[hidden]{display:none !important;}
   #jisuWarehouse3dModal{
     position:fixed; inset:0; z-index:2147483500;
@@ -39180,7 +39180,7 @@ paint()})();</script>
   #jisuWarehouse3dFrame{flex:1; width:100%; height:100%; border:0; background:#282a2e; display:block;}
   html.jisu-wh-open body{overflow:hidden !important;}
 
-  /* 720px 이하: 모달을 화면 끝까지 — 안쪽 뷰어도 세로 배치(상단 3D + 하단 패널) */
+  /* 720px 이하: 모달을 화면 끝까지 — 안쪽 뷰어도 세로 배치(위 2D 배치도 + 아래 패널) */
   @media (max-width:720px){
     #jisuWarehouse3dModal{padding:0; border-radius:0;}
     #jisuWarehouse3dShell{width:100%; height:100dvh; max-height:100dvh; border-radius:0; border:0;}
@@ -39190,15 +39190,15 @@ paint()})();</script>
   }
 </style>
 
-<div id="jisuWarehouse3dModal" hidden role="dialog" aria-modal="true" aria-label="창고 3D 현황">
+<div id="jisuWarehouse3dModal" hidden role="dialog" aria-modal="true" aria-label="창고 배치도">
   <div id="jisuWarehouse3dShell">
     <div id="jisuWarehouse3dBar">
-      <span>창고 3D 디지털 트윈 (360° 회전 · 칸별 수정 · 현장 사진)
+      <span>창고 배치도 (입구 정면 2D · 칸별 수정 · 현장 사진)
         <span class="wh-state" id="jisuWarehouse3dState">연결 확인 중…</span>
       </span>
       <button type="button" id="jisuWarehouse3dClose">닫기 ✕</button>
     </div>
-    <iframe id="jisuWarehouse3dFrame" title="창고 3D 뷰어" loading="lazy" allow="fullscreen"></iframe>
+    <iframe id="jisuWarehouse3dFrame" title="창고 배치도 뷰어" loading="lazy" allow="fullscreen"></iframe>
   </div>
 </div>
 
@@ -39216,7 +39216,7 @@ paint()})();</script>
   var rev = 0, serverJson = '', linked = false, listening = false, initTimer = null;
 
   function kiosk() { return document.documentElement.classList.contains('kiosk'); }
-  function frameUrl() { return './warehouse-3d.html?v=202612161040' + (kiosk() ? '&kiosk=1' : ''); }
+  function frameUrl() { return './warehouse-3d.html?v=202612161700' + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {
@@ -39317,15 +39317,15 @@ paint()})();</script>
     clearTimeout(initTimer);
     modal.setAttribute('hidden', '');
     document.documentElement.classList.remove('jisu-wh-open');
-    /* 닫을 때 iframe 을 비워 WebGL/GPU 메모리 즉시 해제 */
+    /* 닫을 때 iframe 을 비워 메모리·렌더 자원을 즉시 해제 */
     frame.setAttribute('src', 'about:blank');
   }
 
   badge.removeAttribute('aria-hidden');
   badge.setAttribute('role', 'button');
   badge.setAttribute('tabindex', '0');
-  badge.setAttribute('title', '창고 3D 열기');
-  badge.setAttribute('aria-label', '창고 3D 열기');
+  badge.setAttribute('title', '창고 배치도 열기');
+  badge.setAttribute('aria-label', '창고 배치도 열기');
 
   badge.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(); });
   badge.addEventListener('keydown', function (e) {
