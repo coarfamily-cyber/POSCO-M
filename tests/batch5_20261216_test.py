@@ -210,11 +210,14 @@ JSON.stringify({
             self.assertEqual(old, now, '%s 호출 수가 달라졌다 (%d → %d)' % (pat, old, now))
 
     def test_10_only_index_changed(self):
-        """⑩ JISU/ 안에서 바뀐 파일은 index.html 하나뿐이다(창고·인증·api 등 보호 파일 무접촉)."""
-        out = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'JISU'],
+        """⑩ JISU/ 안에서 기준 커밋과 달라진 파일은 index.html 하나뿐이다(보호 파일·창고·api 무접촉)."""
+        out = subprocess.run(['git', '-C', ROOT, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
-        changed = [ln[3:].strip() for ln in out.stdout.splitlines() if ln.strip()]
+        changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
         self.assertEqual(['JISU/index.html'], changed, 'JISU/ 안의 예상 밖 변경: ' + str(changed))
+        dirty = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'JISU'],
+                               capture_output=True, text=True).stdout
+        self.assertEqual('', dirty.strip(), 'JISU/ 에 커밋 안 된 변경이 남았다: ' + dirty)
 
 
 if __name__ == '__main__':
