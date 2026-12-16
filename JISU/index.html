@@ -39247,17 +39247,7 @@ paint()})();</script>
   var rev = 0, serverJson = '', linked = false, listening = false, initTimer = null;
 
   function kiosk() { return document.documentElement.classList.contains('kiosk'); }
-  function frameUrl() { return './warehouse-3d.html?v=202612161845' + (kiosk() ? '&kiosk=1' : ''); }
-  /* 지도(#mapStage)의 지금 날씨(clear|rain|snow) — 창고 지도도 메인 지도와 같은 비·눈 연출을 쓴다 */
-  function weatherNow() {
-    var w = '';
-    try {
-      var st = document.getElementById('mapStage');
-      if (st) w = st.getAttribute('data-weather') || '';
-      if (!w && window.jisuWeatherFx && window.jisuWeatherFx.state) w = window.jisuWeatherFx.state() || '';
-    } catch (_) {}
-    return (w === 'rain' || w === 'snow') ? w : 'clear';
-  }
+  function frameUrl() { return './warehouse-3d.html?v=202612161930' + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {
@@ -39284,7 +39274,7 @@ paint()})();</script>
   }
   function initFrame() {
     if (!isOpen()) return;
-    send({ type: 'JISU_WAREHOUSE_3D_INIT', data: serverJson, rev: rev, db: linked, kiosk: kiosk(), readonly: kiosk(), weather: weatherNow() });
+    send({ type: 'JISU_WAREHOUSE_3D_INIT', data: serverJson, rev: rev, db: linked, kiosk: kiosk(), readonly: kiosk() });
   }
 
   /* ── Firebase 실시간 구독(창고 키 하나만) ─────────────────────────────── */
@@ -39375,14 +39365,6 @@ paint()})();</script>
 
   closeBtn.addEventListener('click', close);
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
-  /* 메인 지도의 날씨가 바뀌면(비↔맑음·눈) 창고 지도에도 바로 알린다 — 열려 있을 때만 */
-  (function () {
-    var st = document.getElementById('mapStage');
-    if (!st || !window.MutationObserver) return;
-    new MutationObserver(function () {
-      if (isOpen()) send({ type: 'JISU_WAREHOUSE_3D_WEATHER', weather: weatherNow() });
-    }).observe(st, { attributes: true, attributeFilter: ['data-weather'] });
-  })();
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && isOpen()) close();
   }, true);

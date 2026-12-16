@@ -30,7 +30,7 @@ PROTECTED_SHA256 = {
     'JISU/signup.html': '554e24e4e9459e8fed74f2ed15de8a4a273fdb4124eb9f55c046aac485123237',
     'JISU/admin.html': '4988d996ff94388828ad2935ab273208d3b400498984eb3ea6c4451604ed480f',
     'database.rules.json': 'fde9bd3b4ed41001ba0aeefc62f893484fb9e9eaf90484da952cf40186f7a51d',
-    'JISU/warehouse-3d.html': '78bcb54a47c40f70c6915508129d4e2205eef156786b25d12bf9302eb8562706',
+    'JISU/warehouse-3d.html': 'f0b0c2e606a4a9a124c634b4040cd0449b76e94fd028c41129f7ccec1efff63d',
     'api/approve.js': '6472d7de7829d2146bab59ca1c8163a27ba5f7ca1ca1da9ece12b18d5b6ec33b',
     'api/enroll.js': 'd756462e71eb44d6ae2b847723059162d8906ddae09e18fceded183f80621cdc',
     'api/mail-bridge.js': '755f0f6147088f38f97517f9b0d6e0d1db09e02cb4f701d525509a17b2f184f4',
@@ -177,9 +177,9 @@ class PhotoAttachAndDateBoundary(unittest.TestCase):
 
     # ── 불변 · 무접촉 ──────────────────────────────────────────────────────────
     def test_09_only_index_html_changed(self):
-        """⑨ 앱 코드 변경은 JISU/index.html — 2026-12-16 롤 2D 창고 지도 작업에서는 JISU/warehouse-3d.html 도 함께 바뀐다.
+        """⑨ 앱 코드 변경은 JISU/index.html — 2026-12-16 롤 2D 창고 지도·실내 비 제거 작업에서는 JISU/warehouse-3d.html 도 함께 바뀐다.
 
-        (창고 지도 개편 handoff 가 창고 뷰어와 그 캐시 꼬리표·날씨 브리지를 함께 고친다.
+        (창고 지도 개편·실내 비 제거 handoff 가 창고 뷰어와 그 캐시 꼬리표를 함께 고친다.
          인증·규칙·api 등 나머지 보호 파일은 test_10 이 그대로 잠근다.)
         """
         out = subprocess.run(['git', 'diff', '--name-only', 'HEAD'], cwd=ROOT,

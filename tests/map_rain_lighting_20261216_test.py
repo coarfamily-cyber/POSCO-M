@@ -220,13 +220,13 @@ class RainLightingTest(unittest.TestCase):
         for rel in ('lib/jisu-auth.js', 'database.rules.json'):
             body = io.open(os.path.join(ROOT, rel), encoding='utf-8').read()
             self.assertNotIn('rain-lighting', body, rel + ' 가 수정됐다')
-        # 창고 지도는 2026-12-16 롤 2D 지도 개편으로 같은 조명 구조를 따로 갖는다
-        #   (메인 지도 CSS 클래스 `rain-lighting` 을 그대로 복사하지 않고 창고 전용 `whRainLight` 레이어를 쓴다)
+        # 창고 지도는 실내라서 비·눈 날씨 레이어를 쓰지 않는다
+        #   (2026-12-16 저녁 "창고에 비는 왜오는거야 없애" → 비네팅·조명·빗줄기 캔버스 전부 제거.
+        #    메인 지도(#mapStage)의 비·눈 연출은 이 파일 안에서만 그대로다.)
         wh = io.open(os.path.join(JISU, 'warehouse-3d.html'), encoding='utf-8').read()
         self.assertNotIn('rain-lighting-css', wh, '창고 지도가 메인 지도 CSS 블록을 그대로 끌어다 썼다')
-        self.assertIn('id="whRainLight"', wh, '창고 지도 조명 레이어가 없다')
-        self.assertIn('id="whAtmo"', wh)
-        self.assertIn('id="whWx"', wh)
+        for gone in ('whRainLight', 'whAtmo', 'whWx', 'weather-fx', 'lightning-flash', 'rain-tint-overlay'):
+            self.assertNotIn(gone, wh, '창고 안에 비·날씨 레이어가 남았다: ' + gone)
         self.assertRegex(INDEX, r'id="cbCallRow"', '#cbCallRow 가 없다')
         self.assertIn('chief-send-lime.webp', INDEX, '라임 구름 전송 버튼이 없다')
         self.assertIn("st-carry", INDEX, '이월 핑크 클래스가 없다')

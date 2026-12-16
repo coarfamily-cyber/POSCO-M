@@ -7,12 +7,16 @@
   "창고 2D 지도처럼 롤스타일로 만들어줘"  · "칸수는 똑같이 맞춰야되"
   "비올때 이미지 만큼 디테일하게 … 똑같이 해주면 되는데" · "비올때 말이야"
 → Three.js 없이, 대시보드 메인 지도(마법공학 1안)와 같은 롤 스타일 창고 일러스트
-  (assets/warehouse-hextech-map.webp) 위에 64칸을 1:1 매핑한 2D 지도를 상단 16:9 한 판으로 그리고,
-  비 오는 날에는 메인 지도와 같은 층 구조(대기 비네팅 → 따뜻한 조명 → 빗줄기 캔버스 → 번개)로 켠다.
+  (assets/warehouse-hextech-map.webp) 위에 64칸을 1:1 매핑한 2D 지도를 상단 16:9 한 판으로 그린다.
+
+2026-12-16 저녁 지시 "창고에 비는 왜오는거야 없애"
+→ 창고는 실내다. 지도 위 날씨 레이어(대기 비네팅·비 오는 날 조명·빗줄기/눈 캔버스·번개)·날씨 필터·
+  met.no 실시간 날씨 조회·부모 지도 날씨 브리지(JISU_WAREHOUSE_3D_WEATHER)를 모두 걷어냈다.
+  창고 안에 비·눈이 내리는 연출은 0 — 지도는 사진 한 장 + 64칸 오버레이로만 그린다.
 파일 이름·주소(JISU/warehouse-3d.html)는 모달·iframe·링크 호환을 위해 그대로다.
 
 운영 Firebase·푸시·CDN 에 접속하지 않는다(파일만 읽는다).
-실제 렌더·조작 검증은 격리 Chromium(work/whhex_qa.py)으로 한다.
+실제 렌더·조작 검증은 격리 Chromium(work/whnorain_qa.py)으로 한다.
 
     python3 -m unittest tests.warehouse_2d_20261216_test -v
 """
@@ -44,7 +48,7 @@ class Warehouse2D(unittest.TestCase):
         # Three.js 로딩·WebGL 캔버스·회전 카메라·스플래시 로딩이 모두 사라졌다
         for gone in ('vendor/three.min.js', 'cdnjs.cloudflare.com/ajax/libs/three.js',
                      'new THREE.', '<canvas id="gl"', 'WebGLRenderer', 'requestAnimationFrame(function frame',
-                     'PerspectiveCamera', 'id="splash"', '3D 창고를 만드는 중'):
+                     'PerspectiveCamera', 'id="splash"', '3D 창고를 만드는 중', '<canvas'):
             self.assertNotIn(gone, html, gone + ' — 2D 개편에서 제거되어야 한다')
         # 3D 시절 파일은 지우지 않고 그대로 둔다(다른 참조 영향 없음)
         self.assertTrue(os.path.isfile(os.path.join(JISU, 'vendor', 'three.min.js')),
@@ -101,7 +105,7 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn('function fitMap() {', html)
         self.assertIn("var w = Math.min(aw, ah * 16 / 9);", html)
         self.assertIn("frame.style.width = Math.max(1, Math.floor(w)) + 'px';", html)
-        self.assertIn("window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); wxSize(); });", html)
+        self.assertIn("window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); });", html)
         # 좌우로 넘치는 값이 생기지 않도록 문서/앱 폭을 100%로 고정
         self.assertIn('html,body{width:100%;max-width:100%;', html)
         self.assertIn('#app{display:flex;flex-direction:column;width:100%;max-width:100%;', html)
@@ -176,53 +180,54 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn('@container (max-width:760px){', html)
         self.assertIn('.map-cell .c-id{display:none;}', html)
 
-    # ── 3. 비·눈 날씨 연동 (메인 지도와 같은 층 구조) ─────────────────────
-    def test_05b_weather_layers(self):
+    # ── 3. 실내 창고 — 비·눈·날씨 연출 0 (2026-12-16 저녁 제거) ───────────
+    def test_05b_no_weather_layers(self):
+        """비·눈 캔버스·대기 비네팅·번개·비 오는 날 조명·날씨 필터가 하나도 남지 않는다"""
         html = self.html
-        # 층 구조: 사진(1) → 대기 비네팅(2) → 조명(3) → 빗줄기 캔버스(4) → 번개(5) → 칸 오버레이(20)
+        # 지도 위에는 사진(z1)과 64칸 오버레이(z20)·배지(z22)만 — 날씨 레이어 자리 없음
         self.assertIn('#mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;', html)
-        self.assertIn('z-index:1;', html)
-        self.assertIn('.atmo-overlay{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;', html)
-        self.assertIn('.rain-tint-overlay{position:absolute;inset:0;z-index:3;', html)
-        self.assertIn('.rain-lighting-overlay{position:absolute;inset:0;z-index:3;', html)
-        self.assertIn('.weather-fx{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:4;}', html)
-        self.assertIn('.lightning-flash{position:absolute;inset:0;pointer-events:none;z-index:5;', html)
+        self.assertIn('z-index:1;}', html)
         self.assertIn('.mapZone{position:absolute;display:flex;flex-direction:column;gap:1.5px;z-index:20;}', html)
         self.assertIn('#mapBadges{position:absolute;inset:0;pointer-events:none;z-index:22;}', html)
-        for el in ('id="whAtmo"', 'id="whRainTint"', 'id="whRainLight"', 'id="whFlash"', 'id="whWx"'):
-            self.assertIn(el, html, el)
-        # 비·눈 톤(메인 지도 #mapStage 와 같은 값) + 따뜻한 조명 요소
-        self.assertIn('#stage[data-weather="rain"] #mapImg{ filter:brightness(.92) contrast(1.08) saturate(1.04); }', html)
-        self.assertIn('#stage[data-weather="snow"] #mapImg{ filter:brightness(1.06) contrast(.95) saturate(.72); }', html)
-        self.assertIn('#stage[data-weather="clear"] #mapImg{ filter:none; }', html)
-        for cls in ('rl-win', 'rl-pool', 'rl-lamp', 'rl-gate', 'rl-door', 'rl-warm', 'rl-band', 'rl-amb'):
-            self.assertIn('class="%s"' % cls, html, cls)
-        # 창가·랙 기둥·통로·입구 좌표가 지도 위에 실제로 깔린다
-        self.assertEqual(len(re.findall(r'class="rl-lamp"', html)), 24, '랙 기둥 랜턴 24개')
-        self.assertEqual(len(re.findall(r'class="rl-win"', html)), 8, '후면 창문 불빛 8개')
-        self.assertIn("left:49.8%;top:93.6%", html)   # 입구 정면 출입구 빛
+        for gone in ('weather-fx', 'atmo-overlay', 'lightning-flash', 'rain-tint-overlay',
+                     'rain-lighting-overlay', 'rl-lamp', 'rl-win', 'rl-pool', 'rl-gate', 'rl-door',
+                     'rl-warm', 'rl-band', 'rl-amb', 'rl-core', 'rl-hall', 'rlLampBreathe',
+                     'data-weather="rain"', 'data-weather="snow"', 'data-weather="clear"',
+                     'id="whAtmo"', 'id="whRainTint"', 'id="whRainLight"', 'id="whFlash"', 'id="whWx"',
+                     '<canvas', 'filter:brightness(.92)', 'filter:brightness(1.06)'):
+            self.assertNotIn(gone, html, gone + ' — 실내 창고에서 걷어내야 한다')
+        # stage 태그에도 날씨 상태를 두지 않는다
+        self.assertIn('<section id="stage" data-view="all">', html)
+        self.assertNotIn('data-weather', html)
+        # 지도 사진 위에는 오버레이 두 겹(칸·배지)만 남는다
+        frame = html[html.index('<div id="mapFrame"'):html.index('<div id="hoverTip">')]
+        self.assertEqual(frame.count('<div class="'), 0, '지도 프레임 안에 날씨 레이어 div 가 남았다')
+        for el in ('id="mapImg"', 'id="mapBadges"'):
+            self.assertIn(el, frame, el)
+        # 실내 창고라는 사실을 코드에도 남긴다
+        self.assertIn('실내 창고라 날씨 레이어(비·눈·번개)를 두지 않는다', html)
 
-    def test_05c_weather_bridge(self):
-        """부모 지도의 data-weather 를 INIT/WEATHER 로 받아 같은 순간에 켠다 + 독립 실행은 met.no"""
+    def test_05c_weather_engine_removed(self):
+        """빗줄기/눈 엔진·번개·met.no 조회·부모 지도 날씨 브리지가 자식·부모 양쪽에서 사라졌다"""
         html, idx = self.html, self.index
-        # 자식: 상태 반영·캔버스·번개
-        self.assertIn("function applyWeather(next) {", html)
-        self.assertIn("if (d.weather) applyWeather(d.weather);", html)
-        self.assertIn("} else if (d.type === 'JISU_WAREHOUSE_3D_WEATHER') {", html)
-        self.assertIn("var IS_KIOSK = /(?:^|[?&])kiosk=1(?:&|$)/.test(location.search)", html)
-        self.assertIn("if (wxOverride) applyWeather(wxOverride);", html)
-        self.assertIn("if (window.parent === window) { fetchWeatherSelf(); setInterval(fetchWeatherSelf, 600000); }", html)
-        self.assertIn("'https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=36.7140&lon=127.1998'", html)
-        self.assertIn('function wxDrawRain(dt) {', html)
-        self.assertIn('function wxDrawSnow(dt, ts) {', html)
-        self.assertIn("WXP.nextFlash = ts + wxRnd(4800, 9500);", html)
-        self.assertIn("wxStop();                       /* 지도가 숨겨진 동안은 빗줄기 캔버스를 멈춘다(CPU 0) */", html)
-        # 부모: 창고 모달 INIT 에 현재 날씨를 실어 보내고, 바뀌면 WEATHER 로 알린다
-        self.assertIn("function weatherNow() {", idx)
-        self.assertIn("if (st) w = st.getAttribute('data-weather') || '';", idx)
-        self.assertIn("readonly: kiosk(), weather: weatherNow() });", idx)
-        self.assertIn("send({ type: 'JISU_WAREHOUSE_3D_WEATHER', weather: weatherNow() });", idx)
-        self.assertIn("}).observe(st, { attributes: true, attributeFilter: ['data-weather'] });", idx)
+        # 자식: 날씨 엔진·상태·조회·저장값
+        for gone in ('applyWeather', 'weatherNow', 'wxDrawRain', 'wxDrawSnow', 'wxBuild',
+                     'wxFrame', 'wxStart', 'wxStop', 'wxSize', 'WXP', 'WEATHER =',
+                     'fetchWeatherSelf', 'stateOfMet', 'api.met.no',
+                     "'jisu-warehouse-weather'", '?weather=', 'prefers-reduced-motion'):
+            self.assertNotIn(gone, html, gone + ' (자식)')
+        # 자식: 부모 메시지 중계 코드와 점검용 핸들에서도 날씨가 빠졌다
+        self.assertNotIn("'JISU_WAREHOUSE_3D_WEATHER'", html)
+        self.assertNotIn('weather:', html)
+        self.assertIn('mapGeo: function () { return MAP_GEO; },', html)
+        # 부모: INIT 에 날씨를 싣지 않고, 지도 날씨 변화를 중계하지 않는다
+        self.assertIn("readonly: kiosk() });", idx)
+        for gone in ('weatherNow', "'JISU_WAREHOUSE_3D_WEATHER'", 'attributeFilter: [\'data-weather\']'):
+            self.assertNotIn(gone, idx, gone + ' (부모)')
+        # 캐시에 남은 옛 창고 뷰어(비 뿌리는 판)가 열리지 않게 iframe 꼬리표를 올렸다
+        m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})'", idx)
+        self.assertIsNotNone(m)
+        self.assertNotEqual('202612161845', m.group(1), '비·날씨 레이어가 있던 판의 꼬리표가 그대로다')
 
     # ── 4. 사진·저장·동기화 ──────────────────────────────────────────────
     def test_06_photo_pipeline(self):
@@ -288,6 +293,8 @@ class Warehouse2D(unittest.TestCase):
     def test_10_no_push_no_ops_write(self):
         for bad in ('/api/push', 'ntfy.sh', 'databaseURL', 'initializeApp', 'firebase.database', '.ref('):
             self.assertNotIn(bad, self.html, bad + ' — 뷰어가 직접 호출하면 안 된다')
+        # 날씨를 포함해 바깥으로 나가는 요청 자체가 없다
+        self.assertNotIn('fetch(', self.html, '창고 뷰어가 바깥 요청을 하면 안 된다')
 
     def test_11_service_worker_no_interference(self):
         self.assertNotIn("addEventListener('fetch'", self.sw)

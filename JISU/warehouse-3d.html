@@ -23,6 +23,10 @@
     {v,t} 봉투로 저장하고 실시간 반영한다. 부모가 없으면(단독 실행) 로컬 전용으로 동작한다.
   · 기본 적재표(SEED·SEED_REV)·migrateSeed·사진 800px JPEG 압축·키오스크(?kiosk=1) 읽기 전용·
     칸별 편집 패널·목록·도구·JSON 내보내기/불러오기/초기화는 그대로 보존했다.
+  · 2026-12-16 저녁 사용자 지시 "창고에 비는 왜오는거야 없애" — 창고는 실내라서 비·눈을 뿌리지
+    않는다. 지도 위 날씨 레이어(대기 비네팅·비 오는 날 조명·빗줄기/눈 캔버스·번개)·날씨 필터·
+    met.no 실시간 날씨 조회·부모 지도 날씨 브리지(JISU_WAREHOUSE_3D_WEATHER)를 모두 걷어냈다.
+    지도는 사진 한 장 + 64칸 오버레이로만 그린다(밝은 실내 그대로).
 -->
 <link rel="preload" as="image" href="assets/warehouse-hextech-map.webp">
 <style>
@@ -96,109 +100,11 @@
   #mapFrame::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:8;
     box-shadow:inset 0 0 46px rgba(3,7,14,.78), inset 0 0 0 2px rgba(200,170,110,.20);}
   #mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
-    user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;z-index:1;
-    transition:filter .6s ease;}
+    user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none;z-index:1;}
 
-  /* ── 비·눈 날씨 레이어 — 지수 대시보드 메인 지도(#mapStage)와 같은 층 구조 ──────────
-     지도 사진(z1) → 대기 비네팅(z2 · .atmo-overlay) → 따뜻한 조명(색온도 z3a · .rain-tint-overlay,
-     빛 번짐 z3b · .rain-lighting-overlay) → 빗줄기·눈 캔버스(z4 · .weather-fx)
-     → 은은한 번개(z5 · .lightning-flash) → 64칸·구역 오버레이(z20~) · 배지(z22)
-     · 모두 pointer-events:none — 칸 클릭을 가로막지 않는다.
-     · 비(data-weather="rain")일 때만 켜지고, 맑음·눈은 각자 톤으로 바뀐다(맑음은 전부 꺼짐).
-     · 좌표는 지도 사진(1672×941) % 기준 — 창고 실내등(후면 창가), 랙 기둥 랜턴, 통로 바닥,
-       입구 정면 출입구 빛을 실제 그림 위치에 맞춰 넣었다. */
-  #stage[data-weather="rain"] #mapImg{ filter:brightness(.92) contrast(1.08) saturate(1.04); }
-  #stage[data-weather="snow"] #mapImg{ filter:brightness(1.06) contrast(.95) saturate(.72); }
-  #stage[data-weather="clear"] #mapImg{ filter:none; }
-  @media (prefers-reduced-motion: reduce){ #mapImg{ transition:none; } }
-
-  .atmo-overlay{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;
-    transition:opacity .6s ease, background .6s ease;}
-  #stage[data-weather="rain"] .atmo-overlay{
-    opacity:1;
-    background:
-      radial-gradient(ellipse at 50% 46%, rgba(24,54,104,.10) 0%, rgba(12,32,70,.20) 46%, rgba(3,10,24,.48) 100%),
-      linear-gradient(180deg, rgba(30,66,124,.18) 0%, rgba(14,36,76,.08) 44%, rgba(6,18,44,.22) 100%);
-  }
-  #stage[data-weather="snow"] .atmo-overlay{
-    opacity:1;
-    background:
-      radial-gradient(ellipse at 50% 50%, rgba(224,242,254,0) 46%, rgba(186,230,253,.30) 84%, rgba(240,249,255,.54) 100%),
-      linear-gradient(180deg, rgba(212,236,255,.13) 0%, rgba(198,226,252,.05) 45%, rgba(188,220,250,.15) 100%);
-  }
-
-  .rain-tint-overlay{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
-    overflow:hidden;transition:opacity .6s ease;}
-  #stage[data-weather="rain"] .rain-tint-overlay{opacity:1;}
-  .rain-lighting-overlay{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;
-    overflow:hidden;transition:opacity .6s ease;}
-  #stage[data-weather="rain"] .rain-lighting-overlay{opacity:1;}
-  .rain-tint-overlay > i,.rain-lighting-overlay > i{position:absolute;display:block;font-style:normal;
-    transform:translate(-50%,-50%);pointer-events:none;border:0;}
-
-  /* 색온도 판 — 창가 유리·실내등이 켜진 자리를 앰버로 돌린다(밝기·격자 무늬는 그대로) */
-  .rl-warm{width:calc(var(--w,10) * 1%);height:calc(var(--h,10) * 1%);opacity:var(--o,.5);
-    background:linear-gradient(180deg, rgba(255,174,92,0) 0%, rgba(255,178,98,.34) 16%,
-      rgba(255,184,106,.58) 44%, rgba(255,188,112,.52) 68%, rgba(255,188,112,.26) 88%, rgba(255,190,116,0) 100%);
-    -webkit-mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 10%, #000 90%, rgba(0,0,0,0) 100%);
-    mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 10%, #000 90%, rgba(0,0,0,0) 100%);
-    filter:blur(.55cqw);}
-  .rl-hall{width:calc(var(--w,4) * 1%);height:calc(var(--h,10) * 1%);border-radius:50%;opacity:var(--o,.28);
-    background:radial-gradient(ellipse at center, rgba(255,168,78,.72) 0%, rgba(255,172,84,.60) 40%,
-      rgba(255,176,92,.30) 68%, rgba(255,180,96,0) 90%);filter:blur(.55cqw);}
-
-  /* 후면 창가 벽 전체에 번지는 따뜻한 빛 띠 — 창문 하나하나보다 넓게 깔아
-     창가 유리에서 실내로 빛이 쏟아지는 느낌을 준다(가장자리는 부드럽게 사라짐) */
-  .rl-band{width:calc(var(--w,60) * 1%);height:calc(var(--h,13) * 1%);opacity:var(--o,.4);
-    background:linear-gradient(180deg, rgba(255,178,98,0) 0%, rgba(255,182,104,.34) 26%,
-      rgba(255,190,116,.46) 58%, rgba(255,186,110,.22) 82%, rgba(255,184,108,0) 100%);
-    -webkit-mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 14%, #000 86%, rgba(0,0,0,0) 100%);
-    mask-image:linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 14%, #000 86%, rgba(0,0,0,0) 100%);
-    filter:blur(.7cqw);}
-  /* 창고 안 전체에 깔리는 아주 옅은 따뜻한 기운 */
-  .rl-amb{width:calc(var(--w,70) * 1%);height:calc(var(--h,80) * 1%);border-radius:50%;opacity:var(--o,.5);
-    background:radial-gradient(ellipse at center, rgba(255,200,142,.34) 0%, rgba(255,190,124,.22) 46%,
-      rgba(255,180,108,.09) 72%, rgba(255,172,98,0) 92%);filter:blur(1.1cqw);}
-
-  /* 빛 번짐 판 — 창고 실내등·랙 랜턴·통로·출입구 */
-  .rl-pool{width:calc(var(--w,8) * 1%);height:calc(var(--h,5) * 1%);border-radius:50%;opacity:var(--o,.5);
-    background:radial-gradient(ellipse at center, rgba(255,222,160,.80) 0%, rgba(255,202,126,.46) 44%,
-      rgba(255,182,100,.14) 72%, rgba(255,166,78,0) 90%);filter:blur(.45cqw);}
-  .rl-core{width:calc(var(--w,8) * 1%);height:calc(var(--h,6) * 1%);border-radius:50%;opacity:var(--o,.28);
-    background:radial-gradient(ellipse at center, rgba(255,214,146,.60) 0%, rgba(255,192,112,.34) 40%,
-      rgba(255,170,84,.12) 70%, rgba(255,150,60,0) 90%);filter:blur(.5cqw);}
-  .rl-lamp{width:calc(var(--w,4) * 1%);aspect-ratio:1;border-radius:50%;
-    background:radial-gradient(circle, rgba(255,190,90,.85) 0%, rgba(255,130,30,.35) 18%,
-      rgba(255,118,18,.10) 44%, rgba(255,110,16,0) 74%);filter:blur(.22cqw);
-    animation:rlLampBreathe 5.8s ease-in-out infinite;animation-delay:var(--d,0s);}
-  .rl-lamp::after{content:'';position:absolute;left:50%;top:50%;width:13%;aspect-ratio:1;
-    transform:translate(-50%,-50%);border-radius:50%;
-    background:radial-gradient(circle, rgba(255,224,148,.96) 0%, rgba(255,186,92,.60) 42%, rgba(255,158,58,0) 78%);}
-  .rl-win{width:calc(var(--w,2.6) * 1%);height:calc(var(--h,2.2) * 1%);border-radius:50%;opacity:var(--o,.6);
-    background:radial-gradient(ellipse at center, rgba(255,198,108,.92) 0%, rgba(255,168,64,.50) 40%,
-      rgba(255,146,44,.14) 70%, rgba(255,140,40,0) 92%);filter:blur(.14cqw);}
-  .rl-gate{width:calc(var(--w,3) * 1%);aspect-ratio:1;border-radius:50%;
-    background:radial-gradient(circle, rgba(255,198,104,.90) 0%, rgba(255,166,60,.46) 20%,
-      rgba(255,142,34,.16) 46%, rgba(255,136,28,0) 76%);filter:blur(.2cqw);}
-  .rl-gate::after{content:'';position:absolute;left:50%;top:50%;width:18%;aspect-ratio:1;
-    transform:translate(-50%,-50%);border-radius:50%;
-    background:radial-gradient(circle, rgba(255,238,178,.98) 0%, rgba(255,206,120,.62) 44%, rgba(255,180,80,0) 80%);}
-  .rl-door{width:calc(var(--w,5) * 1%);height:calc(var(--h,4) * 1%);
-    transform:translate(-50%,-50%) rotate(var(--r,0deg));opacity:var(--o,.6);
-    background:linear-gradient(0deg, rgba(255,206,128,.62) 0%, rgba(255,180,88,.34) 36%,
-      rgba(255,158,56,.12) 68%, rgba(255,150,50,0) 98%);
-    clip-path:polygon(42% 0%, 58% 0%, 100% 100%, 0% 100%);filter:blur(.25cqw);}
-
-  @keyframes rlLampBreathe{ 0%,100%{opacity:.92;} 50%{opacity:1;} }
-  @media (prefers-reduced-motion: reduce){
-    .rain-tint-overlay,.rain-lighting-overlay{transition:none;}
-    .rain-lighting-overlay > i{animation:none !important;}
-  }
-
-  .lightning-flash{position:absolute;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .12s ease-out;
-    background:radial-gradient(circle at 68% 18%, rgba(186,230,253,.42), rgba(56,189,248,.08) 55%, transparent 80%);}
-  @media (prefers-reduced-motion: reduce){ .lightning-flash{display:none !important;} }
-  .weather-fx{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:4;}
+  /* ── 실내 창고 — 지도 사진(z1) 위에 64칸·구역 오버레이(z20~)와 배지(z22)만 얹는다 ──────
+     · 창고는 실내라서 비·눈·번개·날씨 필터를 쓰지 않는다(2026-12-16 사용자 지시로 전부 제거).
+     · 오버레이는 모두 pointer-events:none — 칸 클릭을 가로막지 않는다. */
 
   #mapBadges{position:absolute;inset:0;pointer-events:none;z-index:22;}
   .zbadge{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;border-radius:999px;
@@ -469,7 +375,7 @@
   </header>
 
   <div id="main">
-    <section id="stage" data-view="all" data-weather="clear">
+    <section id="stage" data-view="all">
       <div id="viewTabs" role="tablist" aria-label="창고 지도 구역 보기">
         <button type="button" data-view="all" class="is-on" role="tab" aria-selected="true">입구 정면 <small>전체</small></button>
         <button type="button" data-view="A" role="tab" aria-selected="false">좌측 A열</button>
@@ -481,90 +387,7 @@
       <div id="mapWrap">
         <div id="mapFrame" class="view-all">
           <img id="mapImg" src="assets/warehouse-hextech-map.webp" alt="롤 마법공학 스타일 창고 2D 전체 지도" draggable="false">
-          <!-- 비·눈 대기 비네팅 (z2) -->
-          <div class="atmo-overlay" id="whAtmo" aria-hidden="true"></div>
-          <!-- 비 오는 날 창고 실내등 색온도 — 후면 창가 유리·실내등이 앰버로 켜진다 (z3a) -->
-          <div class="rain-tint-overlay" id="whRainTint" aria-hidden="true">
-            <i class="rl-band" style="left:50%;top:9.2%;--w:62;--h:15;--o:0.50"></i>
-            <i class="rl-warm" style="left:28.6%;top:10.1%;--w:4.6;--h:7.2;--o:0.72"></i>
-            <i class="rl-warm" style="left:35.6%;top:10.0%;--w:3.4;--h:7.0;--o:0.68"></i>
-            <i class="rl-warm" style="left:41.0%;top:10.2%;--w:3.0;--h:6.6;--o:0.66"></i>
-            <i class="rl-warm" style="left:49.6%;top:9.8%;--w:5.6;--h:7.8;--o:0.76"></i>
-            <i class="rl-warm" style="left:59.6%;top:10.2%;--w:2.8;--h:6.4;--o:0.64"></i>
-            <i class="rl-warm" style="left:64.2%;top:10.2%;--w:3.2;--h:6.6;--o:0.66"></i>
-            <i class="rl-warm" style="left:71.0%;top:9.8%;--w:5.2;--h:7.6;--o:0.74"></i>
-            <i class="rl-warm" style="left:77.2%;top:10.2%;--w:3.2;--h:6.6;--o:0.66"></i>
-            <i class="rl-hall" style="left:7.9%;top:26%;--w:3.0;--h:11;--o:0.30"></i>
-            <i class="rl-hall" style="left:8.6%;top:44%;--w:3.0;--h:11;--o:0.30"></i>
-            <i class="rl-hall" style="left:92.0%;top:30%;--w:2.6;--h:10;--o:0.26"></i>
-          </div>
-          <!-- 비 오는 날 조명(빛 번짐) — 실내등·랙 기둥 랜턴·통로 바닥·입구 정면 출입구 (z3b) -->
-          <div class="rain-lighting-overlay" id="whRainLight" aria-hidden="true">
-            <!-- 창고 안 전체에 깔리는 은은한 따뜻한 빛 -->
-            <i class="rl-amb" style="left:50%;top:56%;--w:76;--h:86;--o:0.80"></i>
-            <!-- 후면 E구역 창가 실내등 밝은 풀 -->
-            <i class="rl-pool" style="left:30.5%;top:19.0%;--w:8.5;--h:5.6;--o:0.72"></i>
-            <i class="rl-pool" style="left:47.5%;top:19.0%;--w:11.0;--h:6.2;--o:0.72"></i>
-            <i class="rl-pool" style="left:67.5%;top:20.0%;--w:9.5;--h:5.6;--o:0.66"></i>
-            <i class="rl-pool" style="left:78.0%;top:19.0%;--w:5.6;--h:4.8;--o:0.48"></i>
-            <!-- 창가 유리 안쪽 번짐 + 창문 불빛 -->
-            <i class="rl-core" style="left:47.8%;top:11.6%;--w:10;--h:7.5;--o:0.24"></i>
-            <i class="rl-core" style="left:26.8%;top:12.6%;--w:6;--h:6.5;--o:0.20"></i>
-            <i class="rl-core" style="left:67.2%;top:12.6%;--w:7;--h:6.5;--o:0.20"></i>
-            <i class="rl-win" style="left:26.8%;top:10.4%;--w:3.4;--h:2.6;--o:0.72"></i>
-            <i class="rl-win" style="left:32.2%;top:10.4%;--w:2.6;--h:2.6;--o:0.56"></i>
-            <i class="rl-win" style="left:41.2%;top:10.4%;--w:3.1;--h:2.6;--o:0.66"></i>
-            <i class="rl-win" style="left:47.8%;top:10.4%;--w:4.3;--h:2.6;--o:0.78"></i>
-            <i class="rl-win" style="left:55.6%;top:10.4%;--w:3.1;--h:2.6;--o:0.64"></i>
-            <i class="rl-win" style="left:61.0%;top:10.4%;--w:2.4;--h:2.6;--o:0.44"></i>
-            <i class="rl-win" style="left:67.2%;top:10.4%;--w:3.1;--h:2.6;--o:0.64"></i>
-            <i class="rl-win" style="left:75.0%;top:10.4%;--w:2.9;--h:2.6;--o:0.58"></i>
-            <!-- 랙 선반 안쪽 등 — 랙 사이로 비치는 은은한 빛 -->
-            <i class="rl-core" style="left:16.5%;top:46%;--w:6.0;--h:26;--o:0.42"></i>
-            <i class="rl-core" style="left:41.7%;top:56%;--w:6.6;--h:30;--o:0.44"></i>
-            <i class="rl-core" style="left:58.5%;top:56%;--w:6.6;--h:30;--o:0.44"></i>
-            <i class="rl-core" style="left:84.0%;top:47%;--w:6.0;--h:26;--o:0.42"></i>
-            <!-- 통로 바닥 — 복도가 길게 번지는 빛 -->
-            <i class="rl-core" style="left:50%;top:52%;--w:15;--h:48;--o:0.30"></i>
-            <i class="rl-core" style="left:26.5%;top:46%;--w:9;--h:38;--o:0.22"></i>
-            <i class="rl-core" style="left:73.0%;top:46%;--w:9;--h:38;--o:0.22"></i>
-            <!-- 랙 기둥 랜턴(지도에 실제로 금장이 박힌 자리) -->
-            <i class="rl-lamp" style="left:14.8%;top:18.6%;--w:3.2;--d:0s"></i>
-            <i class="rl-lamp" style="left:14.0%;top:31.0%;--w:3.0;--d:1.1s"></i>
-            <i class="rl-lamp" style="left:12.6%;top:45.0%;--w:3.0;--d:0.5s"></i>
-            <i class="rl-lamp" style="left:11.8%;top:55.4%;--w:2.7;--d:1.5s"></i>
-            <i class="rl-lamp" style="left:10.9%;top:65.0%;--w:2.7;--d:0.8s"></i>
-            <i class="rl-lamp" style="left:10.0%;top:75.0%;--w:2.7;--d:1.9s"></i>
-            <i class="rl-lamp" style="left:38.6%;top:34.5%;--w:3.0;--d:0.3s"></i>
-            <i class="rl-lamp" style="left:44.8%;top:34.5%;--w:3.0;--d:1.2s"></i>
-            <i class="rl-lamp" style="left:38.6%;top:59.5%;--w:3.0;--d:0.9s"></i>
-            <i class="rl-lamp" style="left:44.8%;top:59.5%;--w:3.0;--d:1.7s"></i>
-            <i class="rl-lamp" style="left:37.6%;top:77.5%;--w:2.7;--d:0.6s"></i>
-            <i class="rl-lamp" style="left:44.2%;top:77.5%;--w:2.7;--d:1.4s"></i>
-            <i class="rl-lamp" style="left:55.2%;top:34.2%;--w:3.0;--d:0.2s"></i>
-            <i class="rl-lamp" style="left:61.4%;top:34.2%;--w:3.0;--d:1.0s"></i>
-            <i class="rl-lamp" style="left:55.2%;top:59.5%;--w:3.0;--d:1.6s"></i>
-            <i class="rl-lamp" style="left:61.4%;top:59.5%;--w:3.0;--d:0.7s"></i>
-            <i class="rl-lamp" style="left:55.0%;top:77.5%;--w:2.7;--d:1.3s"></i>
-            <i class="rl-lamp" style="left:61.6%;top:77.5%;--w:2.7;--d:0.4s"></i>
-            <i class="rl-lamp" style="left:83.8%;top:17.5%;--w:3.0;--d:1.0s"></i>
-            <i class="rl-lamp" style="left:84.2%;top:30.0%;--w:3.0;--d:0.3s"></i>
-            <i class="rl-lamp" style="left:85.2%;top:42.0%;--w:2.7;--d:1.5s"></i>
-            <i class="rl-lamp" style="left:86.2%;top:55.0%;--w:2.7;--d:0.8s"></i>
-            <i class="rl-lamp" style="left:87.2%;top:67.0%;--w:2.7;--d:1.8s"></i>
-            <i class="rl-lamp" style="left:88.6%;top:77.0%;--w:2.7;--d:0.6s"></i>
-            <!-- 후면 큰 금장 등주 · 앞쪽 모서리 -->
-            <i class="rl-gate" style="left:29.0%;top:5.2%;--w:2.8"></i>
-            <i class="rl-gate" style="left:54.0%;top:5.6%;--w:2.8"></i>
-            <i class="rl-gate" style="left:75.5%;top:5.2%;--w:2.8"></i>
-            <i class="rl-gate" style="left:22.6%;top:88.8%;--w:3.0"></i>
-            <i class="rl-gate" style="left:79.4%;top:87.4%;--w:3.0"></i>
-            <!-- 입구 정면 출입구 빛 번짐(바닥으로 사다리꼴) -->
-            <i class="rl-door" style="left:49.8%;top:93.6%;--w:7.0;--h:6.0;--r:180deg;--o:0.66"></i>
-            <i class="rl-gate" style="left:49.8%;top:90.4%;--w:3.6"></i>
-          </div>
-          <div class="lightning-flash" id="whFlash" aria-hidden="true"></div>
-          <canvas class="weather-fx" id="whWx" aria-hidden="true"></canvas>
+          <!-- 실내 창고라 날씨 레이어(비·눈·번개)를 두지 않는다 — 사진 + 64칸 오버레이만 -->
           <div id="mapBadges"></div>
           <div id="hoverTip"></div>
         </div>
@@ -1313,188 +1136,6 @@
     if (tip) tip.style.display = 'none';
   }
 
-  /* ══════════════════════════════════════════════════════════════════════
-     3.5) 비·눈 날씨 효과 — 지수 대시보드 메인 지도(#mapStage)와 같은 연출
-        · 부모(INIT/WEATHER)가 넘긴 data-weather 로 켜진다. 맑음·눈도 같은 톤.
-        · 독립 실행이면 ?weather=rain|clear|snow 고정값 또는 met.no 실시간 확인.
-        · 캔버스는 지도(#mapFrame) 위에만 — 칸 클릭은 pointer-events:none 으로 통과.
-     ══════════════════════════════════════════════════════════════════════ */
-  var WEATHER = 'clear';
-  var wxCanvas = $('whWx'), wxFlash = $('whFlash');
-  var wxCtx = (wxCanvas && wxCanvas.getContext) ? wxCanvas.getContext('2d') : null;
-  var WXP = { W: 0, H: 0, dpr: 1, raf: 0, last: 0, drops: [], flakes: [], ripples: [], sprite: null, nextFlash: 0 };
-  var wxReduce = false;
-  try { wxReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
-  function wxRnd(a, b) { return a + Math.random() * (b - a); }
-
-  function wxSize() {
-    if (!wxCanvas) return;
-    var r = $('mapFrame').getBoundingClientRect();
-    WXP.W = Math.max(1, Math.round(r.width));
-    WXP.H = Math.max(1, Math.round(r.height));
-    WXP.dpr = Math.min(3, window.devicePixelRatio || 1);
-    wxCanvas.width = Math.round(WXP.W * WXP.dpr);
-    wxCanvas.height = Math.round(WXP.H * WXP.dpr);
-    if (wxCtx) wxCtx.setTransform(WXP.dpr, 0, 0, WXP.dpr, 0, 0);
-    if (WEATHER === 'rain' || WEATHER === 'snow') wxBuild();
-  }
-
-  function wxNewDrop(layer) {
-    var sp = [0.52, 0.78, 1.12][layer];
-    var a = [0.17, 0.26, 0.36][layer] * wxRnd(0.7, 1.15);
-    return { x: wxRnd(-WXP.W * 0.25, WXP.W), y: wxRnd(-WXP.H, WXP.H),
-             len: [0.7, 1, 1.45][layer] * wxRnd(14, 23), sp: sp * wxRnd(0.9, 1.1),
-             w: [0.9, 1.3, 1.9][layer], c: 'rgba(204,228,255,' + a.toFixed(3) + ')' };
-  }
-  function wxNewFlake() {
-    var big = Math.random();
-    var r = big > 0.86 ? wxRnd(3.4, 5.4) : (big > 0.52 ? wxRnd(2.0, 3.2) : wxRnd(0.9, 1.7));
-    return { x: wxRnd(0, WXP.W), y: wxRnd(-WXP.H * 0.5, WXP.H), r: r,
-             vy: r * (window.devicePixelRatio > 1 ? 0.30 : 0.34) * wxRnd(0.72, 1.15) + 0.16,
-             ph: wxRnd(0, Math.PI * 2), sw: wxRnd(0.35, 0.95), sp: wxRnd(0.5, 1.5),
-             a: (r > 3.4 ? 0.5 : 0.92) * wxRnd(0.75, 1.0) };
-  }
-  function wxBuild() {
-    WXP.drops = []; WXP.flakes = []; WXP.ripples = [];
-    var i, n;
-    if (WEATHER === 'rain') {
-      n = Math.round(Math.min(180, Math.max(65, WXP.W * WXP.H / 5800)));
-      for (i = 0; i < n; i++) WXP.drops.push(wxNewDrop(i % 10 < 5 ? 0 : (i % 10 < 8 ? 1 : 2)));
-    } else if (WEATHER === 'snow') {
-      n = Math.round(Math.min(420, Math.max(150, WXP.W * WXP.H / 5200)));
-      for (i = 0; i < n; i++) WXP.flakes.push(wxNewFlake());
-    }
-    if (wxCtx) wxCtx.clearRect(0, 0, WXP.W, WXP.H);
-  }
-  function wxSprite() {
-    var s = document.createElement('canvas'); s.width = s.height = 32;
-    var g = s.getContext('2d'); if (!g) return null;
-    var gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.38, 'rgba(255,255,255,0.9)');
-    gr.addColorStop(0.68, 'rgba(255,255,255,0.32)');
-    gr.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 16, 0, Math.PI * 2); g.fill();
-    return s;
-  }
-  function wxDrawRain(dt) {
-    var i, p, dy, dx;
-    wxCtx.lineCap = 'round';
-    for (i = 0; i < WXP.drops.length; i++) {
-      p = WXP.drops[i];
-      dy = p.sp * 1150 * dt; dx = dy * 0.22;
-      p.y += dy; p.x += dx;
-      if (p.y - p.len > WXP.H || p.x > WXP.W + 40) { p.y = -p.len - wxRnd(0, WXP.H * 0.3); p.x = wxRnd(-WXP.W * 0.2, WXP.W * 0.92); }
-      wxCtx.strokeStyle = p.c;
-      wxCtx.lineWidth = p.w;
-      wxCtx.beginPath(); wxCtx.moveTo(p.x, p.y); wxCtx.lineTo(p.x - dx * (p.len / dy), p.y - p.len); wxCtx.stroke();
-    }
-    /* 물웅덩이 파문 — 바닥 쪽에 낮은 타원으로 퍼졌다 사라진다 */
-    if (Math.random() < dt * 8) WXP.ripples.push({ x: wxRnd(0, WXP.W), y: wxRnd(WXP.H * 0.12, WXP.H * 0.98), r: 0, max: wxRnd(7, 16) });
-    for (i = WXP.ripples.length - 1; i >= 0; i--) {
-      p = WXP.ripples[i]; p.r += p.max * dt * 2.1;
-      if (p.r >= p.max) { WXP.ripples.splice(i, 1); continue; }
-      var k = 1 - p.r / p.max;
-      wxCtx.strokeStyle = 'rgba(208,232,255,' + (0.34 * k * k).toFixed(3) + ')';
-      wxCtx.lineWidth = 1;
-      wxCtx.beginPath(); wxCtx.ellipse(p.x, p.y, p.r, p.r * 0.4, 0, 0, Math.PI * 2); wxCtx.stroke();
-    }
-  }
-  function wxDrawSnow(dt, ts) {
-    if (!WXP.sprite) { WXP.sprite = wxSprite(); if (!WXP.sprite) return; }
-    var t = ts / 1000, i, p;
-    wxCtx.clearRect(0, 0, WXP.W, WXP.H);
-    for (i = 0; i < WXP.flakes.length; i++) {
-      p = WXP.flakes[i];
-      p.y += p.vy * dt * 60;
-      p.x += Math.sin(t * p.sp + p.ph) * p.sw * dt * 26;
-      if (p.y - p.r > WXP.H) { p.y = -p.r - wxRnd(0, 24); p.x = wxRnd(0, WXP.W); }
-      if (p.x < -10) p.x = WXP.W + 8; else if (p.x > WXP.W + 10) p.x = -8;
-      wxCtx.globalAlpha = p.a;
-      wxCtx.drawImage(WXP.sprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
-    }
-    wxCtx.globalAlpha = 1;
-  }
-  function wxFrame(ts) {
-    WXP.raf = 0;
-    if (WEATHER !== 'rain' && WEATHER !== 'snow') return;
-    if (!wxCtx) { wxStop(); return; }
-    if (!WXP.last) WXP.last = ts;
-    var dt = Math.min(0.05, Math.max(0.001, (ts - WXP.last) / 1000)); WXP.last = ts;
-    if (WEATHER === 'rain') { wxCtx.clearRect(0, 0, WXP.W, WXP.H); wxDrawRain(dt); }
-    else wxDrawSnow(dt, ts);
-    /* 비일 때만 은은한 먼 번개 — 지도 안에서만 두 번 짧게 */
-    if (WEATHER === 'rain' && !wxReduce && wxFlash) {
-      if (!WXP.nextFlash) WXP.nextFlash = ts + 4000 + wxRnd(0, 3000);
-      if (ts > WXP.nextFlash) {
-        wxFlash.style.opacity = '0.75';
-        setTimeout(function () { if (wxFlash) wxFlash.style.opacity = '0'; }, 110);
-        setTimeout(function () {
-          if (WEATHER === 'rain' && !wxReduce && wxFlash) {
-            wxFlash.style.opacity = '0.45';
-            setTimeout(function () { if (wxFlash) wxFlash.style.opacity = '0'; }, 90);
-          }
-        }, 190);
-        WXP.nextFlash = ts + wxRnd(4800, 9500);
-      }
-    }
-    WXP.raf = requestAnimationFrame(wxFrame);
-  }
-  function wxStart() { if (WXP.raf || wxReduce || !wxCtx) return; WXP.last = 0; WXP.raf = requestAnimationFrame(wxFrame); }
-  function wxStop() {
-    if (WXP.raf) { cancelAnimationFrame(WXP.raf); WXP.raf = 0; }
-    if (wxFlash) wxFlash.style.opacity = '0';
-    WXP.nextFlash = 0;
-  }
-
-  function applyWeather(next) {
-    if (next !== 'rain' && next !== 'snow') next = 'clear';
-    var changed = (next !== WEATHER);
-    WEATHER = next;
-    var stage = $('stage'), frame = $('mapFrame');
-    if (stage) stage.setAttribute('data-weather', next);
-    if (frame) frame.setAttribute('data-weather', next);
-    if (next !== 'rain' && wxFlash) wxFlash.style.opacity = '0';
-    if (next !== 'rain') WXP.nextFlash = 0;
-    if (!WXP.W || !WXP.H) wxSize();
-    if (changed) wxBuild();
-    if (next === 'clear' || wxReduce) { wxStop(); if (wxCtx) wxCtx.clearRect(0, 0, WXP.W, WXP.H); }
-    else wxStart();
-    try { localStorage.setItem('jisu-warehouse-weather', next); } catch (_) {}
-  }
-  function weatherNow() { return WEATHER; }
-
-  /* 독립 실행용 실시간 날씨(met.no) — 부모가 없을 때만. 비·눈일 때만 적용하고 아니면 맑음. */
-  function stateOfMet(j) {
-    var ts = j && j.properties && j.properties.timeseries;
-    if (!ts || !ts.length) return null;
-    var lim = Date.now() + 300000, pick = ts[0], i, t;
-    for (i = 0; i < ts.length; i++) { t = Date.parse(ts[i].time); if (t === t && t <= lim) pick = ts[i]; else break; }
-    var n = pick.data && pick.data.next_1_hours;
-    if (!n || !n.summary || !n.details) return null;
-    var code = String(n.summary.symbol_code || '').toLowerCase(), mm = Number(n.details.precipitation_amount);
-    if (mm !== mm) return null;
-    if (!(mm > 0)) return 'clear';
-    if (code.indexOf('snow') >= 0 || code.indexOf('sleet') >= 0) return 'snow';
-    if (code.indexOf('rain') >= 0) return 'rain';
-    return 'clear';
-  }
-  var wxFetching = false;
-  function fetchWeatherSelf() {
-    if (wxFetching) return;
-    wxFetching = true;
-    var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 9000) : 0;
-    try {
-      fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=36.7140&lon=127.1998',
-            { cache: 'default', signal: ctrl ? ctrl.signal : undefined })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (timer) clearTimeout(timer); wxFetching = false; var s = null; try { s = stateOfMet(j); } catch (_) {} if (s) applyWeather(s); })
-        .catch(function () { if (timer) clearTimeout(timer); wxFetching = false; });
-    } catch (_) { wxFetching = false; }
-  }
-
-
   function fitMap() {
     if (state.view !== 'all') return;
     var wrap = $('mapWrap'), frame = $('mapFrame');
@@ -1527,13 +1168,10 @@
     });
     hideTip();
     if (v === 'all') {
-      wxSize();
-      if (WEATHER !== 'clear' && !wxReduce) wxStart();
       fitMap();
       setTimeout(fitMap, 0);
       setTimeout(fitMap, 60);
     } else {
-      wxStop();                       /* 지도가 숨겨진 동안은 빗줄기 캔버스를 멈춘다(CPU 0) */
       var zw = $('zoomWrap');
       if (zw) zw.scrollTop = 0;
     }
@@ -1874,16 +1512,12 @@
       document.body.classList.add('is-embedded');
       DB_LINKED = !!d.db;
       if (d.kiosk) { READONLY = true; }
-      if (d.weather) applyWeather(d.weather);
       var applied = false;
       if (d.data) applied = applyServer(d.data, d.rev || 0);
       if (applied) { renderCells(); renderList(); renderStats(); if (state.selected) selectBay(state.selected); }
       markReadonly();
       if (!READONLY) setSyncChip(DB_LINKED ? 'live' : 'local', DB_LINKED ? '실시간 동기화' : '로컬 저장');
-    } else if (d.type === 'JISU_WAREHOUSE_3D_WEATHER') {
-      /* 부모 지도의 날씨가 바뀜(비→맑음·눈 등) — 메인 지도와 같은 순간에 전환 */
-      applyWeather(d.weather);
-    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {
+    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {    } else if (d.type === 'JISU_WAREHOUSE_3D_SYNC') {
       if (d.error) {
         DB_LINKED = false;
         if (!READONLY) setSyncChip('local', '로컬 저장(연결 안 됨)');
@@ -1929,17 +1563,7 @@
   renderList();
   setView('all');
   fitMap();
-  /* 날씨 — 주소 ?weather= 고정값(확인용) → 저장값 → 맑음. 부모가 있으면 INIT/WEATHER 가 덮어쓴다. */
-  var wxOverride = '';
-  try { var qw = new URLSearchParams(location.search).get('weather'); if (qw === 'clear' || qw === 'rain' || qw === 'snow') wxOverride = qw; } catch (_) {}
-  wxSize();
-  if (wxOverride) applyWeather(wxOverride);
-  else {
-    var wxSaved = '';
-    try { wxSaved = localStorage.getItem('jisu-warehouse-weather') || ''; } catch (_) {}
-    applyWeather(wxSaved || 'clear');
-    if (window.parent === window) { fetchWeatherSelf(); setInterval(fetchWeatherSelf, 600000); }
-  }
+  /* 창고는 실내 — 날씨 조회·비/눈 효과 없음(2026-12-16 제거). 지도는 항상 맑은 실내 그대로. */
   markReadonly();
   setSyncChip(READONLY ? 'ro' : 'local', READONLY ? '읽기 전용' : '로컬 저장');
   if (document.fonts && document.fonts.ready) {
@@ -1969,10 +1593,10 @@
     } catch (_) {}
   });
 
-  window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); wxSize(); });
+  window.addEventListener('resize', function () { hideTip(); if (state.view === 'all') fitMap(); });
   if (window.ResizeObserver) {
     try {
-      var ro = new ResizeObserver(function () { if (state.view === 'all') fitMap(); wxSize(); });
+      var ro = new ResizeObserver(function () { if (state.view === 'all') fitMap(); });
       ro.observe($('mapWrap'));
     } catch (_) {}
   }
@@ -1986,7 +1610,6 @@
     preset: function (v) { setView(typeof v === 'number' ? (VIEWS[v] || 'all') : v); },
     fit: fitMap,
     mapGeo: function () { return MAP_GEO; },
-    weather: weatherNow,
     ready: true, readonly: function () { return READONLY; },
     dbLinked: function () { return DB_LINKED; }
   };
