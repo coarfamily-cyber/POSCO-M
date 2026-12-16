@@ -194,18 +194,26 @@ async def main():
             im = Image.open(shot)
             W, H = im.size
             r = info.get('mapRect') or {'x': 0, 'y': 0, 'w': W, 'h': H}
-            # 바깥 숲 띠(왼쪽 여백) vs 지도 왼쪽 안쪽 40px — 같은 높이에서 비교
-            y0 = max(0, min(H - 140, r['y'] + int(r['h'] * 0.4)))
-            y1 = min(H, y0 + 120)
-            forest_box = (max(0, r['x'] - 120), y0, r['x'] - 20, y1)
-            map_box = (r['x'] + 20, y0, min(W, r['x'] + 120), y1)
-            Lf = lum(im, forest_box) if (forest_box[2] - forest_box[0]) >= 20 and (y1 - y0) >= 20 else None
+            # [2026-12-16 밤 수정] 2026-12-16 밤 "전체 적용해야지 붉게칠한데는" 뒤로는 비네팅·빗줄기 판이
+            # 화면 전체라 "숲↔지도 밝기 차"는 '지도 카드 위쪽 경계'를 사이에 두고 재야 한다
+            # (예전 왼쪽 상자는 사이드바 카드를 재고 있었다 — 지도 카드 왼쪽 여백은 폭 17px 뿐).
+            #   숲 띠 = 지도 위쪽 가장자리 바로 위(헤더 글자·검색창 아래), 지도 안 = 경계 바로 아래
+            if r['x'] > 420:
+                x0 = int(r['x']) + 80
+                x1 = min(W, int(r['x']) + 400)
+            else:
+                x0, x1 = 40, 300
+            y_top = max(0, int(r['y']))
+            forest_box = (x0, max(0, y_top - 48), x1, max(1, y_top - 10))
+            map_box = (x0, y_top + 25, x1, y_top + 68)
+            Lf = lum(im, forest_box) if (forest_box[2] - forest_box[0]) >= 20 and (forest_box[3] - forest_box[1]) >= 20 else None
             Lm = lum(im, map_box)
             d = None if Lf is None else round(abs(Lf - Lm), 1)
-            res['shots'][name].update({'L_forest': Lf, 'L_map': Lm, 'dL': d})
+            res['shots'][name].update({'L_forest': Lf, 'L_map': Lm, 'dL': d,
+                                       'boxes': {'forest': forest_box, 'map': map_box}})
             print('  %s: 숲 L=%s · 지도 L=%s · ΔL=%s' % (name, Lf, Lm, d))
             if name == 'pc' and d is not None:
-                check('pc: 숲↔지도 밝기 차 25 이내', d <= 25, d)
+                check('pc: 숲↔지도 위쪽 경계 밝기 차 12 이내', d <= 12, d)
 
             if name == 'pc':
                 # 날씨 전환에 따라 화면 전체 숲 배경이 함께 바뀌고, 맑음이면 원래 판으로 돌아온다

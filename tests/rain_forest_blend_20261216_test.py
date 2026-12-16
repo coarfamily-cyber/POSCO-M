@@ -71,12 +71,17 @@ class RainForestBlend(unittest.TestCase):
         self.assertLess(INDEX.index('window.jisuWeatherFx='), m.start(), '날씨 모듈 밖에 있다')
 
     def test_05_rain_look_untouched(self):
-        """⑤ 지도 안의 비 연출(사진 톤·비네팅·조명·빗줄기)은 손대지 않았다."""
+        """⑤ 지도 안의 비 연출(사진 톤·비네팅·조명·빗줄기)은 손대지 않았다.
+
+        2026-12-16 밤("전체 적용해야지 붉게칠한데는") 후: 데스크탑에서 비네팅·캔버스 판이 화면 전체로
+        넓혀졌다(`tests/rain_fullscreen_20261216_test.py`). 기본 규칙(카드 안)은 폰·키오스크·작업자 창이
+        그대로 쓰므로 여기서는 그 규칙과 지도 사진 톤이 살아 있는지만 본다.
+        """
         for s in ("filter: brightness(.70) contrast(1.14) saturate(.96);",
                   ".map-stage[data-weather=\"rain\"] > .atmo-overlay{",
                   "html[data-map-style=\"1\"] #mapStage[data-weather=\"rain\"] > .rain-lighting-overlay{ opacity: 1; }"):
             self.assertIn(s, INDEX)
-        # 빗줄기 캔버스는 여전히 지도 영역 안에만
+        # 빗줄기 캔버스의 기본 규칙(카드 안)은 그대로 — 폰·키오스크·작업자 창
         self.assertIn(".map-stage > .weather-fx{", INDEX)
 
     def test_06_protected_and_build(self):

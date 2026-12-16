@@ -5811,6 +5811,26 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
   }
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .weather-fx{border-radius:0 !important;}
 
+  /* ── 비·눈은 지도 카드 안이 아니라 '화면 전체'에 ────────────────────────────────
+     [2026-12-16 수뽕 님 사진 + "전체 적용해야지 붉게칠한데는"]
+     지도 카드(#mapStage) 안에만 깔리던 우천 비네팅·빗줄기 캔버스를 화면 전체로 넓힌다.
+     → 위쪽 붉게 칠한 바깥 숲(헤더 뒤)과 좌우·아래 숲까지 같은 우천 톤·같은 빗줄기가 이어지고,
+       지도 카드 위쪽 가장자리에서 톤이 뚝 끊겨 보이던 가로 경계선이 사라진다.
+     · #mapStage 는 position:fixed · overflow:visible 이라 그 안의 fixed 판은 화면 기준으로 깔린다
+       (contain 이 없어 fixed 자식의 기준 상자가 되지 않는다 — 1920 실측 확인).
+     · 층 순서: 지도 사진(1) → 대기 비네팅(2, 이제 화면 전체) → 조명(3) → 빗줄기(4, 이제 화면 전체)
+       → 번개(5) → 동 표시(15)·구역 버튼(25) → 사이드바(50)·헤더(60).
+       그래서 비는 숲·지도 위에만 내리고, 사이드바 카드·검색창·버튼은 그대로 위에 떠 있다.
+     · pointer-events:none 그대로 — 클릭·글자 가독성은 건드리지 않는다.
+     · 폰(≤900px)·키오스크·작업자 구역 창은 지금 그대로(카드 안) 둔다. */
+  html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .atmo-overlay,
+  html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .weather-fx{
+    position:fixed !important;
+    left:0 !important; top:0 !important; right:auto !important; bottom:auto !important;
+    width:100vw !important; height:100vh !important;
+    border-radius:0 !important;
+  }
+
   /* 지도 표식은 지도 폭(1120)에 비례해야 겹치지 않는다 — 큰 모니터의 화면 배율(--ui-z)을 따라가지 않게 */
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage .hotspot-wrapper > button,
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage .bldg-badge{zoom:1 !important;}
@@ -25002,15 +25022,28 @@ paint()})();</script>
   var gotWeather=false;   /* wttr.in 에서 한 번이라도 실제 날씨를 받았는지 (실패 시 기존 비/눈을 덮지 않기 위해) */
   var ctx=canvas.getContext('2d');   /* null 일 수 있음(iOS Safari 캔버스 메모리 한도 등). 그림만 건너뛰고 배경 사진 전환은 계속한다 */
   var W=0,H=0,DPR=1,raf=0,lastTs=0,drops=[],flakes=[],ripples=[],sprite=null,nextFlash=0;
+  /* 지도 카드가 캔버스 위에서 차지하는 자리(폰=캔버스 전체, 데스크탑=화면 가운데 큰 사각형).
+     물웅덩이 파문은 비가 고이는 '지도(바닥)' 위에만 그리고, 숲·나무 위에는 그리지 않는다. */
+  var mapBox={ x:0, y:0, w:1, h:1 };
   var reduce=false; try{ reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
   function rnd(a,b){ return a+Math.random()*(b-a); }
 
   function size(){
-    var r=stage.getBoundingClientRect();
+    /* 판 크기는 '캔버스가 실제로 그려지는 상자'를 잰다 — 폰은 지도 카드 안, 데스크탑은 화면 전체
+       (2026-12-16 수뽕 님 "전체 적용해야지 붉게칠한데는" → 데스크탑에서 .weather-fx 는 position:fixed 100vw/100vh).
+       그리기 좌표가 캔버스 상자와 1:1 이라 화면 전체로 넓혀도 빗줄기 두께·속도는 그대로다. */
+    var r=canvas.getBoundingClientRect();
     W=Math.max(1,Math.round(r.width)); H=Math.max(1,Math.round(r.height));
     DPR=Math.min(3, window.devicePixelRatio||1);
     canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
     if(ctx) ctx.setTransform(DPR,0,0,DPR,0,0);
+    try{
+      var sr=stage.getBoundingClientRect();
+      mapBox={
+        x:Math.max(0, sr.left-r.left), y:Math.max(0, sr.top-r.top),
+        w:Math.max(1, Math.min(W, sr.width)), h:Math.max(1, Math.min(H, sr.height))
+      };
+    }catch(_){ mapBox={ x:0, y:0, w:W, h:H }; }
     if(state==='rain'||state==='snow') build();
   }
 
@@ -25034,9 +25067,11 @@ paint()})();</script>
     drops=[]; flakes=[]; ripples=[];
     var i,n;
     if(state==='rain'){
-      /* 화면 넓이에 따라 65~180줄(모바일 지도 400px 폭 65·데스크탑 968px 폭 90), 세 겹(뒤·중간·앞)으로 얇게 깐다
-         — 조감도·구역 버튼을 가리지 않을 만큼만 내린다(11-20 빗줄기 과밀 지적 반영) */
-      n=Math.round(Math.min(180,Math.max(65,W*H/5800)));
+      /* 화면 넓이에 따라 65~280줄(모바일 지도 400px 폭 65 · 데스크탑 화면 전체 280), 세 겹(뒤·중간·앞)으로 얇게 깐다
+         — 조감도·구역 버튼을 가리지 않을 만큼만 내린다(11-20 빗줄기 과밀 지적 반영)
+         · 2026-12-16 화면 전체로 넓히면서 상한을 180→280 으로 올렸다: 지도 위에 내리는 양은 예전과 거의 같고
+           (280 × 지도 면적비 0.6 ≈ 168줄, 예전 180줄), 늘어난 숲 구역에도 같은 밀도로 이어진다. */
+      n=Math.round(Math.min(280,Math.max(65,W*H/6000)));
       for(i=0;i<n;i++) drops.push(newDrop(i%10<5?0:(i%10<8?1:2)));
     }else if(state==='snow'){
       n=Math.round(Math.min(420,Math.max(150,W*H/5200)));
@@ -25069,8 +25104,8 @@ paint()})();</script>
       ctx.lineWidth=p.w;
       ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-dx*(p.len/dy),p.y-p.len); ctx.stroke();
     }
-    /* 물웅덩이 파문: 바닥 쪽에 낮은 타원으로 퍼졌다 사라진다 */
-    if(Math.random()<dt*8) ripples.push({ x:rnd(0,W), y:rnd(H*0.12,H*0.98), r:0, max:rnd(7,16) });
+    /* 물웅덩이 파문: 지도(바닥) 쪽에만 낮은 타원으로 퍼졌다 사라진다 — 숲·나무 위에는 그리지 않는다 */
+    if(Math.random()<dt*8) ripples.push({ x:rnd(mapBox.x,mapBox.x+mapBox.w), y:rnd(mapBox.y+mapBox.h*0.12,mapBox.y+mapBox.h*0.98), r:0, max:rnd(7,16) });
     for(i=ripples.length-1;i>=0;i--){
       p=ripples[i]; p.r+=p.max*dt*2.1;
       if(p.r>=p.max){ ripples.splice(i,1); continue; }
@@ -25255,6 +25290,8 @@ paint()})();</script>
       new ResizeObserver(function(){ if(state==='rain'||state==='snow') size(); }).observe(stage);
     }
   }catch(_){}
+  /* 데스크탑은 빗줄기 판이 화면 전체(100vw/100vh)라 창 크기가 바뀌면 캔버스도 다시 잰다 */
+  try{ window.addEventListener('resize', function(){ if(state==='rain'||state==='snow') size(); }); }catch(_){}
   /* 다음 상태로 바로 넘어갈 수 있게 비·눈 사진을 미리 받아 둔다(절전·데이터 절약 모드에서는 생략) */
   function preload(){
     try{
