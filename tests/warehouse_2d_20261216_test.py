@@ -192,7 +192,7 @@ class Warehouse2D(unittest.TestCase):
         for el in ('id="whAtmo"', 'id="whRainTint"', 'id="whRainLight"', 'id="whFlash"', 'id="whWx"'):
             self.assertIn(el, html, el)
         # 비·눈 톤(메인 지도 #mapStage 와 같은 값) + 따뜻한 조명 요소
-        self.assertIn('#stage[data-weather="rain"] #mapImg{ filter:brightness(.84) contrast(1.10) saturate(1.02); }', html)
+        self.assertIn('#stage[data-weather="rain"] #mapImg{ filter:brightness(.92) contrast(1.08) saturate(1.04); }', html)
         self.assertIn('#stage[data-weather="snow"] #mapImg{ filter:brightness(1.06) contrast(.95) saturate(.72); }', html)
         self.assertIn('#stage[data-weather="clear"] #mapImg{ filter:none; }', html)
         for cls in ('rl-win', 'rl-pool', 'rl-lamp', 'rl-gate', 'rl-door', 'rl-warm', 'rl-band', 'rl-amb'):
