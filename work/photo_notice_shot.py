@@ -31,6 +31,19 @@ async def main():
         await page.goto(URL, wait_until='load', timeout=60000)
         await page.wait_for_timeout(1500)
 
+        # 앱 설치 배너(z-index 2147483400)가 바닥 가운데를 덮고 있으면 닫는다 — 안내 확인용
+        closed = await page.evaluate("""() => {
+          let n = 0;
+          const c = document.getElementById('jisuPwaClose');
+          if (c) { c.click(); n++; }
+          // 로그인 게이트 레이어(#jgGate)는 전체 화면 덮개라, 로그인 뒤 대시보드 상태를 흉내 내어 치운다(검증용)
+          const g = document.getElementById('jgGate');
+          if (g) { g.style.display = 'none'; n++; }
+          return n;
+        }""")
+        await page.wait_for_timeout(300)
+        print('설치 배너/게이트 레이어 치움:', closed)
+
         # 실제 첨부 경로: 읽을 수 없는 파일을 넣어 실패를 만든다(운영 DB·푸시와 무관)
         await page.evaluate("""async () => {
           const inp = document.getElementById('cmdImgInput');
@@ -46,7 +59,10 @@ async def main():
           if (!el) return null;
           const cs = getComputedStyle(el);
           const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
           return { text: el.textContent.trim(), position: cs.position, bottom: cs.bottom, z: cs.zIndex,
+                   onTop: !!top && (top === el || el.contains(top)),
+                   topTag: top ? (top.id || top.className || top.tagName) : null,
                    rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } };
         }""")
         print('안내 표시:', toast)
