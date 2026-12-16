@@ -5767,6 +5767,20 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
   html:not(.kiosk):not(.worker-zone-only):has(#mapStage > img.map-bg[src*="plant-map-snow"]) body:not(.worker-zone-only){
     background-image:url('./assets/forest-bg-snow.jpg?v=202612161040') !important;
   }
+  /* [2026-12-16 수뽕 님 "지도만 비오는거적용되고 테두리에 나무심은것들도 티안나게 해줘야지"]
+     위 :has 규칙은 2안(plant-map-rain/snow 로 사진이 바뀌는 지도)에서만 걸렸다.
+     1안(마법공학 한 장)은 사진이 그대로라 비·눈이어도 바깥 숲이 맑은 낮 톤으로 남아,
+     어두워진 지도 카드의 직사각형 경계가 뚝 끊어져 보였다.
+     → 날씨 상태를 html 클래스(weather-rain/weather-snow, apply() 가 붙인다)로도 알려
+       :has 를 못 쓰는 브라우저까지 포함해 화면 전체 숲 배경을 같은 날씨 판으로 함께 바꾼다. */
+  html.weather-rain:not(.kiosk):not(.worker-zone-only),
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:url('./assets/forest-bg-rain.jpg?v=202612161040') !important;
+  }
+  html.weather-snow:not(.kiosk):not(.worker-zone-only),
+  html.weather-snow:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:url('./assets/forest-bg-snow.jpg?v=202612161040') !important;
+  }
   html:not(.kiosk) body:not(.worker-zone-only) > main{padding:0 !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .cmd-layout{display:block !important; height:0 !important; gap:0 !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .cmd-map-wrap{display:block !important; height:0 !important;}
@@ -16539,13 +16553,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(m) return {y:parseInt(m[1],10),mo:parseInt(m[2],10),d:parseInt(m[3],10),trailing:m[4]||''};
       m=s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*(?:[\(\uFF08]\s*[월화수목금토일](?:요일)?\s*[\)\uFF09])?\s*[:：|\-]?\s*(.*)$/);
       if(m) return {y:inferBatchYear(parseInt(m[1],10)),mo:parseInt(m[1],10),d:parseInt(m[2],10),trailing:m[3]||''};
-      m=s.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?![0-9])(\s*)(?:[\(\uFF08]\s*[월화수목금토일](?:요일)?\s*[\)\uFF09])?(.*)$/);
+      m=s.match(/^(\d{1,2})\s*([\/.\-])\s*(\d{1,2})(?![0-9])(\s*)(?:[\(\uFF08]\s*[월화수목금토일](?:요일)?\s*[\)\uFF09])?(.*)$/);
       if(m){
-        const mo=parseInt(m[1],10), da=parseInt(m[2],10), rest=(m[3]||'')+(m[4]||'');
-        /* 분수·설비 표기(1/2호기, 16.5 TON, 3/4라인)는 날짜가 아니다 */
-        if(mo<1||mo>12) return null;
+        const mo=parseInt(m[1],10), sep=m[2], da=parseInt(m[3],10), rest=(m[4]||'')+(m[5]||'');
+        /* 분수·설비 표기(1/2호기, 16.5 TON, 3/4라인)는 날짜가 아니다.
+           단 슬래시(/) 구분의 '13/45 입고 20톤'·'0/5 피치 5톤' 처럼 명백히 없는 날짜(월 0 또는 13~31)는
+           경고를 띄우고 본문만 오늘 날짜로 복구한다 (2026-12-16). */
         if(rest && !/^[\s:：|\-]/.test(rest) && !/^일/.test(rest)) return null;
         if(/^(?:호기|라인|동|톤|TON|KG|EA|개|대|박스|백|BAG|PLT|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
+        if(mo<1||mo>12){
+          if(sep!=='/' || mo>31 || !rest.trim()) return null;
+          return {y:inferBatchYear(12),mo,d:da,trailing:rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'')};
+        }
         return {y:inferBatchYear(mo),mo,d:da,trailing:rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'')};
       }
       return null;
@@ -17030,7 +17049,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /^(?:TEL|FAX|H\.?P|전화|팩스)\s*[:：]?\s*[\d\-(). ]{7,}$/i,
         /* 2026-12-10 AGI 3단계 — 일괄 지시 문구만 있는 줄("작업 다 잡아줘"·"등록해줘")은 작업이 아니다.
            수량·단위가 붙은 줄은 위 가드(ignoreRes 는 수량 없는 줄에만 적용)로 걸리지 않는다. */
-        /^(?:작업|일정|일괄)?\s*(?:을|를)?\s*(?:다|모두|전부)?\s*(?:잡아|등록해|넣어|처리해|정리해)\s*(?:줘|주세요|줄래|주라)?[.!~]*$/
+        /^(?:작업|일정|일괄)?\s*(?:을|를)?\s*(?:다|모두|전부)?\s*(?:잡아|등록해|넣어|처리해|정리해)\s*(?:줘|주세요|줄래|주라)?[.!~]*$/,
+        /* 2026-12-16 — 카톡 복붙 시스템 안내 문구(사진·이모티콘·삭제된 메시지 등)는 작업 카드가 아니다 */
+        /^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)[.!~]*$/
       ];
       /* 비입고·비출고 안내 줄 (2026-12-01 수뽕 님 지시) — "알루미늄 파우치백은 12월9일은 입고 없을 예정입니다."
          처럼 바로 위 날짜의 작업으로 잡히면 안 되는 안내 문구. 숫자·단위(16kg)가 섞여 있어도 버린다(아래 단위 가드와 무관). */
@@ -17114,6 +17135,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           out.urgent=true;
           t=t.replace(/[\[\(（]\s*긴급\s*[\]\)）]/g,' ').replace(/\s{2,}/g,' ').trim();
         }
+        /* 2026-12-16 — 우리 공장 접두사('2공장 출고 L1 25톤', '세종2공장 입고 SH 10톤')를 걷어 구역 오분류 방지 */
+        t=t.replace(/^(?:세종\s*(?:음극재\s*)?)?2\s*공장\s*[:：\/\-]?\s+(?=(?:[\[\(【]?\s*)?(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|공지|특이사항|긴급))/,'');
         /* '오전출고'·'오후입고'처럼 붙여 쓴 교대 표기 — 띄어 쓴 것과 같게 읽는다 */
         t=t.replace(/^(오전|오후)(?=(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|공지|특이사항))/,'$1 ');
         for(let i=0;i<5;i++){
@@ -17338,8 +17361,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         let raw=lines[li];
         let line=raw.trim();
         if(!line) continue;
-        /* AI가 남긴 확인 메모 줄(※ …) — 작업 카드가 아니라 미리보기 경고로 보여 준다 (2026-12-07) */
-        if(/^[※＊]\s*/.test(line)){ const note=line.replace(/^[※＊]\s*/,'').trim(); if(note) batchWarnings.push(/^확인\s*[:：]/.test(note)?note:('확인: '+note)); continue; }
+        /* AI가 남긴 확인 메모 줄(※ …) — 단 '※ 공지/긴급/특이사항'은 실제 등록 항목이므로 기호만 떼고 진행 (2026-12-16) */
+        if(/^[※＊]\s*/.test(line)){
+          const note=line.replace(/^[※＊]\s*/,'').trim();
+          if(/^(?:[\[\(【]?\s*(?:공지(?:사항)?|긴급|특이\s*사항)\s*[\]\)】]?)(?:[\s:：\/\-]|$)/.test(note)){ line=note; }
+          else { if(note) batchWarnings.push(/^확인\s*[:：]/.test(note)?note:('확인: '+note)); continue; }
+        }
         /* 메신저·엑셀 표를 그대로 복사하면 줄이 '|' 로 시작한다(예: "| 12/7 | 입고 | 20 TON |").
            앞 파이프를 떼지 않으면 날짜로 읽히지 않아 오늘 날짜·구역 오분류가 된다 (2026-12-06).
            앞에 파이프가 있는 줄만 안쪽 구분자도 공백으로 바꾼다(배차 줄 'YYYY-MM-DD | 차량번호' 형식은 그대로). */
@@ -17404,6 +17431,34 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         /* 2026-12-12 AGI 4단계 — 요일 날짜("금요일 출고 10톤"·"다음주 월요일 포장 2LOT").
            stripBatchLead 가 요일을 먼저 지우기 전에 여기서 날짜로 잡는다. 오늘을 포함해 앞으로 오는 그 요일. */
+        /* 2026-12-16 — 요일 범위('다음주 월~수 포장2동 100EA', '이번주 화-목 출고 20톤') 날짜 묶음 확장 */
+        const wdRange=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        if(wdRange && !memoMode){
+          const restR=String(wdRange[4]||'').trim();
+          const wdRangeOk=!restR||HAS_QTY.test(restR)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restR);
+          if(wdRangeOk){
+            const dKstR=kstToday();
+            const dowMapR={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
+            const baseR=new Date(dKstR+'T00:00:00Z');
+            const curDow=baseR.getUTCDay();
+            const sDow=dowMapR[wdRange[2]], eDow=dowMapR[wdRange[3]];
+            let startDelta;
+            if(wdRange[1] && /다음/.test(wdRange[1])){
+              const daysToNextMon=((1-curDow+7)%7)||7;
+              const sOff=(sDow===0?6:sDow-1);
+              startDelta=daysToNextMon+sOff;
+            } else {
+              startDelta=(sDow-curDow+7)%7;
+            }
+            const span=((eDow-sDow+7)%7)+1;
+            const rDates=[];
+            for(let k=0;k<span;k++) rDates.push(shiftYmd(dKstR,startDelta+k));
+            curSectionTarget=null; curDate=null; curDates=rDates;
+            curDates.forEach(d=>{ if(!groups.has(d)) groups.set(d,[]); });
+            if(restR) curDates.forEach(d=>addLineItem(d,withTailUrgent(restR)));
+            continue;
+          }
+        }
         const wdDay=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)요일(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
         if(wdDay && !memoMode){
           const restW=String(wdDay[3]||'').trim();
@@ -25079,6 +25134,15 @@ paint()})();</script>
     if(next==='snow') stage.classList.add('weather-snow'); else stage.classList.remove('weather-snow');
     /* [2026-12-13] 대기 비네팅은 지도 영역에만 — #mapStage[data-weather] 로 켜고 끈다(비: 폭풍 톤 / 눈: 겨울 성에) */
     stage.setAttribute('data-weather',next);
+    /* [2026-12-16 수뽕 님 "지도만 비오는거적용되고 테두리에 나무심은것들도 티안나게 해줘야지"]
+       지도 카드만 어두워지고 바깥 숲(body 배경)은 맑은 낮 톤이라 테두리 경계가 뚝 끊겼다.
+       → 같은 날씨의 숲 판(forest-bg-rain/snow.jpg)으로 화면 전체를 함께 바꾸도록 html 클래스를 맞춘다
+         (1안·2안 공통, :has 미지원 브라우저도 적용). 맑음이면 둘 다 벗긴다. */
+    var docEl=document.documentElement;
+    if(docEl){
+      docEl.classList.toggle('weather-rain', next==='rain');
+      docEl.classList.toggle('weather-snow', next==='snow');
+    }
     if(next!=='rain' && flashEl){ flashEl.style.opacity='0'; }
     if(next!=='rain') nextFlash=0;
     if(!W||!H) size();
@@ -25203,6 +25267,13 @@ paint()})();</script>
   if('requestIdleCallback' in window) requestIdleCallback(preload,{timeout:4000}); else setTimeout(preload,1200);
   /* 확인용 핸들(화면에는 아무것도 보이지 않는다) */
   window.jisuWeatherFx={ state:function(){ return state; }, apply:apply, photo:function(){ return bg.getAttribute('src'); } };
+  /* [2026-12-16] 비·눈이면 화면 전체 숲 배경도 같은 날씨 판으로 바뀐다 — 첫 전환에 하얗게 깜박이지 않게 미리 받아 둔다(데스크탑만) */
+  (function preloadForestWeather(){
+    try{
+      if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
+      ['forest-bg-rain','forest-bg-snow'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n+'.jpg?v=202612161040'; });
+    }catch(_){}
+  })();
   /* 지도 전환 버튼(#jisuMapStyleBtn)이 부르는 핸들 — 지금 날씨 상태에 맞는 사진으로 즉시 바꾼다 */
   window.jisuMapStyle={ get:mapMode, photo:function(){ return photoOf(mapMode(),state||'clear'); },
     apply:function(){ var want=photoOf(mapMode(),state||'clear'); if(bg.getAttribute('src')!==want) bg.setAttribute('src',want); } };
