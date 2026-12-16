@@ -109,8 +109,9 @@ async def main():
         errors = []
 
         async def block(route):
-            # 문서(file://)·로컬 자산은 그대로, 바깥 http(s)(운영 Firebase·푸시·CDN)만 차단
-            if route.request.url.startswith(('http://', 'https://')):
+            # 문서(file://)·로컬 자산·라이브(github.io)는 그대로, 운영 Firebase·푸시·CDN 만 차단
+            u = route.request.url
+            if u.startswith(('http://', 'https://')) and not u.startswith('https://coarfamily-cyber.github.io/'):
                 await route.abort()
             else:
                 await route.continue_()
