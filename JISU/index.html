@@ -27722,6 +27722,21 @@ paint()})();</script>
               score -= 4;
             }
           }
+          /* 2026-12-17 자가검증 v4 — 이동 대상 작업 ID 누락·환각 시 실제 미완료 항목으로 자동 재연결 */
+          if(!act.id || !openById[String(act.id)]){
+            var mvSrcHint = VALID_ZONE_KEYS[act.fromTarget] ? act.fromTarget : (VALID_ZONE_KEYS[act.target] && mvField !== 'target' ? act.target : null);
+            var mvRebound = findBestOpenItem(snap, String(act.text || userText || ''), mvSrcHint);
+            if(mvRebound){
+              repairs.push('이동 작업 ID 자동 재연결(' + mvRebound.it.id + ')');
+              act.id = mvRebound.it.id;
+              if(!act.text) act.text = mvRebound.it.text;
+              score -= 5;
+            }else{
+              warnings.push('이동 대상 미완료 항목 없음 -> move_work 제외');
+              score -= 10;
+              return;
+            }
+          }
         }else if(act.type === 'complete' || act.type === 'carry'){
           if(!act.id || !openById[String(act.id)]){
             var zHintKey = VALID_ZONE_KEYS[act.target] ? act.target : (((detectZone(act.target) || detectZone(act.text) || detectZone(userText)) || {}).key || null);
@@ -27757,7 +27772,7 @@ paint()})();</script>
           }
         }
       }
-      /* 2026-12-15 자가검증 v3 — 스냅샷 이월·잔여 건수 환각 교차검증 */
+      /* 2026-12-17 자가검증 v4 — 스냅샷 이월·잔여 총건수 환각 이중 교차검증 */
       var totChk = sn && sn.totals ? sn.totals : null;
       if(totChk){
         var mCarry = String(res.reply || '').match(/이월\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
@@ -27766,6 +27781,15 @@ paint()})();</script>
           var actualCarry = Number(totChk.carried || 0);
           if(isFinite(claimedCarry) && ((actualCarry === 0 && claimedCarry > 0) || Math.abs(claimedCarry - actualCarry) >= 3)){
             warnings.push('스냅샷 이월 건수(' + actualCarry + '건)와 응답 이월(' + claimedCarry + '건) 불일치');
+            score -= 8;
+          }
+        }
+        var mRem = String(res.reply || '').match(/(?:전체\s*)?(?:잔여|미완료|남은)\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
+        if(mRem){
+          var claimedRem = Number(mRem[1]);
+          var actualRem = Number(totChk.remaining != null ? totChk.remaining : ((totChk.pending || 0) + (totChk.carried || 0) + (totChk.working || 0)));
+          if(isFinite(claimedRem) && ((actualRem === 0 && claimedRem > 0) || Math.abs(claimedRem - actualRem) >= 4)){
+            warnings.push('스냅샷 잔여 건수(' + actualRem + '건)와 응답 잔여(' + claimedRem + '건) 불일치');
             score -= 8;
           }
         }
@@ -27787,16 +27811,25 @@ paint()})();</script>
       var curYear = kstYmd(0).slice(0, 4);
       var out = [], seen = {}, removedDupes = 0, recoveredMissing = 0;
 
+      /* 2026-12-17 자가검증 v4 — 다일 일정표에서 날짜 누락·오류 시 로컬 기준일(baseline) 앵커 우선 매칭 */
+      function matchBaselineDate(segText, segTarget){
+        if(!Array.isArray(baseline) || !baseline.length) return '';
+        var best = '', bestOv = 0;
+        var segBase = String(segTarget || '').split(':')[0];
+        baseline.forEach(function(b){
+          if(!b || !isValidYmd(b.date)) return;
+          var bBase = String(b.target || '').split(':')[0];
+          if(segBase && bBase && segBase !== bBase) return;
+          var ov = (String(b.text || '').toLowerCase() === String(segText || '').toLowerCase()) ? 1.0 : textOverlap(b.text, segText);
+          if(ov >= 0.62 && ov > bestOv){ bestOv = ov; best = b.date; }
+        });
+        return best;
+      }
+
       function sanitizeOne(it, fallbackDate){
         if(!it || typeof it !== 'object') return null;
         var text = normalizeUnits(it.text || '');
         if(!text || text.length < 2) return null;
-        var dt = String(it.date || '').trim();
-        if(!isValidYmd(dt) || Math.abs(Number(dt.slice(0, 4)) - Number(curYear)) > 1){
-          dt = parseKoreanDate(text, fallbackDate || kstYmd(0));
-          repairs.push('날짜 오류 자동교정(' + dt + ')');
-          score -= 3;
-        }
         var tgt = String(it.target || '').trim();
         var clsFix = classifyBatchSegment(text, null, null);
         /* 27개 실제 대상 버튼(품목 서브타겟 inbound:HH · outbound:L1 …) 기준으로 교정한다.
@@ -27805,6 +27838,13 @@ paint()})();</script>
           if(!clsFix || clsFix.unmatched || !clsFix.target) return null;
           tgt = (clsFix.target === 'memo') ? '*' : clsFix.target;
           repairs.push('대상버튼 자동교정(' + tgt + ')');
+          score -= 3;
+        }
+        var dt = String(it.date || '').trim();
+        if(!isValidYmd(dt) || Math.abs(Number(dt.slice(0, 4)) - Number(curYear)) > 1){
+          var anchorDt = matchBaselineDate(text, tgt);
+          dt = anchorDt || parseKoreanDate(text, fallbackDate || kstYmd(0));
+          repairs.push(anchorDt ? ('다일 기준일 앵커 복원(' + dt + ')') : ('날짜 오류 자동교정(' + dt + ')'));
           score -= 3;
         }
         var kind = (it.kind === 'notice' || it.kind === 'memo') ? it.kind : ((clsFix && clsFix.kind) || it.kind || 'instruction');
@@ -27970,6 +28010,10 @@ paint()})();</script>
         cleanTurns = fallback.turns;
         repairs.push('발언 턴 부족 -> 표준 4~5턴으로 보강');
         score -= 8;
+      }else if(cleanTurns.length > 6){
+        cleanTurns = cleanTurns.slice(0, 6);
+        repairs.push('과다 발언 턴 상한 정규화(6턴)');
+        score -= 2;
       }
       var vd = (debateObj.verdict && typeof debateObj.verdict === 'object') ? Object.assign({}, debateObj.verdict) : Object.assign({}, fallback.verdict);
       if(!vd.headline || String(vd.headline).trim().length < 8){
@@ -27981,6 +28025,16 @@ paint()})();</script>
         vd.primaryZone = (fallback.verdict && fallback.verdict.primaryZone) || (cleanTurns[0] && cleanTurns[0].zone) || 'outbound';
         repairs.push('핵심 구역(primaryZone) 보정(' + vd.primaryZone + ')');
         score -= 3;
+      }
+      if(Array.isArray(vd.actions)){
+        var actSeen = {}, dedupActs = [];
+        vd.actions.forEach(function(a){
+          var s = String(a || '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
+          var k = s.toLowerCase();
+          if(s.length >= 4 && !actSeen[k]){ actSeen[k] = 1; dedupActs.push(s.slice(0, 140)); }
+        });
+        if(dedupActs.length !== vd.actions.length) repairs.push('결론 액션 중복·공백 정리');
+        vd.actions = dedupActs.slice(0, 4);
       }
       if(!Array.isArray(vd.actions) || vd.actions.length < 2){
         vd.actions = fallback.verdict.actions;
@@ -28183,13 +28237,32 @@ paint()})();</script>
         };
       }
 
-      /* 5) 자가 학습 스냅샷 기록 + 만성 병목 패턴 조회 + 만성도 가중(v3) */
+      /* 5) 자가 학습 스냅샷 기록 + 만성 병목 패턴 조회 + 전 구역 만성도 가중 재정렬(v4) */
       recordLearningSnapshot(snap, topBottleneck ? topBottleneck.key : '');
       var learned = getLearnedPatterns();
       var chronicBoost = 0;
-      if(topBottleneck && learned && learned.chronicTop && learned.chronicTop.key === topBottleneck.key && Number(learned.chronicTop.count || 0) >= 3){
-        chronicBoost = Math.min(2.5, Number((learned.chronicTop.count * 0.4).toFixed(1)));
-        topBottleneck.totalRisk = Number((topBottleneck.totalRisk + chronicBoost).toFixed(1));
+      if(learned && learned.chronicTop && Number(learned.chronicTop.count || 0) >= 3){
+        var chTarget = zMap[learned.chronicTop.key];
+        if(chTarget && chTarget.totalRisk > 0){
+          chronicBoost = Math.min(2.5, Number((learned.chronicTop.count * 0.4).toFixed(1)));
+          chTarget.totalRisk = Number((chTarget.totalRisk + chronicBoost).toFixed(1));
+          zMetrics.sort(function(a, b){ return b.totalRisk - a.totalRisk; });
+          topBottleneck = zMetrics.find(function(m){ return m.totalRisk > 0; }) || topBottleneck;
+        }
+      }
+      /* 5-A) 2026-12-17 초지능 v4 — 예상 마감 시각(etaCloseKst) 산출 */
+      var etaCloseKst = '즉시 마감 가능';
+      if(remItems > 0.1){
+        var projHrs = remItems / Math.max(0.25, effectiveVel);
+        var baseStart = shiftPhase === 'active' ? curHour : (shiftPhase === 'pre-shift' ? 8.0 : curHour);
+        var etaH = baseStart + projHrs;
+        if(etaH >= 24){
+          etaCloseKst = '익일 이월 위험 (18:00 초과)';
+        }else{
+          var hh = Math.floor(etaH), mm = Math.min(59, Math.round((etaH - hh) * 60));
+          var hhStr = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+          etaCloseKst = etaH <= 18.0 ? ('약 ' + hhStr + ' 완료 예상') : ('약 ' + hhStr + ' (18:00 초과 예상)');
+        }
       }
       /* 5-B) 2026-12-15 초지능 v3 — What-If 3단계 마감 시나리오 매트릭스 (현상유지 / 1구역 지원 / 2구역 집중지원) */
       var baseGain = (reallocation && Number(reallocation.gainPct)) ? Number(reallocation.gainPct) : (topBottleneck ? 8 : 0);
@@ -28207,19 +28280,25 @@ paint()})();</script>
         }
       };
 
-      /* 6) 3인 가상 위원회 합의 (납기·공정·품질안전) + 위험 등급 & 최종 합의안 */
+      /* 6) 3인 가상 위원회 합의 (납기 40% · 공정 35% · 품질안전 25%) + 위험 등급 & 가중 합의 점수(v4) */
       var outZ = zonesObj['outbound'] || { pending:0, carried:0, done:0, total:0 };
       var envZ = zonesObj['environment'] || { pending:0, carried:0 };
       var envRem = (envZ.pending || 0) + (envZ.carried || 0);
       var whToday = (wh && wh.today) ? wh.today : null;
+      var deliveryScore = Math.max(0, Math.min(100, deadlineProb));
+      var processScore = topBottleneck ? Math.max(10, Math.min(100, Math.round(100 - topBottleneck.totalRisk * 4.2))) : 98;
+      var safetyScore = Math.max(20, Math.min(100, 100 - envRem * 22 - totalLongCarry * 8));
+      var consensusScore = Math.round(deliveryScore * 0.4 + processScore * 0.35 + safetyScore * 0.25);
       var riskLevel = deadlineProb >= 80 && envRem === 0 ? '정상' : (deadlineProb >= 60 ? '주의' : (deadlineProb >= 40 ? '경계' : '위급'));
       var consensus = topBottleneck
         ? ('[' + riskLevel + '] ' + topBottleneck.label + ' 우선 해소' + (reallocation ? ('(' + reallocation.from.join('·') + ' 지원, +' + reallocation.gainPct + '%p)') : '') + (envRem > 0 ? ' + 환경 선점검 병행' : ''))
         : ('[' + riskLevel + '] 전 구역 균형 유지 및 다음 공정 사전 인계');
       var council = {
         level: riskLevel,
+        consensusScore: consensusScore,
+        votes: { delivery: deliveryScore, process: processScore, safety: safetyScore },
         consensus: consensus,
-        delivery: '출고 잔여 ' + ((outZ.pending || 0) + (outZ.carried || 0)) + '건' + (whToday ? (' · 금일 물량 ' + whToday.flowTon + 't') : '') + ' 기준, 18시 마감 달성 확률 ' + deadlineProb + '%',
+        delivery: '출고 잔여 ' + ((outZ.pending || 0) + (outZ.carried || 0)) + '건' + (whToday ? (' · 금일 물량 ' + whToday.flowTon + 't') : '') + ' 기준, 18시 마감 달성 확률 ' + deadlineProb + '% (' + etaCloseKst + ')',
         process: topBottleneck
           ? ('최대 리스크 ' + topBottleneck.label + '(종합 ' + topBottleneck.totalRisk + '점, 연쇄유입 +' + topBottleneck.rippleIn + ')' + (reallocation ? (' -> ' + reallocation.from.join('·') + ' 지원 시 마감 확률 ' + reallocation.afterProb + '%(+' + reallocation.gainPct + '%p)') : ''))
           : '전 공정 부하 균형 양호',
@@ -28229,6 +28308,7 @@ paint()})();</script>
 
       return {
         deadlineProb: deadlineProb,
+        etaCloseKst: etaCloseKst,
         shiftPhase: shiftPhase,
         riskPenalty: riskPenalty,
         remainHrs: Number(remainHrs.toFixed(1)),
@@ -29571,8 +29651,9 @@ paint()})();</script>
           return { ch: l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
         });
         return {
-          engineVersion: '2026.12.15-si-v3',
+          engineVersion: '2026.12.17-si-v4',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
+          v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
           llmEnabled: isLocalLlmEnabled(),
           llm: localLlmState,
           selfVerification: { totalAudits: logs.length, avgScore: avg, recentRepairs: recentRepairs },
@@ -31286,16 +31367,16 @@ paint()})();</script>
       if(!shield || typeof shield.localChiefReply !== 'function') return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       /* 초지능 진단·자가검증·실행 액션은 즉시 자체 초지능+자가검증 엔진으로 정확하게 처리한다 */
       var nlu = shield.localChiefReply(text, snap);
-      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측)|연쇄|시뮬레이션|재배치|병목/.test(String(text || ''))){
-        return Promise.resolve(verifyChief(nlu, 'super-intel-v3', true));
+      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측|시각)|연쇄|시뮬레이션|재배치|병목|위원회/.test(String(text || ''))){
+        return Promise.resolve(verifyChief(nlu, 'super-intel-v4', true));
       }
-      /* 2026-12-15 초지능 v3 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
+      /* 2026-12-17 초지능 v4 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
       if(typeof shield.classifyDeepIntent === 'function' && typeof shield.deepChiefReply === 'function'){
         var deepCls = shield.classifyDeepIntent(text);
         if(deepCls && deepCls.intent !== 'general' && Number(deepCls.score || 0) >= 4){
           var deepOut = shield.deepChiefReply(text, snap, { intent: deepCls.intent });
           if(deepOut && deepOut.reply){
-            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v3', true));
+            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v4', true));
           }
         }
       }
@@ -38016,7 +38097,7 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v3')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
         : interjectOut;
     }
     /* V4 정기 순찰 — 경고가 없어도 현장 점검 대화로 채운다("터지기 직전" 같은 경고 문구를 쓰지 않는다) */
@@ -38038,14 +38119,14 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v3')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
         : patrolOut;
     }
-    /* 2026-12-13 초지능 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 */
+    /* 2026-12-17 초지능 v4 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 */
     if(window.jisuQuotaShield && typeof window.jisuQuotaShield.localZoneDebate === 'function'){
       var shRaw = window.jisuQuotaShield.localZoneDebate(state, triggerType, ZONE_PERSONA, longOverdueZones(state));
       return (typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
         : shRaw;
     }
     var turns = [

@@ -107,21 +107,21 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/const baseModels=\['gemini-2\.5-flash','gemini-2\.5-flash-lite','gemini-2\.0-flash'\];/, 'Patch 1 404 데드 모델 제거 모델 풀'],
     [/isNotFoundErr\(r\.status,lastErr\)\)\{ shield\.mark404\(md\); continue; \}/, 'Patch 1-B 404 쿨다운(mark404)'],
     [/if\(shield&&typeof shield\.markSuccess==='function'\) shield\.markSuccess\(md\);/, 'Patch 1-B 성공 모델 학습(markSuccess)'],
-    [/2026-12-15 자가검증 v3 — 스냅샷 이월·잔여 건수 환각 교차검증/, 'Patch 2 이월 환각 교차검증 블록'],
+    [/2026-12-17 자가검증 v4 — 스냅샷 이월·잔여 총건수 환각 이중 교차검증/, 'Patch 2 이월 환각 교차검증 블록'],
     [/스냅샷 이월 건수\(' \+ actualCarry \+ '건\)와 응답 이월/, 'Patch 2 이월 불일치 경고'],
     [/누락 복구\(Recall Audit v3\)/, 'Patch 3 날짜 인지 누락 복구'],
     [/var sameDay = \(!baseIt\.date \|\| !o\.date\) \? true : \(o\.date === baseIt\.date\);/, 'Patch 3 날짜 일치 비교'],
     [/\(\(detectZone\(t\.zone\) \|\| detectZone\(t\.text\) \|\| \{\}\)\.key \|\| 'outbound'\)/, 'Patch 3-B zone→text 순 추론'],
     [/var chronicBoost = 0;/, 'Patch 4 만성 병목 가중치'],
-    [/learned\.chronicTop\.key === topBottleneck\.key/, 'Patch 4 chronicTop 대조'],
+    [/var chTarget = zMap\[learned\.chronicTop\.key\];/, 'Patch 4 chronicTop 대조'],
     [/var whatIfMatrix = \{/, 'Patch 4 What-If 매트릭스'],
     [/assist2: \{\s*\n\s*label: reallocation && reallocation\.from\.length > 1/, 'Patch 4 assist2 2구역 집중지원'],
     [/chronicBoost: chronicBoost,\s*\n\s*whatIfMatrix: whatIfMatrix,/, 'Patch 4-B 반환 객체 노출'],
-    [/engineVersion: '2026\.12\.15-si-v3'/, 'Patch 4-C 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.17-si-v4'/, 'Patch 4-C 엔진 버전 태그'],
     [/v3Features: \['date-aware-batch-recall'/, 'Patch 4-C v3 기능 목록'],
     [/classifyDeepIntent\(text\)[\s\S]{0,400}?Number\(deepCls\.score \|\| 0\) >= 4/, 'Patch 5 심층 의도 직결 라우팅'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v3'\)/, 'Patch 6 소장 개입 자가검증'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v3'\)/, 'Patch 6 정기 순찰 자가검증'],
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v4'\)/, 'Patch 6 소장 개입 자가검증'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v4'\)/, 'Patch 6 정기 순찰 자가검증'],
     [/if\(resp\.status === 404\)\{ if\(shield && typeof shield\.mark404 === 'function'\) shield\.mark404\(md\); continue; \}/, 'Patch 6-B 404 모델 학습'],
     [/rawParts\.filter\(function\(p\)\{ return p && !p\.thought; \}\)/ , 'Patch 6-B thought 파트 제외']
   ];
@@ -302,7 +302,7 @@ test('⑦ API 한도·오프라인 폴백에서도 심층 질문은 자체 추�
   const head = deep.replace(/\s+/g, ' ').slice(0, 24);
   assert.ok(txt.indexOf(head) > -1, '심층 코어 답변이 화면에 없다: 화면=' + txt.slice(-160) + ' / 기대=' + head);
   const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v3', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
+  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v4', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
 
   /* 얕은 질문(의도 점수 4 미만)은 심층 코어로 보내지 않는다 */
   const shallow = plain(sh.classifyDeepIntent('일정표 보여줘'));
@@ -343,7 +343,7 @@ test('⑧ 소장 개입·정기 순찰 대화도 자가검증을 거치고, thou
     assert.equal(out._verification.engine || 'local', 'local');
   });
   const engines = plain(w.jisuQuotaShield.auditLog()).filter(l => l.channel === 'debate').map(l => l.engine);
-  assert.ok(engines.indexOf('super-intel-v3') > -1, '개입·순찰 감사 로그에 v3 엔진 표시가 없다: ' + JSON.stringify(engines));
+  assert.ok(engines.indexOf('super-intel-v4') > -1, '개입·순찰 감사 로그에 v4 엔진 표시가 없다: ' + JSON.stringify(engines));
 
   /* (2) thought 파트를 빼고 JSON 만 읽는다 + 404 모델은 쿨다운 */
   const res = plain(await d.requestDebateOnce(state, 'warning'));
