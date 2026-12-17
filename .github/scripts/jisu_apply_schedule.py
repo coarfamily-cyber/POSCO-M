@@ -257,6 +257,11 @@ def db_put(path: str, value: dict, etag: str | None, dry: bool = False):
     headers = {"Content-Type": "application/json; charset=utf-8"}
     if etag:
         headers["if-match"] = etag
+    elif etag is None:
+        # 2026-12-17 보완 — ETag 헤더를 받지 못했을 때 그냥 쓰면 '무조건 덮어쓰기'가 되어
+        # 그사이 다른 기기·대시보드가 저장한 내용을 지운다. '노드 없음'을 뜻하는 null_etag 로
+        # 조건부 쓰기를 걸어, 그사이 생겼으면 412 → 다시 읽어 재계산하게 한다.
+        headers["if-match"] = "null_etag"
     url = f"{DB_URL}/{path}.json" + _auth_suffix()
     last = None
     for attempt in range(1, MAX_TRIES + 1):
@@ -939,7 +944,11 @@ def run_v2(dry: bool = False) -> int:
             print(f"[jisu] (v2) 완료 — 완료 초기화 {closed_cnt}건 · 카드 {added}건 추가 · 특이사항 {len(new_memos)}건 추가 · 예약 {marked}건 applied 마킹")
             if not dry and added > 0:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
-                notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
+                # 2026-12-17 보완 — cmds[-added:] 위치 자름 대신 ever_added_ids(묶음별로 더해진 신규 id 누적)로
+                # 집계한다. 묶음별 목록을 이어 붙인 cmds 에서는 새 카드가 끝에 있지 않을 수 있다.
+                notify_new([r for r in cmds
+                            if isinstance(r, dict) and str(r.get("id")) in ever_added_ids and not r.get("closed")],
+                           web_push=not morning)
             morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning, v2=True)
             return 0
         time.sleep(1)

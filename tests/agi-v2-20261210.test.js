@@ -308,7 +308,8 @@ test('⑦ 연속 지시 — 직전 계획·실행·일괄등록이 컨텍스트�
     assert.ok(['edit', 'batch', 'deep'].includes(r.reason), 'reason: ' + JSON.stringify(r));
   });
   ['오늘 입고 현황', '2동 몇 건 남았어?'].forEach(q => {
-    assert.equal(T.classifyChiefQuery(q, []).tier, 'smart', '단건 조회가 pro 로 갔다: ' + q);
+    /* 2026-12-17 추론가속 — 단건 조회는 fast(768·thinking 0), pro 가 아니다 */
+    assert.equal(T.classifyChiefQuery(q, []).tier, 'fast', '단건 조회가 fast 가 아니다: ' + q);
   });
   /* 계획·실행을 만들고 컨텍스트 블록에 실린다 */
   w.localStorage.setItem('jisu-gemini-key', 'AIzaTESTKEY');

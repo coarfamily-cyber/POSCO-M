@@ -160,12 +160,13 @@ test('표정 3단계 — 미확인 긴급 특이사항·환경 7일+ 미청소�
 });
 
 /* ═════════ ③ 패치 A — 질문 난이도·systemInstruction·스키마 ═════════ */
-test('패치 A — 단순 조회는 fast(580·thinking 0), 일괄등록·복합 질문은 smart(2048/1200) 로 나뉜다', async () => {
+test('패치 A — 단순 조회는 fast(768·thinking 0), 일괄등록·복합 질문은 pro(4096·1024/2048) 로 나뉜다', async () => {
   const p = await load({});
   try {
     const w = p.w;
     const cls = w.jisuChiefTest.classifyChiefQuery;
-    assert.deepEqual(plain(cls('2동 몇 건 남았어?')), { tier: 'smart', maxTokens: 1024, thinkingBudget: 256, reason: 'normal' });
+    /* 2026-12-17 추론가속 — 단건 조회 fast(768·thinking 0), 심층 4096·1024, 일괄 4096·2048 */
+    assert.deepEqual(plain(cls('2동 몇 건 남았어?')), { tier: 'fast', maxTokens: 768, thinkingBudget: 0, reason: 'normal' });
     const table = '12월 9일 포장 2 LOT\n12월 10일 출하준비\n12월 11일 입고 20 TON\n12월 12일 포장 3 LOT';
     const b = cls('이 표 일괄등록해줘\n' + table);
     assert.equal(b.tier, 'pro', '일괄등록이 pro 로 라우팅되지 않았다: ' + JSON.stringify(b));
@@ -173,7 +174,7 @@ test('패치 A — 단순 조회는 fast(580·thinking 0), 일괄등록·복합 
     const c = cls('이번 주 3동 반복 이슈 원인 분석해서 정리해줘');
     assert.equal(c.tier, 'pro', '복합 분석이 pro 가 아니다');
     assert.equal(c.maxTokens, 4096, '심층 분석 토큰이 4096 이 아니다');
-    assert.equal(c.thinkingBudget, 3072, '심층 분석 thinking 이 3072 가 아니다');
+    assert.equal(c.thinkingBudget, 1024, '심층 분석 thinking 이 1024 가 아니다');
     /* 여러 줄(3줄 이상)도 일괄로 본다 */
     assert.equal(cls('포장 1\n출고 2\n입고 3').tier, 'pro');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
@@ -190,8 +191,8 @@ test('패치 A — 요청에 systemInstruction·responseJsonSchema 가 실리고
     const g1 = bodyOf(chatReqs(p.gemini)[0]);
     assert.ok(g1.systemInstruction && g1.systemInstruction.parts[0].text.indexOf('지수 비서실장') >= 0, 'systemInstruction 이 없다');
     assert.ok(g1.generationConfig.responseJsonSchema, 'responseJsonSchema 가 없다');
-    assert.equal(g1.generationConfig.maxOutputTokens, 1024);
-    assert.deepEqual(plain(g1.generationConfig.thinkingConfig), { thinkingBudget: 256 });
+    assert.equal(g1.generationConfig.maxOutputTokens, 768);
+    assert.equal(g1.generationConfig.thinkingConfig, undefined, '단건(fast)인데 thinkingConfig 가 실렸다');
     assert.ok(/2동/.test(g1.contents[g1.contents.length - 1].parts[0].text), '마지막 턴이 이번 질문이 아니다');
 
     /* 스키마를 모르는 API(400) → 스키마만 빼고 같은 모델 재시도 */
@@ -217,7 +218,7 @@ test('패치 A — 요청에 systemInstruction·responseJsonSchema 가 실리고
   } finally { softClose(p.w); }
 });
 
-test('패치 A — 일괄등록 질문은 flash(smart) 모델로 먼저 부르고 토큰이 늘어난다', async () => {
+test('패치 A — 일괄등록 질문은 Pro 풀(flash → pro) 모델로 먼저 부르고 토큰이 늘어난다', async () => {
   const p = await load({ 'jisu-chief-gemini-key': 'AIzaTESTKEY' });
   try {
     const w = p.w;
@@ -226,9 +227,11 @@ test('패치 A — 일괄등록 질문은 flash(smart) 모델로 먼저 부르�
     assert.equal(await w.jisuChief.ask(ask), true);
     await sleep(60);
     const g = chatReqs(p.gemini)[0];
-    assert.ok(g.url.indexOf('gemini-2.5-pro:') >= 0, 'pro 1순위가 gemini-2.5-pro 가 아니다: ' + g.url);
+    /* 2026-12-17 추론가속 — MODELS_PRO 1순위가 flash, Pro 는 폴백 */
+    assert.ok(g.url.indexOf('gemini-2.5-flash:') >= 0, 'pro 풀 1순위가 gemini-2.5-flash 가 아니다: ' + g.url);
     assert.equal(bodyOf(g).generationConfig.maxOutputTokens, 4096);
     assert.ok(bodyOf(g).generationConfig.thinkingConfig.thinkingBudget > 0, 'pro 인데 thinking 이 0 이다');
+    assert.equal(bodyOf(g).generationConfig.thinkingConfig.thinkingBudget, 2048, '일괄 thinking 이 2048 이 아니다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { softClose(p.w); }
 });

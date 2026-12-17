@@ -195,7 +195,7 @@ test('④ Gemini 사진 추출: F규칙(월간 출하 매트릭스) · 모델 4�
   assert.match(html, /'F-3\) 표 맨 위 날짜 열/, 'F-3 규칙이 없다');
   assert.match(html, /상단 날짜 열이 잘려 보이지 않아 날짜 행이 포함된 전체 표 이미지가 필요합니다/, '날짜 열 잘림 안내가 없다');
   /* 모델·타임아웃·해상도 */
-  assert.match(html, /const baseModels=\['gemini-2\.5-flash','gemini-3\.5-flash','gemini-2\.5-flash-lite'\];/, '사진 추출 모델 순서가 아니다');
+  assert.match(html, /const baseModels=\['gemini-2\.5-flash','gemini-2\.5-flash-lite'\];/, '사진 추출 모델 순서가 아니다');
   assert.match(html, /timer=setTimeout\(\(\)=>ctrl\.abort\(\),Math\.min\(28000,remain\)\)/, '사진 추출 타임아웃 상한이 아니다');
   assert.match(html, /전체 분석 시간 초과\(50초\)/, 'OCR 공유 데드라인 50초가 아니다');
   assert.match(html, /jisuResizeImageFile\(file,1600,0\.82\)/, '이미지 리사이즈가 1600/0.82 가 아니다');
@@ -203,24 +203,24 @@ test('④ Gemini 사진 추출: F규칙(월간 출하 매트릭스) · 모델 4�
 });
 
 /* ───────── 3. 지수 비서실장 Smart/Pro 라우팅 · 심층 추론 ───────── */
-test('⑤ 비서실장 라우팅: 일괄(4096·thinking 4096)·심층(4096·thinking 3072) 질문은 Pro, 단순 조회는 Smart(1024·256)', async () => {
+test('⑤ 비서실장 라우팅: 일괄(4096·thinking 2048)·심층(4096·thinking 1024) 질문은 Pro, 단건 조회는 Fast(768·0)', async () => {
   const p = await load();
   const w = p.w;
   try {
     assert.deepEqual(p.errors, [], []);
     const c = w.jisuChiefTest;
     const batch = c.classifyChiefQuery('이 표 일괄등록 해줘', []);
-    assert.deepEqual([batch.tier, batch.reason, batch.maxTokens, batch.thinkingBudget], ['pro', 'batch', 4096, 4096], '일괄 라우팅: ' + JSON.stringify(batch));
+    assert.deepEqual([batch.tier, batch.reason, batch.maxTokens, batch.thinkingBudget], ['pro', 'batch', 4096, 2048], '일괄 라우팅: ' + JSON.stringify(batch));
     const ship = c.classifyChiefQuery('12월 출하 계획 자동 분배해줘', []);
     assert.equal(ship.tier, 'pro', '출하 계획 라우팅: ' + JSON.stringify(ship));
     const deep = c.classifyChiefQuery('이월이 왜 이렇게 많은지 원인 분석해줘', []);
-    assert.deepEqual([deep.tier, deep.reason, deep.maxTokens, deep.thinkingBudget], ['pro', 'deep', 4096, 3072], '심층 라우팅: ' + JSON.stringify(deep));
+    assert.deepEqual([deep.tier, deep.reason, deep.maxTokens, deep.thinkingBudget], ['pro', 'deep', 4096, 1024], '심층 라우팅: ' + JSON.stringify(deep));
     const simple = c.classifyChiefQuery('오늘 입고 현황', []);
-    assert.deepEqual([simple.tier, simple.reason, simple.maxTokens, simple.thinkingBudget], ['smart', 'normal', 1024, 256], '단순 라우팅: ' + JSON.stringify(simple));
-    /* 모델 풀 */
-    assert.match(html, /var MODELS_PRO\s+= \['gemini-2\.5-pro', 'gemini-2\.5-flash', 'gemini-3\.5-pro'\];/, 'MODELS_PRO 가 없다');
-    assert.match(html, /var MODELS_SMART = \['gemini-2\.5-flash', 'gemini-3\.5-flash', 'gemini-2\.5-flash-lite'\];/, 'MODELS_SMART 가 다르다');
-    assert.match(html, /var MODELS_FAST\s+= \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/, 'MODELS_FAST 가 다르다');
+    assert.deepEqual([simple.tier, simple.reason, simple.maxTokens, simple.thinkingBudget], ['fast', 'normal', 768, 0], '단순 라우팅: ' + JSON.stringify(simple));
+    /* 모델 풀 — 2026-12-17 추론가속: MODELS_PRO 도 Flash 1순위(Pro 는 폴백) */
+    assert.match(html, /var MODELS_PRO\s+= \['gemini-2\.5-flash', 'gemini-2\.5-pro'\];/, 'MODELS_PRO 가 없다');
+    assert.match(html, /var MODELS_SMART = \['gemini-2\.5-flash', 'gemini-2\.5-flash-lite'\];/, 'MODELS_SMART 가 다르다');
+    assert.match(html, /var MODELS_FAST\s+= \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash'\];/, 'MODELS_FAST 가 다르다');
     /* 티어별 캐시(v2) + getPreferredModel */
     assert.match(html, /jisu-chief-chat-model-v2/, '티어별 모델 캐시 키가 v2 가 아니다');
     assert.match(html, /function getPreferredModel\(tier, pool\)/, 'getPreferredModel 이 없다');

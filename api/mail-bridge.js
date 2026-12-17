@@ -34,7 +34,9 @@ async function mailBridge(body, opts) {
   if (!sameToken(body.token, expected)) throw httpErr(401, 'invalid_token');
 
   const key = String(body.key || '');
-  if (!KEYS[key]) throw httpErr(400, 'bad_key');
+  /* 2026-12-17 보안 보완 — `!KEYS[key]` 는 'constructor'·'toString'·'__proto__' 같은
+     프로토타입 키에서 참이 되어 bad_key 검사를 통과했다. 소유 키만 허용한다. */
+  if (!Object.prototype.hasOwnProperty.call(KEYS, key)) throw httpErr(400, 'bad_key');
 
   const fetchImpl = (opts && opts.fetchImpl) || fetch;
   const tok = await dbAccessToken(opts);

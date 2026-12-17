@@ -24,6 +24,7 @@ function tellAdminClients(message) {
         try {
           if (!client.url.includes('/POSCO-M/JISU/')) continue;
           var cu = new URL(client.url);
+          if (cu.origin !== self.location.origin) continue;              /* 다른 출처 주소를 쓰는 창은 건너뛴다 (2026-12-17) */
           if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;     /* 관리자·가입 탭은 대시보드 창이 아니다 */
           if (cu.searchParams.get('zone')) continue;   /* 작업자 구역 창에는 띄우지 않는다 */
           client.postMessage(message);
@@ -66,9 +67,20 @@ function tellAdminClients(message) {
   /* 사진 알림을 눌렀을 때: 이미 열린 관리자 창에 'JISU_OPEN_PHOTO' 를 보내 사진을 바로 띄운다.
      창이 그 메시지를 못 받으면(예전 화면) 그 창을 사진 주소로 이동시킨다. */
   function openPhotoInClient(client, targetUrl, openPhoto) {
-    /* 사진 알림이 아니면 예전처럼 창만 앞으로 가져온다 */
+    /* 사진 알림이 아니면 예전처럼 창만 앞으로 가져온다.
+       2026-12-17 보완 — 지금 창이 다른 화면(예: ?zone= 구역 창·옛 주소)이면 앞으로 가져오는 것만으로는
+       알림이 가리키는 화면이 보이지 않으므로, pathname+search 가 다를 때만 그 주소로 이동시킨다. */
     if (!openPhoto) {
-      return ('focus' in client) ? Promise.resolve(client.focus()).catch(() => true) : Promise.resolve(true);
+      var goTarget = function(){
+        var samePage = false;
+        try {
+          var cu = new URL(client.url), tu = new URL(targetUrl);
+          samePage = (cu.pathname + cu.search) === (tu.pathname + tu.search);
+        } catch (_) { samePage = false; }
+        if (samePage || !client.navigate) return Promise.resolve(true);
+        return Promise.resolve(client.navigate(targetUrl)).then(function(){ return true; }).catch(function(){ return true; });
+      };
+      return ('focus' in client) ? Promise.resolve(client.focus()).then(goTarget, goTarget) : goTarget();
     }
     return new Promise((resolve) => {
       let acked = false;

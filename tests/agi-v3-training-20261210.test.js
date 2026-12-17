@@ -463,7 +463,8 @@ test('⑨ 라우팅 5케이스 — 구어체 등록·수정 지시는 pro, 단�
       if (reason) assert.equal(r.reason, reason, q + ' 사유: ' + JSON.stringify(r));
     });
     ['오늘 입고 몇개남음?', '입고 몇 개 남았어', '포장 몇개 남음'].forEach(q => {
-      assert.equal(T.classifyChiefQuery(q, []).tier, 'smart', '단건 조회가 pro 로 갔다: ' + q);
+      /* 2026-12-17 추론가속 — 단건 조회는 fast(768·thinking 0), pro 가 아니다 */
+      assert.equal(T.classifyChiefQuery(q, []).tier, 'fast', '단건 조회가 fast 가 아니다: ' + q);
     });
     /* 프롬프트 — 구어체·오타 규칙이 실제로 실린다 */
     const rules = T.chiefSystemRules();

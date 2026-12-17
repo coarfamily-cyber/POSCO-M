@@ -1,7 +1,7 @@
 // 실행: node --test tests/chief-deep-reasoning-20261209.test.js
 // 2026-12-09 수뽕 님 — '지수 비서실장 심층 추론' 고도화(빌드 202612090945) 검증.
-//  ① 판단·리스크·마감·대비·원인 질문(classifyChiefQuery)이 pro(4096·thinking 3072)로 올라가고,
-//     단건 개수 확인("2동 몇 건 남았어")은 그대로 smart(1024·256)로 남는지
+//  ① 판단·리스크·마감·대비·원인 질문(classifyChiefQuery)이 pro(4096·thinking 1024)로 올라가고,
+//     단건 개수 확인("2동 몇 건 남았어")은 fast(768·thinking 0)로 더 빠르게 나가는지 (2026-12-17 추론가속)
 //  ② buildChiefCrossCheck() 가 중복 의심·장기 이월·부족 판단 대기·환경 7일+·날씨×입출고·미확인 긴급을
 //     스냅샷에서 정확히 계산하는지(순수 함수 단위 검증)
 //  ③ selectSmartContext() 가 심층 질문에서 교차 판단 섹션(work·inbound·memos·notices·plans·env)을 보존하는지
@@ -90,7 +90,7 @@ function fakeSnap(over) {
 }
 
 /* ───────── 1. 라우팅 ───────── */
-test('① 판단·리스크·마감·대비 질문은 pro(4096·thinking 3072), 단건 개수 확인은 smart(1024·256)', async () => {
+test('① 판단·리스크·마감·대비 질문은 pro(4096·thinking 1024), 단건 개수 확인은 fast(768·thinking 0)', async () => {
   const p = await load();
   const c = p.w.jisuChiefTest;
   try {
@@ -102,18 +102,19 @@ test('① 판단·리스크·마감·대비 질문은 pro(4096·thinking 3072), 
     ];
     judge.forEach(q => {
       const r = c.classifyChiefQuery(q, []);
-      assert.deepEqual([r.tier, r.reason, r.maxTokens, r.thinkingBudget], ['pro', 'deep', 4096, 3072],
+      /* 2026-12-17 추론가속 — 심층·판단 thinking 예산 3072 → 1024 */
+      assert.deepEqual([r.tier, r.reason, r.maxTokens, r.thinkingBudget], ['pro', 'deep', 4096, 1024],
         '심층 라우팅 실패: ' + q + ' → ' + JSON.stringify(r));
     });
-    /* 단건 개수·현황 조회는 그대로 빠르게 */
+    /* 단건 개수·현황 조회는 fast(768·thinking 0)로 더 빠르게 */
     ['2동 몇 건 남았어?', '오늘 입고 현황', '오늘 출고 몇 건이야'].forEach(q => {
       const r = c.classifyChiefQuery(q, []);
-      assert.deepEqual([r.tier, r.reason, r.maxTokens, r.thinkingBudget], ['smart', 'normal', 1024, 256],
-        '단건 조회가 smart 가 아니다: ' + q + ' → ' + JSON.stringify(r));
+      assert.deepEqual([r.tier, r.reason, r.maxTokens, r.thinkingBudget], ['fast', 'normal', 768, 0],
+        '단건 조회가 fast(768·0)가 아니다: ' + q + ' → ' + JSON.stringify(r));
     });
-    /* 일괄등록은 4096/4096 */
+    /* 일괄등록은 4096/2048 */
     const b = c.classifyChiefQuery('이 표 일괄등록 해줘', []);
-    assert.deepEqual([b.tier, b.reason, b.maxTokens, b.thinkingBudget], ['pro', 'batch', 4096, 4096], '일괄 라우팅: ' + JSON.stringify(b));
+    assert.deepEqual([b.tier, b.reason, b.maxTokens, b.thinkingBudget], ['pro', 'batch', 4096, 2048], '일괄 라우팅: ' + JSON.stringify(b));
     /* 요청 본문에도 상향된 thinking 이 실린다 */
     assert.match(html, /thinkingConfig = \{ thinkingBudget: route\.thinkingBudget \}/, 'thinkingConfig 가 라우팅 예산을 쓰지 않는다');
   } finally { softClose(p.w); }

@@ -30797,7 +30797,9 @@ paint()})();</script>
   var MODELS_FAST  = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
   var MODELS       = MODELS_FAST;                         /* 기존 코드·테스트 호환(기본 풀) */
   var MODELS_SMART = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-  var MODELS_PRO   = ['gemini-2.5-pro', 'gemini-2.5-flash'];
+  /* 2026-12-17 추론가속 — Pro 티어도 Flash 를 1순위로 태워 첫 응답 지연을 줄이고,
+     Pro 는 형식이 깨졌거나 Flash 가 실패했을 때의 폴백으로 남긴다. */
+  var MODELS_PRO   = ['gemini-2.5-flash', 'gemini-2.5-pro'];
   var MODELS_ALL   = Array.from(new Set(MODELS_PRO.concat(MODELS_SMART)));
 
   function classifyChiefQuery(text, hist){
@@ -30811,17 +30813,19 @@ paint()})();</script>
     /* 2026-12-09 — 상황 판단·리스크·마감·대비·연계·원인 질문도 Pro 로 올린다.
        "어떻게 해"·"괜찮을까"·"문제 없나" 처럼 짧은 판단 질문이 smart(256) 로떨어지면
        교차 근거를 못 대고 한 줄 현황만 답하던 문제를 고친다.
-       단, "2동 몇 건 남았어" 같은 단건 개수 확인은 그대로 smart 로 둔다(현장에서 제일 잦은 질문). */
+       단, "2동 몇 건 남았어" 같은 단건 개수 확인은 fast(768·thinking 0)로 둔다(현장에서 제일 잦은 질문). */
     var isJudge = /어떻게\s*(?:해|하면|할까|하죠|하지|됩니까|되나|할지|처리)|어떡|어찌|뭐부터|뭘부터|어디부터|급해|급함|괜찮(?:을까|나|은가|아|겠)|문제\s*(?:없|있|가|는)|마감|주의(?:할|점|사항)?|리스크|위험|대비|대신\s*해|왜\s*(?:안|못|이래|이러|이렇게)|오늘\s*뭐|뭐\s*남았|비\s*오는|눈\s*오는|(?:날씨|비|눈).*(?:작업|입고|출고|상차)|연계|영향|차질|밀리|급한|먼저\s*(?:뭘|뭐|할)|어느\s*것\s*부터|우선\s*(?:뭘|뭐|조치)|조치|대응|점검|브리핑|상황\s*(?:판단|정리|봐)|될까|가능할까|충분(?:한가|해|하지|할까)|부족(?:한가|해|하지|할까)?|어때/.test(q);
-    if(isBatch) return { tier:'pro',   maxTokens:4096, thinkingBudget:4096, reason:'batch' };
+    /* 2026-12-17 추론가속 — 추론 예산을 경량화해 응답 대기를 줄인다(batch 2048 · edit/deep/judge 1024).
+       단건 조회(normal)는 fast 티어(768토큰·thinking 0)로 내려 추론 지연을 없앤다. */
+    if(isBatch) return { tier:'pro',   maxTokens:4096, thinkingBudget:2048, reason:'batch' };
     /* 2026-12-10 AGI 2단계 — 기존 작업 수정·이동·삭제·되돌리기·연속 지시도 Pro 로 올린다.
        ("아까 그거 3동으로 옮겨줘"·"2번 빼고 넣어줘"·"방금 넣은 거 취소해")
-       단건 현황 조회("2동 몇 건 남았어")는 그대로 smart — 위 정규식에 걸리지 않는다. */
+       단건 현황 조회("2동 몇 건 남았어")는 그대로 fast — 위 정규식에 걸리지 않는다. */
     var isEdit = /수정|변경|바꿔|바꾸|고쳐|정정|옮겨|옮기|이동\s*시|삭제|지워|지우|취소|되돌|방금|넣었던|등록했던|넣은\s*거|빼고|빼\s*줘|그\s*작업/.test(q);
-    if(isEdit) return { tier:'pro', maxTokens:4096, thinkingBudget:3072, reason:'edit' };
+    if(isEdit) return { tier:'pro', maxTokens:4096, thinkingBudget:1024, reason:'edit' };
     if(isDeep || isJudge)
-                return { tier:'pro',   maxTokens:4096, thinkingBudget:3072, reason:'deep' };
-    return            { tier:'smart', maxTokens:1024, thinkingBudget:256,  reason:'normal' };
+                return { tier:'pro',   maxTokens:4096, thinkingBudget:1024, reason:'deep' };
+    return            { tier:'fast',  maxTokens:768,  thinkingBudget:0,    reason:'normal' };
   }
   /* 티어별 성공 모델 독립 캐시 (2026-12-08) — 단순 질문의 lite/flash 캐시가 pro 티어를 오염시키지 않는다 */
   var CHAT_MODEL_STORE = 'jisu-chief-chat-model-v2';
@@ -31325,10 +31329,12 @@ paint()})();</script>
   function callGemini(key, text, snap, hist){
     /* thinkingConfig — 짧은 답에 불필요한 추론 지연을 없애고, 복합·일괄등록은 조금 써서 정확도를 높인다.
        API가 400으로 거부하면 그 요청만 해당 옵션을 빼고 곧바로 다시 보낸다(안전 폴백). */
-    /* [패치 A] 질문 난이도에 따라 모델·토큰을 고른다 — 단순 조회는 예전 그대로(580·thinking 0) */
+    /* [패치 A] 질문 난이도에 따라 모델·토큰을 고른다 — 단건 조회는 fast(768·thinking 0) (2026-12-17 추론가속) */
     var route = classifyChiefQuery(text, hist);
     var contents = buildChiefContents(text, snap, hist);
-    var ctxScope = (route.tier === 'fast') ? 'debate' : 'chief';
+    /* 2026-12-17 추론가속 — 단건 조회가 fast 티어가 되어도 비서실장 대화는 'chief' 컨텍스트
+       (현장 숫자 설명서 MANUAL + 구역 스냅샷)를 그대로 쓴다. 'debate'(짧은 요약)는 구역 토론 전용. */
+    var ctxScope = (route.tier === 'debate') ? 'debate' : 'chief';
     var ctxLayer = (typeof window.jisuBuildContextPrompt === 'function') ? window.jisuBuildContextPrompt(ctxScope) : '';
     var sysInst = { parts: [{ text: chiefSystemRules() + ctxLayer }] };
     function mkBody(withThinking){
@@ -31346,7 +31352,7 @@ paint()})();</script>
     var withThinking = true, withSchema = true;
     /* 2026-12-13 초지능 — 무료한도(429) 회피 모델 선택 + 자가검증 게이트 */
     var shield = window.jisuQuotaShield || null;
-    var basePool = (route.tier === 'pro') ? MODELS_PRO : MODELS_SMART;
+    var basePool = (route.tier === 'pro') ? MODELS_PRO : (route.tier === 'fast' ? MODELS_FAST : MODELS_SMART);
     var pref = getPreferredModel(route.tier, basePool);
     var order = pref
       ? [pref].concat(basePool.filter(function(m){ return m !== pref; }))
@@ -31354,7 +31360,7 @@ paint()})();</script>
     if(shield && typeof shield.pickModels === 'function') order = shield.pickModels(order, 4);
     var lastErr = '';
     var i = 0;
-    var totalDeadline = Date.now() + ((route.tier === 'pro') ? 75000 : 45000);
+    var totalDeadline = Date.now() + ((route.tier === 'pro') ? 45000 : 25000);
     var curModelIdx = -1;
     /* 2026-12-13 초지능 — 자가검증 게이트(모든 출력 공통) · 자체 엔진 무중단 폴백 */
     function verifyChief(obj, eng, strict){

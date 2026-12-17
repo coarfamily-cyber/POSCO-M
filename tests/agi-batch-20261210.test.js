@@ -270,11 +270,13 @@ test('⑧ 자연어 일괄 지시는 pro(batch)로, 프롬프트·스키마에�
   const c = w.jisuChiefTest;
   ['이거 다 등록해줘', '정리해서 넣어줘', '아까 말한 거 반영해줘', '내일 모레 작업 다 잡아줘'].forEach(q => {
     const r = c.classifyChiefQuery(q, []);
-    assert.deepEqual([r.tier, r.reason, r.thinkingBudget], ['pro', 'batch', 4096], '일괄 지시 라우팅 실패: ' + q + ' → ' + JSON.stringify(r));
+    /* 2026-12-17 추론가속 — batch thinking 예산 4096 → 2048 */
+    assert.deepEqual([r.tier, r.reason, r.thinkingBudget], ['pro', 'batch', 2048], '일괄 지시 라우팅 실패: ' + q + ' → ' + JSON.stringify(r));
   });
   ['오늘 입고 현황', '2동 몇 건 남았어?'].forEach(q => {
     const r = c.classifyChiefQuery(q, []);
-    assert.equal(r.tier, 'smart', '단건 조회가 pro 로 올라갔다: ' + q + ' → ' + JSON.stringify(r));
+    /* 2026-12-17 추론가속 — 단건 조회는 fast(768·thinking 0) */
+    assert.equal(r.tier, 'fast', '단건 조회가 fast 가 아니다: ' + q + ' → ' + JSON.stringify(r));
   });
   const rules = c.chiefSystemRules();
   assert.match(rules, /일괄등록 구조화\(items\)/);

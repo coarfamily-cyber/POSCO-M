@@ -12,10 +12,12 @@ test('PERF-01 404 차단·성공 모델 승격·모델 풀 정렬', () => {
   assert.match(html, /function markSuccess\(model\)/);
   assert.match(html, /function pickModels\(baseList, maxCount\)/);
   assert.match(html, /isNotFoundErr: isNotFoundErr,\s*\n\s*mark429: mark429,\s*\n\s*mark404: mark404,\s*\n\s*markSuccess: markSuccess,/);
-  assert.match(html, /var MODELS_FAST  = \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash', 'gemini-3\.5-flash-lite'\];/);
-  assert.match(html, /var MODELS_SMART = \['gemini-2\.5-flash', 'gemini-3\.5-flash', 'gemini-2\.5-flash-lite'\];/);
-  assert.match(html, /var MODELS_PRO   = \['gemini-2\.5-pro', 'gemini-2\.5-flash', 'gemini-3\.5-pro'\];/);
+  assert.match(html, /var MODELS_FAST  = \['gemini-2\.5-flash-lite', 'gemini-2\.5-flash'\];/);
+  assert.match(html, /var MODELS_SMART = \['gemini-2\.5-flash', 'gemini-2\.5-flash-lite'\];/);
+  /* 2026-12-17 추론가속 — Pro 풀도 Flash 1순위, Pro 는 폴백 */
+  assert.match(html, /var MODELS_PRO   = \['gemini-2\.5-flash', 'gemini-2\.5-pro'\];/);
   assert.equal(html.indexOf('gemini-3.1-flash'), -1, '미배포 3.1 모델이 남아 있다');
+  assert.equal(html.indexOf('gemini-3.5-'), -1, '없는 3.5 모델이 남아 있다');
 });
 
 test('PERF-02 OCR QuotaShield 연동·페이로드 1회 직렬화·50초 데드라인·1600/0.82', () => {
@@ -31,7 +33,7 @@ test('PERF-02 OCR QuotaShield 연동·페이로드 1회 직렬화·50초 데드�
 
 test('PERF-03 callGemini 모델별 옵션 격리·공유 데드라인·400 폴백', () => {
   const fn = html.slice(html.indexOf('function callGemini('), html.indexOf('/* ══ ③ 실행 계획'));
-  assert.match(fn, /var totalDeadline = Date\.now\(\) \+ \(\(route\.tier === 'pro'\) \? 75000 : 45000\);/);
+  assert.match(fn, /var totalDeadline = Date\.now\(\) \+ \(\(route\.tier === 'pro'\) \? 45000 : 25000\);/);
   assert.match(fn, /if\(curModelIdx !== i\)\{ curModelIdx = i; withThinking = true; withSchema = true; \}/);
   assert.match(fn, /shield\.mark404\(model\)/);
   assert.match(fn, /if\(r\.status === 401 \|\| r\.status === 403\)\{/);
@@ -67,6 +69,6 @@ test('PERF-07 TTS 미존재 모델 제거·LRU 캐시·429 기록', () => {
 });
 
 test('PERF-08 단순 조회 컨텍스트 경량화', () => {
-  assert.match(html, /var ctxScope = \(route\.tier === 'fast'\) \? 'debate' : 'chief';/);
+  assert.match(html, /var ctxScope = \(route\.tier === 'debate'\) \? 'debate' : 'chief';/);
   assert.match(html, /window\.jisuBuildContextPrompt\(ctxScope\)/);
 });
