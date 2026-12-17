@@ -147,6 +147,10 @@ class WarehouseNoBlueLine(unittest.TestCase):
         # 2026-12-17 '창고 1안·2안 테마 동기화' 지시 — 메인 화면의 지도 버튼과 창고를 잇는
         # `JISU/index.html` 변경은 그 지시의 일부라 허용한다.
         changed = [c for c in changed if c != 'JISU/index.html']
+        # 2026-12-17 감사 보완 5건(수뽕 님 승인) — 서비스워커 알림 클릭의 출처 검사(`JISU/sw.js`)와
+        # 미사용 파일 삭제(`assets/forest-bg.png`·`vendor/three.min.js`)도 그 작업의 일부라 허용한다.
+        for ok in ('JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js'):
+            changed = [c for c in changed if c != ok]
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

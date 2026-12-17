@@ -52,9 +52,10 @@ class Warehouse2D(unittest.TestCase):
                      'new THREE.', '<canvas id="gl"', 'WebGLRenderer', 'requestAnimationFrame(function frame',
                      'PerspectiveCamera', 'id="splash"', '3D 창고를 만드는 중', '<canvas'):
             self.assertNotIn(gone, html, gone + ' — 2D 개편에서 제거되어야 한다')
-        # 3D 시절 파일은 지우지 않고 그대로 둔다(다른 참조 영향 없음)
-        self.assertTrue(os.path.isfile(os.path.join(JISU, 'vendor', 'three.min.js')),
-                        'vendor/three.min.js 는 미사용으로 남겨 둔다')
+        # 3D 시절 파일은 12-16 에는 '그대로 두기'로 했으나, 2026-12-17 감사 보완 5건(수뽕 님 승인)에서
+        # 미사용 파일 정리 대상이 되어 삭제했다 — 이제 남아 있으면 오히려 미사용 자산이 남은 것이다.
+        self.assertFalse(os.path.isfile(os.path.join(JISU, 'vendor', 'three.min.js')),
+                         'vendor/three.min.js 는 2026-12-17 미사용 파일 정리에서 삭제했다')
         # 2D 지도 = 그림 한 장 + 그 위 칸 오버레이 + 원근 변환 밖의 칸번호
         for need in ('id="mapFrame"', 'id="mapImg"', 'id="mapInner"', 'id="mapLabels"',
                      "assets/warehouse-hextech-map.webp", 'buildMap()', 'layoutZones()', 'squareToQuad('):

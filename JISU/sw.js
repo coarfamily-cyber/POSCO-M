@@ -148,6 +148,7 @@ function tellAdminClients(message) {
           if (!client.url.includes('/POSCO-M/JISU/') || !('focus' in client)) continue;
           let cu = null;
           try { cu = new URL(client.url); } catch (_) { continue; }
+          if (cu.origin !== self.location.origin) continue;              /* 다른 출처 주소를 쓰는 창은 건너뛴다 (2026-12-17) */
           /* 관리자 승인(admin.html)·가입(signup.html) 탭을 대시보드 창으로 오인해 포커스하지 않는다 */
           if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;
           const cz = cu.searchParams.get('zone');

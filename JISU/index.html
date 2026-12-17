@@ -29666,7 +29666,8 @@ paint()})();</script>
         if(!Array.isArray(logs)) logs = [];
         var avg = logs.length ? Math.round(logs.reduce(function(a, b){ return a + (b.score || 0); }, 0) / logs.length) : 100;
         var recentRepairs = logs.slice(-5).map(function(l){
-          return { ch: l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
+          /* 2026-12-17 감사 보완 — recordAudit 는 채널을 `channel` 로 저장한다(옛 `ch` 는 늘 빈 값이었다). */
+          return { ch: l.channel || l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
         });
         return {
           engineVersion: '2026.12.17-si-v4',
@@ -31065,6 +31066,8 @@ paint()})();</script>
       list.push({ id: 'mem_' + Date.now(), text: clean, at: kstDay() });
       if (list.length > CHIEF_MEM_MAX) list = list.slice(list.length - CHIEF_MEM_MAX);
       try { localStorage.setItem(CHIEF_MEM_KEY, JSON.stringify(list)); } catch (_) {}
+      /* 2026-12-17 감사 보완 — 현장 영구 기억도 기기에만 남기지 않고 바로 클라우드로 올린다(savePlaybook 과 같은 방식). */
+      try { if (typeof window.jisuCloudPushKey === 'function') window.jisuCloudPushKey(CHIEF_MEM_KEY); } catch (_) {}
     }
     /* 판단 기준·우선순위 성격의 기억은 영구 플레이북에도 자동 승격 축적 */
     if (isPlaybookRule(clean)) addPlaybookRule(clean);
@@ -39538,7 +39541,7 @@ paint()})();</script>
   /* 지도 1안/2안과 같은 테마로 창고를 연다 — URL 에 ?variant=1|2 를 실어 첫 그림부터 맞는 판.
      (저장 키는 지도 버튼과 같은 'jisu-map-style' — 창고 쪽도 같은 키를 읽는다) */
   function mapVariant() { try { return localStorage.getItem('jisu-map-style') === '2' ? '2' : '1'; } catch (_) { return '1'; } }
-  function frameUrl() { return './warehouse-3d.html?v=202612172200&variant=' + mapVariant() + (kiosk() ? '&kiosk=1' : ''); }
+  function frameUrl() { return './warehouse-3d.html?v=202612172300&variant=' + mapVariant() + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {

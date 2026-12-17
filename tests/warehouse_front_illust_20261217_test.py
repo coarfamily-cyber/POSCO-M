@@ -233,9 +233,12 @@ class WarehouseFrontIllustration(unittest.TestCase):
         # 2026-12-17 '창고 1안·2안 테마 동기화 및 2안 실사 배포' 지시는 메인 화면의 지도 버튼과
         # 창고를 잇기 때문에 `JISU/index.html`(지도 버튼 postMessage · iframe ?variant=)도 함께 바뀐다 — 허용.
         # 2026-12-17 '입구 정면 전체 지도 1안·2안 연동' 지시의 2안 실사 전체 창고 사진도 허용.
+        # 2026-12-17 감사 보완 5건(수뽕 님 승인) — 서비스워커 알림 클릭 출처 검사(`JISU/sw.js`)와
+        # 미사용 파일 삭제(`assets/forest-bg.png`·`vendor/three.min.js`)도 그 작업의 일부라 허용한다.
         allowed = [c for c in changed
                    if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
-                            'JISU/assets/warehouse-hextech-map-v2.webp')
+                            'JISU/assets/warehouse-hextech-map-v2.webp',
+                            'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js')
                    or re.match(r'JISU/assets/warehouse-front-', c)]
         self.assertEqual(sorted(allowed), sorted(changed),
                          'JISU 안에서 이번에 바뀐 파일은 창고·정면 일러스트·메인(지도 버튼 연결)뿐이어야 한다: %s' % changed)

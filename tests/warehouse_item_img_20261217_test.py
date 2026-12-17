@@ -217,9 +217,12 @@ class WarehouseItemImage(unittest.TestCase):
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
         # 2026-12-17 '창고 1안·2안 테마 동기화' 지시로 `JISU/index.html`(지도 버튼 → 창고 ?variant=·postMessage)도 바뀔다 — 허용
         # 2026-12-17 '입구 정면 전체 지도 1안·2안 연동' 지시의 2안 실사 전체 창고 사진도 허용.
+        # 2026-12-17 감사 보완 5건(수뽕 님 승인) — 서비스워커 알림 클릭 출처 검사(`JISU/sw.js`)와
+        # 미사용 파일 삭제(`assets/forest-bg.png`·`vendor/three.min.js`)도 그 작업의 일부라 허용한다.
         allowed = [c for c in changed
                    if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
-                            'JISU/assets/warehouse-hextech-map-v2.webp')
+                            'JISU/assets/warehouse-hextech-map-v2.webp',
+                            'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js')
                    or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
         self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지·메인 연결뿐: %s' % changed)
         # 절대 건드리면 안 되는 파일
