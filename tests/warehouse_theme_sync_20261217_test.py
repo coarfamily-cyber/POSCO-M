@@ -5,11 +5,18 @@
   1안 = 2D 일러스트(assets/warehouse-front-{A,B,C,D}.webp)
   2안 = 수뽕 님이 새로 보내주신 실사 4장 → `-v2.webp`(1600×960 · 원본 2048×1152 에서 오른쪽 128px 크롭)
 
+같은 날 두 번째 지시(2026-12-17) — `입구 정면 전체` 지도(#mapImg)도 같은 테마로 연동한다.
+  1안 = assets/warehouse-hextech-map.webp(2D 일러스트, 1920×1080)
+  2안 = assets/warehouse-hextech-map-v2.webp(새 실사 전체 창고 사진 → 1920×1080 WebP q84,
+        원본 2048×1152 에서 위 72px·작아 64px씩만 정리하고, 우하단 워터마크 ✦ 는 잘라내지 않고 복원)
+
 확인하는 것
   ① 에셋 — 2안 4장(1600×960 · 원본 크롭 규칙상 워터마크 ✦ 는 저장본 밖) · 1안 4장 그대로
   ② 좌표 — FRONT_GEO(1안)는 한 글자도 안 바뀜 · FRONT_GEO_V2(2안) 칸 수 A24·B10·C15·D12 = 61
+     · MAP_GEO(입구 정면 61칸)도 한 글자도 안 바뀜(2안 실사도 1안과 같은 1920×1080 · 같은 구도)
   ③ 창고 페이지 — data-warehouse-row 4개 · ?variant= → localStorage['jisu-map-style'] → 옛 'jisu-map-variant' → '1'
      · postMessage origin 엄격 검증 · storage 보조 · onerror 1안 폴백(무한 루프 방지) · 2안 배지 CSS
+     · #mapImg 도 같은 테마 그림으로 교체(맵 1안 = warehouse-hextech-map.webp / 2안 = -v2.webp · 1회 폴백)
   ④ 메인 페이지 — 지도 버튼 paint() 가 iframe 에 JISU_MAP_VARIANT 전송(target = location.origin, '*' 금지)
      · iframe URL 에 ?variant= · READY/INIT 때 한 번 더 전송 · 지도 저장 키 그대로('jisu-map-style')
   ⑤ 무접촉 — auth.js·login-gate.js·database.rules.json·api/(push·session) 변경 0 · 푸시/ntfy/RTDB 쓰기 0
@@ -252,6 +259,77 @@ class WarehouseThemeSync(unittest.TestCase):
     def test_16_documented(self):
         self.assertIn('창고 1안·2안 테마 동기화', self.html, '머리말 주석에 이번 지시가 남아 있어야 한다')
         self.assertIn('FRONT_GEO_V2', self.html)
+
+    # ── ⑥ `입구 정면 전체` 지도(#mapImg) 1안↔2안 ──────────────────────
+    def test_17_map_assets(self):
+        """지도 2안 실사는 1안과 같은 1920×1080 · 가볍게(q84) · 1안 그림은 그대로."""
+        v1 = os.path.join(ASSETS, 'warehouse-hextech-map.webp')
+        v2 = os.path.join(ASSETS, 'warehouse-hextech-map-v2.webp')
+        for p in (v1, v2):
+            self.assertTrue(os.path.isfile(p), '지도 그림이 없다: ' + p)
+            self.assertEqual(webp_size(p), (1920, 1080), '지도 그림은 1안과 같은 1920×1080: %s %s'
+                             % (os.path.basename(p), webp_size(p)))
+            size = os.path.getsize(p)
+            self.assertGreater(size, 100 * 1024, '이미지가 너무 작다(빈 파일?): ' + p)
+            self.assertLess(size, 600 * 1024, '이미지가 너무 크다(폰 로딩): %s %d' % (p, size))
+
+    def test_18_map_variant_table(self):
+        boot = self.html.split('<script id="wh-variant-boot">')[1].split('</script>')[0]
+        self.assertIn("var MAP = { '1': 'assets/warehouse-hextech-map.webp', "
+                      "'2': 'assets/warehouse-hextech-map-v2.webp' };", boot,
+                      '지도 1안/2안 그림표가 없다')
+        self.assertIn('function mapSrc(variant) { return withTag(MAP[norm(variant)] || MAP[\'1\']); }', boot)
+        self.assertIn('mapSrc: mapSrc', boot, '__whVariant 에 지도 그림 경로를 노출하지 않는다')
+        # 캐시 꼬리표는 정면·지도가 같은 규칙(withTag)을 쓴다 — 재배포 때 옛 그림이 남지 않게
+        self.assertIn('function withTag(rel) {', boot)
+        self.assertIn('return withTag(rel);', boot)
+
+    def test_19_map_switch_and_fallback(self):
+        boot = self.html.split('<script id="wh-variant-boot">')[1].split('</script>')[0]
+        self.assertIn('function applyMap(variant) {', boot, '#mapImg 교체 함수가 없다')
+        self.assertIn("var img = document.getElementById('mapImg');", boot)
+        self.assertIn('applyMap(next);', boot, '테마가 바뀔 때 지도 그림을 바꾸지 않는다')
+        self.assertIn("if (img.getAttribute('src') !== target) img.setAttribute('src', target);", boot,
+                      '같은 테마면 src 를 다시 쓰지 않는다(깜빡임 0)')
+        self.assertIn("if (norm(variant) === '2' && img.dataset.fallbackApplied !== '1') {", boot,
+                      '지도도 1안으로 1회만 폴백해야 한다(무한 루프 방지)')
+        self.assertIn("img.dataset.fallbackApplied = '1';", boot)
+        self.assertIn('pl.rel = \'preload\'; pl.as = \'image\'; pl.href = mapSrc(current);', boot,
+                      '지금 테마 지도 그림을 미리 받아 두지 않는다(첫 그림 깜빡임)')
+        # 마크업 기본값은 1안(스크립트가 죽어도 지도가 보인다) — 본문 파싱 직후 바로 지금 테마로 바뀐다
+        self.assertIn('<img id="mapImg" src="assets/warehouse-hextech-map.webp"', self.html)
+        self.assertIn('<script id="wh-variant-apply">', self.html)
+        self.assertNotIn('<link rel="preload" as="image" href="assets/warehouse-hextech-map.webp">',
+                         self.html, '정적 preload 는 테마와 상관없이 1안을 받아 버린다')
+
+    def test_20_map_geo_untouched(self):
+        """1안 `입구 정면 전체` 61칸 배치(MAP_GEO)는 한 글자도 안 바뀐다 — 2안 실사도 같은 구도·같은 비율."""
+        m = re.search(r'var MAP_GEO = \{(.*?)\n  \};', self.html, re.S)
+        self.assertIsNotNone(m, 'MAP_GEO 가 없다')
+        geo = m.group(1)
+        for line in ("A: { cx: 15.4, cy: 52.0, w: 22.3, h: 80.0, rot: 0,\n"
+                     "         q: [[26.5, 12.5], [5.5, 50.0], [4.2, 92.0], [24.5, 42.0]] },",
+                     "C: { cx: 46.0, cy: 51.0, w: 8.9, h: 74.0, rot: 0,\n"
+                     "         q: [[50.3, 14.0], [50.6, 88.0], [41.6, 88.0], [41.4, 14.0]] },",
+                     "B: { cx: 54.5, cy: 49.0, w: 8.2, h: 74.0, rot: 0,\n"
+                     "         q: [[58.6, 12.0], [58.8, 86.0], [50.6, 86.0], [50.4, 12.0]] },",
+                     "D: { cx: 84.7, cy: 53.0, w: 19.7, h: 77.5, rot: 0,\n"
+                     "         q: [[74.8, 14.5], [94.0, 47.0], [94.5, 92.0], [75.0, 57.0]] }"):
+            self.assertIn(line, geo, '1안 61칸 좌표가 바뀌었다: ' + line.split(':')[0])
+        # 지도 겹 크기(그림 비율)도 1920×1080 그대로 — 2안 실사도 같은 픽셀 크기
+        self.assertIn('var IW = 1920, IH = 1080;', self.html)
+        self.assertIn('function buildMap() {', self.html)
+
+    def test_21_map_label_contrast_v2(self):
+        """2안 실사 위에서도 61칸 번호가 읽히도록 대비만 보강(1안 규칙은 그대로)."""
+        base = rule(self.css, '.clabel')
+        self.assertIn('color:#fffdf3', base, '1안 칸번호 색이 바뀌었다')
+        v2 = rule(self.css, 'html[data-warehouse-variant="2"] .clabel')
+        self.assertIsNotNone(v2, '2안 지도 칸번호 대비 규칙이 없다')
+        self.assertIn('text-shadow:', v2)
+        self.assertIn('rgba(0,0,0,', v2)
+        # 2안 실사에서는 지도 위 라벨 그림자를 조금 더 진하게(글자색은 그대로 흰색)
+        self.assertNotIn('background:', v2, '칸번호에 바탕을 깔면 그림이 가려진다')
 
 
 if __name__ == '__main__':

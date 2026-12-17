@@ -56,6 +56,15 @@
       postMessage({type:'JISU_MAP_VARIANT'}) 로 iframe 재로드 없이 그림·배지 스타일만 바뀌고,
       `-v2.webp` 로드 실패 시 1안 그림으로 1회 폴백한다(무한 요청 방지). 클릭 영역은 2안용 실측 좌표
       `FRONT_GEO_V2` 로 다시 계산한다(61칸 이름·개수는 그대로).
+  · 2026-12-17 수뽕 님 지시 — "`입구 정면 전체`(#mapImg)도 1안·2안 연동 · 2안이면 새 실사 전체 창고 사진"
+      1안 = assets/warehouse-hextech-map.webp(2D 일러스트) / 2안 = assets/warehouse-hextech-map-v2.webp
+      (수뽕 님이 새로 보내주신 실사 전체 사진 2048×1152 · 1안과 똑같이 1920×1080 WebP q84).
+      원본 오른쪽 아래 Gemini 워터마크 ✦(x≈1940~1975 · y≈1045~1078)는 잘라 버리지 않고 주변(브론즈 배관·
+      패널)에서 복원해 지웠다 — 사진을 잘라내면 오른쪽 D열 랙이 잘리고 61칸 좌표도 어긋나므로,
+      위 72px(천장 여백) · 좌우 64px씩만 정리해 1920×1080 으로 맞췄다(1안과 같은 비율·같은 픽셀 크기,
+      MAP_GEO 61칸 좌표가 그대로 들어맞는다 — buildMap() 은 한 글자도 건드리지 않았다).
+      정면 4장과 똑같이 테마가 바뀌면 #mapImg.src 만 그 자리에서 교체하고(깜빡임·재로드 0),
+      -v2 로드 실패 시 1안 지도로 1회 폴백한다(무한 요청 방지). 2안은 실사라 #mapLabels 칸번호 대비만 살짝 보강.
   · 그림은 3/4 투시라 구역마다 네 모서리(px %)를 찍어 원근 변환(matrix3d 호모그래피)으로 칸을 얹는다.
       MAP_GEO.A/C/B/D.q = [ (bay1,단3), (bayN,단3), (bayN,단1), (bay1,단1) ] 네 모서리 %.
       칸번호는 원근 변환 밖(#mapLabels)에 칸 중심 좌표로 따로 얹어 글씨가 휘지 않는다.
@@ -71,7 +80,7 @@
     칸별 편집 패널·목록·도구·JSON 내보내기/불러오기/초기화는 그대로 보존했다.
   · 창고는 실내라서 비·눈·날씨 연출은 두지 않는다(2026-12-16 저녁 제거 그대로).
 -->
-<link rel="preload" as="image" href="assets/warehouse-hextech-map.webp">
+<!-- 지도 그림 preload 는 <head> 아래 테마 부트 스크립트가 지금 테마(1안/2안) 것으로 넣는다. -->
 <style>
   /* ── 대시보드 '자세히보기' 파스텔 팔레트 (INBOUND 파스텔 UI · 전 구역 파스텔 유리와 같은 토큰) ── */
   :root{
@@ -505,6 +514,10 @@
     border-color:rgba(201,154,46,.86);text-shadow:0 1px 2px rgba(0,0,0,.80);opacity:1;}
   /* 2안 그림은 실사라 이름표(.fbCap)도 살짝 더 진하게 — 열 이름은 그대로 */
   html[data-warehouse-variant="2"] .fbCap{border-color:rgba(201,154,46,.72);box-shadow:0 2px 10px rgba(10,14,20,.55);}
+  /* 2안 `입구 정면 전체` 실사 사진 위 61칸 번호 — 콘크리트·철골 위에서도 읽히게 그림자만 조금 더 진하게
+     (글자색은 1안과 같은 흰색 그대로 · 번호에 바탕을 깔면 그림이 가려지므로 그림자만) */
+  html[data-warehouse-variant="2"] .clabel{
+    text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 7px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.90);}
 </style>
 <script id="wh-variant-boot">
 /* ══ 창고 테마(1안 ↔ 2안) 동기화 — 2026-12-17 수뽕 님 지시 ══════════════════════════
@@ -520,6 +533,8 @@
   'use strict';
   var KEY = 'jisu-map-style', LEGACY = 'jisu-map-variant', MSG = 'JISU_MAP_VARIANT';
   var ROWS = ['A', 'B', 'C', 'D'];
+  /* `입구 정면 전체` 지도 그림 — 1안 2D 일러스트 / 2안 실사 전체 사진(둘 다 1920×1080) */
+  var MAP = { '1': 'assets/warehouse-hextech-map.webp', '2': 'assets/warehouse-hextech-map-v2.webp' };
   function norm(v) { return String(v) === '2' ? '2' : '1'; }
   function param(name) { try { return new URLSearchParams(location.search).get(name) || ''; } catch (_) { return ''; } }
   function readStored() {
@@ -535,12 +550,32 @@
   var current = norm(fromQuery === '1' || fromQuery === '2' ? fromQuery : readStored());
   var hook = null;
 
-  function srcOf(row, variant) {
+  function withTag(rel) {
     var tag = param('v');                             /* iframe URL 의 ?v= — 그림 캐시 꼬리표 */
-    var rel = 'assets/warehouse-front-' + row + (norm(variant) === '2' ? '-v2' : '') + '.webp';
     return tag ? rel + '?v=' + encodeURIComponent(tag) : rel;
   }
+  function srcOf(row, variant) {
+    var rel = 'assets/warehouse-front-' + row + (norm(variant) === '2' ? '-v2' : '') + '.webp';
+    return withTag(rel);
+  }
+  function mapSrc(variant) { return withTag(MAP[norm(variant)] || MAP['1']); }
   function imgOf(row) { return document.querySelector('img[data-warehouse-row="' + row + '"]'); }
+
+  /* 지도(#mapImg) 교체 — 정면 4장과 같은 규칙(같은 자리에서 src 만, 실패하면 1안으로 1회 폴백) */
+  function applyMap(variant) {
+    var img = document.getElementById('mapImg');
+    if (!img) return;
+    var fallback = mapSrc('1');
+    img.dataset.fallbackApplied = '0';
+    img.onerror = function () {
+      if (norm(variant) === '2' && img.dataset.fallbackApplied !== '1') {
+        img.dataset.fallbackApplied = '1';
+        img.setAttribute('src', fallback);
+      }
+    };
+    var target = mapSrc(variant);
+    if (img.getAttribute('src') !== target) img.setAttribute('src', target);
+  }
 
   function apply(variant) {
     var next = norm(variant);
@@ -560,6 +595,7 @@
       var target = srcOf(row, next);
       if (img.getAttribute('src') !== target) img.setAttribute('src', target);
     });
+    applyMap(next);                                    /* `입구 정면 전체` 지도 그림도 같은 테마로 */
     if (hook) { try { hook(next); } catch (_) {} }
     return next;
   }
@@ -569,10 +605,17 @@
     get: function () { return current; },
     set: apply,
     onApply: function (fn) { hook = fn; },
-    src: srcOf
+    src: srcOf,
+    mapSrc: mapSrc
   };
   document.documentElement.setAttribute('data-warehouse-variant', current);
-  /* 2안이면 첫 그림 전에 미리 받아 둔다(1안이 스쳤다 바뀌는 깜빡임 방지) */
+  /* 첫 그림 전에 지금 테마 그림을 미리 받아 둔다(1안이 스쳤다 바뀌는 깜빡임 방지) — 지도 + 정면 4장 */
+  try {
+    var pl = document.createElement('link');
+    pl.rel = 'preload'; pl.as = 'image'; pl.href = mapSrc(current);
+    document.head.appendChild(pl);
+    var pm = new Image(); pm.src = mapSrc(current);
+  } catch (_) {}
   if (current === '2') {
     ROWS.forEach(function (row) { try { var im = new Image(); im.src = srcOf(row, '2'); } catch (_) {} });
   }
