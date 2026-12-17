@@ -326,8 +326,12 @@ async def main():
             pg.on('pageerror', lambda e: derr.append('pageerror:%s' % e))
             await pg.route('http://**', block)
             await pg.route('https://**', block)
-            await pg.add_init_script("try { localStorage.setItem('jisu-user','7777'); localStorage.setItem('jisu-auth','1'); localStorage.removeItem('jisu-map-style'); } catch(e){}")
+            await pg.add_init_script("try { localStorage.setItem('jisu-user','7777'); localStorage.setItem('jisu-auth','1'); } catch(e){}")
             await pg.goto(IDX, wait_until='load')
+            # 시작 상태를 1안으로 — add_init_script 는 iframe 에서도 돌기 때문에 거기서 지우면
+            # 창고가 다시 열릴 때 부모 값까지 지워진다(검증 환경 한정). 첫 로드 뒤 한 번만 지운다.
+            await pg.evaluate("() => { try { localStorage.removeItem('jisu-map-style'); } catch(e){} }")
+            await pg.evaluate("() => { try { if (window.jisuMapStyle) window.jisuMapStyle.apply(); } catch(e){} }")
             await pg.wait_for_timeout(1800)
             await pg.evaluate("() => { try { window.jisuWarehouse3d && window.jisuWarehouse3d.open(); } catch (e) {} }")
             await pg.wait_for_timeout(2600)
