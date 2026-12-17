@@ -141,6 +141,9 @@ class WarehouseNoBlueLine(unittest.TestCase):
         # (창고 배치도 본문은 이 파일 하나 — 창고 테스트는 tests/warehouse_item_img_20261217_test 와
         #  tests/warehouse_front_illust_20261217_test 가 맡는다).
         changed = [c for c in changed if not re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
+        # 2026-12-17 '입구 정면 전체 지도 1안·2안 연동' 지시 — 2안 실사 전체 창고 사진
+        # `JISU/assets/warehouse-hextech-map-v2.webp` 추가도 그 지시의 일부라 허용한다.
+        changed = [c for c in changed if c != 'JISU/assets/warehouse-hextech-map-v2.webp']
         # 2026-12-17 '창고 1안·2안 테마 동기화' 지시 — 메인 화면의 지도 버튼과 창고를 잇는
         # `JISU/index.html` 변경은 그 지시의 일부라 허용한다.
         changed = [c for c in changed if c != 'JISU/index.html']

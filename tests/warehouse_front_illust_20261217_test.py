@@ -232,8 +232,10 @@ class WarehouseFrontIllustration(unittest.TestCase):
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
         # 2026-12-17 '창고 1안·2안 테마 동기화 및 2안 실사 배포' 지시는 메인 화면의 지도 버튼과
         # 창고를 잇기 때문에 `JISU/index.html`(지도 버튼 postMessage · iframe ?variant=)도 함께 바뀐다 — 허용.
+        # 2026-12-17 '입구 정면 전체 지도 1안·2안 연동' 지시의 2안 실사 전체 창고 사진도 허용.
         allowed = [c for c in changed
-                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html')
+                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
+                            'JISU/assets/warehouse-hextech-map-v2.webp')
                    or re.match(r'JISU/assets/warehouse-front-', c)]
         self.assertEqual(sorted(allowed), sorted(changed),
                          'JISU 안에서 이번에 바뀐 파일은 창고·정면 일러스트·메인(지도 버튼 연결)뿐이어야 한다: %s' % changed)

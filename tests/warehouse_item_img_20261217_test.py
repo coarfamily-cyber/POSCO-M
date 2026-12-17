@@ -216,8 +216,10 @@ class WarehouseItemImage(unittest.TestCase):
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
         # 2026-12-17 '창고 1안·2안 테마 동기화' 지시로 `JISU/index.html`(지도 버튼 → 창고 ?variant=·postMessage)도 바뀔다 — 허용
+        # 2026-12-17 '입구 정면 전체 지도 1안·2안 연동' 지시의 2안 실사 전체 창고 사진도 허용.
         allowed = [c for c in changed
-                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html')
+                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
+                            'JISU/assets/warehouse-hextech-map-v2.webp')
                    or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
         self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지·메인 연결뿐: %s' % changed)
         # 절대 건드리면 안 되는 파일
