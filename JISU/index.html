@@ -6284,6 +6284,59 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   }
 }
 </style>
+<style id="forest-hextech-1an-css">
+/* ═══ 지도 1안(마법공학) 전용 바깥 숲 배경 (2026-12-17 수뽕 님 지시) ═══════════════════════════
+   "기존 숲 배경을 지도 1안 전용으로 바꿔줘" + "기존 도로를 지도 스타일로" +
+   "사이드바 위치 그대로 지도위치도 그대로 에서 이미지만 교체다 배경이랑"
+
+   · **바뀌는 것은 배경 이미지 하나뿐**이다. 사이드바·지도 자리(#mapStage 좌 320·상 137·1120×625),
+     간격·레이아웃·모바일 배치를 정하는 규칙은 하나도 건드리지 않는다(아래 규칙은 background-image 만).
+   · 지도 **1안(마법공학, html[data-map-style="1"])일 때만** assets/forest-bg-hextech.webp 를 쓴다.
+     이 파일은 수뽕 님이 주신 1안 전체 그림을 1440×900 좌표계로 변환한 것이라, 지도 1안의 건물·도로와
+     같은 자리에서 1px 단위로 겹치고 지도 아래 가장자리(y=762)에서 앞쪽 마법공학 도로가 그대로 이어진다.
+   · 2안(실사, '2')은 지금까지의 forest-bg.jpg / -rain / -snow / 모바일 forest-side.png 를 **그대로** 쓴다.
+   · 1안에서 비·눈이 되어도 2안 사진 숲으로 튀지 않는다 — 같은 마법공학 숲 판 위에 2안과 같은 톤 보정만 얹는다.
+   · 지도 전환 버튼은 html[data-map-style] 속성만 바꾸므로 배경도 같은 순간에 함께 바뀐다(자바스크립트 없음). */
+
+/* ── 데스크탑(>900px): 맑음 ───────────────────────────────────────────────── */
+@media (min-width:901px){
+  html[data-map-style="1"]:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"]:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:url('./assets/forest-bg-hextech.webp?v=202612161040') !important;
+  }
+  /* 비·눈: 위 기본 규칙과 날씨 판(forest-bg-rain/snow)보다 선택자가 세고 뒤에 있다 → 1안 숲이 이긴다 */
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:url('./assets/forest-bg-hextech.webp?v=202612161040') !important;
+  }
+  /* 톤 판(body::before)도 같은 1안 숲으로 — 비는 어둡게·눈은 뽀얗게(2안과 같은 결, 지도와 같은 방향) */
+  html[data-map-style="1"].weather-rain:not(.kiosk) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(8,16,30,.16) 0%, rgba(6,12,24,.40) 100%),
+      url('./assets/forest-bg-hextech.webp?v=202612161040');
+    filter:blur(6px) brightness(.62) contrast(1.05) saturate(.86);
+  }
+  html[data-map-style="1"].weather-snow:not(.kiosk) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(226,238,252,.14) 0%, rgba(22,34,50,.28) 100%),
+      url('./assets/forest-bg-hextech.webp?v=202612161040');
+    filter:blur(6px) brightness(.92) saturate(.55);
+  }
+}
+
+/* ── 폰(≤900px): 세로 숲 띠 대신 1안 마법공학 숲(가운데를 cover) ───────────────
+   배치·여백은 손대지 않고 배경 그림만 바꾼다. 유리 카드 글씨가 읽히도록 아주 옅게 어둡게만 덮는다. */
+@media (max-width:900px){
+  html[data-map-style="1"]:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"]:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:
+      linear-gradient(180deg, rgba(6,14,24,.34) 0%, rgba(6,14,24,.50) 100%),
+      url('./assets/forest-bg-hextech.webp?v=202612161040') !important;
+  }
+}
+</style>
 <style id="veh-lights-css">
 /* ── 차량 불빛 연출 (11-22) ─────────────────────────────────────────────
    조감도 위(z 1, 사진 다음 순서)·날씨 캔버스(z 2)와 버튼 아래. 클릭을 가로막지 않는다.
@@ -25428,6 +25481,16 @@ paint()})();</script>
     var img=document.querySelector('#mapStage > img.map-bg');
     if(img) img.setAttribute('src', mode==='1'?HEX:OLD);
   }
+  /* 배경 숲 판도 같이 바뀌므로(1안=forest-bg-hextech.webp) 반대 판을 미리 받아 둔다 —
+     버튼을 누를 때 배경이 하얗게 비지 않게. 데스크탑에서 화면이 뜬 뒤 한 번만, 실패는 무시. */
+  var BG_OTHER={ '1':'./assets/forest-bg.jpg?v=202612161040',              /* 1안 보는 중 → 다음은 2안 숲 사진 */
+                 '2':'./assets/forest-bg-hextech.webp?v=202612161040' };  /* 2안 보는 중 → 다음은 1안 숲 그림 */
+  function preloadOtherBg(mode){
+    try{
+      if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
+      setTimeout(function(){ try{ var im=new Image(); im.src=BG_OTHER[mode]; }catch(_){} }, 2500);
+    }catch(_){}
+  }
   function paint(mode){
     document.documentElement.setAttribute('data-map-style',mode);
     var btn=document.getElementById('jisuMapStyleBtn');
@@ -25442,6 +25505,7 @@ paint()})();</script>
     }
     setSrc(mode);
     broadcastWarehouse(mode);
+    preloadOtherBg(mode);
   }
 
   function mount(){
