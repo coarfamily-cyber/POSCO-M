@@ -46,6 +46,16 @@
     칸 번호는 작은 반투명 뱃지, hover·선택 시 크림·골드(#C99A2E) 글로우. 사용자가 직접 등록한 사진
     (칸 사진·품목명 기억 itemPhotos)이 있는 칸만 사진으로 덮고 기본 조각 이미지(wh-item-*)는 덮지 않는다.
     `중앙 B·C열` 은 B열 정면(2단·10칸) 위 · C열 정면(3단·15칸) 아래로 두 장을 함께 보여준다.
+  · 2026-12-17 수뽕 님 지시 — "창고 1안·2안 테마 동기화 · 2안 실사 배포"
+      지도 1안(마법공학)↔2안(기존) 버튼과 **같은 테마**로 창고 정면 그림을 맞춘다.
+      1안 = 위의 2D 일러스트(assets/warehouse-front-{A,B,C,D}.webp)
+      2안 = 수뽕 님이 새로 보내주신 실사 인더스트리얼 4장(assets/warehouse-front-{A,B,C,D}-v2.webp ·
+              원본 2048×1152 에서 오른쪽 128px 만 잘라 1920×1152 → 1600×960 WebP q84 · 워터마크 ✦ 는 크롭 밖)
+    → 테마는 localStorage['jisu-map-style']('1'|'2') 을 메인 화면과 **같이** 쓰고(옛 'jisu-map-variant'
+      는 읽기만), 처음 값은 URL ?variant= → 저장값 → '1'. 창고를 연 채 부모가 토글하면
+      postMessage({type:'JISU_MAP_VARIANT'}) 로 iframe 재로드 없이 그림·배지 스타일만 바뀌고,
+      `-v2.webp` 로드 실패 시 1안 그림으로 1회 폴백한다(무한 요청 방지). 클릭 영역은 2안용 실측 좌표
+      `FRONT_GEO_V2` 로 다시 계산한다(61칸 이름·개수는 그대로).
   · 그림은 3/4 투시라 구역마다 네 모서리(px %)를 찍어 원근 변환(matrix3d 호모그래피)으로 칸을 얹는다.
       MAP_GEO.A/C/B/D.q = [ (bay1,단3), (bayN,단3), (bayN,단1), (bay1,단1) ] 네 모서리 %.
       칸번호는 원근 변환 밖(#mapLabels)에 칸 중심 좌표로 따로 얹어 글씨가 휘지 않는다.
@@ -482,7 +492,92 @@
     #viewTabs button{padding:0 6px;font-size:10px;}
     #viewTabs button small{font-size:9px;margin-left:2px;}
   }
+
+  /* ── 지도 2안(실사 인더스트리얼)과 같은 테마일 때만 — 칸 번호 배지가 콘크리트·철골 위에 묻히지 않게
+     2026-12-17 수뽕 님 지시(지도 1안↔2안 · 창고 1안↔2안 동기화): 1안 규칙은 한 글자도 바꾸지 않고
+     2안 전용으로만 반투명 어두운 유리 배지로 뒤집는다(그림 위 흰 글자 + 살짝 어두운 바탕). */
+  html[data-warehouse-variant="2"] .wh-front-hotspot .hf-num{
+    color:#f8fafc;background:rgba(12,18,28,.62);border-color:rgba(255,255,255,.30);
+    box-shadow:0 1px 3px rgba(0,0,0,.55);text-shadow:0 1px 2px rgba(0,0,0,.70);opacity:.92;}
+  html[data-warehouse-variant="2"] .wh-front-hotspot:hover .hf-num,
+  html[data-warehouse-variant="2"] .wh-front-hotspot.is-sel .hf-num{
+    color:#fffdf4;background:linear-gradient(180deg,rgba(28,36,50,.92),rgba(12,18,28,.94));
+    border-color:rgba(201,154,46,.86);text-shadow:0 1px 2px rgba(0,0,0,.80);opacity:1;}
+  /* 2안 그림은 실사라 이름표(.fbCap)도 살짝 더 진하게 — 열 이름은 그대로 */
+  html[data-warehouse-variant="2"] .fbCap{border-color:rgba(201,154,46,.72);box-shadow:0 2px 10px rgba(10,14,20,.55);}
 </style>
+<script id="wh-variant-boot">
+/* ══ 창고 테마(1안 ↔ 2안) 동기화 — 2026-12-17 수뽕 님 지시 ══════════════════════════
+   메인 화면(지수 대시보드)의 지도 1안/2안 버튼과 같은 테마로 창고 정면 그림을 맞춘다.
+     · 1안 = 지금까지의 2D 일러스트(assets/warehouse-front-{A,B,C,D}.webp) · 2안 = 새 실사 인더스트리얼(-v2.webp)
+   · 저장 키는 메인 화면과 **같은** localStorage['jisu-map-style']('1'|'2') 을 그대로 쓴다 —
+     따로 키를 두면 버튼과 어긋나므로, 옛 가이드의 'jisu-map-variant' 는 읽기만 하고 새로 쓰지 않는다.
+   · 처음 테마 = URL ?variant=1|2 → localStorage → '1' (iframe 을 열 때 이미 정해져 1안이 먼저 보였다 바뀌는 깜빡임 0)
+   · 창고를 열어 둔 채 부모에서 토글하면 postMessage({type:'JISU_MAP_VARIANT'}) 로 iframe 재로드 없이 그림만 교체
+   · -v2.webp 로드 실패 시 1안 그림으로 1회 폴백(dataset.fallbackApplied 로 무한 요청 방지)
+   · 좌표(FRONT_GEO / FRONT_GEO_V2)·클릭 영역 재계산은 본문 스크립트가 onApply 훅으로 붙인다. */
+(function () {
+  'use strict';
+  var KEY = 'jisu-map-style', LEGACY = 'jisu-map-variant', MSG = 'JISU_MAP_VARIANT';
+  var ROWS = ['A', 'B', 'C', 'D'];
+  function norm(v) { return String(v) === '2' ? '2' : '1'; }
+  function param(name) { try { return new URLSearchParams(location.search).get(name) || ''; } catch (_) { return ''; } }
+  function readStored() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v === '1' || v === '2') return v;
+      var l = localStorage.getItem(LEGACY);            /* 옛 가이드 호환 — 읽기만 */
+      if (l === '1' || l === '2') return l;
+    } catch (_) {}
+    return '1';
+  }
+  var fromQuery = param('variant');
+  var current = norm(fromQuery === '1' || fromQuery === '2' ? fromQuery : readStored());
+  var hook = null;
+
+  function srcOf(row, variant) {
+    var tag = param('v');                             /* iframe URL 의 ?v= — 그림 캐시 꼬리표 */
+    var rel = 'assets/warehouse-front-' + row + (norm(variant) === '2' ? '-v2' : '') + '.webp';
+    return tag ? rel + '?v=' + encodeURIComponent(tag) : rel;
+  }
+  function imgOf(row) { return document.querySelector('img[data-warehouse-row="' + row + '"]'); }
+
+  function apply(variant) {
+    var next = norm(variant);
+    current = next;
+    document.documentElement.setAttribute('data-warehouse-variant', next);
+    ROWS.forEach(function (row) {
+      var img = imgOf(row);
+      if (!img) return;
+      var fallback = srcOf(row, '1');
+      img.dataset.fallbackApplied = '0';
+      img.onerror = function () {
+        if (next === '2' && img.dataset.fallbackApplied !== '1') {
+          img.dataset.fallbackApplied = '1';
+          img.setAttribute('src', fallback);
+        }
+      };
+      var target = srcOf(row, next);
+      if (img.getAttribute('src') !== target) img.setAttribute('src', target);
+    });
+    if (hook) { try { hook(next); } catch (_) {} }
+    return next;
+  }
+
+  window.__whVariant = {
+    key: KEY, msg: MSG, normalize: norm,
+    get: function () { return current; },
+    set: apply,
+    onApply: function (fn) { hook = fn; },
+    src: srcOf
+  };
+  document.documentElement.setAttribute('data-warehouse-variant', current);
+  /* 2안이면 첫 그림 전에 미리 받아 둔다(1안이 스쳤다 바뀌는 깜빡임 방지) */
+  if (current === '2') {
+    ROWS.forEach(function (row) { try { var im = new Image(); im.src = srcOf(row, '2'); } catch (_) {} });
+  }
+})();
+</script>
 </head>
 <body>
 <div id="app">
@@ -521,7 +616,7 @@
           <section class="fbBoard" data-board="A" hidden aria-label="좌측 A열 정면 일러스트">
             <div class="fbScroll">
               <div class="fbCanvas" data-zone="A">
-                <img class="fbArt" src="assets/warehouse-front-A.webp" alt="좌측 A열 선반 정면 일러스트" draggable="false">
+                <img class="fbArt" data-warehouse-row="A" src="assets/warehouse-front-A.webp" alt="좌측 A열 선반 정면 일러스트" draggable="false">
                 <span class="fbCap">좌측 A열 정면 <small>3단 × 8베이 · 24칸</small></span>
               </div>
             </div>
@@ -530,11 +625,11 @@
           <section class="fbBoard" data-board="BC" hidden aria-label="중앙 B·C열 정면 일러스트">
             <div class="fbScroll fbScroll-BC">
               <div class="fbCanvas" data-zone="B">
-                <img class="fbArt" src="assets/warehouse-front-B.webp" alt="중앙 B열 선반 정면 일러스트" draggable="false">
+                <img class="fbArt" data-warehouse-row="B" src="assets/warehouse-front-B.webp" alt="중앙 B열 선반 정면 일러스트" draggable="false">
                 <span class="fbCap">중앙 B열 정면 <small>2단 × 5베이 · 10칸</small></span>
               </div>
               <div class="fbCanvas" data-zone="C">
-                <img class="fbArt" src="assets/warehouse-front-C.webp" alt="중앙 C열 선반 정면 일러스트" draggable="false">
+                <img class="fbArt" data-warehouse-row="C" src="assets/warehouse-front-C.webp" alt="중앙 C열 선반 정면 일러스트" draggable="false">
                 <span class="fbCap">중앙 C열 정면 <small>3단 × 5베이 · 15칸</small></span>
               </div>
             </div>
@@ -543,13 +638,17 @@
           <section class="fbBoard" data-board="D" hidden aria-label="우측 D열 정면 일러스트">
             <div class="fbScroll">
               <div class="fbCanvas" data-zone="D">
-                <img class="fbArt" src="assets/warehouse-front-D.webp" alt="우측 D열 선반 정면 일러스트" draggable="false">
+                <img class="fbArt" data-warehouse-row="D" src="assets/warehouse-front-D.webp" alt="우측 D열 선반 정면 일러스트" draggable="false">
                 <span class="fbCap">우측 D열 정면 <small>2단 × 6베이 · 12칸</small></span>
               </div>
             </div>
           </section>
         </div>
       </div>
+      <script id="wh-variant-apply">
+      /* 본문 파싱 직후 — 1안 그림이 먼저 그려지기 전에 지금 테마(2안)의 그림으로 바꿔 둔다. */
+      (function () { if (window.__whVariant) window.__whVariant.set(window.__whVariant.get()); })();
+      </script>
 
       <div id="legend">
         <span><i style="background:#38bdf8;color:#38bdf8"></i>정상</span>
@@ -1296,6 +1395,40 @@
     { k: 'D',  racks: ['D'] }
   ];
 
+  /* ── 2안(실사 인더스트리얼) 픽셀 실측 좌표 — 2026-12-17 수뽕 님 지시 ───────────────
+     수뽕 님이 보내주신 새 실사 4장(원본 2048×1152 → 오른쪽 128px 만 잘라 1920×1152 ·
+     `-v2.webp` 1600×960)에서 **선반 기둥(파란 H빔)과 주황 빔을 다시 쟀다**. 1안 좌표(FRONT_GEO)는
+     한 글자도 바꾸지 않고 그대로 두었다(1안 그림은 그 좌표로 계속 쓴다).
+     기둥 x·빔 y 는 사진 픽셀에서 색으로 뽑아 눈으로 확인한 값(1920×1152 기준 px, 오른쪽 128px 크롭은
+     좌표에 영향 없음 — 왼쪽부터 그대로 1920 안).
+       · A열 8베이×3단 = 24칸 — 기둥 9개(91·442·640·838·1034·1232·1430·1624·1877px),
+                                  빔 550·755px · 바닥 963px · 기둥 머리 380px.
+       · B열 5베이×2단 = 10칸 — 실제 기둥 4개(316·843·1372·1899px)라, 기둥은 모두 칸 경계로 두고
+                                  양 바깥 베이만 반씩 나눠 5베이(579.5·1635.5px), 빔 660px · 바닥 1015px.
+       · C열 5베이×3단 = 15칸 — 기둥 4개(232·744·1270·1786px) + 바깥 베이 반 나눔(488·1528px),
+                                  빔 527·747px · 바닥 1015px · 맨 아래 줄이 가장 높은 층.
+       · D열 6베이×2단 = 12칸 — 기둥 57·434·721·1559px 사이를 고르게 나눠(1000·1270px) 6베이,
+                                  빔 639px · 바닥 1010px · 오른쪽 끝은 그림 가장자리(1920px).
+     applyWarehouseVariant 가 이 표를 골라 클릭 영역(frontGeo)을 다시 계산한다. */
+  var FRONT_GEO_V2 = {
+    A: { W: 1920, H: 1152,
+         xs: [91, 442, 640, 838, 1034, 1232, 1430, 1624, 1877],
+         ys: [380, 550, 755, 963] },
+    B: { W: 1920, H: 1152,
+         xs: [316, 579.5, 843, 1372, 1635.5, 1899],
+         ys: [400, 660, 1015] },
+    C: { W: 1920, H: 1152,
+         xs: [232, 488, 744, 1270, 1528, 1786],
+         ys: [420, 527, 747, 1015] },
+    D: { W: 1920, H: 1152,
+         xs: [57, 434, 721, 1000, 1270, 1559, 1920],
+         ys: [340, 639, 1010] }
+  };
+
+  /* 지금 테마의 좌표표 — 1안 FRONT_GEO ↔ 2안 FRONT_GEO_V2 를 통째로 바꿔 끼운다 */
+  var frontGeo = FRONT_GEO;
+  function geoFor(variant) { return window.__whVariant && window.__whVariant.normalize(variant) === '2' ? FRONT_GEO_V2 : FRONT_GEO; }
+
   function makeFrontHotspot(id) {
     /* 투명 클릭 영역 — button.wh-front-hotspot (안쪽 📷 배지는 stopPropagation 으로 따로 동작) */
     var el = document.createElement('button');
@@ -1325,7 +1458,7 @@
       var host = document.querySelector('#frontBoard .fbBoard[data-board="' + board.k + '"]');
       if (!host) return;
       board.racks.forEach(function (zone) {
-        var g = FRONT_GEO[zone];
+        var g = frontGeo[zone];
         var canvas = host.querySelector('.fbCanvas[data-zone="' + zone + '"]');
         if (!g || !canvas) return;
         var bays = g.xs.length - 1, levels = g.ys.length - 1;
@@ -1345,6 +1478,19 @@
         }
       });
     });
+  }
+
+  /* 테마가 바뀌면 클릭 영역만 다시 깔아 끼운다(그림·지도·편집 상태는 그대로).
+     칸 번호 = 그림 속 자리이므로, 2안 좌표로 다시 계산해도 A11~D62 61칸 이름은 같다. */
+  function rebuildFront() {
+    Object.keys(frontCellEl).forEach(function (id) {
+      var el = frontCellEl[id];
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    });
+    frontCellEl = {};
+    buildFront();
+    renderCells();                              /* 상태색·사진·번호 다시 — selection 포함 */
+    if (state.selected) selectBay(state.selected);
   }
 
   /* 정면 일러스트 크기 — 비율(1920:1152) 그대로, 데스크탑에서는 화면에 꽉 차게.
@@ -1985,6 +2131,18 @@
     } catch (_) {}
   }
 
+  /* ── 지도 테마(1안 ↔ 2안) 수신 — 부모(지수 대시보드)의 지도 버튼이 보내는 JISU_MAP_VARIANT ─────────
+     2026-12-17 수뽕 님 지시: 창고를 열어 둔 채로 지도 1안↔2안을 누르면 iframe 재로드 없이 그림과
+     클릭 영역만 그 자리에서 바뀌어야 한다(깜빡임·스크롤 초기화 0).
+     · origin 은 반드시 우리 문서와 같아야 한다(다른 사이트·다른 창의 메시지는 통째로 무시).
+     · 실제 교체는 __whVariant.set() 이 하고, 좌표 재계산은 onApply 훅(rebuildFront)이 맡는다. */
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin) return;
+    var d = ev.data;
+    if (!d || typeof d !== 'object' || d.type !== (window.__whVariant ? window.__whVariant.msg : 'JISU_MAP_VARIANT')) return;
+    if (window.__whVariant) window.__whVariant.set(d.variant);
+  });
+
   window.addEventListener('message', function (ev) {
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
@@ -2037,6 +2195,18 @@
   var hadLocal = loadLocal();
   if (!Object.keys(BAY).length) indexBays();
 
+  /* 지금 테마(1안·2안)의 실측 좌표를 먼저 고르고, 이후 바뀔 때마다 클릭 영역만 다시 깖는 훅을 건다. */
+  frontGeo = geoFor(window.__whVariant ? window.__whVariant.get() : '1');
+  if (window.__whVariant) {
+    window.__whVariant.onApply(function (variant) {
+      var next = geoFor(variant);
+      if (next === frontGeo) return;          /* 같은 테마 — 그림만 이미 바뀌었고 좌표는 그대로 */
+      frontGeo = next;
+      rebuildFront();                          /* 1안↔2안 좌표표 교체 + 칸 상태 재그리기 */
+      layoutFront();
+    });
+  }
+
   buildMap();
   buildFront();
   renderCells();
@@ -2075,6 +2245,14 @@
     } catch (_) {}
   });
 
+  /* 다른 탭에서 지도 1안/2안을 바꿨을 때의 보조 채널(이 탭에 열린 창고도 같이 따라간다) */
+  window.addEventListener('storage', function (e) {
+    if (!window.__whVariant) return;
+    if (e.key !== window.__whVariant.key && e.key !== 'jisu-map-variant') return;
+    if (e.newValue !== '1' && e.newValue !== '2') return;
+    window.__whVariant.set(e.newValue);
+  });
+
   var resizeTimer = null;
   window.addEventListener('resize', function () {
     hideTip();
@@ -2100,7 +2278,10 @@
     mapGeo: function () { return MAP_GEO; },
     front: function () { return frontCellEl; },
     frontLayout: function () { return FRONT_LAYOUT; },
-    frontGeo: function () { return FRONT_GEO; },
+    frontGeo: function () { return frontGeo; },
+    frontGeoAll: function () { return { v1: FRONT_GEO, v2: FRONT_GEO_V2, now: frontGeo }; },
+    variant: function () { return window.__whVariant ? window.__whVariant.get() : '1'; },
+    setVariant: function (v) { return window.__whVariant ? window.__whVariant.set(v) : '1'; },
     layoutFront: layoutFront,
     layout: layoutZones,
     /* 품목 사진 기억 점검용(읽기 전용) */

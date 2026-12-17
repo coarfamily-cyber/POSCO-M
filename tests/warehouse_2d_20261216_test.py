@@ -295,7 +295,7 @@ class Warehouse2D(unittest.TestCase):
         for gone in ('weatherNow', "'JISU_WAREHOUSE_3D_WEATHER'"):
             self.assertNotIn(gone, idx, gone + ' (부모)')
         # 캐시에 남은 옛 창고 뷰어가 열리지 않게 iframe 꼬리표를 올렸다
-        m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})'", idx)
+        m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})", idx)   # 2026-12-17 테마 동기화 — 꼬리표 뒤에 &variant= 가 붙는다
         self.assertIsNotNone(m)
         self.assertNotIn(m.group(1), ('202612161845', '202612161930'),
                          '옛 판의 꼬리표가 그대로다')
@@ -337,8 +337,8 @@ class Warehouse2D(unittest.TestCase):
         self.assertIn('#hdrSearchPanel, #jisuWarehouse3dModal', idx)
         self.assertIn("'#perfModal','#jisuWarehouse3dModal'", idx)
         # 캐시된 옛 파일이 열리지 않게 빌드 태그(?v=12자리)를 붙인다
-        m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})' \+ \(kiosk\(\) \? '&kiosk=1' : ''\);", idx)
-        self.assertIsNotNone(m, 'warehouse-3d.html?v= 빌드 태그')
+        m = re.search(r"return '\./warehouse-3d\.html\?v=(\d{12})&variant=' \+ mapVariant\(\) \+ \(kiosk\(\) \? '&kiosk=1' : ''\);", idx)
+        self.assertIsNotNone(m, 'warehouse-3d.html?v= 빌드 태그(2026-12-17 테마 동기화 ?variant= 포함)')
         self.assertNotEqual(m.group(1), '202612161040', '2026-12-16 2D 개편 전 태그를 그대로 쓰면 옛 3D 가 캐시에서 열린다')
         self.assertIn("frame.setAttribute('src', 'about:blank')", idx)
         self.assertIn('kiosk: kiosk(), readonly: kiosk()', idx)

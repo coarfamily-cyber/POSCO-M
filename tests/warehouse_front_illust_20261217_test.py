@@ -20,7 +20,7 @@ import os, re, subprocess, unittest
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WH = os.path.join(BASE, 'JISU', 'warehouse-3d.html')
 ASSETS = os.path.join(BASE, 'JISU', 'assets')
-BASE_COMMIT = '758ce0e'      # 이 지시 직전 커밋(12-17 초지능 v4 통합 — 창고와 무관)
+BASE_COMMIT = '9bb08d0'      # 이 지시(2026-12-17 창고 1안·2안 테마 동기화) 직전 커밋
 
 # 그림 크롭(1920×1152 원본 픽셀 기준으로 잰 좌표) → 저장 파일은 1600×960 WebP
 FRONT_FILES = {'A': 'warehouse-front-A.webp', 'B': 'warehouse-front-B.webp',
@@ -230,11 +230,14 @@ class WarehouseFrontIllustration(unittest.TestCase):
         out = subprocess.run(['git', '-C', BASE, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+        # 2026-12-17 '창고 1안·2안 테마 동기화 및 2안 실사 배포' 지시는 메인 화면의 지도 버튼과
+        # 창고를 잇기 때문에 `JISU/index.html`(지도 버튼 postMessage · iframe ?variant=)도 함께 바뀐다 — 허용.
         allowed = [c for c in changed
-                   if c == 'JISU/warehouse-3d.html' or re.match(r'JISU/assets/warehouse-front-', c)]
+                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html')
+                   or re.match(r'JISU/assets/warehouse-front-', c)]
         self.assertEqual(sorted(allowed), sorted(changed),
-                         'JISU 안에서 이번에 바뀐 파일은 창고·정면 일러스트뿐이어야 한다: %s' % changed)
-        for forbidden in ('JISU/index.html', 'JISU/auth.js', 'JISU/login-gate.js', 'JISU/signup.html',
+                         'JISU 안에서 이번에 바뀐 파일은 창고·정면 일러스트·메인(지도 버튼 연결)뿐이어야 한다: %s' % changed)
+        for forbidden in ('JISU/auth.js', 'JISU/login-gate.js', 'JISU/signup.html',
                           'JISU/admin.html', 'JISU/database.rules.json', 'JISU/api'):
             self.assertNotIn(forbidden, changed, forbidden)
 

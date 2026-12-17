@@ -25406,6 +25406,23 @@ paint()})();</script>
   function read(){ try{ return localStorage.getItem(KEY)==='2'?'2':'1'; }catch(_){ return '1'; } }
   function save(v){ try{ localStorage.setItem(KEY,v); }catch(_){} }
 
+  /* ── 창고 배치도(iframe) 테마 동기화 — 2026-12-17 수뽕 님 지시 ─────────────────
+     지도 1안을 볼 때는 창고도 1안(2D 일러스트), 지도 2안을 볼 때는 창고도 2안(실사)으로 맞춘다.
+     저장 키는 위의 지도 버튼과 **같은** 'jisu-map-style' 하나뿐이다(따로 두면 버튼과 어긋난다).
+     · iframe 을 열 때는 URL 에 ?variant=1|2 를 실어 보낸다(창고 쪽 frameUrl) — 첫 그림부터 맞는 판이 온다.
+     · 이미 열려 있으면 postMessage 로 알린다(iframe 재로드 없이 그림만 교체) — 반드시 location.origin 으로만
+       보낸다('*' 금지: 다른 사이트에 우리 문서 구조를 흘리지 않는다). */
+  function warehouseFrame(){ return document.getElementById('jisuWarehouse3dFrame'); }
+  function broadcastWarehouse(mode){
+    try{
+      var f=warehouseFrame();
+      if(!f || !f.contentWindow) return;
+      var src=f.getAttribute('src')||'';
+      if(!src || src==='about:blank') return;         /* 아직 안 열렸다 — 열 때 URL 의 ?variant= 가 맡는다 */
+      f.contentWindow.postMessage({ type:'JISU_MAP_VARIANT', variant: mode }, location.origin);
+    }catch(_){}
+  }
+
   function setSrc(mode){
     if(window.jisuMapStyle && window.jisuMapStyle.apply){ window.jisuMapStyle.apply(); return; }
     var img=document.querySelector('#mapStage > img.map-bg');
@@ -25424,6 +25441,7 @@ paint()})();</script>
         + '<span class="msw-next" aria-hidden="true">→ '+(mode==='1'?'2안':'1안')+'</span>';
     }
     setSrc(mode);
+    broadcastWarehouse(mode);
   }
 
   function mount(){
@@ -39517,7 +39535,10 @@ paint()})();</script>
   var rev = 0, serverJson = '', linked = false, listening = false, initTimer = null;
 
   function kiosk() { return document.documentElement.classList.contains('kiosk'); }
-  function frameUrl() { return './warehouse-3d.html?v=202612171340' + (kiosk() ? '&kiosk=1' : ''); }
+  /* 지도 1안/2안과 같은 테마로 창고를 연다 — URL 에 ?variant=1|2 를 실어 첫 그림부터 맞는 판.
+     (저장 키는 지도 버튼과 같은 'jisu-map-style' — 창고 쪽도 같은 키를 읽는다) */
+  function mapVariant() { try { return localStorage.getItem('jisu-map-style') === '2' ? '2' : '1'; } catch (_) { return '1'; } }
+  function frameUrl() { return './warehouse-3d.html?v=202612172100&variant=' + mapVariant() + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {
@@ -39545,6 +39566,9 @@ paint()})();</script>
   function initFrame() {
     if (!isOpen()) return;
     send({ type: 'JISU_WAREHOUSE_3D_INIT', data: serverJson, rev: rev, db: linked, kiosk: kiosk(), readonly: kiosk() });
+    /* READY 뒤 한 번 더 현재 지도 테마를 알린다 — iframe 이 로드되는 사이에 토글해 메시지가
+       유실됐더라도(1안으로 열린 뒤 2안으로 바뀐 경우) 여기서 반드시 맞춰진다. */
+    send({ type: 'JISU_MAP_VARIANT', variant: mapVariant() });
   }
 
   /* ── Firebase 실시간 구독(창고 키 하나만) ─────────────────────────────── */

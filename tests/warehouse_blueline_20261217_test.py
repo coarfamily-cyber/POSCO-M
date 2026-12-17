@@ -18,7 +18,7 @@ import os, re, subprocess, unittest
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WH = os.path.join(BASE, 'JISU', 'warehouse-3d.html')
-BASE_COMMIT = '758ce0e'          # 이 지시 직전 커밋(12-17 초지능 v4 통합 — 창고와 무관해 index.html 만 바뀐 커밋)
+BASE_COMMIT = '9bb08d0'          # 이 지시(2026-12-17 창고 1안·2안 테마 동기화) 직전 커밋
 
 
 def read(p):
@@ -141,6 +141,9 @@ class WarehouseNoBlueLine(unittest.TestCase):
         # (창고 배치도 본문은 이 파일 하나 — 창고 테스트는 tests/warehouse_item_img_20261217_test 와
         #  tests/warehouse_front_illust_20261217_test 가 맡는다).
         changed = [c for c in changed if not re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
+        # 2026-12-17 '창고 1안·2안 테마 동기화' 지시 — 메인 화면의 지도 버튼과 창고를 잇는
+        # `JISU/index.html` 변경은 그 지시의 일부라 허용한다.
+        changed = [c for c in changed if c != 'JISU/index.html']
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

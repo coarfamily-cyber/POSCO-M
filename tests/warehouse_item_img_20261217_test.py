@@ -21,7 +21,7 @@ import glob, os, re, struct, subprocess, unittest
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WH = os.path.join(BASE, 'JISU', 'warehouse-3d.html')
 ASSETS = os.path.join(BASE, 'JISU', 'assets')
-BASE_COMMIT = '758ce0e'          # 이 지시 직전 커밋(12-17 초지능 v4 통합 — 창고와 무관해 index.html 만 바뀐 커밋)
+BASE_COMMIT = '9bb08d0'          # 이 지시(2026-12-17 창고 1안·2안 테마 동기화) 직전 커밋
 
 ITEM_FILES = ['white-tonebag', 'kraft-tonebag', 'wood-crate', 'white-pack-tonebag', 'black-pallet',
               'brown-box', 'power-stretch-box', 'vinyl', 'white-wrap-pallet', 'kraft-pallet',
@@ -215,11 +215,13 @@ class WarehouseItemImage(unittest.TestCase):
         out = subprocess.run(['git', '-C', BASE, 'diff', '--name-only', BASE_COMMIT, '--', 'JISU'],
                              capture_output=True, text=True)
         changed = [ln.strip() for ln in out.stdout.splitlines() if ln.strip()]
+        # 2026-12-17 '창고 1안·2안 테마 동기화' 지시로 `JISU/index.html`(지도 버튼 → 창고 ?variant=·postMessage)도 바뀔다 — 허용
         allowed = [c for c in changed
-                   if c == 'JISU/warehouse-3d.html' or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
-        self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지뿐: %s' % changed)
+                   if c in ('JISU/warehouse-3d.html', 'JISU/index.html')
+                   or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
+        self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지·메인 연결뿐: %s' % changed)
         # 절대 건드리면 안 되는 파일
-        for forbidden in ('JISU/index.html', 'JISU/auth.js', 'JISU/login-gate.js', 'JISU/signup.html',
+        for forbidden in ('JISU/auth.js', 'JISU/login-gate.js', 'JISU/signup.html',
                           'JISU/admin.html', 'JISU/database.rules.json'):
             self.assertNotIn(forbidden, changed, forbidden)
 
