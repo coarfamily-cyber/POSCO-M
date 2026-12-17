@@ -151,6 +151,9 @@ class WarehouseNoBlueLine(unittest.TestCase):
         # 미사용 파일 삭제(`assets/forest-bg.png`·`vendor/three.min.js`)도 그 작업의 일부라 허용한다.
         for ok in ('JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js'):
             changed = [c for c in changed if c != ok]
+        # 2026-12-17 '지도 1안 전용 마법공학 숲 배경' 지시 — 1안 배경 그림
+        # `JISU/assets/forest-bg-hextech.webp` 추가도 그 지시의 일부라 허용한다.
+        changed = [c for c in changed if c != 'JISU/assets/forest-bg-hextech.webp']
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

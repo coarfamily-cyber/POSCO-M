@@ -238,7 +238,8 @@ class WarehouseFrontIllustration(unittest.TestCase):
         allowed = [c for c in changed
                    if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
                             'JISU/assets/warehouse-hextech-map-v2.webp',
-                            'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js')
+                            'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js',
+                            'JISU/assets/forest-bg-hextech.webp')
                    or re.match(r'JISU/assets/warehouse-front-', c)]
         self.assertEqual(sorted(allowed), sorted(changed),
                          'JISU 안에서 이번에 바뀐 파일은 창고·정면 일러스트·메인(지도 버튼 연결)뿐이어야 한다: %s' % changed)
