@@ -320,7 +320,11 @@
       /* 단독 t/T 도 TON (2026-11-22): "50t" "50 T" "12.5T" "1,200t" → "50 TON".
          PLT·text·th·TB 처럼 다른 영단어 안의 t는 뒤 글자 검사로 걸러낸다. */
       .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*[tT](?![A-Za-z0-9가-힣\-])(?!\s*\/)/g,'$1 TON')
-      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:LOT|L0T|로트)(?![A-Za-z0-9가-힣])/g,'$1 LOT')
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:LOT|L0T|로트|롯트)(?![A-Za-z0-9가-힣])/g,'$1 LOT')
+      /* 2026-12-18 단위 정규화 보강 — '20백'·'20포대'→'20 BAG', '5파렛트'→'5 PLT'(숫자 뒤 단위만; '파렛트 288개'처럼 품목명+수량은 기존 288 EA=1대 규칙 유지) */
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:BAG|백|포대)(?![A-Za-z0-9가-힣])/gi,'$1 BAG')
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:파렛트|팔레트|파레트)(?![A-Za-z0-9가-힣])/gi,'$1 PLT')
+      .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s+(?:PLT)(?![A-Za-z0-9가-힣])/g,'$1 PLT')
       .replace(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(ton|lot|ea|set|kg|bag|pcs|ml|mm|cm|g|l)(?![A-Za-z0-9가-힣])/gi,(_,n,u)=>n+' '+u.toUpperCase());
     /* ctx = 대상 값(예: inbound:16kg 파렛트). 대상 자체가 파렛트 품목이면 수량만 적어도 대로 환산한다. */
     function conv(t,ctx){
@@ -4420,6 +4424,17 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
     }
     .cz-batch-ainote.is-on { display: block; color: #ddd6fe; background: rgba(139,92,246,.14); border: 1px solid rgba(167,139,250,.38); }
     .cz-batch-dupnote.is-on { display: block; color: #fde68a; background: rgba(251,191,36,.10); border: 1px solid rgba(251,191,36,.32); }
+    /* 2026-12-18 자가개선 — 교정 학습 안내 · 도구 줄(중복 자동 정리·수량 집계·학습 초기화) */
+    .cz-batch-learnnote { font-size: 11.5px; line-height: 1.5; border-radius: 8px; padding: 5px 8px; display: none; white-space: pre-line; word-break: break-word; }
+    .cz-batch-learnnote.is-on { display: block; color: #ddd6fe; background: rgba(139,92,246,.14); border: 1px solid rgba(167,139,250,.38); }
+    .cz-batch-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; }
+    .cz-batch-dedup-opt { display: inline-flex; align-items: center; gap: 4px; margin: 0; cursor: pointer; font-weight: 700; color: #bae6fd; }
+    .cz-batch-dedup-opt input { width: 13px; height: 13px; margin: 0; accent-color: #38bdf8; }
+    .cz-batch-qtysum { color: #86efac; font-weight: 800; font-size: 11px; }
+    .cz-batch-learnbadge { margin-left: auto; border: 1px solid rgba(167,139,250,.38); background: rgba(139,92,246,.14); color: #ddd6fe; border-radius: 6px; padding: 1px 7px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+    .cz-batch-qty { display: inline-flex; margin-left: 4px; padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 800; background: rgba(56,189,248,.16); border: 1px solid rgba(56,189,248,.38); color: #bae6fd; white-space: nowrap; flex: none; }
+    .cz-batch-dup { display: inline-flex; margin-left: 4px; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 800; background: rgba(251,191,36,.16); border: 1px solid rgba(251,191,36,.55); color: #FDE68A; white-space: nowrap; flex: none; }
+    .cz-batch-item.is-dup { background: rgba(251,191,36,.07); border-radius: 6px; }
     #calModal .cal-tag.ai { background: rgba(167,139,250,.22) !important; color: #E9D5FF !important; box-shadow: inset 0 0 0 1px rgba(167,139,250,.5) !important; }
     #czBatchAiBtn { background: rgba(139,92,246,.22) !important; border-color: rgba(167,139,250,.5) !important; color: #f3e8ff !important; font-weight: 800; }
     #czBatchAiBtn:disabled { opacity: .6; }
@@ -5604,6 +5619,14 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
 #calModal #czBatchView .cz-batch-warn{ color:#854d0e !important; background: rgba(251,191,36,.16) !important; border-color: rgba(180,83,9,.35) !important; }
 #calModal #czBatchView .cz-batch-ainote.is-on{ color:#5b21b6 !important; background: rgba(139,92,246,.10) !important; border-color: rgba(109,40,217,.30) !important; }
 #calModal #czBatchView .cz-batch-dupnote.is-on{ color:#854d0e !important; background: rgba(251,191,36,.14) !important; border-color: rgba(180,83,9,.32) !important; }
+#calModal #czBatchView .cz-batch-learnnote.is-on{ color:#5b21b6 !important; background: rgba(139,92,246,.10) !important; border-color: rgba(109,40,217,.30) !important; }
+#calModal #czBatchView .cz-batch-dedup-opt{ color:#2a211a !important; }
+#calModal #czBatchView .cz-batch-dedup-opt input{ accent-color:#5b21b6 !important; }
+#calModal #czBatchView .cz-batch-qtysum{ color:#166534 !important; }
+#calModal #czBatchView .cz-batch-learnbadge{ background: rgba(109,40,217,.12) !important; border-color: rgba(109,40,217,.35) !important; color:#5b21b6 !important; }
+#calModal #czBatchView .cz-batch-qty{ background: rgba(2,132,199,.10) !important; border-color: rgba(2,132,199,.32) !important; color:#0369a1 !important; }
+#calModal #czBatchView .cz-batch-dup{ background: rgba(180,83,9,.14) !important; border-color: rgba(180,83,9,.40) !important; color:#854d0e !important; }
+#calModal #czBatchView .cz-batch-item.is-dup{ background: rgba(251,191,36,.10) !important; }
 #calModal #czBatchView .cz-batch-chk{ background: rgba(251,191,36,.18) !important; border-color: rgba(180,83,9,.45) !important; color:#854d0e !important; }
 #calModal #czBatchView .cz-batch-chknote{ color:#854d0e !important; background: rgba(251,191,36,.12) !important; border-color: rgba(180,83,9,.30) !important; }
 #calModal #czBatchView .cz-batch-opts{ border-top-color: rgba(30,27,24,.14) !important; }
@@ -12863,9 +12886,16 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         <div class="cz-batch-preview-wrap">
           <div id="czBatchAiNote" class="cz-batch-ainote" role="status" aria-live="polite"></div>
           <div id="czBatchDupNote" class="cz-batch-dupnote" role="status" aria-live="polite"></div>
+          <div id="czBatchInnerDupNote" class="cz-batch-dupnote" role="status" aria-live="polite"></div>
+          <div id="czBatchLearnNote" class="cz-batch-learnnote" role="status" aria-live="polite"></div>
           <div class="cz-batch-preview-head">
             <span>미리보기 결과</span>
             <span id="czBatchCountBadge" class="cz-batch-count">0건</span>
+          </div>
+          <div class="cz-batch-tools">
+            <label class="cz-batch-dedup-opt" title="같은 날짜·구역에 똑같은 내용이 여러 번 있으면 첫 1건만 남깁니다"><input type="checkbox" id="czBatchDedupOpt"><span>중복 자동 정리</span></label>
+            <span id="czBatchQtySummary" class="cz-batch-qtysum"></span>
+            <button type="button" id="czBatchLearnBadge" class="cz-batch-learnbadge" title="미리보기에서 바꾼 구역을 학습한 규칙입니다. 누르면 초기화합니다.">🧠 학습 0</button>
           </div>
           <div id="czBatchPreview" class="cz-batch-preview">
             <div class="cz-empty">위 입력창에 공지글을 붙여넣으면 날짜별 분류 결과가 여기에 표시됩니다.</div>
@@ -15855,8 +15885,92 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     ALIAS.push(['출하준비','outbound'],['출하 준비','outbound']);
     /* 2026-12-10 — 현장에서 쓰는 '패키징'도 포장 구역이다 (패키징 3동 = 포장(3동)) */
     ALIAS.push(['패키징3동','packaging-d'],['패키징 3동','packaging-d'],['패키징','packaging']);
+    /* 2026-12-18 — 현장 카톡 초성·약어 구역 (ㅊㄱ=출고 · ㅇㄱ=입고 · ㅍㅈ=포장 · ㅎㄱ=환경 · ㅍㅊ=피치 · ㅅㅅ=생산) */
+    ALIAS.push(['ㅊㄱ','outbound'],['ㅇㄱ','inbound'],['ㅍㅈ','packaging'],['ㅎㄱ','environment'],['ㅍㅊ','pitch'],['ㅅㅅ','production-a']);
+    ['A','B','C','D','E','F','G','H'].forEach(function(L){ ALIAS.push(['ㅅㅅ'+L,'production-'+L.toLowerCase()],['ㅅㅅ '+L,'production-'+L.toLowerCase()]); });
     ALIAS.sort((a,b)=>b[0].length-a[0].length);
     const SINGLE_WORD_ZONES=new Set(['출고','입고','포장','피치','환경','창고','생산','출하','하차','반입','포2','포3','포2동','포3동','C동','D동']);
+    /* ══ 2026-12-18 자가개선(Self-Improvement) — 교정 피드백 학습 · 실패 기록 ══════════
+       localStorage['jisu-self-improve-v1'] 를 자가진단(selfAudit)과 함께 쓴다.
+       · learnedZoneRules: [{key,target,weight,count,from,updatedAt,sample}] — 최신 교정 우선, 최대 200규칙
+       · failures: [{stage,type,model,at,msg}] — AI·OCR 오류 유형·모델·시간 기록(최대 50건)
+       parseBatch 는 명시 구역이 없는 줄에만 학습된 규칙을 적용한다(명시 구역 우선). */
+    const JISU_SI_KEY='jisu-self-improve-v1', JISU_SI_MAX_RULES=200, JISU_SI_MAX_FAIL=50;
+    function jisuSiLoad(){
+      try{ const o=JSON.parse(localStorage.getItem(JISU_SI_KEY)||'null'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(_){ return {}; }
+    }
+    function jisuSiSave(patch){
+      try{ const cur=jisuSiLoad(); const next=Object.assign({},cur,patch||{}); localStorage.setItem(JISU_SI_KEY,JSON.stringify(next)); return next; }catch(_){ return null; }
+    }
+    function jisuSiRules(){
+      const o=jisuSiLoad(); const r=Array.isArray(o.learnedZoneRules)?o.learnedZoneRules:[];
+      return r.filter(x=>x&&x.key&&x.target).map(x=>Object.assign({},x));
+    }
+    function jisuSiNormKey(s){ return String(s==null?'':s).replace(/\s+/g,'').replace(/[^0-9A-Za-z\uAC00-\uD7A3]/g,'').toUpperCase(); }
+    /* 카드 글자에서 학습 키워드(품목·작업 낱말)만 남긴다 — 수량·단위·선행 구역 낱말·긴급 표식은 뺀다 */
+    function jisuSiKeyword(text){
+      let t=String(text==null?'':text);
+      t=t.replace(/[\[\(（【]\s*(?:긴급|공지(?:사항)?|특이\s*사항)\s*[\]\)）】]/g,' ');
+      t=t.replace(/^\s*(?:\[긴급\]|\(긴급\)|[!！]+|긴급\s*[:：\/\-]?)\s*/,'');
+      for(let k=0;k<2;k++){
+        const flat=t.replace(/\s+/g,'').toUpperCase();
+        let hit=false;
+        for(const [a] of ALIAS){ const ac=String(a).replace(/\s+/g,'').toUpperCase(); if(!ac) continue; if(flat.indexOf(ac)===0){ t=t.replace(/^\s*\S+\s*/,''); hit=true; break; } }
+        if(!hit) break;
+      }
+      t=t.replace(/\d[\d,]*(?:\.\d+)?\s*(?:TON|톤|t|LOT|로트|롯트|EA|개|BAG|백|포대|PLT|파렛트|팔레트|파레트|KG|kg|SET|set|대)(?![A-Za-z가-힣])/gi,' ');
+      t=t.replace(/\b\d[\d.,]*\b/g,' ');
+      const key=jisuSiNormKey(t);
+      if(key.length<2) return '';
+      if(/^(?:EA|TON|LOT|BAG|PLT|KG|SET|작업|점검|확인|진행|등록|내용)$/.test(key)) return '';
+      return key.slice(0,40);
+    }
+    function jisuSiMatchZone(text){
+      try{
+        const key=jisuSiKeyword(text); if(!key) return '';
+        const rules=jisuSiRules().sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0));
+        for(const r of rules){
+          const rk=String(r.key||'').toUpperCase(); if(!rk||rk.length<2) continue;
+          if(key===rk||key.indexOf(rk)>=0) return String(r.target||'');
+        }
+        return '';
+      }catch(_){ return ''; }
+    }
+    function jisuSiRecordCorrection(text,fromTarget,toTarget){
+      try{
+        if(!toTarget||toTarget==='*'||toTarget==='memo') return {ok:false,reason:'target'};
+        if(fromTarget&&fromTarget===toTarget) return {ok:false,reason:'same'};
+        const key=jisuSiKeyword(text); if(!key) return {ok:false,reason:'keyword'};
+        const o=jisuSiLoad(); let rules=Array.isArray(o.learnedZoneRules)?o.learnedZoneRules.slice():[];
+        const now=Date.now();
+        const ex=rules.find(r=>r&&r.key===key);
+        if(ex){
+          ex.prevTarget=ex.target; ex.target=toTarget; ex.weight=Math.min(9,(Number(ex.weight)||1)+1); ex.count=(Number(ex.count)||1)+1;
+          ex.updatedAt=now; ex.from=fromTarget||ex.from||''; ex.sample=String(text||'').slice(0,60);
+          rules=rules.filter(r=>r!==ex); rules.push(ex);
+        }else{
+          rules.push({key:key,target:toTarget,weight:1,count:1,from:fromTarget||'',updatedAt:now,sample:String(text||'').slice(0,60)});
+        }
+        /* 상한 200규칙 — 오래된 교정부터 정리(최신 교정 우선) */
+        if(rules.length>JISU_SI_MAX_RULES) rules=rules.sort((a,b)=>(Number(a.updatedAt)||0)-(Number(b.updatedAt)||0)).slice(-JISU_SI_MAX_RULES);
+        const logs=Array.isArray(o.correctionLog)?o.correctionLog.slice():[];
+        logs.push({key:key,from:fromTarget||'',to:toTarget,at:now});
+        jisuSiSave({learnedZoneRules:rules,correctionLog:logs.slice(-50)});
+        return {ok:true,key:key,target:toTarget,count:rules.length};
+      }catch(_){ return {ok:false,reason:'error'}; }
+    }
+    function jisuSiResetLearning(){ return jisuSiSave({learnedZoneRules:[],correctionLog:[],learnedResetAt:Date.now()}); }
+    function jisuSiSetRules(rules){ return jisuSiSave({learnedZoneRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); }
+    function jisuSiRecordFailure(info){
+      try{
+        const o=jisuSiLoad(); const list=Array.isArray(o.failures)?o.failures.slice():[];
+        list.push({stage:String(info&&info.stage||'unknown').slice(0,24),type:String(info&&info.type||'error').slice(0,32),model:String(info&&info.model||'').slice(0,40),at:new Date().toISOString(),msg:String(info&&info.msg||'').slice(0,140)});
+        jisuSiSave({failures:list.slice(-JISU_SI_MAX_FAIL)});
+        return true;
+      }catch(_){ return false; }
+    }
+    function jisuSiFailures(){ const o=jisuSiLoad(); return Array.isArray(o.failures)?o.failures:[]; }
+    window.jisuSelfImprove={ key:JISU_SI_KEY, maxRules:JISU_SI_MAX_RULES, rules:jisuSiRules, keywordOf:jisuSiKeyword, matchZone:jisuSiMatchZone, recordCorrection:jisuSiRecordCorrection, reset:jisuSiResetLearning, setRules:jisuSiSetRules, recordFailure:jisuSiRecordFailure, failures:jisuSiFailures, load:jisuSiLoad, save:jisuSiSave };
     /* 앞쪽 '비작업' 안내 구문 (2026-12-01 수뽕 님 지시) — "출고 없이 입고 20 TON" 의 앞 '출고'는 작업 구역이 아니다.
        구역 접두사 매칭(ALIAS)보다 먼저 걷어내야 뒤의 실제 구역(입고)으로 등록된다 — 구역 반전·글자 손실 방지.
        예) 출고 없이 입고 20 TON → 입고 20 TON / 입고 예정 없음, 출고 20 TON 상차 → 출고 20 TON 상차 */
@@ -15965,6 +16079,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       /* 구역 대괄호 뒤에 붙은 메신저 시각 머리말 "[출고] [오후 2:10] C3B" — 시각은 내용이 아니다 (2026-12-09) */
       s=s.replace(/^\[(?:(?:오전|오후)\s*)?\d{1,2}\s*:\s*\d{2}\]\s*/u,'').trim();
+      if(!s) return {err:'"'+String(line||'').trim()+'" - 내용이 없어요'};
+      /* 2026-12-18 — 현장 초성·약어 구역을 정식 구역 낱말로 먼저 풀어 품목 서브타겟·단위 정규화가 그대로 작동하게 한다 */
+      if(/^ㅅㅅ\s*[A-Ha-h]\s*(?=\s|$|라인|호기|LINE)/.test(s)) s=s.replace(/^ㅅㅅ\s*([A-Ha-h])\s*/,'생산$1 ');
+      else s=s.replace(/^ㅅㅅ(?=\s|$)/,'생산A ');
+      s=s.replace(/^ㅊㄱ(?=\s|[0-9A-Za-z]|$)/,'출고 ').replace(/^ㅇㄱ(?=\s|[0-9A-Za-z]|$)/,'입고 ').replace(/^ㅍㅈ(?=\s|[0-9A-Za-z]|$)/,'포장 ').replace(/^ㅎㄱ(?=\s|[0-9A-Za-z]|$)/,'환경 ').replace(/^ㅍㅊ(?=\s|[0-9A-Za-z]|$)/,'피치 ').replace(/\s{2,}/g,' ').trim();
       if(!s) return {err:'"'+String(line||'').trim()+'" - 내용이 없어요'};
       /* 앞쪽 비작업 안내 구문을 걷어낸 뒤의 글자로 구역을 고른다 (2026-12-01) — 공지로 명시한 줄은 그대로 둔다 */
       if(kind!=='notice'){
@@ -16655,6 +16774,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     /* 2026-12-10 AGI 일괄처리 — AI 정밀 분석이 돌려준 구조화 items(보완용)·상태·마지막 결과 */
     let batchAiItems=null, batchAiBusy=false, batchAiStat={added:0,rejected:[]};
     const batchAiBtn=$('czBatchAiBtn'), batchAiNote=$('czBatchAiNote'), batchDupNote=$('czBatchDupNote');
+    /* 2026-12-18 자가개선 — 미리보기 중복 표시·자동 정리 옵션 · 수량 집계 · 교정 학습 안내 */
+    const batchInnerDupNote=$('czBatchInnerDupNote'), batchLearnNote=$('czBatchLearnNote'), batchQtySummaryEl=$('czBatchQtySummary'), batchLearnBadgeEl=$('czBatchLearnBadge'), batchDedupOptEl=$('czBatchDedupOpt');
+    let batchDedupAuto=false, batchLearnMsg='';
 
     function setBatchView(show){
       if(!singleView || !batchView) return;
@@ -16965,10 +17087,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           generationConfig:{temperature:0.1}
         });
         const deadline=Date.now()+50000;
-        let lastErr='';
+        let lastErr='', failedMd='', failType='';
         for(const md of models){
           const remain=deadline-Date.now();
           if(remain<3000){ lastErr='전체 분석 시간 초과(50초)'; break; }
+          failedMd=md;
           let timer=null;
           try{
             const ctrl=typeof AbortController==='function'?new AbortController():null;
@@ -16982,10 +17105,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             let j=null; try{ j=await r.json(); }catch(_){ j=null; }
             if(!r.ok){
               lastErr=(j&&j.error&&j.error.message)||('HTTP '+r.status);
-              if(shield&&typeof shield.isQuotaErr==='function'&&shield.isQuotaErr(r.status,lastErr)){ shield.mark429(md); continue; }
-              if(shield&&typeof shield.isNotFoundErr==='function'&&shield.isNotFoundErr(r.status,lastErr)){ shield.mark404(md); continue; }
+              if(shield&&typeof shield.isQuotaErr==='function'&&shield.isQuotaErr(r.status,lastErr)){ failType='quota'; shield.mark429(md); continue; }
+              if(shield&&typeof shield.isNotFoundErr==='function'&&shield.isNotFoundErr(r.status,lastErr)){ failType='notfound'; shield.mark404(md); continue; }
               /* 400·401·403(잘못된 키·권한·요청)은 다음 모델에서도 똑같이 실패한다 — 한 번만 부르고 끝낸다(호출부는 OCR로 전환) */
-              if(r.status===400||r.status===401||r.status===403){ const fe=new Error(lastErr); fe.fatal=true; throw fe; }
+              if(r.status===400||r.status===401||r.status===403){ failType='auth-or-request'; const fe=new Error(lastErr); fe.fatal=true; throw fe; }
+              failType='http-'+r.status;
               continue;
             }
             const raw=(j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[])
@@ -16995,13 +17119,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               if(shield&&typeof shield.markSuccess==='function') shield.markSuccess(md);
               return txt;
             }
-            lastErr='빈 응답';
+            lastErr='빈 응답'; failType='empty';
           }catch(e){
-            if(e&&e.fatal) throw e;
+            if(e&&e.fatal){
+              try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ocr-gemini',type:'auth-or-request',model:md,msg:(e&&e.message)||lastErr}); }catch(_){}
+              throw e;
+            }
             lastErr=(e&&e.name==='AbortError')?'응답 시간 초과':(e&&e.message||'요청 실패');
+            failType=(e&&e.name==='AbortError')?'timeout':'network';
           }
           finally{ if(timer) clearTimeout(timer); }
         }
+        try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ocr-gemini',type:failType||'error',model:failedMd||'gemini',msg:lastErr}); }catch(_){}
         throw new Error(lastErr||'Gemini 응답 없음');
       }
       window.jisuGeminiReadImage=runGeminiExtract;
@@ -17066,6 +17195,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(ocrStatus){ ocrStatus.textContent='✅ 이미지 읽기 완료! 오타가 있으면 위 칸에서 수정 후 저장하세요.'; ocrStatus.style.color='#4ade80'; }
         }catch(err){
           if(mySeq!==ocrSeq) return;
+          try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ocr',type:'ocr',model:'tesseract',msg:(err&&err.message)||String(err||'')}); }catch(_){}
           if(ocrStatus){ ocrStatus.textContent='OCR 실패: 인터넷 연결을 확인하거나 직접 붙여넣기 해주세요.'; ocrStatus.style.color='#f87171'; }
           renderBatchPreview();
         }
@@ -17095,6 +17225,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(!raw) return { ok:false, via:'ocr', text:'', reason:'글자를 읽지 못했어요. 사진이 흐리거나 글씨가 작으면 달력의 일괄등록 화면에서 직접 입력해 주세요.' };
           return { ok:true, via:'ocr', text:raw };
         }catch(err){
+          try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ocr',type:'ocr',model:'tesseract',msg:(err&&err.message)||String(err||'')}); }catch(_){}
           return { ok:false, via:'ocr', text:'', reason:'OCR 엔진을 불러오지 못했습니다('+String((err&&err.message)||err)+')' };
         }
       }
@@ -17354,7 +17485,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     /* 날짜 범위 헤더 (2026-11-22): "11/25~11/27" · "11월 25일~27일" · "2026-11-25 ~ 2026-11-27" · "11/25(수)~11/27(금)"
        → 그 사이 날짜마다 같은 작업을 등록한다. 한 번에 최대 31일까지만 만든다(비정상 대량 생성 방지). */
     const RANGE_SEP='(?:~|～|〜|∼|–|—|부터|to|-)';
-    const RANGE_MAX_DAYS=31;
+    /* 2026-12-18 — 연속 날짜 범위는 최대 14일 상한(과도한 대량 생성 방지 가드) */
+    const RANGE_MAX_DAYS=14;
     function isDateRangeHeader(line){
       if(!String(line||'').trim()) return null;
       const s=stripBatchLead(line,true);
@@ -17881,8 +18013,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           out.urgent=true;
           t=t.replace(/[\[\(（]\s*긴급\s*[\]\)）]/g,' ').replace(/\s{2,}/g,' ').trim();
         }
-        /* 2026-12-16 — 우리 공장 접두사('2공장 출고 L1 25톤', '세종2공장 입고 SH 10톤')를 걷어 구역 오분류 방지 */
-        t=t.replace(/^(?:세종\s*(?:음극재\s*)?)?2\s*공장\s*[:：\/\-]?\s+(?=(?:[\[\(【]?\s*)?(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|공지|특이사항|긴급))/,'');
+        /* 2026-12-16 — 우리 공장 접두사('2공장 출고 L1 25톤', '세종2공장 입고 SH 10톤')를 걷어 구역 오분류 방지
+           2026-12-18 — '2공장 A라인 2호기'·'2공장 ㅊㄱ'처럼 라인·호기·초성 표기 앞의 접두사도 걷어낸다 */
+        t=t.replace(/^(?:세종\s*(?:음극재\s*)?)?2\s*공장\s*[:：\/\-]?\s+(?=(?:[\[\(【]?\s*)?(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|공지|특이사항|긴급|[A-Ha-h]\s*(?:라인|호기|LINE)|[ㅊㅇㅍㅎㅅ]))/,'');
         /* '오전출고'·'오후입고'처럼 붙여 쓴 교대 표기 — 띄어 쓴 것과 같게 읽는다 */
         t=t.replace(/^(오전|오후)(?=(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|공지|특이사항))/,'$1 ');
         for(let i=0;i<5;i++){
@@ -18091,12 +18224,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(memoDefault && kind!=='notice'){ groups.get(d).push({target:'*',kind:'memo',text:(window.jisuNormUnitFor?window.jisuNormUnitFor(clean,'memo'):clean),urgent:urgent,src:String(raw||'')}); return; }
           /* 배차 지시서 한 줄(구형·신형 차량번호 포함)은 기본 대상과 상관없이 출고로 보낸다 */
           const carHit=kind!=='notice' && Boolean(extractCarPlate(clean));
-          const tgt=(kind==='notice'?'*':(carHit?'outbound':baseTarget));
+          /* 2026-12-18 자가개선 — 명시 구역이 없어 기본 대상으로 떨어진 줄만 교정 학습 규칙을 적용(명시 구역 우선) */
+          const learnedHit=(kind!=='notice'&&!carHit&&!memoDefault)?jisuSiMatchZone(clean):'';
+          const tgt=(kind==='notice'?'*':(carHit?'outbound':(learnedHit||baseTarget)));
           groups.get(d).push({
             target:tgt,
             kind,
             text:(window.jisuNormUnitFor?window.jisuNormUnitFor(clean,tgt):(window.jisuNormUnit?window.jisuNormUnit(clean):clean)),
             urgent,
+            _learned:!!learnedHit,
             src:String(raw||'')
           });
         }
@@ -18193,10 +18329,17 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               const daysToNextMon=((1-curDow+7)%7)||7;
               const sOff=(sDow===0?6:sDow-1);
               startDelta=daysToNextMon+sOff;
+            } else if(wdRange[1] && /이번/.test(wdRange[1])){
+              /* 2026-12-18 — '이번주'는 월요일 시작 이번 주(지난 요일이면 지난 날짜)로 정확 계산 */
+              const todayOff=(curDow===0?6:curDow-1);
+              const sOff=(sDow===0?6:sDow-1);
+              startDelta=sOff-todayOff;
             } else {
               startDelta=(sDow-curDow+7)%7;
             }
-            const span=((eDow-sDow+7)%7)+1;
+            /* 2026-12-18 — 요일 범위도 최대 14일 상한 */
+            const span0=((eDow-sDow+7)%7)+1;
+            const span=Math.min(span0,RANGE_MAX_DAYS);
             const rDates=[];
             for(let k=0;k<span;k++) rDates.push(shiftYmd(dKstR,startDelta+k));
             curSectionTarget=null; curDate=null; curDates=rDates;
@@ -18205,20 +18348,26 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             continue;
           }
         }
-        const wdDay=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)요일(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
-        if(wdDay && !memoMode){
-          const restW=String(wdDay[3]||'').trim();
+        const wdDay=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)(요일)?(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        if(wdDay && !memoMode && (wdDay[1] || wdDay[3])){
+          const restW=String(wdDay[4]||'').trim();
           const wdHeadOk=!restW||HAS_QTY.test(restW)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restW);
           if(wdHeadOk){
             const dKstW=kstToday();
             const dowMapW={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
             const baseW=new Date(dKstW+'T00:00:00Z');
-            let deltaW=(dowMapW[wdDay[2]]-baseW.getUTCDay()+7)%7;
+            const curDowW=baseW.getUTCDay();
+            let deltaW=(dowMapW[wdDay[2]]-curDowW+7)%7;
             /* 2026-12-18 버그수정 — '다음주 X요일'은 다음 주(월요일 시작)의 그 요일. 금요일에 다음주 월요일은 3일 뒤다 */
             if(wdDay[1]&&/다음/.test(wdDay[1])){
-              const daysToNextMonW=((1-baseW.getUTCDay()+7)%7)||7;
+              const daysToNextMonW=((1-curDowW+7)%7)||7;
               const offFromMonW=(dowMapW[wdDay[2]]===0?6:dowMapW[wdDay[2]]-1);
               deltaW=daysToNextMonW+offFromMonW;
+            } else if(wdDay[1]&&/이번/.test(wdDay[1])){
+              /* 2026-12-18 — '이번주 X요일'도 월요일 시작 이번 주의 그 요일로 정확 계산 */
+              const todayOffW=(curDowW===0?6:curDowW-1);
+              const offW=(dowMapW[wdDay[2]]===0?6:dowMapW[wdDay[2]]-1);
+              deltaW=offW-todayOffW;
             }
             curSectionTarget=null; curDates=null;
             curDate=shiftYmd(dKstW,deltaW);
@@ -18565,6 +18714,50 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     let batchCheckStat={count:0,rows:[]};
     window.jisuBatchChecks=function(){ try{ return JSON.parse(JSON.stringify(batchCheckStat)); }catch(_){ return {count:0,rows:[]}; } };
+    /* 2026-12-18 수량·단위 추출 — 톤/TON/t · 롯트/로트/LOT · EA/개 · PLT/파렛트 · BAG/백/포대 표기를 하나로 맞춘다 */
+    const BATCH_QTY_RE=/(\d[\d,]*(?:\.\d+)?)\s*(TON|톤|t|LOT|로트|롯트|EA|개|PLT|파렛트|팔레트|파레트|BAG|백|포대|KG|kg|SET|set|대)(?![A-Za-z가-힣])/;
+    function batchQtyUnit(u){
+      const s=String(u||'').toLowerCase();
+      if(s==='ton'||s==='톤'||s==='t') return 'TON';
+      if(s==='lot'||s==='로트'||s==='롯트') return 'LOT';
+      if(s==='ea'||s==='개') return 'EA';
+      if(s==='plt'||s==='파렛트'||s==='팔레트'||s==='파레트') return 'PLT';
+      if(s==='bag'||s==='백'||s==='포대') return 'BAG';
+      if(s==='kg') return 'KG';
+      if(s==='set') return 'SET';
+      if(s==='대') return '대';
+      return String(u||'').toUpperCase();
+    }
+    function batchExtractQty(text){
+      const m=String(text==null?'':text).match(BATCH_QTY_RE);
+      if(!m) return null;
+      const n=String(m[1]).replace(/,/g,''); const unit=batchQtyUnit(m[2]);
+      if(!n||!(parseFloat(n)>0)) return null;
+      return {n:n,u:unit,label:n+' '+unit,raw:m[0]};
+    }
+    function batchQtySummaryText(groups){
+      const sums={}, order=[];
+      (Array.isArray(groups)?groups:[]).forEach(g=>(g&&g.items||[]).forEach(it=>{
+        if(!it||it._off) return;
+        const q=batchExtractQty(it.text); if(!q) return;
+        if(!Object.prototype.hasOwnProperty.call(sums,q.u)){ sums[q.u]=0; order.push(q.u); }
+        sums[q.u]+=parseFloat(q.n)||0;
+      }));
+      return order.map(u=>{ const v=Math.round(sums[u]*100)/100; return v+' '+u; }).join(' · ');
+    }
+    /* 같은 날짜·구역·종류·내용(단위 정규화·공백/기호 무시) 중복 감지 — 같은 붙여넣기 안 반복도 표시만 하고 유지(자동 정리 옵션 때만 제외) */
+    function batchMarkInnerDups(groups){
+      const seen={}; let count=0;
+      (Array.isArray(groups)?groups:[]).forEach(g=>{
+        (g&&g.items||[]).forEach(it=>{
+          if(!it||!it.text) return;
+          delete it._dup;
+          const k=[g.date,it.target,it.kind,batchDupNorm(window.jisuNormUnit?window.jisuNormUnit(it.text):it.text)].join('\u0001');
+          if(seen[k]){ it._dup=true; count++; } else seen[k]=1;
+        });
+      });
+      return count;
+    }
 
     function renderBatchPreview(){
       if(!batchPreview||!batchText) return;
@@ -18638,12 +18831,30 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const qItems=[]; parsedBatchData.forEach(g=>g.items.forEach(it=>{ if(/[?？]/.test(it.text)) qItems.push(g.date.slice(5).replace('-','/')+' '+it.text); }));
       if(qItems.length) batchWarnings.push('물음표가 붙은 항목 '+qItems.length+'건은 글자 그대로 등록합니다: '+qItems.join(' · '));
 
+      /* 2026-12-18 — 같은 날짜·구역·내용 중복을 표시한다(기본은 유지, '중복 자동 정리' 옵션을 켜면 2번째부터 제외) */
+      const innerDupCount=batchMarkInnerDups(parsedBatchData);
+      if(batchDedupAuto) parsedBatchData.forEach(g=>g.items.forEach(it=>{ if(it._dup) it._off=true; }));
       let totalCount=0;
       parsedBatchData.forEach(g=>{ totalCount+=g.items.filter(it=>!it._off).length; });
       if(batchCountBadge) batchCountBadge.textContent=totalCount+'건';
       if(batchSaveBtn){
         batchSaveBtn.disabled=totalCount===0;
         batchSaveBtn.textContent=totalCount>0?('일괄 저장 ('+totalCount+'건)'):'일괄 저장';
+      }
+      /* 2026-12-18 — 수량 집계·교정 학습 배지 갱신 */
+      try{
+        if(batchQtySummaryEl){ const qs=batchQtySummaryText(parsedBatchData); batchQtySummaryEl.textContent=qs?('합계 '+qs):''; }
+        if(batchLearnBadgeEl){ const n=(window.jisuSelfImprove?window.jisuSelfImprove.rules().length:0); batchLearnBadgeEl.textContent='🧠 학습 '+n; }
+      }catch(_){}
+      if(batchInnerDupNote){
+        if(innerDupCount){
+          batchInnerDupNote.className='cz-batch-dupnote is-on';
+          batchInnerDupNote.textContent=batchDedupAuto?('⧉ 같은 날짜·구역 중복 '+innerDupCount+'건 자동 정리됨 — 1건씩만 저장합니다.'):('⧉ 같은 날짜·구역에 같은 내용 '+innerDupCount+'건 중복 — [중복 자동 정리]를 켜면 1건만 남깁니다.');
+        }else{ batchInnerDupNote.className='cz-batch-dupnote'; batchInnerDupNote.textContent=''; }
+      }
+      if(batchLearnNote){
+        if(batchLearnMsg){ batchLearnNote.className='cz-batch-learnnote is-on'; batchLearnNote.textContent=batchLearnMsg; }
+        else{ batchLearnNote.className='cz-batch-learnnote'; batchLearnNote.textContent=''; }
       }
       /* 중복 의심 — 이미 달력 예약(jisu-schedule-v1)·금일작업(jisu-commands-v1)에 같은 날짜·같은 내용이 있으면
          저장 전에 알린다. 경고(batchWarnings)와 분리해 기존 알림 문구를 흔들지 않는다. */
@@ -18703,15 +18914,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             const tgtName=NAMES[it.target]||it.target;
             /* 공지 대상은 '전 구역(*)' 으로 바꿀 수 있다 (2026-12-01) */
             const opts='<option value="*"'+(it.target==='*'?' selected':'')+'>전 구역(*)</option>'+Object.keys(NAMES).map(k=>'<option value="'+esc(k)+'"'+(k===it.target?' selected':'')+'>'+esc(NAMES[k])+'</option>').join('');
-            return '<div class="cz-batch-item'+(it._off?' is-off':'')+'">'
+            return '<div class="cz-batch-item'+(it._off?' is-off':'')+(it._dup?' is-dup':'')+'">'
               +'<input type="checkbox" class="cz-batch-ck" data-bk="'+esc(it._k)+'"'+(it._off?'':' checked')+' title="이 항목 빼고 저장" aria-label="이 항목 포함">'
               +'<span class="cz-batch-zone-wrap"><span class="cz-batch-target-tag '+zoneClass(it)+'">'+esc(tgtName)+'<i class="cz-batch-caret">▾</i></span>'
               +'<select class="cz-batch-zone" data-zk="'+esc(it._k)+'" title="구역 바꾸기" aria-label="'+esc(tgtName)+' 구역 바꾸기">'+opts+'</select></span>'
               +(it.kind==='notice'?'<span class="cal-tag n">공지</span>':(it.kind==='memo'?'<span class="cal-tag m">특이사항</span>':''))
               +(it._ai?'<span class="cal-tag ai" title="AI 정밀 분석이 보완한 항목">AI</span>':'')
+              +(it._learned?'<span class="cal-tag ai" title="미리보기 교정 학습으로 자동 분류">학습</span>':'')
+              +(it._dup?'<span class="cz-batch-dup" title="같은 날짜·구역에 같은 내용이 여러 번 있습니다">중복</span>':'')
               +(Array.isArray(it._check)&&it._check.length?'<span class="cz-batch-chk" title="'+esc(it._check.join(' · '))+' — [체크]를 풀거나 구역을 바꿔 저장하세요">확인 필요</span>':'')
               +(it.urgent?'<span class="urg-tag">긴급</span>':'')
               +'<span class="cz-batch-txt">'+esc(it.text)+'</span>'
+              +(()=>{ if(it.kind==='notice'||it.kind==='memo') return ''; const q=batchExtractQty(it.text); return q?('<span class="cz-batch-qty" title="수량·단위 정규화">'+esc(q.label)+'</span>'):''; })()
               +'</div>';
           }).join('')
           +'</div>';
@@ -18735,7 +18949,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         if(zk){
           const st=batchRowState.get(zk)||{};
-          st.target=t.value; batchRowState.set(zk,st); renderBatchPreview(); return;
+          const cur=(parsedBatchData||[]).reduce((a,g)=>a||((g.items||[]).find(x=>x&&x._k===zk)||null),null);
+          const origTarget=String(zk.split('\u0001')[1]||'');
+          const curTarget=cur?String(cur.target||origTarget):origTarget;
+          const nextTarget=String(t.value||'');
+          st.target=nextTarget; batchRowState.set(zk,st);
+          /* 2026-12-18 자가개선 — 미리보기에서 구역을 고치면 (핵심 키워드 → 고친 구역)을 즉시 학습·저장 */
+          if(cur && nextTarget && nextTarget!==curTarget && window.jisuSelfImprove && typeof window.jisuSelfImprove.recordCorrection==='function'){
+            const lr=window.jisuSelfImprove.recordCorrection(cur.text, curTarget, nextTarget);
+            if(lr && lr.ok){ batchLearnMsg='🧠 학습 저장: "'+lr.key+'" → '+(NAMES[nextTarget]||nextTarget)+' (다음부터 이 낱말은 자동 분류)'; }
+            else if(lr && lr.reason==='same'){ batchLearnMsg=''; }
+          }else if(cur && nextTarget===curTarget){ batchLearnMsg=''; }
+          renderBatchPreview(); return;
         }
       });
       /* 항목 글자를 눌러도 그 줄의 체크가 토글된다(포함↔제외).
@@ -18763,6 +18988,16 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     if(batchTarget){
       batchTarget.addEventListener('change',renderBatchPreview);
+    }
+    if(batchDedupOptEl){
+      batchDedupOptEl.addEventListener('change',()=>{ batchDedupAuto=!!batchDedupOptEl.checked; renderBatchPreview(); });
+    }
+    if(batchLearnBadgeEl){
+      batchLearnBadgeEl.addEventListener('click',()=>{
+        if(!window.jisuSelfImprove||typeof window.jisuSelfImprove.reset!=='function') return;
+        if(typeof confirm==='function' && !confirm('학습된 구역 교정 규칙을 모두 지울까요?')) return;
+        window.jisuSelfImprove.reset(); batchLearnMsg='🧠 학습 규칙을 초기화했습니다.'; renderBatchPreview();
+      });
     }
     if($('czBatchIncludeImg')){
       $('czBatchIncludeImg').addEventListener('change',renderBatchPreview);
@@ -18948,7 +19183,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const shield=window.jisuQuotaShield||null;
       const baseModels=['gemini-2.5-flash','gemini-2.5-flash-lite'];
       const models=(shield&&typeof shield.pickModels==='function')?shield.pickModels(baseModels):baseModels;
-      let lastErr='';
+      let lastErr='', failedModel='', failType='';
       const parseItems=raw=>{
         const s=String(raw||'').replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
         let parsed=null;
@@ -18970,6 +19205,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(key){
         for(const md of models){
           let timer=null;
+          failedModel=md;
           try{
             const ctrl=typeof AbortController==='function'?new AbortController():null;
             if(ctrl) timer=setTimeout(()=>ctrl.abort(),35000);
@@ -18980,9 +19216,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             let j=null; try{ j=await r.json(); }catch(_){ j=null; }
             if(!r.ok){
               lastErr=(j&&j.error&&j.error.message)||('HTTP '+r.status);
-              if(shield&&typeof shield.isQuotaErr==='function'&&shield.isQuotaErr(r.status,lastErr)){ shield.mark429(md); continue; }
-              if(shield&&typeof shield.isNotFoundErr==='function'&&shield.isNotFoundErr(r.status,lastErr)){ shield.mark404(md); continue; }
-              if(r.status===400||r.status===401||r.status===403){ const fe=new Error(lastErr); fe.fatal=true; throw fe; }
+              if(shield&&typeof shield.isQuotaErr==='function'&&shield.isQuotaErr(r.status,lastErr)){ failType='quota'; shield.mark429(md); continue; }
+              if(shield&&typeof shield.isNotFoundErr==='function'&&shield.isNotFoundErr(r.status,lastErr)){ failType='notfound'; shield.mark404(md); continue; }
+              if(r.status===400||r.status===401||r.status===403){ failType='auth-or-request'; const fe=new Error(lastErr); fe.fatal=true; throw fe; }
+              failType='http-'+r.status;
               continue;
             }
             const raw=((j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[])
@@ -18992,14 +19229,17 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               if(shield&&typeof shield.markSuccess==='function') shield.markSuccess(md);
               return wrapVerified(list,'gemini');
             }
-            lastErr='응답에서 items 를 읽지 못했습니다';
+            lastErr='응답에서 items 를 읽지 못했습니다'; failType='parse';
           }catch(e){
-            if(e&&e.fatal) throw e;
+            /* 2026-12-18 자가개선 — 키 오류·요청 오류도 기록하고 바로 로컬 고도화 파서로 끊김 없이 폴백 */
+            if(e&&e.fatal){ failType='auth-or-request'; lastErr=(e&&e.message)||lastErr; break; }
             lastErr=(e&&e.name==='AbortError')?'응답 시간 초과':((e&&e.message)||'요청 실패');
+            failType=(e&&e.name==='AbortError')?'timeout':'network';
           }finally{ if(timer) clearTimeout(timer); }
         }
       }
       /* 한도 초과·키 오류·오프라인 — 자체 온디바이스 AI -> 0.01초 도메인 정밀 파서로 무중단 */
+      if(key && lastErr){ try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ai-batch',type:failType||'error',model:failedModel||'gemini',msg:lastErr}); }catch(_){} }
       if(shield){
         const selfRes=await shield.callSelfHostedAI('한국어 공장 작업 지시문을 JSON 배열 [{"date":"YYYY-MM-DD","kind":"work","target":"outbound|inbound|pitch|packaging|packaging-d|environment|production-a..h","text":"...","urgent":false}]만 출력하세요.', src, 420);
         const selfList=selfRes?parseItems(selfRes.text):null;
@@ -19079,6 +19319,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }catch(e){
         if(my!==batchAutoAiSeq) return;
         batchAutoAiLast=cur;   /* 같은 글자로 실패가 반복되지 않게(오류 시 로컬 미리보기 그대로 사용) */
+        try{ if(window.jisuSelfImprove&&typeof window.jisuSelfImprove.recordFailure==='function') window.jisuSelfImprove.recordFailure({stage:'ai-batch-auto',type:(e&&e.name)||'error',model:'auto',msg:(e&&e.message)||String(e||'')}); }catch(_){}
         aiBatchNoteSet('','',false);
       }finally{
         if(my===batchAutoAiSeq){ batchAiBusy=false; if(batchAiBtn) batchAiBtn.disabled=false; }
@@ -19165,7 +19406,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         checkScan:function(groups,rawText){ try{ return batchCheckFlags(groups,rawText,null); }catch(_){ return {count:0,rows:[]}; } },
         aiState:function(){ return {busy:batchAiBusy, armed:!!batchAiItems, added:batchAiStat.added, rejected:batchAiStat.rejected.length}; },
         preview:function(){ try{ return window.jisuBatchPreviewData?window.jisuBatchPreviewData():[]; }catch(_){ return []; } },
-        warnings:function(){ return batchWarnings.slice(); }
+        warnings:function(){ return batchWarnings.slice(); },
+        /* 2026-12-18 자가개선 업그레이드 — 수량·단위 추출/집계 · 같은 날짜·구역 중복 감지 */
+        qtyOf:function(text){ try{ return batchExtractQty(String(text==null?'':text)); }catch(_){ return null; } },
+        qtySummary:function(groups){ try{ return batchQtySummaryText(groups); }catch(_){ return ''; } },
+        dupWithin:function(groups){ try{ const cp=JSON.parse(JSON.stringify(groups||[])); const c=batchMarkInnerDups(cp); return {count:c,groups:cp}; }catch(_){ return {count:0,groups:Array.isArray(groups)?groups:[]}; } }
       };
       if(window.jisuChiefBridge){
         window.jisuChiefBridge.parseBatch=window.jisuBatchApi.parse;
@@ -28334,7 +28579,11 @@ paint()})();</script>
           var offFromMon = (tgt === 0 ? 6 : tgt - 1);
           diff = daysToNextMon + (wk === '다다음주' ? 7 : 0) + offFromMon;
         }
-        else if(wk === '이번주'){ /* 당일 포함 0~6일 */ }
+        else if(wk === '이번주'){ /* 2026-12-18 — 월요일 시작 이번 주의 그 요일(지난 요일이면 이번 주 지난 날짜) */
+          var todayOffW = (curDow === 0 ? 6 : curDow - 1);
+          var tgtOffW = (tgt === 0 ? 6 : tgt - 1);
+          diff = tgtOffW - todayOffW;
+        }
         else if(diff === 0) diff = 7;
         return kstYmd(diff);
       }
@@ -29965,6 +30214,17 @@ paint()})();</script>
       if(/\bHH\b/i.test(s)) addScore('inbound:HH', 145);
       if(/\bSH\b/i.test(s)) addScore('inbound:SH', 145);
 
+      /* 2026-12-18 — 초성·약어 구역(ㅊㄱ·ㅇㄱ·ㅍㅈ·ㅎㄱ·ㅍㅊ·ㅅㅅ) + 교정 학습 규칙(명시 구역이 없을 때만) */
+      var iniMap={'ㅊㄱ':'outbound','ㅇㄱ':'inbound','ㅍㅈ':'packaging','ㅎㄱ':'environment','ㅍㅊ':'pitch'};
+      Object.keys(iniMap).forEach(function(k){ if(new RegExp('(?:^|[\\s\[\\(【])'+k+'(?=[\\s\\]\\)】]|$)').test(s)) addScore(iniMap[k], 140); });
+      var ssM=s.match(/ㅅㅅ\s*([A-Ha-h])(?=[\s라인호기]|$)/);
+      if(ssM) addScore('production-'+ssM[1].toLowerCase(), 140);
+      else if(/(?:^|[\s\[\(【])ㅅㅅ(?=[\s\]\)】]|$)/.test(s)) addScore('production-a', 130);
+      if(!/(?:출고|출하|입고|반입|반출|포장|피치|환경|생산|패키징)/.test(s) && window.jisuSelfImprove && typeof window.jisuSelfImprove.matchZone==='function'){
+        var lzT=window.jisuSelfImprove.matchZone(s);
+        if(lzT && ALL_BATCH_TARGETS[lzT]) addScore(lzT, 130);
+      }
+
       /* 3) 생산 A~H 라인 (한글/영문/오타 허용 +98) */
       var prodM = s.match(/생산\s*([A-Ha-h])|([A-Ha-h])\s*라인/);
       if(prodM){
@@ -30501,16 +30761,17 @@ paint()})();</script>
     }
 
     /* ── 2026-12-18 자기개선(Self-Improvement) 자가진단 게이트 ────────────────────────────
-       반복 실수를 스스로 점검하고 기록한다 — 네트워크·저장소 쓰기 없이 순수 계산만 한다.
-       ① 다음주 요일: '다음주 월요일'이 다음 주(월요일 시작)의 그 요일로 정확히 계산되는가
-       ② 괄호 분수: "(1/2)"·"(3/4)"를 1월 2일·3월 4일로 오인하지 않는가 (요일 계산·일괄등록 파서)
-       결과는 localStorage(jisu-self-improve-v1)에 남기고 status().selfVerification.selfAudit 로 보인다. */
+       반복 실수를 스스로 점검하고 기록한다 — 네트워크·운영 DB 쓰기 없이 순수 계산만 한다.
+       v1: 다음주 요일 · 괄호 분수
+       v2(2026-12-18 대폭 업그레이드): 상대 날짜 · 연속 날짜 범위(14일 상한) · 초성/약어 구역 · 교정 피드백 학습 저장·반영 ·
+       같은 날짜·구역 중복 감지 · 수량 단위 정규화/집계 · AI 버튼 숨김·단일 저장 버튼·자동 분석 폴백 · 실패 기록
+       결과는 localStorage(jisu-self-improve-v1)에 남고(학습 규칙·실패 기록은 보존 병합) status().selfVerification.selfAudit 로 보인다. */
     var SELF_IMPROVE_KEY = 'jisu-self-improve-v1';
     function runSelfImproveAudit(){
       var checks = [], today = kstYmd(0), now = kstNowDate();
       var curDow = now.getUTCDay();
       var daysToNextMon = ((1 - curDow + 7) % 7) || 7;
-      function add(id, ok, detail){ checks.push({ id: id, ok: !!ok, detail: String(detail == null ? '' : detail).slice(0, 90) }); }
+      function add(id, ok, detail){ checks.push({ id: id, ok: !!ok, detail: String(detail == null ? '' : detail).slice(0, 110) }); }
       try{
         var mon = parseKoreanDate('다음주 월요일', today);
         var sun = parseKoreanDate('다음주 일요일', today);
@@ -30521,23 +30782,111 @@ paint()})();</script>
         var f2 = parseKoreanDate('(3/4) 작업', today);
         add('paren-fraction-not-date', f1 === today && f2 === today, f1 + ' / ' + f2);
       }catch(_){ add('paren-fraction-not-date', false, 'error'); }
+      var api = window.jisuBatchApi || null;
+      var si = window.jisuSelfImprove || null;
+      function parseGroups(text, def){ try{ return (api && typeof api.parse==='function') ? (api.parse(text, def || 'inbound') || []) : []; }catch(_){ return []; } }
+      function flatItems(gs){ var a = []; (gs || []).forEach(function(g){ (g.items || []).forEach(function(it){ a.push({ date: g.date, target: it.target, kind: it.kind, text: it.text, _dup: !!it._dup }); }); }); return a; }
       try{
-        var api = window.jisuBatchApi;
         if(api && typeof api.parse === 'function'){
-          var g1 = api.parse('출고 L1 18 TON (1/2)', 'inbound');
+          var g1 = parseGroups('출고 L1 18 TON (1/2)');
           var d1 = g1 && g1[0] ? String(g1[0].date || '') : '';
           add('batch-paren-fraction', d1 === today, d1);
-          var g2 = api.parse('다음주 월요일 출고 L1 18 TON', 'inbound');
+          var g2 = parseGroups('다음주 월요일 출고 L1 18 TON');
           var d2 = g2 && g2[0] ? String(g2[0].date || '') : '';
           add('batch-next-week-weekday', d2 === kstYmd(daysToNextMon), d2);
-        }
+        }else{ add('batch-guards', false, 'api 없음'); }
       }catch(_){ add('batch-guards', false, 'error'); }
+      /* ⑤ 상대 날짜(오늘·금일/내일·명일/모레) */
+      try{
+        var r0 = flatItems(parseGroups('금일 출고 5 TON')); var r1 = flatItems(parseGroups('내일 출고 L1 18 TON')); var r2 = flatItems(parseGroups('모레 입고 사각박스 640 EA'));
+        var okRel = r0.length && r0[0].date === today && r1.length && r1[0].date === kstYmd(1) && r2.length && r2[0].date === kstYmd(2);
+        add('batch-relative-dates', !!okRel, (r0[0] && r0[0].date) + ' / ' + (r1[0] && r1[0].date) + ' / ' + (r2[0] && r2[0].date));
+      }catch(_){ add('batch-relative-dates', false, 'error'); }
+      /* ⑥ 연속 날짜 범위 전개(12/20~12/22 · 12월 20일~22일) + 14일 상한 */
+      try{
+        var ra = kstYmd(10), rb = kstYmd(12), rp = ra.split('-'), rp2 = rb.split('-');
+        var rLbl = (rp[1] === rp2[1]) ? ((+rp[1]) + '월 ' + (+rp[2]) + '일~' + (+rp2[2]) + '일') : ((+rp[1]) + '/' + (+rp[2]) + '~' + (+rp2[1]) + '/' + (+rp2[2]));
+        var rgd = parseGroups(rLbl + '\n포장 2 LOT').map(function(g){ return g.date; });
+        var crop = kstYmd(45), cp2 = crop.split('-');
+        var longLbl = (+rp[1]) + '/' + (+rp[2]) + '~' + (+cp2[1]) + '/' + (+cp2[2]);
+        var lgd = parseGroups(longLbl + '\n입고 사각박스 640 EA').map(function(g){ return g.date; });
+        var okRange = rgd.length === 3 && rgd[0] === ra && rgd[1] === kstYmd(11) && rgd[2] === rb && lgd.length === 14;
+        add('batch-date-range-14cap', okRange, rgd.join(',') + ' / cap=' + lgd.length);
+      }catch(_){ add('batch-date-range-14cap', false, 'error'); }
+      /* ⑦ 초성·약어 구역 분류 */
+      try{
+        var iniCases = [['ㅊㄱ L1 18 TON', 'outbound'], ['ㅇㄱ 사각박스 640 EA', 'inbound'], ['ㅍㅈ 2 LOT', 'packaging'], ['ㅎㄱ 집진 점검', 'environment'], ['ㅍㅊ 3톤', 'pitch'], ['ㅅㅅ A라인 2LOT', 'production-a'], ['ㅅㅅ 2 LOT', 'production-a']];
+        var iniBad = [];
+        iniCases.forEach(function(c){ var it = flatItems(parseGroups(c[0]))[0]; if(!it || (String(it.target).split(':')[0] !== c[1] && it.target !== c[1])) iniBad.push(c[0] + '→' + (it ? it.target : '없음')); });
+        add('batch-initials-zone', iniBad.length === 0, iniBad.length ? iniBad.join(' / ') : '7/7');
+      }catch(_){ add('batch-initials-zone', false, 'error'); }
+      /* ⑧ 교정 피드백 학습 저장 및 다음 파싱 자동 반영(검사 뒤 원래 규칙 복원) */
+      try{
+        if(si && typeof si.recordCorrection === 'function' && typeof si.setRules === 'function'){
+          var snap = si.rules(); var fullSnap = (typeof si.load === 'function') ? si.load() : {};
+          var lr = null, hit1 = null, hit2 = null;
+          try{
+            lr = si.recordCorrection('자가진단키워드 5 EA', 'inbound', 'pitch');
+            hit1 = flatItems(parseGroups('자가진단키워드 9 EA'))[0];
+          } finally { si.setRules(snap); if(typeof si.save === 'function') si.save({ correctionLog: Array.isArray(fullSnap.correctionLog) ? fullSnap.correctionLog : [] }); }
+          hit2 = flatItems(parseGroups('자가진단키워드 9 EA'))[0];
+          var okLearn = !!(lr && lr.ok && lr.key && hit1 && hit1.target === 'pitch' && hit2 && hit2.target === 'inbound');
+          add('batch-correction-learning', okLearn, (lr && lr.key) + ' / learned=' + (hit1 && hit1.target) + ' / restored=' + (hit2 && hit2.target));
+        }else{ add('batch-correction-learning', false, 'api 없음'); }
+      }catch(_){ add('batch-correction-learning', false, 'error'); }
+      /* ⑨ 같은 날짜·구역 중복 감지 */
+      try{
+        var dupGs = parseGroups('입고 사각박스 640EA\n입고 사각박스 640EA');
+        var dd = (api && typeof api.dupWithin === 'function') ? api.dupWithin(dupGs) : null;
+        var dItems = dd ? flatItems(dd.groups) : [];
+        add('batch-inner-duplicate', !!(dd && dd.count === 1 && dItems.length === 2 && dItems[1]._dup === true), dd ? ('count=' + dd.count) : 'error');
+      }catch(_){ add('batch-inner-duplicate', false, 'error'); }
+      /* ⑩ 수량·단위 정규화 추출(톤/t · 롯트/LOT · 개/EA · PLT/파렛트 · BAG/백) */
+      try{
+        var uText = flatItems(parseGroups('출고 18t\n포장 2롯트\n입고 캡 640개\n입고 5 PLT\n입고 20백\n입고 1,200kg')).map(function(x){ return x.text; }).join(' | ');
+        var uOk = /18 TON/.test(uText) && /2 LOT/.test(uText) && /640 EA/.test(uText) && /5 PLT/.test(uText) && /20 BAG/.test(uText) && /1,200 KG/.test(uText);
+        var qs = (api && typeof api.qtyOf === 'function') ? [api.qtyOf('18t'), api.qtyOf('2롯트'), api.qtyOf('640개'), api.qtyOf('5 PLT'), api.qtyOf('20 BAG')] : [];
+        var qOk = qs.length === 5 && qs[0] && qs[0].u === 'TON' && qs[1] && qs[1].u === 'LOT' && qs[2] && qs[2].u === 'EA' && qs[3] && qs[3].u === 'PLT' && qs[4] && qs[4].u === 'BAG';
+        add('batch-unit-normalize', uOk && !!qOk, uText.slice(0, 90));
+      }catch(_){ add('batch-unit-normalize', false, 'error'); }
+      /* ⑪ AI 버튼 숨김 · 단일 일괄 저장 버튼 정합성 */
+      try{
+        var aiB = document.getElementById('czBatchAiBtn'), svB = document.getElementById('czBatchSaveBtn'), cnB = document.getElementById('czBatchCancelBtn');
+        var stAi = aiB ? getComputedStyle(aiB).display : 'missing', stSv = svB ? getComputedStyle(svB).display : 'missing', stCn = cnB ? getComputedStyle(cnB).display : 'missing';
+        add('ui-single-save-button', !!(aiB && svB && cnB && stAi === 'none' && stCn === 'none' && stSv !== 'none'), 'ai=' + stAi + ', save=' + stSv + ', cancel=' + stCn);
+      }catch(_){ add('ui-single-save-button', false, 'error'); }
+      /* ⑫ 자동 정밀 분석 훅 · 로컬 폴백 정합성 */
+      try{
+        var autoHook = window.__jisuBatchAutoAi && typeof window.__jisuBatchAutoAi.schedule === 'function';
+        var lb = []; try{ lb = localBatchItems('출고 L1 18 TON', 'inbound') || []; }catch(_){ lb = []; }
+        add('auto-ai-local-fallback', !!(autoHook && Array.isArray(lb) && lb.length >= 1 && si && typeof si.recordFailure === 'function'), (autoHook ? 'hook ok' : 'hook none') + ' / local=' + lb.length);
+      }catch(_){ add('auto-ai-local-fallback', false, 'error'); }
+      /* ⑬ 실패 기록(오류 유형·모델·시간) 저장 — 검사 뒤 원래 기록 복원 */
+      try{
+        if(si && typeof si.recordFailure === 'function' && typeof si.save === 'function'){
+          var fsnap = si.failures();
+          var okFail = false;
+          try{
+            si.recordFailure({ stage: 'self-audit', type: 'probe', model: 'none', msg: '자가진단 확인' });
+            var lastF = si.failures().slice(-1)[0] || {};
+            okFail = !!(lastF && lastF.type === 'probe' && lastF.model === 'none' && /^\d{4}-\d{2}-\d{2}T/.test(String(lastF.at || '')));
+          } finally { si.save({ failures: fsnap }); }
+          add('failure-log-fields', okFail, okFail ? 'type/model/at ok' : 'missing');
+        }else{ add('failure-log-fields', false, 'api 없음'); }
+      }catch(_){ add('failure-log-fields', false, 'error'); }
       var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
       var res = {
         at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
-        lessons: ['다음주 요일은 다음 주 월요일 시작 기준', '괄호 안 분수((1/2)·(3/4))는 날짜가 아니다', 'AI 정밀 분석은 Gemini 키가 있으면 자동 실행']
+        lessons: ['다음주 요일은 다음 주 월요일 시작 기준', '괄호 안 분수((1/2)·(3/4))는 날짜가 아니다', 'AI 정밀 분석은 Gemini 키가 있으면 자동 실행',
+          '연속 날짜 범위는 최대 14일 · 상대 날짜(오늘/내일/모레) 정확 계산', '초성·약어(ㅊㄱ·ㅇㄱ·ㅍㅈ·ㅎㄱ·ㅍㅊ·ㅅㅅ) 구역 분류',
+          '미리보기 구역 교정은 키워드 규칙으로 학습해 다음 파싱에 적용(명시 구역 우선)', '같은 날짜·구역 중복은 표시·자동 정리 옵션',
+          'AI·OCR 실패는 유형·모델·시간을 기록하고 로컬 파서로 무중단 폴백']
       };
-      try{ saveJson(SELF_IMPROVE_KEY, res); }catch(_){}
+      try{
+        /* 자가진단 결과를 저장할 때 학습 규칙(learnedZoneRules)·실패 기록(failures)은 보존한다 */
+        var prevSi = loadJson(SELF_IMPROVE_KEY, null);
+        saveJson(SELF_IMPROVE_KEY, Object.assign({}, (prevSi && typeof prevSi === 'object') ? prevSi : {}, res));
+      }catch(_){}
       return res;
     }
 
@@ -30586,10 +30935,11 @@ paint()})();</script>
           engineVersion: '2026.12.17-si-v4',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
           v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
-          v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard'],
+          v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard', 'batch-learning-v2', 'batch-initials-zone', 'batch-date-range-14cap', 'batch-duplicate-cleanup', 'batch-unit-normalize', 'ai-ocr-failure-fallback'],
           llmEnabled: isLocalLlmEnabled(),
           llm: localLlmState,
           selfVerification: { totalAudits: logs.length, avgScore: avg, recentRepairs: recentRepairs, selfAudit: loadJson(SELF_IMPROVE_KEY, null) },
+          selfImprove: { learnedRules: (function(){ try{ var o=loadJson(SELF_IMPROVE_KEY,{})||{}; return Array.isArray(o.learnedZoneRules)?o.learnedZoneRules.length:0; }catch(_){ return 0; } })(), failures: (function(){ try{ var o=loadJson(SELF_IMPROVE_KEY,{})||{}; return Array.isArray(o.failures)?o.failures.length:0; }catch(_){ return 0; } })() },
           superIntelMemory: getLearnedPatterns(),
           cooldowns: loadCd()
         };
