@@ -176,7 +176,7 @@ import json, re, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
 s8 = z.read('ppt/slides/slide8.xml').decode('utf-8')
 s1 = z.read('ppt/slides/slide1.xml').decode('utf-8')
-out = {'slides': len([n for n in z.namelist() if re.match(r'ppt/slides/slide\d+\.xml$', n)]),
+out = {'slides': len([n for n in z.namelist() if re.match(r'ppt/slides/slide\\d+\\.xml$', n)]),
        'text8': re.findall(r'<a:t>([^<]*)</a:t>', s8),
        'text1': re.findall(r'<a:t>([^<]*)</a:t>', s1)}
 print(json.dumps(out, ensure_ascii=False))
