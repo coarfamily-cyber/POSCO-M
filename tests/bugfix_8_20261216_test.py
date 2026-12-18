@@ -111,7 +111,10 @@ class Bugfix8(unittest.TestCase):
         """⑥ 7번 — auth.js 스크립트 태그에 ?v=빌드."""
         self.assertIn('<script src="./auth.js?v=%s"></script>' % BUILD, INDEX)
         self.assertIn('<script src="./qr-gen.js?v=%s"></script>' % BUILD, INDEX)
-        self.assertIn('<script src="./login-gate.js?v=%s"></script>' % BUILD, INDEX)
+        # 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로
+        _lgv = re.findall(r'login-gate\.js\?v=(\d{12})', INDEX)
+        self.assertEqual(len(_lgv), 1, _lgv)
+        self.assertGreaterEqual(_lgv[0], BUILD)
         self.assertNotIn('<script src="./auth.js"></script>', INDEX)
 
     def test_07_login_gate_badge(self):

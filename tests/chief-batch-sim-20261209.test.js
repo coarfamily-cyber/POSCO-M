@@ -357,8 +357,11 @@ test('⑪ 빌드 태그 — index.html meta · sw.js 머리말 · 캐시 버스�
   assert.ok(build, 'jisu-build meta 가 없다');
   const sw = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'sw.js'), 'utf8');
   assert.ok(sw.indexOf('jisu-sw ' + build) >= 0, 'sw.js 머리말이 ' + build + ' 이 아니다');
-  ['./qr-gen.js?v=' + build, './login-gate.js?v=' + build, 'plant-map.webp?v=' + build, 'plant-map-rain.webp?v=' + build, 'plant-map-snow.webp?v=' + build]
+  ['./qr-gen.js?v=' + build, 'plant-map.webp?v=' + build, 'plant-map-rain.webp?v=' + build, 'plant-map-snow.webp?v=' + build]
     .forEach(s => assert.ok(html.indexOf(s) >= 0, '캐시 버스팅이 이번 빌드가 아니다: ' + s));
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= build, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   /* 다른 자산(mascot·지도 등)의 ?v= 는 그 자산의 버전이라 건드리지 않는다 — 빌드 표식만 본다 */
   const metas = Array.from(html.matchAll(/name="jisu-build" content="(\d{12})"/g)).map(m => m[1]);
   assert.deepEqual(metas, [build], 'jisu-build meta 가 여러 개거나 다르다: ' + metas.join(','));

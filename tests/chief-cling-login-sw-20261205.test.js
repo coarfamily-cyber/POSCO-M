@@ -106,7 +106,9 @@ test('빌드 태그와 스크립트 캐시 버스팅이 이번 빌드로 맞춰�
   /* 빌드는 배포마다 새 시각으로 올라간다 — 날짜를 고정하지 않고 12자리 빌드 표기인지만 본다 (2026-12-07) */
   assert.ok(BUILD && /^2026\d{8}$/.test(BUILD), 'jisu-build 가 12자리 빌드 표기가 아니다: ' + BUILD);
   assert.ok(html.includes('qr-gen.js?v=' + BUILD), 'qr-gen.js 캐시 버스팅이 안 맞는다');
-  assert.ok(html.includes('login-gate.js?v=' + BUILD), 'login-gate.js 캐시 버스팅이 안 맞는다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
 });
 
 test('기존 규칙 유지 — Kore 단일 목소리 · Sulafat 없음 · 고소작업 안내 금지 · 오렌지 비서실장', () => {

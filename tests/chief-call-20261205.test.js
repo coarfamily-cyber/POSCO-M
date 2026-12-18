@@ -230,7 +230,9 @@ test('빌드 — jisu-build 와 보조 스크립트 캐시 버스팅이 같은 �
   const build = doc.querySelector('meta[name="jisu-build"]').content;
   assert.match(build, /^20\d{10}$/, '빌드 시각(12자리)이 아니다: ' + build);
   assert.ok(html.includes('qr-gen.js?v=' + build), 'qr-gen.js 캐시 버스팅이 빌드와 다르다');
-  assert.ok(html.includes('login-gate.js?v=' + build), 'login-gate.js 캐시 버스팅이 빌드와 다르다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= build, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
 });
 
 test('CSS — 크림 유리 수신 팝업이 #chiefCallModal 로만 스코프되고 기존 화면 규칙은 그대로', () => {

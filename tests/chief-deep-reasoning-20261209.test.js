@@ -269,8 +269,11 @@ test('⑥ 빌드 — jisu-build · sw.js 머리말 · 보조 스크립트·지�
   assert.ok(sw.indexOf('jisu-sw ' + BUILD) >= 0, 'sw.js 머리말이 이번 빌드가 아니다');
   const all = html.match(/202612082300|202612090945/g) || [];
   assert.ok(all.every(v => v === BUILD), '옛 빌드 표기가 남아 있다');
-  ['./qr-gen.js?v=' + BUILD, './login-gate.js?v=' + BUILD, 'plant-map.webp?v=' + BUILD, 'plant-map-rain.webp?v=' + BUILD, 'plant-map-snow.webp?v=' + BUILD]
+  ['./qr-gen.js?v=' + BUILD, 'plant-map.webp?v=' + BUILD, 'plant-map-rain.webp?v=' + BUILD, 'plant-map-snow.webp?v=' + BUILD]
     .forEach(s => assert.ok(html.indexOf(s) >= 0, '캐시 버스팅이 이번 빌드가 아니다: ' + s));
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.ok(fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').indexOf(BUILD) >= 0, 'tests/README.md 에 이번 빌드가 없다');
 });
 

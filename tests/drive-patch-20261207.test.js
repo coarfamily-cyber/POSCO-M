@@ -71,7 +71,9 @@ test('빌드 — jisu-build · sw.js 머리말 · 보조 스크립트·지도 �
   assert.equal(build, BUILD, 'jisu-build 가 이번 빌드가 아니다: ' + build);
   assert.match(sw, new RegExp('^/\\* jisu-sw ' + BUILD), 'sw.js 머리말 버전이 이번 빌드가 아니다');
   assert.ok(html.includes('qr-gen.js?v=' + build), 'qr-gen.js 캐시 버스팅이 빌드와 다르다');
-  assert.ok(html.includes('login-gate.js?v=' + build), 'login-gate.js 캐시 버스팅이 빌드와 다르다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= build, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.ok(html.includes('src="./assets/plant-map-hextech.webp?v=' + build + '"'), '지도 1안(기본) 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes("rain:'./assets/plant-map-rain.webp?v=" + build + "'") &&
             html.includes("snow:'./assets/plant-map-snow.webp?v=" + build + "'"), '날씨별 지도 캐시 버스팅이 빌드와 다르다');

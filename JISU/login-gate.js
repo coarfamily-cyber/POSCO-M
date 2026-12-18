@@ -1032,12 +1032,187 @@
     }, 40);
   }
 
+
+  /* ── 2026-12-18 반응형(데스크탑+모바일) v2 로그인/2초 랜덤 스플래시 (#jgSplashV2) ──
+     · 인증·세션·Firebase 토큰 로직(POST /api/session · adminSession · workerSession · jg-locked)은 건드리지 않는다.
+     · 화면만 덮는 오버레이이고, hideGate()/재방문 세션에서 2초 뒤 스스로 걷힌다.
+     · ?kiosk=1(공장 화면)·?enroll=1(구역 QR 가입) 은 boot() 에서 이 스플래시를 아예 만들지 않는다. */
+  var JSV2_DURATION_MS = 2000;
+  var jsv2Timer = null;
+
+  function jsv2Shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function ensureSplashV2(isReturningUser) {
+    if ($('jgSplashV2')) return $('jgSplashV2');
+    if (!$('jgSplashV2Style')) {
+      var st = document.createElement('style');
+      st.id = 'jgSplashV2Style';
+      st.textContent = [
+        '#jgSplashV2{position:fixed;inset:0;z-index:2147483410;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100dvh;min-height:100vh;padding:calc(env(safe-area-inset-top,0px) + 16px) 22px calc(env(safe-area-inset-bottom,0px) + 28px);background:#f6f5f2;font-family:"Pretendard","Apple SD Gothic Neo","Inter","Noto Sans KR",sans-serif;overflow:hidden;opacity:1;transition:opacity .45s cubic-bezier(.22,1,.36,1),visibility .45s ease;user-select:none;-webkit-tap-highlight-color:transparent;}',
+        '#jgSplashV2.is-hidden{opacity:0;visibility:hidden;pointer-events:none;}',
+        '#jgSplashV2 .jsv2-blob{position:absolute;top:-32px;left:-34px;width:356px;height:360px;pointer-events:none;z-index:1;animation:jsv2Breathe 7s ease-in-out infinite;}',
+        '#jgSplashV2 .jsv2-blob svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 18px 28px rgba(251,146,60,.22));}',
+        '#jgSplashV2 .jsv2-eyes{position:absolute;top:142px;left:118px;display:flex;gap:22px;z-index:2;}',
+        '#jgSplashV2 .jsv2-eye{display:block;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(194,65,12,.18);transform-origin:50% 50%;animation:jsv2Blink 5.2s ease-in-out infinite;}',
+        '#jgSplashV2 .jsv2-stack{position:relative;z-index:6;display:flex;flex-direction:column;align-items:center;width:100%;max-width:440px;}',
+        '#jgSplashV2 .jsv2-trio{display:flex;align-items:center;justify-content:center;width:100%;max-width:340px;height:134px;margin-bottom:18px;cursor:pointer;touch-action:pan-y;}',
+        '#jgSplashV2 .jsv2-slot{position:relative;display:flex;align-items:center;justify-content:center;transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .25s ease;will-change:transform;}',
+        '#jgSplashV2 .jsv2-slot.is-sw{opacity:.35;transform:scale(.86) translateY(8px) !important;}',
+        '#jgSplashV2 .jsv2-l{width:106px;height:106px;margin-right:-14px;z-index:2;animation:jsv2FL 4.4s ease-in-out infinite;}',
+        '#jgSplashV2 .jsv2-c{width:122px;height:122px;z-index:4;animation:jsv2FC 3.9s ease-in-out infinite;}',
+        '#jgSplashV2 .jsv2-r{width:106px;height:106px;margin-left:-14px;z-index:3;animation:jsv2FR 4.6s ease-in-out infinite;}',
+        '#jgSplashV2 .jsv2-shape{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 18px rgba(15,23,42,.14));}',
+        '#jgSplashV2 .jsv2-ch{position:relative;z-index:4;width:78%;height:78%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(15,23,42,.22));pointer-events:none;}',
+        '#jgSplashV2 .jsv2-c .jsv2-ch{width:86%;height:86%;}',
+        '#jgSplashV2 .jsv2-dots{display:flex;align-items:center;justify-content:center;gap:7px;margin:4px 0 16px;}',
+        '#jgSplashV2 .jsv2-dot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#d4d4d8;cursor:pointer;transition:width .26s cubic-bezier(.22,1,.36,1),background .22s ease;}',
+        '#jgSplashV2 .jsv2-dot.on{width:18px;background:#18181b;}',
+        '#jgSplashV2 .jsv2-copy{text-align:center;margin-bottom:26px;}',
+        '#jgSplashV2 .jsv2-wm{height:54px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;}',
+        '#jgSplashV2 .jsv2-wm img{height:54px;width:auto;object-fit:contain;display:block;filter:drop-shadow(0 6px 14px rgba(15,23,42,.14));}',
+        '#jgSplashV2 .jsv2-sub{font-size:15px;line-height:1.4;font-weight:600;color:#71717a;letter-spacing:-.015em;margin:0;}',
+        '#jgSplashV2 .jsv2-halo{width:100%;padding:5px;border-radius:999px;background:linear-gradient(180deg,#ede9dd 0%,#e4dfd0 100%);box-shadow:0 6px 18px rgba(0,0,0,.07),inset 0 1px 1.5px rgba(255,255,255,.85);}',
+        '#jgSplashV2 .jsv2-btn{width:100%;height:54px;border:0;border-radius:999px;background:#09090b;color:#fff;font-family:inherit;font-size:15.5px;font-weight:700;letter-spacing:-.01em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}',
+        '#jgSplashV2.is-returning .jsv2-btn{opacity:.92;pointer-events:none;}',
+        '@media (max-width:380px){',
+        '  #jgSplashV2 .jsv2-trio{max-width:290px;height:114px;}',
+        '  #jgSplashV2 .jsv2-l,#jgSplashV2 .jsv2-r{width:90px;height:90px;}',
+        '  #jgSplashV2 .jsv2-c{width:104px;height:104px;}',
+        '  #jgSplashV2 .jsv2-wm,#jgSplashV2 .jsv2-wm img{height:48px;}',
+        '}',
+        '@media (min-width:901px){',
+        '  #jgSplashV2{justify-content:center;padding:32px;}',
+        '  #jgSplashV2 .jsv2-blob{top:-68px;left:-58px;width:520px;height:520px;}',
+        '  #jgSplashV2 .jsv2-eyes{top:204px;left:168px;gap:28px;}',
+        '  #jgSplashV2 .jsv2-eye{width:30px;height:30px;}',
+        '  #jgSplashV2 .jsv2-trio{max-width:380px;height:152px;margin-bottom:20px;}',
+        '  #jgSplashV2 .jsv2-l,#jgSplashV2 .jsv2-r{width:120px;height:120px;}',
+        '  #jgSplashV2 .jsv2-c{width:138px;height:138px;}',
+        '  #jgSplashV2 .jsv2-wm,#jgSplashV2 .jsv2-wm img{height:60px;}',
+        '  #jgSplashV2 .jsv2-halo{max-width:360px;}',
+        '}',
+        '@keyframes jsv2Breathe{0%,100%{transform:scale(1) translate3d(0,0,0)}50%{transform:scale(1.035) translate3d(4px,5px,0)}}',
+        '@keyframes jsv2Blink{0%,45%,49%,94%,98%,100%{transform:scaleY(1)}47%,96%{transform:scaleY(.12)}}',
+        '@keyframes jsv2FL{0%,100%{transform:translateY(6px) rotate(-8deg)}50%{transform:translateY(0) rotate(-5deg)}}',
+        '@keyframes jsv2FC{0%,100%{transform:translateY(-4px)}50%{transform:translateY(-10px)}}',
+        '@keyframes jsv2FR{0%,100%{transform:translateY(8px) rotate(8deg)}50%{transform:translateY(2px) rotate(5deg)}}',
+        '@media (prefers-reduced-motion:reduce){#jgSplashV2 .jsv2-blob,#jgSplashV2 .jsv2-eye,#jgSplashV2 .jsv2-l,#jgSplashV2 .jsv2-c,#jgSplashV2 .jsv2-r{animation:none !important;}}'
+      ].join('');
+      document.head.appendChild(st);
+    }
+
+    var v = '?v=202612181220';
+    var pool = [
+      './assets/chief-terrier.webp' + v,
+      './assets/zone-outbound.webp' + v,
+      './assets/zone-inbound.webp' + v,
+      './assets/zone-production.webp' + v,
+      './assets/zone-packaging.webp' + v,
+      './assets/zone-packaging-d.webp' + v,
+      './assets/zone-pitch.webp' + v,
+      './assets/zone-environment.webp' + v,
+      './assets/peeking-cat.webp' + v
+    ];
+    /* 9종을 매 접속마다 Fisher-Yates 로 섞어 5조합(3+3+3 / 2조합 더)을 만든다 — 기로그인 재방문자도 매번 새 조합 */
+    var p1 = jsv2Shuffle(pool), p2 = jsv2Shuffle(pool);
+    var slides = [p1.slice(0, 3), p1.slice(3, 6), p1.slice(6, 9), p2.slice(0, 3), p2.slice(3, 6)];
+    var cur = 0;
+    try { pool.forEach(function (src) { var im = new Image(); im.src = src; }); } catch (_) { }
+
+    var el = document.createElement('div');
+    el.id = 'jgSplashV2';
+    el.setAttribute('data-jgv2', '1');
+    if (isReturningUser) el.className = 'is-returning';
+    el.setAttribute('aria-label', '지수 대시보드 진입 화면');
+    el.innerHTML =
+      '<div class="jsv2-blob" aria-hidden="true">' +
+        '<svg viewBox="0 0 360 360" fill="none"><defs><radialGradient id="jsv2CG" cx="34%" cy="22%" r="76%"><stop offset="0%" stop-color="#ff5e5b"/><stop offset="32%" stop-color="#ff832b"/><stop offset="68%" stop-color="#ffa94d"/><stop offset="100%" stop-color="#ffd199"/></radialGradient></defs><path d="M26,-16 C126,-28 282,-12 318,74 C350,150 286,204 236,246 C188,286 156,338 82,326 C12,314 -26,238 -20,140 C-14,52 -24,-10 26,-16 Z" fill="url(#jsv2CG)"/></svg>' +
+        '<div class="jsv2-eyes" aria-hidden="true"><span class="jsv2-eye"></span><span class="jsv2-eye"></span></div>' +
+      '</div>' +
+      '<div class="jsv2-stack">' +
+        '<div class="jsv2-trio" id="jsv2Trio" role="button" tabindex="0" aria-label="캐릭터 바꾸기">' +
+          '<div class="jsv2-slot jsv2-l"><svg class="jsv2-shape" viewBox="0 0 120 120" fill="none"><defs><radialGradient id="jsv2PF" cx="35%" cy="28%" r="72%"><stop offset="0%" stop-color="#fbcfe8"/><stop offset="45%" stop-color="#f472c8"/><stop offset="100%" stop-color="#db2777"/></radialGradient></defs><path d="M60,12 C74,6 92,16 92,32 C108,36 114,56 104,70 C110,86 96,104 80,102 C70,114 50,114 40,102 C24,104 10,86 16,70 C6,56 12,36 28,32 C28,16 46,6 60,12 Z" fill="url(#jsv2PF)"/></svg><img class="jsv2-ch" id="jsv2L" src="' + slides[0][0] + '" alt=""></div>' +
+          '<div class="jsv2-slot jsv2-c"><svg class="jsv2-shape" viewBox="0 0 120 120" fill="none"><defs><radialGradient id="jsv2GO" cx="36%" cy="28%" r="72%"><stop offset="0%" stop-color="#22c55e"/><stop offset="56%" stop-color="#65db62"/><stop offset="100%" stop-color="#e5e94c"/></radialGradient></defs><circle cx="60" cy="60" r="54" fill="url(#jsv2GO)"/></svg><img class="jsv2-ch" id="jsv2C" src="' + slides[0][1] + '" alt=""></div>' +
+          '<div class="jsv2-slot jsv2-r"><svg class="jsv2-shape" viewBox="0 0 120 120" fill="none"><defs><radialGradient id="jsv2BC" cx="34%" cy="26%" r="74%"><stop offset="0%" stop-color="#bae6fd"/><stop offset="48%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></radialGradient></defs><path d="M58,14 C78,8 96,24 94,44 C110,52 112,76 96,88 C86,104 62,110 46,100 C26,106 10,88 16,68 C6,52 18,30 36,30 C40,18 48,16 58,14 Z" fill="url(#jsv2BC)"/></svg><img class="jsv2-ch" id="jsv2R" src="' + slides[0][2] + '" alt=""></div>' +
+        '</div>' +
+        '<div class="jsv2-dots" id="jsv2Dots">' +
+          '<button type="button" class="jsv2-dot on" data-i="0" aria-label="1"></button>' +
+          '<button type="button" class="jsv2-dot" data-i="1" aria-label="2"></button>' +
+          '<button type="button" class="jsv2-dot" data-i="2" aria-label="3"></button>' +
+          '<button type="button" class="jsv2-dot" data-i="3" aria-label="4"></button>' +
+          '<button type="button" class="jsv2-dot" data-i="4" aria-label="5"></button>' +
+        '</div>' +
+        '<div class="jsv2-copy">' +
+          '<div class="jsv2-wm"><img src="./hs-logo-clear.png' + v + '" alt="HS" draggable="false"></div>' +
+          '<p class="jsv2-sub">안전이 최고.</p>' +
+        '</div>' +
+        '<div class="jsv2-halo"><button type="button" class="jsv2-btn" id="jsv2LoginBtn">' + (isReturningUser ? '연결 중...' : '로그인') + '</button></div>' +
+      '</div>';
+    document.body.appendChild(el);
+
+    var slots = el.querySelectorAll('.jsv2-slot');
+    var dots = el.querySelectorAll('.jsv2-dot');
+    function paint() {
+      $('jsv2L').src = slides[cur][0];
+      $('jsv2C').src = slides[cur][1];
+      $('jsv2R').src = slides[cur][2];
+      dots.forEach(function (d, i) { d.classList.toggle('on', i === cur); });
+    }
+    function go(idx) {
+      cur = (idx + slides.length) % slides.length;
+      slots.forEach(function (s) { s.classList.add('is-sw'); });
+      setTimeout(function () {
+        paint();
+        slots.forEach(function (s) { s.classList.remove('is-sw'); });
+      }, 140);
+    }
+    dots.forEach(function (d) { d.addEventListener('click', function () { go(Number(d.getAttribute('data-i') || 0)); }); });
+    var trio = $('jsv2Trio'), sx = null, swiped = false;
+    if (trio) {
+      trio.addEventListener('click', function () {
+        if (swiped) { swiped = false; return; }   /* 스와이프 뒤 따라오는 click 이 한 칸 더 넘기지 않게 */
+        go(cur + 1);
+      });
+      trio.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(cur + 1); } });
+      trio.addEventListener('touchstart', function (e) { sx = e.touches && e.touches[0] ? e.touches[0].clientX : null; }, { passive: true });
+      trio.addEventListener('touchend', function (e) {
+        if (sx == null) return;
+        var dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : sx) - sx;
+        sx = null;
+        if (Math.abs(dx) > 30) { swiped = true; go(dx < 0 ? cur + 1 : cur - 1); }
+      }, { passive: true });
+    }
+    var btn = $('jsv2LoginBtn');
+    if (btn && !isReturningUser) {
+      btn.addEventListener('click', function () { dismissSplashV2(0); });
+    }
+    return el;
+  }
+
+  function dismissSplashV2(delayMs) {
+    var el = $('jgSplashV2');
+    if (!el) return;
+    clearTimeout(jsv2Timer);
+    jsv2Timer = setTimeout(function () {
+      el.classList.add('is-hidden');
+      setTimeout(function () { if (el && el.parentNode) el.parentNode.removeChild(el); }, 480);
+    }, delayMs || 0);
+  }
+
   function hideGate() {
     var g = $('jgGate');
     if (g) g.classList.remove('on');
     S.gateMode = '';
     document.documentElement.classList.remove('jg-locked');
     document.documentElement.classList.remove('jg-pending-lock');
+    dismissSplashV2(JSV2_DURATION_MS);
   }
   function openGateway(mode, msg) {
     S.gateMode = mode;
@@ -1399,6 +1574,9 @@
   }
   function isEnrollUrl() {
     try { return new URLSearchParams(location.search).get('enroll') === '1'; } catch (_) { return false; }
+  }
+  function isKioskUrl() {
+    try { return new URLSearchParams(location.search).get('kiosk') === '1'; } catch (_) { return false; }
   }
   function goEnrollUrl() {
     var z = currentZone();
@@ -1995,6 +2173,14 @@
     var admin = adminSession();
     var worker = workerSession();
     var zone = currentZone();
+
+    /* 2026-12-18 v2 진입 화면 — 키오스크(?kiosk=1)·구역 QR 가입(?enroll=1)은 기존 흐름을 그대로 즉시 연다.
+       기로그인 재방문자는 2초 뒤 스스로 걷히고, 처음 온 사람은 로그인 버튼을 누르면 걷힌다. */
+    if (!isKioskUrl() && !isEnrollUrl()) {
+      var hasSession = !!(admin || worker);
+      ensureSplashV2(hasSession);
+      if (hasSession) dismissSplashV2(JSV2_DURATION_MS);
+    }
 
     /* 뒷단 토큰 연결 (2026-12-11) — 화면은 그대로, 저장된 세션으로 다시 들어올 때만 조용히 맞준다.
        · 관리자·개발자: Firebase 로그인(LOCAL)이 기기에 남아 있으면 그대로 쓰고(재로그인 없음), 없으면 입력이
