@@ -14633,22 +14633,72 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       if(up!==el.value){const s=el.selectionStart,en=el.selectionEnd;el.value=up;try{el.setSelectionRange(s,en);}catch(_){}}
     });
     let pendingCmdImg=null;
+    /* 아이폰 .heic/.heif 사진 폴백 (2026-12-18 현장 편의 A)
+       — 일반 JPEG/PNG/WebP/GIF 경로는 그대로 두고, .heic/.heif 파일(빈 MIME 포함)이거나
+         기본 이미지 디코드가 실패했을 때만 heic2any 를 지연 로드해 JPEG Blob 로 변환한 뒤
+         기존 리사이즈 경로로 넘긴다. 라이브러리 로드 실패 시 기존 '사진을 불러오지 못했습니다'
+         안내(rej)로 안전하게 폴백한다. */
+    function jisuIsHeicFile(file){
+      if(!file) return false;
+      const type=String(file.type||'').toLowerCase();
+      const name=String(file.name||'').toLowerCase();
+      return type==='image/heic'||type==='image/heif'||type==='image/heic-sequence'||type==='image/heif-sequence'||/\.(heic|heif)$/.test(name);
+    }
+    try{ window.jisuIsHeicFile=jisuIsHeicFile; }catch(_){}
+    let heic2anyLoadPromise=null;
+    function jisuLoadHeic2Any(){
+      if(typeof window.heic2any==='function') return Promise.resolve(window.heic2any);
+      if(heic2anyLoadPromise) return heic2anyLoadPromise;
+      heic2anyLoadPromise=new Promise((res,rej)=>{
+        try{
+          const s=document.createElement('script');
+          s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+          s.async=true;
+          s.onload=()=>{ if(typeof window.heic2any==='function') res(window.heic2any); else { heic2anyLoadPromise=null; rej(new Error('heic2any unavailable')); } };
+          s.onerror=()=>{ heic2anyLoadPromise=null; try{ s.remove(); }catch(_){} rej(new Error('heic2any load failed')); };
+          (document.head||document.documentElement).appendChild(s);
+        }catch(err){ heic2anyLoadPromise=null; rej(err); }
+      });
+      return heic2anyLoadPromise;
+    }
+    function jisuConvertHeicToJpeg(file){
+      return jisuLoadHeic2Any().then(fn=>fn({blob:file,toType:'image/jpeg',quality:0.9})).then(out=>{
+        const b=Array.isArray(out)?out[0]:out;
+        if(!b || typeof b.size!=='number') throw new Error('heic2any result empty');
+        return b;
+      });
+    }
+    try{ window.jisuConvertHeicToJpeg=jisuConvertHeicToJpeg; }catch(_){}
     window.jisuResizeImageFile=function(file,maxPx,q){
       return new Promise((res,rej)=>{
-        if(!file||!file.type.startsWith('image/')){ rej(new Error('not image')); return; }
-        const r=new FileReader();
-        r.onload=()=>{
-          const im=new Image();
-          im.onload=()=>{
-            const sc=Math.min(1,(maxPx||1400)/Math.max(im.naturalWidth,im.naturalHeight));
-            const c=document.createElement('canvas');
-            c.width=Math.round(im.naturalWidth*sc); c.height=Math.round(im.naturalHeight*sc);
-            c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-            res(c.toDataURL('image/jpeg',q||0.84));
+        if(!file){ rej(new Error('not image')); return; }
+        const heic=jisuIsHeicFile(file);
+        const mime=String(file.type||'').toLowerCase();
+        if(!mime.startsWith('image/') && !heic){ rej(new Error('not image')); return; }
+        const run=(src,allowConvert)=>{
+          const r=new FileReader();
+          r.onload=()=>{
+            const im=new Image();
+            im.onload=()=>{
+              const sc=Math.min(1,(maxPx||1400)/Math.max(im.naturalWidth,im.naturalHeight));
+              const c=document.createElement('canvas');
+              c.width=Math.round(im.naturalWidth*sc); c.height=Math.round(im.naturalHeight*sc);
+              c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+              res(c.toDataURL('image/jpeg',q||0.84));
+            };
+            im.onerror=()=>{
+              if(allowConvert) jisuConvertHeicToJpeg(file).then(jpg=>run(jpg,false)).catch(rej);
+              else rej(new Error('image decode failed'));
+            };
+            im.src=r.result;
           };
-          im.onerror=rej; im.src=r.result;
+          r.onerror=()=>{
+            if(allowConvert) jisuConvertHeicToJpeg(file).then(jpg=>run(jpg,false)).catch(rej);
+            else rej(new Error('image read failed'));
+          };
+          r.readAsDataURL(src);
         };
-        r.onerror=rej; r.readAsDataURL(file);
+        run(file,true);
       });
     };
     (function(){
@@ -15092,6 +15142,17 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       }
     }
     let lbIdx=0, lbItems=null, lbOnDel=null;
+    /* 현장 사진 라이트박스 확대 (2026-12-18 현장 편의 A)
+       — #obLbImg 에만 휠·핀치·드래그를 건다(내장, 외부 CDN 없음). 닫기·사진 전환 때 reset. */
+    const lbZoom={scale:1,x:0,y:0,min:1,max:5};
+    const lbImgEl=()=>$('obLbImg');
+    function lbZoomApply(){
+      const im=lbImgEl(); if(!im) return;
+      if(lbZoom.scale<=1.001){ lbZoom.scale=1; lbZoom.x=0; lbZoom.y=0; im.style.transform=''; return; }
+      im.style.transform='translate('+lbZoom.x.toFixed(1)+'px,'+lbZoom.y.toFixed(1)+'px) scale('+lbZoom.scale.toFixed(3)+')';
+    }
+    function lbZoomReset(){ lbZoom.scale=1; lbZoom.x=0; lbZoom.y=0; const im=lbImgEl(); if(im) im.style.transform=''; }
+    try{ window.jisuLbZoomState=()=>({scale:lbZoom.scale,x:lbZoom.x,y:lbZoom.y}); window.jisuLbZoomReset=lbZoomReset; }catch(_){}
     function renderLb(){
       const items=lbItems||(root._items||[]);
       const lb=$('obLightbox'); if(!lb) return;
@@ -15100,6 +15161,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       if(lbIdx>=items.length) lbIdx=0;
       const cur=items[lbIdx];
       const imgEl=$('obLbImg');
+      lbZoomReset();
       const setRot=on=>{ imgEl.classList.toggle('is-rotated',false); lb.classList.toggle('is-rotated',false); };
       setRot(false);
       imgEl.onload=()=>{ setRot(false); };
@@ -15138,6 +15200,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       const wasOpen=lb&&lb.classList.contains('is-open');
       if(lb){ lb.classList.remove('is-open'); lb.classList.remove('is-rotated'); }
       const img=$('obLbImg'); if(img) img.classList.remove('is-rotated');
+      lbZoomReset();
       lbItems=null; lbOnDel=null;
       try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(_){}
       try{ window.scrollTo(0, window.scrollY); document.querySelectorAll('.expand-card').forEach(el=>{ el.scrollLeft=0; }); }catch(_){}
@@ -15179,6 +15242,81 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         const dx=e.changedTouches[0].clientX-tx;
         if(Math.abs(dx)>45 && (lbItems||root._items||[]).length>1){ lbIdx += dx<0?1:-1; renderLb(); }
       },{passive:true});
+      /* 라이트박스 확대 — 열렸을 때만 #obLbImg 에서 동작한다(메인 지도·스크롤과 격리) */
+      (function bindLbZoom(){
+        const im=lbImgEl(), lb=$('obLightbox'); if(!im||!lb) return;
+        im.draggable=false;
+        try{ im.style.touchAction='none'; }catch(_){}
+        const isOpen=()=>lb.classList.contains('is-open');
+        const clampScale=s=>Math.max(lbZoom.min,Math.min(lbZoom.max,s));
+        const zoomAt=(cx,cy,k)=>{
+          const prev=lbZoom.scale, next=clampScale(prev*k);
+          if(next===prev) return;
+          lbZoom.x=cx-(cx-lbZoom.x)*(next/prev);
+          lbZoom.y=cy-(cy-lbZoom.y)*(next/prev);
+          lbZoom.scale=next; lbZoomApply();
+        };
+        im.addEventListener('wheel',e=>{
+          if(!isOpen()) return;
+          e.preventDefault(); e.stopPropagation();
+          const r=im.getBoundingClientRect();
+          zoomAt((e.clientX||0)-(r.left+r.width/2),(e.clientY||0)-(r.top+r.height/2),e.deltaY<0?1.18:1/1.18);
+        },{passive:false});
+        const touchDist=t=>{ const a=t[0],b=t[1]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); };
+        const touchMid=t=>{ const r=im.getBoundingClientRect(); return {x:((t[0].clientX+t[1].clientX)/2)-(r.left+r.width/2), y:((t[0].clientY+t[1].clientY)/2)-(r.top+r.height/2)}; };
+        let pinch=null, pan=null, gesturing=false;
+        im.addEventListener('touchstart',e=>{
+          if(!isOpen()) return;
+          if(e.touches.length>=2){
+            e.stopPropagation(); gesturing=true; pan=null;
+            const m=touchMid(e.touches);
+            pinch={d:touchDist(e.touches),cx:m.x,cy:m.y,s:lbZoom.scale,x:lbZoom.x,y:lbZoom.y};
+          } else if(lbZoom.scale>1 && e.touches.length===1){
+            e.stopPropagation(); gesturing=true;
+            pan={x:e.touches[0].clientX,y:e.touches[0].clientY,sx:lbZoom.x,sy:lbZoom.y};
+          }
+        },{passive:true});
+        im.addEventListener('touchmove',e=>{
+          if(!isOpen()) return;
+          if(e.touches.length>=2 && pinch){
+            e.preventDefault(); e.stopPropagation();
+            const d=touchDist(e.touches), m=touchMid(e.touches);
+            const next=clampScale(pinch.s*(d/(pinch.d||1))), k=next/pinch.s;
+            lbZoom.scale=next;
+            lbZoom.x=m.x-(pinch.cx-pinch.x)*k;
+            lbZoom.y=m.y-(pinch.cy-pinch.y)*k;
+            lbZoomApply();
+          } else if(e.touches.length===1 && pan && lbZoom.scale>1){
+            e.preventDefault(); e.stopPropagation();
+            lbZoom.x=pan.sx+(e.touches[0].clientX-pan.x);
+            lbZoom.y=pan.sy+(e.touches[0].clientY-pan.y);
+            lbZoomApply();
+          }
+        },{passive:false});
+        const endTouch=e=>{
+          if(gesturing){ try{ e.stopPropagation(); }catch(_){} }
+          if(!e.touches || e.touches.length===0){ pinch=null; pan=null; gesturing=false; return; }
+          if(e.touches.length===1 && pinch){ pinch=null; const t=e.touches[0]; pan={x:t.clientX,y:t.clientY,sx:lbZoom.x,sy:lbZoom.y}; }
+        };
+        im.addEventListener('touchend',endTouch,{passive:true});
+        im.addEventListener('touchcancel',endTouch,{passive:true});
+        let drag=null;
+        im.addEventListener('mousedown',e=>{
+          if(!isOpen() || lbZoom.scale<=1) return;
+          e.preventDefault(); e.stopPropagation();
+          drag={x:e.clientX,y:e.clientY,sx:lbZoom.x,sy:lbZoom.y};
+        });
+        window.addEventListener('mousemove',e=>{
+          if(!drag || !isOpen()){ drag=null; return; }
+          lbZoom.x=drag.sx+(e.clientX-drag.x); lbZoom.y=drag.sy+(e.clientY-drag.y); lbZoomApply();
+        });
+        window.addEventListener('mouseup',()=>{ drag=null; });
+        im.addEventListener('dblclick',e=>{
+          if(!isOpen()) return;
+          e.stopPropagation();
+          if(lbZoom.scale>1) lbZoomReset(); else { lbZoom.scale=2.5; lbZoomApply(); }
+        });
+      })();
       document.addEventListener('keydown',e=>{
         if(!$('obLightbox').classList.contains('is-open')) return;
         if(e.key==='Escape') closeLb();
@@ -22980,6 +23118,20 @@ paint()})();</script>
     return out + esc(src.slice(last));
   }
 
+  /* 한글 초성 검색 (2026-12-18 현장 편의 A) — 외부 CDN 없이 유니코드 한글 19자 초성 추출.
+     기존 문자열 포함 비교는 그대로 두고 OR 로만 더한다: ㅊㄱ→출고 · ㅍㅈ→포장 · ㅌㅂ→톤백 */
+  const CHOSEONG_19 = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function getChoseong(str){
+    const s = String(str == null ? '' : str).toLowerCase();
+    let out = '';
+    for(let i = 0; i < s.length; i++){
+      const c = s.charCodeAt(i);
+      out += (c >= 0xAC00 && c <= 0xD7A3) ? CHOSEONG_19.charAt(Math.floor((c - 0xAC00) / 588)) : s.charAt(i);
+    }
+    return out;
+  }
+  try{ window.getChoseong = getChoseong; }catch(_){}
+
   function openSearch(){
     placePanel();
     const q = input.value.trim();
@@ -22992,7 +23144,7 @@ paint()})();</script>
       const zones = all.filter(x => x.badge === '구역').slice(0, 6);
       matched = (live.length ? live.slice(0, 8).concat(zones.slice(0, 4)) : zones);
     } else {
-      matched = all.filter(it => terms.every(t => it.search.includes(t)));
+      matched = all.filter(it => terms.every(t => it.search.includes(t) || getChoseong(it.search).includes(t)));
     }
     curList = matched.slice(0, 30);
     activeIdx = curList.length ? 0 : -1;
@@ -40304,7 +40456,7 @@ paint()})();</script>
   /* 지도 1안/2안과 같은 테마로 창고를 연다 — URL 에 ?variant=1|2 를 실어 첫 그림부터 맞는 판.
      (저장 키는 지도 버튼과 같은 'jisu-map-style' — 창고 쪽도 같은 키를 읽는다) */
   function mapVariant() { try { return localStorage.getItem('jisu-map-style') === '2' ? '2' : '1'; } catch (_) { return '1'; } }
-  function frameUrl() { return './warehouse-3d.html?v=202612172300&variant=' + mapVariant() + (kiosk() ? '&kiosk=1' : ''); }
+  function frameUrl() { return './warehouse-3d.html?v=202612182210&variant=' + mapVariant() + (kiosk() ? '&kiosk=1' : ''); }
   function isOpen() { return !modal.hasAttribute('hidden'); }
 
   function dbRef() {

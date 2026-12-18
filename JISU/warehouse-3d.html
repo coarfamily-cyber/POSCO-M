@@ -1672,13 +1672,27 @@
     }
   }
 
+  /* 한글 초성 검색 (2026-12-18 현장 편의 A) — 외부 CDN 없이 유니코드 한글 19자 초성 추출.
+     기존 문자열 포함 비교(indexOf)는 그대로 두고 OR 로만 더한다: ㅌㅂ→톤백 · ㅍㅈ→포장 */
+  var CHOSEONG_19 = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function getChoseong(str) {
+    var s = String(str == null ? '' : str).toLowerCase(), out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      out += (c >= 0xAC00 && c <= 0xD7A3) ? CHOSEONG_19.charAt(Math.floor((c - 0xAC00) / 588)) : s.charAt(i);
+    }
+    return out;
+  }
+  window.getChoseong = getChoseong;
+
   /* 검색 하이라이트 — 목록 검색어(칸번호·품목·메모·단위)에 걸린 칸을 정면 그림·지도 양쪽에 표시한다 */
   function searchIds() {
     var q = (state.search || '').trim().toLowerCase();
     if (!q) return null;
     return cells.filter(function (c) {
       var b = bayOf(c.id) || {};
-      return (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase().indexOf(q) >= 0;
+      var hay = (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase();
+      return hay.indexOf(q) >= 0 || getChoseong(hay).indexOf(q) >= 0;
     }).map(function (c) { return c.id; });
   }
   function markSearch() {
@@ -1946,12 +1960,102 @@
     });
   }
 
+  /* 현장 사진 라이트박스 확대 (2026-12-18 현장 편의 A)
+     — #lbImg 에만 휠·핀치·드래그를 건다(내장, 외부 CDN 없음). 닫기·열기 때 reset. */
+  var lbZoom = { scale: 1, x: 0, y: 0, min: 1, max: 5 };
+  function lbZoomApply() {
+    var im = $('lbImg'); if (!im) return;
+    if (lbZoom.scale <= 1.001) { lbZoom.scale = 1; lbZoom.x = 0; lbZoom.y = 0; im.style.transform = ''; return; }
+    im.style.transform = 'translate(' + lbZoom.x.toFixed(1) + 'px,' + lbZoom.y.toFixed(1) + 'px) scale(' + lbZoom.scale.toFixed(3) + ')';
+  }
+  function lbZoomReset() { lbZoom.scale = 1; lbZoom.x = 0; lbZoom.y = 0; var im = $('lbImg'); if (im) im.style.transform = ''; }
+  window.jisuLbZoomState = function () { return { scale: lbZoom.scale, x: lbZoom.x, y: lbZoom.y }; };
+  (function bindLbZoom() {
+    var im = $('lbImg'); if (!im) return;
+    im.draggable = false;
+    try { im.style.touchAction = 'none'; } catch (_) {}
+    var isOpen = function () { return !$('lightbox').hidden; };
+    var clampScale = function (s) { return Math.max(lbZoom.min, Math.min(lbZoom.max, s)); };
+    var zoomAt = function (cx, cy, k) {
+      var prev = lbZoom.scale, next = clampScale(prev * k);
+      if (next === prev) return;
+      lbZoom.x = cx - (cx - lbZoom.x) * (next / prev);
+      lbZoom.y = cy - (cy - lbZoom.y) * (next / prev);
+      lbZoom.scale = next; lbZoomApply();
+    };
+    im.addEventListener('wheel', function (e) {
+      if (!isOpen()) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = im.getBoundingClientRect();
+      zoomAt((e.clientX || 0) - (r.left + r.width / 2), (e.clientY || 0) - (r.top + r.height / 2), e.deltaY < 0 ? 1.18 : 1 / 1.18);
+    }, { passive: false });
+    function touchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    function touchMid(t) { var r = im.getBoundingClientRect(); return { x: ((t[0].clientX + t[1].clientX) / 2) - (r.left + r.width / 2), y: ((t[0].clientY + t[1].clientY) / 2) - (r.top + r.height / 2) }; }
+    var pinch = null, pan = null, gesturing = false;
+    im.addEventListener('touchstart', function (e) {
+      if (!isOpen()) return;
+      if (e.touches.length >= 2) {
+        e.stopPropagation(); gesturing = true; pan = null;
+        var m = touchMid(e.touches);
+        pinch = { d: touchDist(e.touches), cx: m.x, cy: m.y, s: lbZoom.scale, x: lbZoom.x, y: lbZoom.y };
+      } else if (lbZoom.scale > 1 && e.touches.length === 1) {
+        e.stopPropagation(); gesturing = true;
+        pan = { x: e.touches[0].clientX, y: e.touches[0].clientY, sx: lbZoom.x, sy: lbZoom.y };
+      }
+    }, { passive: true });
+    im.addEventListener('touchmove', function (e) {
+      if (!isOpen()) return;
+      if (e.touches.length >= 2 && pinch) {
+        e.preventDefault(); e.stopPropagation();
+        var d = touchDist(e.touches), m2 = touchMid(e.touches), next = clampScale(pinch.s * (d / (pinch.d || 1))), k = next / pinch.s;
+        lbZoom.scale = next;
+        lbZoom.x = m2.x - (pinch.cx - pinch.x) * k;
+        lbZoom.y = m2.y - (pinch.cy - pinch.y) * k;
+        lbZoomApply();
+      } else if (e.touches.length === 1 && pan && lbZoom.scale > 1) {
+        e.preventDefault(); e.stopPropagation();
+        lbZoom.x = pan.sx + (e.touches[0].clientX - pan.x);
+        lbZoom.y = pan.sy + (e.touches[0].clientY - pan.y);
+        lbZoomApply();
+      }
+    }, { passive: false });
+    function endTouch(e) {
+      if (gesturing) { try { e.stopPropagation(); } catch (_) {} }
+      if (!e.touches || e.touches.length === 0) { pinch = null; pan = null; gesturing = false; return; }
+      if (e.touches.length === 1 && pinch) { pinch = null; pan = { x: e.touches[0].clientX, y: e.touches[0].clientY, sx: lbZoom.x, sy: lbZoom.y }; }
+    }
+    im.addEventListener('touchend', endTouch, { passive: true });
+    im.addEventListener('touchcancel', endTouch, { passive: true });
+    var drag = null;
+    im.addEventListener('mousedown', function (e) {
+      if (!isOpen() || lbZoom.scale <= 1) return;
+      e.preventDefault(); e.stopPropagation();
+      drag = { x: e.clientX, y: e.clientY, sx: lbZoom.x, sy: lbZoom.y };
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!drag || !isOpen()) { drag = null; return; }
+      lbZoom.x = drag.sx + (e.clientX - drag.x); lbZoom.y = drag.sy + (e.clientY - drag.y); lbZoomApply();
+    });
+    window.addEventListener('mouseup', function () { drag = null; });
+    im.addEventListener('dblclick', function (e) {
+      if (!isOpen()) return;
+      e.stopPropagation();
+      if (lbZoom.scale > 1) lbZoomReset(); else { lbZoom.scale = 2.5; lbZoomApply(); }
+    });
+  })();
+
   function openLightbox(src) {
+    lbZoomReset();
     $('lbImg').src = src;
     $('lightbox').hidden = false;
   }
-  $('lbClose').addEventListener('click', function () { $('lightbox').hidden = true; $('lbImg').src = ''; });
-  $('lightbox').addEventListener('click', function (e) { if (e.target === this) { this.hidden = true; $('lbImg').src = ''; } });
+  function closeLightbox() {
+    lbZoomReset();
+    $('lightbox').hidden = true;
+    $('lbImg').src = '';
+  }
+  $('lbClose').addEventListener('click', closeLightbox);
+  $('lightbox').addEventListener('click', function (e) { if (e.target === this) closeLightbox(); });
 
   function addPhoto(src) {
     if (READONLY || !state.selected) return;
@@ -1979,7 +2083,46 @@
     $('fileShot').click();
   }
 
-  function compress(file, cb) {
+  /* 아이폰 .heic/.heif 폴백 (2026-12-18 현장 편의 A)
+     — 일반 JPEG/PNG/WebP/GIF 경로는 그대로 두고, .heic/.heif 파일이거나 기본 이미지 디코드가
+       실패했을 때만 heic2any 를 지연 로드해 JPEG Blob 으로 변환한 뒤 기존 압축 경로로 넘긴다.
+       라이브러리 로드 실패 시 cb(null) → 기존 '사진을 읽지 못했습니다.' 안내로 폴백. */
+  function isHeicFile(file) {
+    if (!file) return false;
+    var type = String(file.type || '').toLowerCase(), name = String(file.name || '').toLowerCase();
+    return type === 'image/heic' || type === 'image/heif' || type === 'image/heic-sequence' || type === 'image/heif-sequence' || /\.(heic|heif)$/.test(name);
+  }
+  window.jisuIsHeicFile = isHeicFile;
+  var heic2anyLoadPromise = null;
+  function loadHeic2Any() {
+    if (typeof window.heic2any === 'function') return Promise.resolve(window.heic2any);
+    if (heic2anyLoadPromise) return heic2anyLoadPromise;
+    heic2anyLoadPromise = new Promise(function (res, rej) {
+      try {
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+        s.async = true;
+        s.onload = function () { if (typeof window.heic2any === 'function') res(window.heic2any); else { heic2anyLoadPromise = null; rej(new Error('heic2any unavailable')); } };
+        s.onerror = function () { heic2anyLoadPromise = null; try { s.remove(); } catch (_) {} rej(new Error('heic2any load failed')); };
+        (document.head || document.documentElement).appendChild(s);
+      } catch (err) { heic2anyLoadPromise = null; rej(err); }
+    });
+    return heic2anyLoadPromise;
+  }
+  function convertHeicToJpeg(file) {
+    return loadHeic2Any().then(function (fn) { return fn({ blob: file, toType: 'image/jpeg', quality: 0.9 }); }).then(function (out) {
+      var b = Array.isArray(out) ? out[0] : out;
+      if (!b || typeof b.size !== 'number') throw new Error('heic2any result empty');
+      return b;
+    });
+  }
+  window.jisuConvertHeicToJpeg = convertHeicToJpeg;
+
+  function compress(file, cb, tried) {
+    function failOrConvert() {
+      if (tried || !file) { cb(null); return; }
+      convertHeicToJpeg(file).then(function (jpg) { compress(jpg, cb, true); }, function () { cb(null); });
+    }
     var fr = new FileReader();
     fr.onload = function () {
       var img = new Image();
@@ -1996,10 +2139,10 @@
         try { out = cv.toDataURL('image/jpeg', PHOTO_Q); } catch (_) { out = String(fr.result || ''); }
         cb(out || null);
       };
-      img.onerror = function () { cb(null); };
+      img.onerror = failOrConvert;
       img.src = String(fr.result || '');
     };
-    fr.onerror = function () { cb(null); };
+    fr.onerror = failOrConvert;
     fr.readAsDataURL(file);
   }
 
@@ -2038,7 +2181,8 @@
       var shown = list.filter(function (c) {
         if (!q) return true;
         var b = bayOf(c.id) || {};
-        return (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase().indexOf(q) >= 0;
+        var hay = (c.id + ' ' + (b.item || '') + ' ' + (b.memo || '') + ' ' + (b.unit || '')).toLowerCase();
+        return hay.indexOf(q) >= 0 || getChoseong(hay).indexOf(q) >= 0;
       });
       if (!shown.length) return;
       html += '<div class="lst-zone">' + ZONE_META[z].name + ' <span style="color:#a9a49a;font-weight:700">' + shown.length + '</span></div><div class="lst">';
@@ -2227,7 +2371,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if (!$('lightbox').hidden) { $('lightbox').hidden = true; $('lbImg').src = ''; return; }
+      if (!$('lightbox').hidden) { closeLightbox(); return; }
       if (EMBEDDED) postToParent({ type: 'JISU_CLOSE_WAREHOUSE_3D' });
     }
   });

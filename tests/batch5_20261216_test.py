@@ -183,7 +183,7 @@ JSON.stringify({
         self.assertIn("var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];", INDEX)
         self.assertNotIn('gemini-2.0-flash', INDEX)
         # 2026-12-17 감사 보완 이후 창고 iframe 캐시 꼬리표
-        self.assertIn('warehouse-3d.html?v=202612172300', INDEX, '창고 캐시 꼬리표가 옛 값으로 되돌아갔다')
+        self.assertIn('warehouse-3d.html?v=202612182210', INDEX, '창고 캐시 꼬리표가 옛 값으로 되돌아갔다')
         self.assertNotIn('v=202612161845', INDEX)
 
     # ── 불변 ─────────────────────────────────────────────────────────────────
