@@ -156,6 +156,11 @@ class WarehouseNoBlueLine(unittest.TestCase):
         changed = [c for c in changed if c != 'JISU/assets/forest-bg-hextech.webp']
         # 2026-12-18 '지수 로그인 V2' 지시가 JISU/login-gate.js 를 바꾼다(로그인 전용 검사 — tests/login-splash-v2-20261218.test.js · tests/login-gate-20261201.test.js 가 지킨다).
         changed = [c for c in changed if c != 'JISU/login-gate.js']
+        # 2026-12-18 로그인 V2·PWA 오프화이트 아이콘·mascot-angry 경량화·✨ AI 정밀 분석 자동화 지시 —
+        # 아이콘·매니페스트·마스코트는 각 전용 테스트(hs-logo 등)가 지킨다.
+        for ok in ('JISU/apple-touch-icon.png', 'JISU/icon-192.png', 'JISU/icon-512.png', 'JISU/assets/mascot-angry.webp'):
+            changed = [c for c in changed if c != ok]
+        changed = [c for c in changed if not re.match(r'JISU/manifest.*\.webmanifest$', c)]
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

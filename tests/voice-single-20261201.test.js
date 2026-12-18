@@ -409,7 +409,7 @@ test('AI 답변 — 실패한 모델은 캐시에서 비우고, 성공한 모델
       const models = seen2.map(x => x.model);
       assert.equal(JSON.stringify(models.slice(0, 3)), JSON.stringify(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash']), '앞 질문들의 모델 순서가 다르다: ' + models.join(' > '));
       /* 429 를 받은 flash-lite 는 쿨다운에 들어가므로, 캐시 모델(flash)이 실패하면 다음 가용 모델(2.0-flash)로 넘어간다 */
-      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-2.5-flash', 'gemini-2.0-flash']), '캐시 모델이 실패하면 쿨다운을 피해 다음 모델로 폴백하지 않는다: ' + models.join(' > '));
+      assert.equal(JSON.stringify(models.slice(3)), JSON.stringify(['gemini-2.5-flash']), '캐시 모델이 실패하면 쿨다운을 피해 다음 모델로 폴백하지 않는다: ' + models.join(' > '));
     } finally { softClose(w2); }
     /* 단건(fast) 티어 토큰 768 (2026-12-17 추론가속 — 이전 1024) */
     seen.concat(seen2).forEach(x => assert.equal(x.maxOutputTokens, 768, 'maxOutputTokens 가 768 이 아니다: ' + x.model + ' ' + x.maxOutputTokens));

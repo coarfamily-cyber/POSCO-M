@@ -104,7 +104,7 @@ const quotaLock = () => Promise.resolve({ ok: false, status: 429, json: () => Pr
 /* ─────────────── ① 소스 사양 ─────────────── */
 test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2버튼·인증·창고3D)이 그대로다', () => {
   const must = [
-    [/const baseModels=\['gemini-2\.5-flash','gemini-2\.5-flash-lite','gemini-2\.0-flash'\];/, 'Patch 1 404 데드 모델 제거 모델 풀'],
+    [/const baseModels=\['gemini-2\.5-flash','gemini-2\.5-flash-lite'\];/, 'Patch 1 404 데드 모델 제거 모델 풀(2026-12-18 1905 패치로 2.0-flash 도 제거)'],
     [/isNotFoundErr\(r\.status,lastErr\)\)\{ shield\.mark404\(md\); continue; \}/, 'Patch 1-B 404 쿨다운(mark404)'],
     [/if\(shield&&typeof shield\.markSuccess==='function'\) shield\.markSuccess\(md\);/, 'Patch 1-B 성공 모델 학습(markSuccess)'],
     [/2026-12-17 자가검증 v4 — 스냅샷 이월·잔여 총건수 환각 이중 교차검증/, 'Patch 2 이월 환각 교차검증 블록'],

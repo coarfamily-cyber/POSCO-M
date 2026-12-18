@@ -5698,6 +5698,20 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
       #calModal .cal-head .cal-close{ display:none !important; }
     }
   </style>
+  <style id="batch-ai-auto-20261218">
+    /* 2026-12-18 수뽕 님 지시 — 일괄등록의 ✨ AI 정밀 분석 버튼은 화면에서 없앤다(프로그램이 스스로 자동 실행).
+       DOM·클릭 로직은 기존 테스트·비서실장 연동을 위해 그대로 두고 화면에서만 숨긴다. */
+    #czBatchAiBtn{ display:none !important; }
+    /* AI 버튼이 빠진 한 줄을 [날짜별 일괄 저장] 이 깔끔히 채우고 [취소] 는 제 너비를 지킨다 */
+    #czBatchView .cz-batch-actions{ gap:8px; flex-wrap:nowrap; }
+    #czBatchView .cz-batch-actions > #czBatchSaveBtn{ flex:1 1 auto; width:auto; min-width:0; }
+    #czBatchView .cz-batch-actions > #czBatchCancelBtn{ flex:0 0 auto; white-space:nowrap; }
+    @media (max-width:720px){
+      #czBatchView .cz-batch-actions{ flex-wrap:nowrap; }
+      #czBatchView .cz-batch-actions > #czBatchSaveBtn{ flex:1 1 auto; }
+      #czBatchView .cz-batch-actions > #czBatchCancelBtn{ flex:0 0 auto; }
+    }
+  </style>
   <style id="sidebar-notice-cream">
     /* ── 사이드바 [등록 내역]의 공지 카드 = 지도 버튼(자세히보기) 안 공지 카드와 같은 크림색 (2026-11-20 사용자 지정)
        "사이드바 공지색상도 버튼에 뜨는공지랑 같은색으로 해줘"
@@ -16879,6 +16893,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             batchImgTon=window.jisuCalcFactory2Tons?window.jisuCalcFactory2Tons(gTxt):'';
             batchText.value=gTxt;
             renderBatchPreview();
+            /* 2026-12-18 — 이미지 첨부(OCR)로 글자가 들어오면 AI 정밀 분석을 스스로 이어서 실행 */
+            try{ if(window.__jisuBatchAutoAi) window.__jisuBatchAutoAi.schedule('ocr',600); }catch(_){}
             if(ocrStatus){ ocrStatus.textContent='✅ Gemini AI 분석 완료! 아래 미리보기 확인 후 저장하세요.'; ocrStatus.style.color='#4ade80'; }
             return;
           }catch(ge){
@@ -16906,6 +16922,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           }
           batchText.value=raw;
           renderBatchPreview();
+          /* 2026-12-18 — 무료 OCR로 읽은 뒤에도 AI 정밀 분석을 스스로 이어서 실행(키 있고 복합 문맥일 때) */
+          try{ if(window.__jisuBatchAutoAi) window.__jisuBatchAutoAi.schedule('ocr',600); }catch(_){}
           if(ocrStatus){ ocrStatus.textContent='✅ 이미지 읽기 완료! 오타가 있으면 위 칸에서 수정 후 저장하세요.'; ocrStatus.style.color='#4ade80'; }
         }catch(err){
           if(mySeq!==ocrSeq) return;
@@ -18057,7 +18075,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             const dowMapW={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
             const baseW=new Date(dKstW+'T00:00:00Z');
             let deltaW=(dowMapW[wdDay[2]]-baseW.getUTCDay()+7)%7;
-            if(wdDay[1]&&/다음/.test(wdDay[1])) deltaW+=7;
+            /* 2026-12-18 버그수정 — '다음주 X요일'은 다음 주(월요일 시작)의 그 요일. 금요일에 다음주 월요일은 3일 뒤다 */
+            if(wdDay[1]&&/다음/.test(wdDay[1])){
+              const daysToNextMonW=((1-baseW.getUTCDay()+7)%7)||7;
+              const offFromMonW=(dowMapW[wdDay[2]]===0?6:dowMapW[wdDay[2]]-1);
+              deltaW=daysToNextMonW+offFromMonW;
+            }
             curSectionTarget=null; curDates=null;
             curDate=shiftYmd(dKstW,deltaW);
             if(!groups.has(curDate)) groups.set(curDate,[]);
@@ -18879,6 +18902,65 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           batchAiBusy=false; batchAiBtn.disabled=false; batchAiBtn.textContent=oldLabel;
         }
       });
+    }
+
+    /* ── 2026-12-18 수뽕 님 지시 — ✨ AI 정밀 분석 버튼 제거에 맞춰 자동 실행 ─────────────
+       · Gemini 키가 등록돼 있고, 붙여넣기·이미지 OCR·복잡한 텍스트 입력이면 디바운스 뒤 1회 스스로 분석
+       · 같은 글자는 다시 호출하지 않고, 입력이 바뀌면 진행 중이던 응답은 버리고 다시 계산(과도한 API 호출 방지)
+       · 키가 없으면 무료 로컬 파서가 즉시 미리보기를 만들므로 자동 호출하지 않는다 */
+    let batchAutoAiTimer=null, batchAutoAiSeq=0, batchAutoAiLast='', batchAutoAiLastAt=0;
+    function batchAutoAiEligible(src, reason){
+      if(!aiBatchKey()) return false;
+      const t=String(src||'').trim();
+      if(t.length<8 || !/\d/.test(t)) return false;
+      if(t===batchAutoAiLast) return false;
+      const lines=t.split(/\r?\n/).filter(x=>x.trim()).length;
+      if(reason==='paste' || reason==='ocr') return true;
+      return lines>=3 || /[\t|]/.test(t) || (lines>=2 && /\d\s*(?:TON|톤|EA|개|LOT|로트|BAG|박스|SET|PLT)/i.test(t));
+    }
+    async function runAutoAiBatch(plan){
+      if(!plan || batchAiBusy) return;
+      const cur=String(batchText&&batchText.value||'').trim();
+      if(cur!==plan.src) return;
+      if(!batchAutoAiEligible(cur, plan.reason)) return;
+      const my=++batchAutoAiSeq;
+      batchAiBusy=true;
+      if(batchAiBtn) batchAiBtn.disabled=true;
+      aiBatchNoteSet('✨ 일괄 분배 처리 중...','#c4b5fd',true);
+      try{
+        const res=await callAiBatchItems(aiBatchKey(), cur);
+        if(my!==batchAutoAiSeq) return;
+        if(String(batchText&&batchText.value||'').trim()!==cur) return;
+        const items=Array.isArray(res)?res:(res&&Array.isArray(res.items)?res.items:[]);
+        if(!items.length){ aiBatchNoteSet('','',false); return; }
+        batchAutoAiLast=cur; batchAutoAiLastAt=Date.now();
+        batchAiItems=items;
+        renderBatchPreview();
+        aiBatchNoteSet('✨ 자동 분배 완료 ('+items.length+'건)','#86efac',true);
+      }catch(e){
+        if(my!==batchAutoAiSeq) return;
+        batchAutoAiLast=cur;   /* 같은 글자로 실패가 반복되지 않게(오류 시 로컬 미리보기 그대로 사용) */
+        aiBatchNoteSet('','',false);
+      }finally{
+        if(my===batchAutoAiSeq){ batchAiBusy=false; if(batchAiBtn) batchAiBtn.disabled=false; }
+      }
+    }
+    function scheduleAutoAiBatch(reason, ms){
+      if(!batchText) return;
+      clearTimeout(batchAutoAiTimer); batchAutoAiTimer=null;
+      batchAutoAiSeq++;                       /* 입력이 바뀌면 진행 중이던 자동 분석 결과는 무효 */
+      const src=String(batchText.value||'').trim();
+      if(!batchAutoAiEligible(src, reason)) return;
+      const plan={src:src, reason:reason};
+      batchAutoAiTimer=setTimeout(()=>{ batchAutoAiTimer=null; runAutoAiBatch(plan); }, ms==null?900:ms);
+    }
+    window.__jisuBatchAutoAi={
+      schedule:scheduleAutoAiBatch,
+      state:function(){ return {key:!!aiBatchKey(), last:batchAutoAiLast, lastAt:batchAutoAiLastAt, seq:batchAutoAiSeq, pending:!!batchAutoAiTimer}; }
+    };
+    if(batchText){
+      batchText.addEventListener('input',()=>scheduleAutoAiBatch('input',1100));
+      batchText.addEventListener('paste',()=>scheduleAutoAiBatch('paste',700));
     }
 
     /* ── 지수 비서실장 공통 일괄등록 다리 (2026-12-07) ────────────────────────
@@ -28072,12 +28154,18 @@ paint()})();</script>
       var m2 = s.match(/(?:^|[\s(\[])(\d{1,2})(?:[./월]\s*|월)(\d{1,2})일?(?:$|[\s)\],~-])/);
       if(m2){
         var mo = parseInt(m2[1], 10), dy = parseInt(m2[2], 10);
-        var yr = baseYear;
-        /* 연말(11~12월)에 연초(1~2월) 날짜가 입력되면 다음 해로 자동 롤오버 */
-        if(baseMonth >= 11 && mo <= 2 && !/작년|지난해/.test(s)) yr = baseYear + 1;
-        else if(/내년|명년/.test(s)) yr = baseYear + 1;
-        var cand2 = yr + '-' + String(mo).padStart(2,'0') + '-' + String(dy).padStart(2,'0');
-        if(isValidYmd(cand2)) return cand2;
+        /* 2026-12-18 자가검증 보완 — 괄호 안 분수((1/2)·(3/4))는 날짜가 아니다.
+           예: "포장 (1/2) 5톤"·"다음주 월요일 (1/2) 작업" 이 1월 2일로 읽히지 않게 요일 계산까지 흘려보낸다 */
+        var m2raw = String(m2[0] || '');
+        var parenFrac = /^[\(\[]/.test(m2raw) && /[\)\]]$/.test(m2raw) && mo < dy && mo <= 4 && dy <= 6;
+        if(!parenFrac){
+          var yr = baseYear;
+          /* 연말(11~12월)에 연초(1~2월) 날짜가 입력되면 다음 해로 자동 롤오버 */
+          if(baseMonth >= 11 && mo <= 2 && !/작년|지난해/.test(s)) yr = baseYear + 1;
+          else if(/내년|명년/.test(s)) yr = baseYear + 1;
+          var cand2 = yr + '-' + String(mo).padStart(2,'0') + '-' + String(dy).padStart(2,'0');
+          if(isValidYmd(cand2)) return cand2;
+        }
       }
       var dowMap = { '일':0, '월':1, '화':2, '수':3, '목':4, '금':5, '토':6 };
       var md = s.match(/(다다음\s*주|다음\s*주|이번\s*주)?\s*([일월화수목금토])요일/);
@@ -28086,8 +28174,13 @@ paint()})();</script>
         var curDow = now.getUTCDay(), tgt = dowMap[md[2]];
         var diff = (tgt - curDow + 7) % 7;
         var wk = String(md[1] || '').replace(/\s+/g, '');
-        if(wk === '다다음주') diff += 14;
-        else if(wk === '다음주') diff += 7;
+        /* 2026-12-18 버그수정 — '다음주 월요일'은 오늘+7일이 아니라 '다음 주(월요일 시작)'의 그 요일이다.
+           예전에는 금요일 기준 다음주 월요일이 10일 뒤(다다음주 월요일)로 계산됐다 */
+        if(wk === '다음주' || wk === '다다음주'){
+          var daysToNextMon = ((1 - curDow + 7) % 7) || 7;
+          var offFromMon = (tgt === 0 ? 6 : tgt - 1);
+          diff = daysToNextMon + (wk === '다다음주' ? 7 : 0) + offFromMon;
+        }
         else if(wk === '이번주'){ /* 당일 포함 0~6일 */ }
         else if(diff === 0) diff = 7;
         return kstYmd(diff);
@@ -30254,6 +30347,47 @@ paint()})();</script>
       setTimeout(function(){ try{ ensureLocalLlm(); }catch(_){} }, 2500);
     }
 
+    /* ── 2026-12-18 자기개선(Self-Improvement) 자가진단 게이트 ────────────────────────────
+       반복 실수를 스스로 점검하고 기록한다 — 네트워크·저장소 쓰기 없이 순수 계산만 한다.
+       ① 다음주 요일: '다음주 월요일'이 다음 주(월요일 시작)의 그 요일로 정확히 계산되는가
+       ② 괄호 분수: "(1/2)"·"(3/4)"를 1월 2일·3월 4일로 오인하지 않는가 (요일 계산·일괄등록 파서)
+       결과는 localStorage(jisu-self-improve-v1)에 남기고 status().selfVerification.selfAudit 로 보인다. */
+    var SELF_IMPROVE_KEY = 'jisu-self-improve-v1';
+    function runSelfImproveAudit(){
+      var checks = [], today = kstYmd(0), now = kstNowDate();
+      var curDow = now.getUTCDay();
+      var daysToNextMon = ((1 - curDow + 7) % 7) || 7;
+      function add(id, ok, detail){ checks.push({ id: id, ok: !!ok, detail: String(detail == null ? '' : detail).slice(0, 90) }); }
+      try{
+        var mon = parseKoreanDate('다음주 월요일', today);
+        var sun = parseKoreanDate('다음주 일요일', today);
+        add('next-week-weekday', mon === kstYmd(daysToNextMon) && sun === kstYmd(daysToNextMon + 6), mon + ' / ' + sun);
+      }catch(_){ add('next-week-weekday', false, 'error'); }
+      try{
+        var f1 = parseKoreanDate('포장 (1/2) 5톤', today);
+        var f2 = parseKoreanDate('(3/4) 작업', today);
+        add('paren-fraction-not-date', f1 === today && f2 === today, f1 + ' / ' + f2);
+      }catch(_){ add('paren-fraction-not-date', false, 'error'); }
+      try{
+        var api = window.jisuBatchApi;
+        if(api && typeof api.parse === 'function'){
+          var g1 = api.parse('출고 L1 18 TON (1/2)', 'inbound');
+          var d1 = g1 && g1[0] ? String(g1[0].date || '') : '';
+          add('batch-paren-fraction', d1 === today, d1);
+          var g2 = api.parse('다음주 월요일 출고 L1 18 TON', 'inbound');
+          var d2 = g2 && g2[0] ? String(g2[0].date || '') : '';
+          add('batch-next-week-weekday', d2 === kstYmd(daysToNextMon), d2);
+        }
+      }catch(_){ add('batch-guards', false, 'error'); }
+      var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
+      var res = {
+        at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
+        lessons: ['다음주 요일은 다음 주 월요일 시작 기준', '괄호 안 분수((1/2)·(3/4))는 날짜가 아니다', 'AI 정밀 분석은 Gemini 키가 있으면 자동 실행']
+      };
+      try{ saveJson(SELF_IMPROVE_KEY, res); }catch(_){}
+      return res;
+    }
+
     window.jisuQuotaShield = {
       isQuotaErr: isQuotaErr,
       isNotFoundErr: isNotFoundErr,
@@ -30277,6 +30411,7 @@ paint()})();</script>
       verifyAndRepairBatch: verifyAndRepairBatch,
       verifyAndRepairDebate: verifyAndRepairDebate,
       verifyAndRepairReaction: verifyAndRepairReaction,
+      selfAudit: runSelfImproveAudit,
       snapshotView: shieldSnapshot,
       diagnose: function(snap){
         var s = snap;
@@ -30298,14 +30433,16 @@ paint()})();</script>
           engineVersion: '2026.12.17-si-v4',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
           v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
+          v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard'],
           llmEnabled: isLocalLlmEnabled(),
           llm: localLlmState,
-          selfVerification: { totalAudits: logs.length, avgScore: avg, recentRepairs: recentRepairs },
+          selfVerification: { totalAudits: logs.length, avgScore: avg, recentRepairs: recentRepairs, selfAudit: loadJson(SELF_IMPROVE_KEY, null) },
           superIntelMemory: getLearnedPatterns(),
           cooldowns: loadCd()
         };
       }
     };
+    try{ runSelfImproveAudit(); }catch(_){}
   })();
   </script>
 

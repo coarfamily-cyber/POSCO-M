@@ -41,8 +41,9 @@ class Batch5(unittest.TestCase):
         """① 슬래시 구분자를 잡고(sep), 월 0·13~31 은 경고 후 본문만 오늘로 넘긴다."""
         self.assertEqual(1, INDEX.count("const mo=parseInt(m[1],10), sep=m[2], da=parseInt(m[3],10), rest=(m[4]||'')+(m[5]||'');"),
                          '슬래시 구분자(sep) 캡처가 없다')
-        self.assertEqual(1, INDEX.count("if(sep!=='/' || mo>31 || !rest.trim()) return null;"),
-                         '슬래시·월>31·본문 가드가 없다')
+        # 2026-12-18 1905 패치 — 슬래시 날짜 가드를 일 단위(da<1 || da>45)까지 보강
+        self.assertEqual(1, INDEX.count("if(sep!=='/' || mo>31 || da<1 || da>45) return null;"),
+                         '슬래시·월>31·일 범위 가드가 없다')
         self.assertEqual(1, INDEX.count("m=s.match(/^(\\d{1,2})\\s*([\\/.\\-])\\s*(\\d{1,2})(?![0-9])(\\s*)"), 
                          '구분자를 캡처하는 날짜 정규식이 없다')
         # quickjs 로 실제 정규식·가드를 그대로 평가 (index.html 에서 떼어 낸다)
@@ -55,7 +56,7 @@ function loose(line){
   if(rest && !/^[\s:：|\-]/.test(rest) && !/^일/.test(rest)) return 'null';
   if(/^(?:호기|라인|동|톤|TON|KG|EA|개|대|박스|백|BAG|PLT|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return 'null';
   if(mo<1||mo>12){
-    if(sep!=='/' || mo>31 || !rest.trim()) return 'null';
+    if(sep!=='/' || mo>31 || da<1 || da>45) return 'null';
     return 'bad:'+mo+'/'+da+':'+rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'').trim();
   }
   return 'ok:'+mo+'/'+da;
@@ -177,9 +178,12 @@ JSON.stringify({
                          INDEX, '일괄등록 AI 모델 풀에 404 데드 모델이 들어왔다')
         self.assertNotIn("var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'];",
                          INDEX, '자유 대화 모델 풀에 404 데드 모델이 들어왔다')
-        self.assertIn("const baseModels=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];", INDEX)
-        self.assertIn("var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];", INDEX)
-        self.assertIn('warehouse-3d.html?v=202612162045', INDEX, '창고 캐시 꼬리표가 옛 값(202612161845)으로 되돌아갔다')
+        # 2026-12-18 1905 패치 — 404 데드 모델 gemini-2.0-flash 를 두 모델 풀에서 모두 제거
+        self.assertIn("const baseModels=['gemini-2.5-flash','gemini-2.5-flash-lite'];", INDEX)
+        self.assertIn("var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];", INDEX)
+        self.assertNotIn('gemini-2.0-flash', INDEX)
+        # 2026-12-17 감사 보완 이후 창고 iframe 캐시 꼬리표
+        self.assertIn('warehouse-3d.html?v=202612172300', INDEX, '창고 캐시 꼬리표가 옛 값으로 되돌아갔다')
         self.assertNotIn('v=202612161845', INDEX)
 
     # ── 불변 ─────────────────────────────────────────────────────────────────
@@ -221,7 +225,16 @@ JSON.stringify({
         # 함께 추가한다 — 그 파일들만 허용(창고 본문은 자체 테스트가 잠근다).
         changed = [c for c in changed
                    if not c.startswith(('JISU/assets/wh-item-', 'JISU/assets/warehouse-front-'))]
-        self.assertEqual(['JISU/index.html', 'JISU/warehouse-3d.html'], changed,
+        # 2026-12-17~18 이후 승인된 변경 — 창고 2안 에셋·지도 숲 배경·감사 보완(sw.js·forest-bg.png·three.min.js 삭제)·
+        # 로그인 V2(login-gate.js·매니페스트·아이콘)·mascot-angry 경량화. 각 전용 테스트가 내용을 지킨다.
+        for ok in ('JISU/warehouse-3d.html', 'JISU/assets/warehouse-hextech-map-v2.webp',
+                   'JISU/assets/forest-bg-hextech.webp', 'JISU/assets/forest-bg.png',
+                   'JISU/sw.js', 'JISU/vendor/three.min.js', 'JISU/login-gate.js',
+                   'JISU/apple-touch-icon.png', 'JISU/icon-192.png', 'JISU/icon-512.png',
+                   'JISU/assets/mascot-angry.webp'):
+            changed = [c for c in changed if c != ok]
+        changed = [c for c in changed if not re.match(r'JISU/manifest.*\.webmanifest$', c)]
+        self.assertEqual(['JISU/index.html'], changed,
                          'JISU/ 안의 예상 밖 변경: ' + str(changed))
         dirty = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'JISU'],
                                capture_output=True, text=True).stdout

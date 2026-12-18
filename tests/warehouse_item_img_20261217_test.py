@@ -225,7 +225,9 @@ class WarehouseItemImage(unittest.TestCase):
                             'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js',
                             'JISU/assets/forest-bg-hextech.webp',
                             'JISU/login-gate.js')   # 2026-12-18 로그인 V2 지시(로그인 전용 검사가 지킨다)
-                   or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
+                   or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)
+                   or re.match(r'JISU/(?:manifest.*\.webmanifest|apple-touch-icon\.png|icon-192\.png|icon-512\.png|assets/mascot-angry\.webp)$', c)   # 2026-12-18 로그인 V2·PWA 아이콘·마스코트 경량화
+                   ]
         self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지·메인 연결뿐: %s' % changed)
         # 절대 건드리면 안 되는 파일
         for forbidden in ('JISU/auth.js', 'JISU/signup.html',

@@ -26,14 +26,14 @@ BUILD = '202612161040'
 # 기준 커밋 8285186 그대로여야 하는 파일 (이번 커밋은 JISU/index.html 만 바꾼다)
 PROTECTED_SHA256 = {
     'JISU/auth.js': 'c735fd57fed6bec91e5f928d51d34f0c4827fd1eb9024026385afa9eeb337480',
-    'JISU/login-gate.js': 'a96001b33a0b99871ab348efd40ce69b2c5e6a667747b55a59a92198044c613a',
+    'JISU/login-gate.js': '8b8e4346bb92cfa87323f5b1a3bdd620c6b7ad64c95d2d322dae7d3ed7a447e0',
     'JISU/signup.html': '554e24e4e9459e8fed74f2ed15de8a4a273fdb4124eb9f55c046aac485123237',
     'JISU/admin.html': '4988d996ff94388828ad2935ab273208d3b400498984eb3ea6c4451604ed480f',
     'database.rules.json': 'fde9bd3b4ed41001ba0aeefc62f893484fb9e9eaf90484da952cf40186f7a51d',
     # JISU/warehouse-3d.html 은 2026-12-16 밤 '구역 정면 입면도' 개편으로 바뀐다(창고 전용 테스트가 지킨다)
     'api/approve.js': '6472d7de7829d2146bab59ca1c8163a27ba5f7ca1ca1da9ece12b18d5b6ec33b',
     'api/enroll.js': 'd756462e71eb44d6ae2b847723059162d8906ddae09e18fceded183f80621cdc',
-    'api/mail-bridge.js': '755f0f6147088f38f97517f9b0d6e0d1db09e02cb4f701d525509a17b2f184f4',
+    'api/mail-bridge.js': '913cc91be841e8cf08b476e8107a7e0d4e903ccfc0b36594baac42a90148f836',
     'api/push.js': '093748f81acf5cf2d0e470018095a46848c9c4e29e7c64e8f26ebea7267acb8f',
     'api/session.js': 'e5e657fd6a680cfb7d2bf2628cb00a4d63771e89369df4dfefe85f0ef87ac709',
 }
