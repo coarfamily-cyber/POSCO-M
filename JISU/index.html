@@ -5664,6 +5664,40 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
 }
 
   </style>
+  <style id="cal-pc-top-align-20261218">
+    /* 2026-12-18 수뽕 님 지시(PC 달력 창):
+       ① .cal-box 상단 모서리를 왼쪽 사이드바(aside.cmdSide) 상단 높이에 딱 맞춤 — 아래쪽 끝은 그대로 두고 위로만 높이를 늘린다.
+       ② 오른쪽 위 모서리 닫기(×)를 스크롤해도 항상 보이게 고정하고, 헤더의 기존 × 는 PC 에서만 숨긴다(모바일 ≤900px 그대로). */
+    #calModal .cal-corner-wrap{ display:none; }
+    @media (min-width:901px){
+      html body.map-modals #calModal.cal-modal{
+        top: var(--side-t, var(--map-t)) !important;
+        height: calc(var(--map-t) + var(--map-h) - var(--side-t, var(--map-t))) !important;
+        padding-top: 0 !important;
+        align-items: flex-start !important;
+      }
+      html body.map-modals #calModal.cal-modal > .cal-box{
+        max-height: calc((var(--map-t) + var(--map-h) - var(--side-t, var(--map-t)) - 12px) / var(--ui-z, 1)) !important;
+      }
+      #calModal .cal-corner-wrap{
+        display:flex; position:sticky; top:10px; height:0; z-index:30;
+        justify-content:flex-end; pointer-events:none; margin:-8px -8px 0;
+      }
+      #calModal .cal-corner-close{
+        pointer-events:auto; width:34px; height:34px; padding:0; border-radius:11px;
+        display:inline-flex; align-items:center; justify-content:center;
+        font-family:inherit; font-size:16px; font-weight:800; line-height:1; cursor:pointer;
+        color:#1e1b18 !important; text-shadow:none !important;
+        background: linear-gradient(180deg, rgba(255,253,250,.86) 0%, rgba(255,247,238,.62) 100%) !important;
+        border:1px solid rgba(255,255,255,.90) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.96), 0 3px 10px rgba(70,52,36,.18) !important;
+      }
+      #calModal .cal-corner-close:hover{ background: rgba(255,255,255,.70) !important; color:#111827 !important; }
+      #calModal .cal-corner-close:active{ transform: scale(.96); }
+      #calModal .cal-head{ padding-right:46px !important; }
+      #calModal .cal-head .cal-close{ display:none !important; }
+    }
+  </style>
   <style id="sidebar-notice-cream">
     /* ── 사이드바 [등록 내역]의 공지 카드 = 지도 버튼(자세히보기) 안 공지 카드와 같은 크림색 (2026-11-20 사용자 지정)
        "사이드바 공지색상도 버튼에 뜨는공지랑 같은색으로 해줘"
@@ -12728,6 +12762,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     </div>
   </div>
   <div id="calModal" class="cal-modal" hidden><div class="cal-box" role="dialog" aria-label="작업 스케줄 달력">
+    <!-- 2026-12-18 수뽕 님 지시 — PC 오른쪽 위 모서리 닫기(×): 스크롤해도 항상 보이도록 고정(모바일은 기존 헤더 × 유지) -->
+    <div class="cal-corner-wrap"><button type="button" class="cal-corner-close" id="calCornerClose" aria-label="달력 닫기" title="닫기">✕</button></div>
     <div class="cal-head"><button type="button" class="cal-nav" id="calPrev" aria-label="이전 달">‹</button><h3 id="calTitle"></h3><button type="button" class="cal-nav" id="calNext" aria-label="다음 달">›</button><button type="button" class="cal-today" id="calToday">오늘</button>
       <div class="cal-legend" id="calLegend" aria-label="달력 색상 범례"><span class="cal-lg-t">색상</span><span class="cal-lg c-outbound">출고</span><span class="cal-lg c-inbound">입고</span><span class="cal-lg c-pack">포장</span><span class="cal-lg c-prod">생산</span><span class="cal-lg c-env">환경</span><span class="cal-lg c-pitch">피치</span><span class="cal-lg c-memo">특이사항</span><span class="cal-lg c-notice">공지</span><span class="cal-lg c-urgent">긴급</span><span class="cal-lg c-rec">기록</span></div>
       <button type="button" class="cal-close" id="calClose" aria-label="닫기">✕</button></div>
@@ -16225,7 +16261,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       };
     }catch(_){}
     function close(){ modal.hidden=true; editing=null; }
-    clock.addEventListener('click',open); clock.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });    $('calClose').addEventListener('click',close); modal.addEventListener('click',e=>{ if(e.target===modal) close(); });
+    clock.addEventListener('click',open); clock.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });    $('calClose').addEventListener('click',close); if($('calCornerClose')) $('calCornerClose').addEventListener('click',close); modal.addEventListener('click',e=>{ if(e.target===modal) close(); });
     document.addEventListener('keydown',e=>{ if(modal.hidden||e.key!=='Escape') return; if(editing){ editing=null; drawZoom(); } else close(); });
     $('calPrev').addEventListener('click',()=>{ view=view[1]?[view[0],view[1]-1]:[view[0]-1,11]; draw(); });
     $('calNext').addEventListener('click',()=>{ view=view[1]<11?[view[0],view[1]+1]:[view[0]+1,0]; draw(); });
@@ -19292,7 +19328,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       document.body.classList.toggle('map-modals',ok); if(!ok) return;
       root.style.setProperty('--map-l',Math.round(r.left)+'px'); root.style.setProperty('--map-t',Math.round(r.top)+'px');
       root.style.setProperty('--map-w',Math.round(r.width)+'px'); root.style.setProperty('--map-h',Math.round(r.height)+'px');
-      root.style.setProperty('--map-r',getComputedStyle(map).borderTopLeftRadius||'0px'); }
+      root.style.setProperty('--map-r',getComputedStyle(map).borderTopLeftRadius||'0px');
+      /* 2026-12-18 — PC 달력 창 상단을 왼쪽 사이드바 상단에 맞춘다(아래 끝 유지) */
+      const side=document.getElementById('cmdSide');
+      if(side){ const sr=side.getBoundingClientRect(); if(sr.width>0 && sr.height>0) root.style.setProperty('--side-t',Math.round(sr.top)+'px'); } }
     /* 한 번에 하나의 확대창만: 새 창이 열리면 나머지는 닫기 */
     const SEL=['#calModal','.rv-modal','#jisuNote','#loginModal','#jisuAdmLogin','#detailModal','#perfModal'];
     const isOpen=el=>el && !el.hidden && !el.classList.contains('hidden') && getComputedStyle(el).display!=='none';
@@ -19693,6 +19732,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     #perfModal .perf-seg button.on{background:#191613;color:#F1EBE0;}
     #perfModal .cal-nav,#perfModal .cal-close{background:#F1EBE0;color:#1A1918;border:1px solid #D8CEBE;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer;}
     #perfModal .perf-range{color:#1A1918;font-weight:800;font-size:13.5px;padding:0 4px;}
+    /* 2026-12-18 수뽕 님 지시 — 금일 진행분 포함 토글 (18시 마감 전 현재 진행 중인 오늘 작업까지 집계) */
+    #perfModal .pf-live-toggle{display:inline-flex;align-items:center;gap:5px;background:#F1EBE0;color:#4F4A44;border:1px solid #D8CEBE;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;}
+    #perfModal .pf-live-toggle::before{content:'';width:8px;height:8px;border-radius:50%;background:#B5AFA8;display:inline-block;}
+    #perfModal .pf-live-toggle[aria-pressed="true"]{background:#D96B43 !important;border-color:#D96B43 !important;color:#fff !important;box-shadow:0 2px 8px rgba(217,107,67,.35);}
+    #perfModal .pf-live-toggle[aria-pressed="true"]::before{background:#fff;}
+    @media (max-width:600px){ #perfModal .pf-live-toggle{font-size:11px;padding:4px 9px;} }
     #perfModal .pf-ppt-btn{margin-left:auto;background:#D96B43 !important;color:#fff !important;border:0 !important;border-radius:8px;padding:6px 13px;font-size:12.5px;font-weight:800;cursor:pointer;}
     #perfModal .perf-stage{flex:1;min-height:0;overflow-y:auto;display:block !important;padding:2px 2px 8px;}
     #perfModal .perf-arrow,#perfModal .perf-dots{display:none !important;}
@@ -19834,6 +19879,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     .jpr-zone-h{display:flex;align-items:baseline;gap:6px;}
     .jpr-zone-h b{font-size:13.5px;font-weight:800;color:#1A1918;}
     .jpr-zone-h i{font-style:normal;font-size:10.5px;letter-spacing:.04em;color:#8A8279;text-transform:uppercase;}
+    /* 2026-12-18 반복 이월 Top 3 · 주·야간 자동 태깅 */
+    .jpr-carryrow{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;color:#3F3B36;min-width:0;}
+    .jpr-carryrow b{color:#1A1918;white-space:nowrap;}
+    .jpr-carryrow .txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .jpr-timetag{flex:none;display:inline-flex;align-items:center;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:800;white-space:nowrap;}
+    .jpr-timetag.day{background:#FEF3C7;color:#92400E;}
+    .jpr-timetag.night{background:#1E3A5F;color:#fff;}
+    .jpr-timetag.na{background:#E7E5E4;color:#57534E;}
+    @media (max-width:600px){ .jpr-carryrow{flex-wrap:wrap;font-size:11.5px;} .jpr-carryrow .txt{flex-basis:100%;white-space:normal;} }
 
     @media (max-width:860px){
       .jpr-sheet{padding:16px 16px 18px;}
@@ -19901,6 +19955,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
   <div id="perfModal" class="cal-modal" hidden><div class="cal-box perf-box" role="dialog" aria-label="실적">
     <div class="perf-top"><div class="perf-seg"><button type="button" data-pf-mode="week" class="on">주간</button><button type="button" data-pf-mode="month">월간</button></div>
       <button type="button" class="cal-nav" data-pf-shift="-1" aria-label="이전 기간">‹</button><span class="perf-range" id="pfRange"></span><button type="button" class="cal-nav" data-pf-shift="1" aria-label="다음 기간">›</button>
+      <button type="button" class="pf-live-toggle" id="pfLiveToggle" aria-pressed="false" title="현재 진행 중인 오늘 작업까지 포함해 집계합니다">금일 진행분 포함</button>
       <button type="button" class="pf-ppt-btn" id="pfPptBtn">📊 PPT</button>
       <button type="button" class="cal-close" id="pfClose" aria-label="닫기">✕</button></div>
     <div class="perf-stage"><button type="button" class="perf-arrow l" data-pf-go="-1" aria-label="이전 슬라이드">‹</button><div class="perf-slide" id="pfSlide"></div><button type="button" class="perf-arrow r" data-pf-go="1" aria-label="다음 슬라이드">›</button></div>
@@ -20064,12 +20119,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     syncDailyClose18();
     /* 저장값이 손상돼도 30초마다 미처리 예외가 반복되지 않게 감싼다 (2026-12-02) */
     setInterval(()=>{ let had=false; try{ const jv=JSON.parse(localStorage.getItem(CLOSE_KEY)||'{}'); had=!!(jv&&jv[today()]); }catch(_){ had=false; } const nowClosed=syncDailyClose18(); if(nowClosed&&!had&&!modal.hidden) draw(); },30000);
-    let mode='week', shift=0;
+    let mode='week', shift=0, includeLive=false;
 
     function rangeFor(sh){ const t=today(); if(mode==='week'){ const dw=(D(t).getUTCDay()+6)%7; const s=add(add(t,-dw),sh*7); return [s,add(s,6)]; }
       let y=+t.slice(0,4), m=+t.slice(5,7)-1+sh; y+=Math.floor(m/12); m=((m%12)+12)%12; const s=y+'-'+String(m+1).padStart(2,'0')+'-01'; const e=kst(new Date(Date.UTC(y,m+1,0,3))); return [s,e]; }
     function dataFor(sh){ const [s,e]=rangeFor(sh), days=[]; for(let k=s;k<=e;k=add(k,1)) days.push(k);
-      const work=load(CK).filter(x=>isWork(x)&&dayOf(x)>=s&&dayOf(x)<=e&&(x.closed||dayOf(x)<today())), memos=load(MK).filter(x=>dayOf(x)>=s&&dayOf(x)<=e);
+      const work=load(CK).filter(x=>isWork(x)&&dayOf(x)>=s&&dayOf(x)<=e&&(x.closed||dayOf(x)<today()||(includeLive&&dayOf(x)===today()))), memos=load(MK).filter(x=>dayOf(x)>=s&&dayOf(x)<=e);
       const units={}; const dayDetail={};
       const addDayZone=(d,z,u,amt)=>{ if(!dayDetail[d]) dayDetail[d]={}; if(!dayDetail[d][z]) dayDetail[d][z]={}; dayDetail[d][z][u]=(dayDetail[d][z][u]||0)+amt; };
       work.forEach(x=>{ const g=goal(x.text); if(!g) return; const u=units[g.u]||(units[g.u]={goal:0,done:0,byDay:{}}); if(!(x.carried&&!x.short)) u.goal+=g.n; const a=doneAmt(x,g); u.done+=a; const d=dayOf(x); u.byDay[d]=(u.byDay[d]||0)+a; if(a>0) addDayZone(d,x.target,g.u,a); });
@@ -20098,7 +20153,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const t=today(), by={}, ob={}, ib={};
       const addDay=day=>by[day]||(by[day]={out:0,inCmd:0,other:0,oProd:0,oPack:0,oPitch:0,in:0});
       load(CK).forEach(x=>{
-        if(!isWork(x)) return; const day=dayOf(x); if(!day||day<s||day>e) return; if(!(x.closed||day<t)) return;
+        if(!isWork(x)) return; const day=dayOf(x); if(!day||day<s||day>e) return; if(!(x.closed||day<t||(includeLive&&day===t))) return;
         const z=zoneOf(x.target), item=itemOf(x.target), ton=recTon(x); if(!(ton>0)) return;
         const b=addDay(day);
         if(z==='outbound'){ b.out+=ton; const k=item||'기타'; ob[k]=(ob[k]||0)+ton; }
@@ -20115,6 +20170,42 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function carryBetween(s,e){
       return load(CK).filter(x=>{ if(!isWork(x)) return false; const day=dayOf(x); if(!day||day<s||day>e) return false; return isCarry(x)&&!x.completed; });
     }
+    /* 2026-12-18 수뽕 님 지시 — 이월 장표 보강:
+       · 시간대 기반 주·야간 자동 태깅 (08:00~18:00 주간 / 18:00~08:00 야간)
+       · 반복 이월(2회 이상) Top 3 · 만성 병목 구역 Top 3 */
+    function hhmmKstOf(v){
+      if(v==null||v==='') return null;
+      const sv=String(v);
+      if(typeof v==='number'||/^\d{10,}$/.test(sv)){
+        const d=new Date(typeof v==='number'?v:Number(sv)); if(!isFinite(d.getTime())) return null;
+        try{ const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d);
+          const h=Number(p.find(x=>x.type==='hour').value)%24, mi=Number(p.find(x=>x.type==='minute').value);
+          if(isFinite(h)&&isFinite(mi)) return {h:h,m:mi,min:h*60+mi,txt:p2(h)+':'+p2(mi)};
+        }catch(_){}
+        return null;
+      }
+      const m=sv.match(/(\d{1,2}):(\d{2})/); if(!m) return null;
+      const h=Number(m[1]), mi=Number(m[2]); if(!(h>=0&&h<24&&mi>=0&&mi<60)) return null;
+      return {h:h,m:mi,min:h*60+mi,txt:p2(h)+':'+p2(mi)};
+    }
+    function carryTimeTag(x){
+      if(!x) return {tag:'시간 미상',cls:'na',txt:''};
+      const cands=[x.reviewAt,x.at,x.createdAt,x.completedAt,x.ts,x.updatedAt];
+      for(let i=0;i<cands.length;i++){ const t=hhmmKstOf(cands[i]); if(t){ const day=t.min>=480&&t.min<1080; return {tag:day?'주간':'야간',cls:day?'day':'night',txt:t.txt}; } }
+      return {tag:'시간 미상',cls:'na',txt:''};
+    }
+    function carryInsights(d){
+      const recs=(d&&d.work?d.work:[]).filter(x=>isCarry(x)&&!x.completed);
+      const repeat=recs.filter(x=>Number(x.carryCount)>=2).slice().sort((a,b)=>(Number(b.carryCount)-Number(a.carryCount))||String(a.origDay||dayOf(a)).localeCompare(String(b.origDay||dayOf(b))));
+      const topRepeat=repeat.slice(0,3).map(x=>{ const z=zoneOf(x.target), tg=carryTimeTag(x); return {id:x.id,zone:z,zoneName:NAMES[z]||z||'기타',text:String(x.text||''),carryCount:Number(x.carryCount)||0,origDay:x.origDay||dayOf(x),tag:tg.tag,tagCls:tg.cls,time:tg.txt}; });
+      const zm={};
+      recs.forEach(x=>{ const z=zoneOf(x.target); const c=zm[z]||(zm[z]={zone:z,name:NAMES[z]||z||'기타',n:0,repeat:0,maxCarry:0}); c.n++; const cc=Number(x.carryCount)||0; if(cc>=2){ c.repeat++; if(cc>c.maxCarry) c.maxCarry=cc; } });
+      const chronic=Object.keys(zm).map(k=>zm[k]).sort((a,b)=>(b.repeat-a.repeat)||(b.n-a.n)||(b.maxCarry-a.maxCarry)).slice(0,3);
+      const dn={day:0,night:0,unknown:0};
+      recs.forEach(x=>{ const t=carryTimeTag(x).tag; if(t==='주간') dn.day++; else if(t==='야간') dn.night++; else dn.unknown++; });
+      return {recs:recs,repeatCount:repeat.length,topRepeat:topRepeat,chronic:chronic,dayNight:dn};
+    }
+    function liveBasisText(){ return includeLive ? '금일 진행분 포함(실시간)' : '18:00 자동마감 기준'; }
     function weekBuckets(d){
       const t=today(), out=[];
       if(mode==='month'){
@@ -20314,7 +20405,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
 
     /* ── 시트 조립 ── */
-    function topLine(n){ return '<div class="jpr-top"><span>'+esc(deckTitle({s:lastCur?lastCur.s:today(),e:lastCur?lastCur.e:today()}))+' 보고서 | <span class="jpr-pg">'+n+'</span></span><span style="color:#D96B43;font-weight:800;letter-spacing:.08em;">POSCO-M</span></div>'; }
+    function topLine(n){ return '<div class="jpr-top"><span>'+esc(deckTitle({s:lastCur?lastCur.s:today(),e:lastCur?lastCur.e:today()}))+' 보고서 | <span class="jpr-pg">'+n+'</span>'+(includeLive?' <span style="color:#B54E28;font-weight:800;">● 금일 진행분 포함</span>':'')+'</span><span style="color:#D96B43;font-weight:800;letter-spacing:.08em;">POSCO-M</span></div>'; }
     function sheet(n,title,gov,body,foot){
       return '<section class="jpr-sheet">'+topLine(n)+'<h3 class="jpr-h2">'+title+'</h3>'+(gov?'<p class="jpr-gov">'+gov+'</p>':'')+body+(foot?'<div class="jpr-foot">'+foot+'</div>':'')+'</section>';
     }
@@ -20373,7 +20464,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         +'<div class="jpr-hi-card"><div><div class="jpr-hi-bar forest"></div><div class="jpr-hi-lbl">'+(mode==='week'?'주간':'월간')+' 누적 물량</div></div><div class="jpr-hi-val">'+esc(num(monthTotal))+'t</div><div class="jpr-hi-sub">'+esc('출고 '+r1(curV.out)+' · 입고 '+r1(curV.inT)+' · 생산·포장·피치 '+r1(curV.other))+'</div><div class="jpr-hi-foot forest">'+esc(deltaTon(monthTotal,prevMonthTotal)>0?'+':'')+esc(r1(deltaTon(monthTotal,prevMonthTotal)))+'t '+esc(periodWord()+' 대비')+'</div></div>'
         +'<div class="jpr-hi-card"><div><div class="jpr-hi-bar"></div><div class="jpr-hi-lbl">이월 · 인계 건수</div></div><div class="jpr-hi-val">('+d.carry+'건)</div><div class="jpr-hi-sub">'+esc('완료 '+d.done+'건 · 이월 '+d.carry+'건 인계')+'</div><div class="jpr-hi-foot">'+esc((d.carry-prev.carry>0?'+':'')+r1(d.carry-prev.carry)+'건 '+periodWord()+' 대비')+'</div></div>'
         +'</div>',
-        esc('단위: TON · 건 · % | 지수 대시보드 08:00 · 18:00 자동 마감 누적 데이터 기준 (샘플 없음)'));
+        esc('단위: TON · 건 · % | '+(includeLive?'금일 진행분 포함 실시간 집계 (18:00 자동 마감 전 포함)':'지수 대시보드 08:00 · 18:00 자동 마감 누적 데이터 기준')+' (샘플 없음)'));
 
       /* 02 물량 추이 — 막대를 구역 버튼 색(출고·입고·생산·포장)으로 쌓아 올린다 */
       const trendItems=(mode==='week')
@@ -20451,17 +20542,27 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         +'</div>',
         esc('단위: TON · 건 | 출고 = 출고 구역 완료 톤수 합계'));
 
-      /* 06 이월 추이 + 현장 입력 표준 */
+      /* 06 이월 추이 + 반복 이월 Top 3 · 주·야간 태깅 + 현장 입력 표준 */
       const carryItems=started.map((b,i)=>({label:b.short,value:carryBetween(b.from,b.to).length}));
+      const ci=carryInsights(d);
+      const ciTopHtml=ci.topRepeat.length?ci.topRepeat.map(it=>'<div class="jpr-carryrow"><span class="jpr-badge c1">이월 '+it.carryCount+'회</span><b>'+esc(it.zoneName)+'</b><span class="txt">'+esc(it.text)+'</span><span class="jpr-timetag '+it.tagCls+'">'+esc(it.tag+(it.time?' '+it.time:''))+'</span></div>').join(''):'<div class="jpr-empty">2회 이상 반복 이월 항목이 없습니다.</div>';
+      const ciChronicHtml=ci.chronic.length?ci.chronic.map((c,i)=>'<div class="jpr-carryrow"><span class="jpr-badge c2">'+(i+1)+'위</span><b>'+esc(c.name)+'</b><span class="txt">이월 '+c.n+'건 · 반복 이월 '+c.repeat+'건'+(c.maxCarry?' (최대 '+c.maxCarry+'회)':'')+'</span></div>').join(''):'<div class="jpr-empty">기간 내 미완료 이월 기록이 없습니다.</div>';
       const s6=sheet('06',esc(mode==='week'?'주차별 미완료 이월 건수 추이 (최근 4주)':'주차별 미완료 이월 건수 추이'),
         esc('기간 내 미완료 이월은 '+d.carry+'건이며, 구역별 정량 실적과 한 줄 인수인계로 자동 집계됩니다.'),
         '<div class="jpr-chartbox">'+(carryItems.length?svgDown(carryItems,{aria:'이월 건수 추이'}):'<div class="jpr-empty">이월 기록이 없습니다.</div>')+'</div>'
+        +'<div class="jpr-grid2" style="margin-top:16px;">'
+          +'<div class="jpr-panel"><div class="jpr-ptitle"><span>반복 이월(2회 이상) TOP 3</span><span style="font-size:11px;color:#6E675F;">주·야간 자동 태깅</span></div>'+ciTopHtml+'</div>'
+          +'<div class="jpr-panel"><div class="jpr-ptitle"><span>만성 병목 구역 TOP 3</span><span style="font-size:11px;color:#6E675F;">주간 '+ci.dayNight.day+'건 · 야간 '+ci.dayNight.night+'건'+(ci.dayNight.unknown?' · 미상 '+ci.dayNight.unknown+'건':'')+'</span></div>'+ciChronicHtml
+            +'<div class="jpr-stand" style="margin-top:8px;"><span>주간 08:00~18:00</span><b>'+ci.dayNight.day+'건</b></div>'
+            +'<div class="jpr-stand"><span>야간 18:00~08:00</span><b>'+ci.dayNight.night+'건</b></div>'
+          +'</div>'
+        +'</div>'
         +'<div style="margin-top:16px;"><div class="jpr-ptitle" style="margin-bottom:2px;"><span>현장 입력 표준 및 자동 마감 요약</span></div>'
           +'<div class="jpr-stand"><span>1. 구역별 정량 실적 입력</span><b>TON · 대 · Bag</b></div>'
           +'<div class="jpr-stand"><span>2. 상태 및 한 줄 인수인계</span><b>완료 · 작업중 · 이월</b></div>'
           +'<div class="jpr-stand"><span>3. 08:00 · 18:00 자동 마감</span><b>누적 집계 · 보고서 반영</b></div>'
         +'</div>',
-        esc('완료 '+d.done+' / '+d.work.length+'건 · 평균 '+r1(pct)+'% · 이월 '+d.carry+'건'));
+        esc('완료 '+d.done+' / '+d.work.length+'건 · 평균 '+r1(pct)+'% · 이월 '+d.carry+'건 · '+liveBasisText()));
 
       /* 07 4조 2교대 */
       const crewMaxN=Math.max(1,...crews.map(c=>c.n));
@@ -20540,6 +20641,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const d=dataFor(shift), prev=dataFor(shift-1);
       lastCur=d; lastPrev=prev;
       $('pfRange').textContent=title(d);
+      const lv=$('pfLiveToggle'); if(lv){ lv.setAttribute('aria-pressed', includeLive?'true':'false'); lv.classList.toggle('on', includeLive); }
       const el=$('pfSlide'); el.innerHTML=renderDash(d,prev); el.classList.add('in');
       modal.querySelectorAll('[data-pf-mode]').forEach(b=>b.classList.toggle('on',b.dataset.pfMode===mode));
     }
@@ -20714,7 +20816,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       function footNote(t){
         return bar(nid(),0,SH-390000,SW,390000,'EFEAE0')
           +vline(nid(),SH-390000,0,SW,'DDD5C7',6350)
-          +txt(nid(),M,SH-330000,0,SW-2*M-2600000,260000,para(t,9,'6E675F',false,'l'),'ctr')
+          +txt(nid(),M,SH-330000,0,SW-2*M-2600000,260000,para(t+(includeLive?' · 금일 진행분 포함(실시간)':''),9,'6E675F',false,'l'),'ctr')
           +txt(nid(),SW-M-2600000,SH-330000,0,2600000,260000,para('JISU Smart Operations · V2',9,'6E675F',true,'r'),'ctr');
       }
 
@@ -20731,6 +20833,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const bestG=groups.filter(g=>g.pct>0).slice().sort((a,b)=>(b.pct-a.pct)||(b.n-a.n))[0];
       const lowG=groups.filter(g=>g.n>0).slice().sort((a,b)=>a.pct-b.pct)[0];
       const carryRecs=carryBetween(cur.s,cur.e);
+      const ci=carryInsights(cur);   /* 2026-12-18 — 반복 이월(2회 이상) Top 3 · 만성 병목 구역 Top 3 · 주·야간 자동 태깅 */
       const photos=await collectPptPhotos(cur.s,cur.e);
 
       /* ── 01) 다크 표지 (Obsidian #141210) ── */
@@ -20741,7 +20844,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       s1+=txt(nid(),M,3450000,0,6800000,620000,para('14개 구역 버튼 실데이터, 고객사 출하 매트릭스, 4조 2교대 밸런스,\n현장 사진 증거 및 차기 달력 일정을 한 흐름으로 통합 집계했습니다.',12,'C8C0B6',false,'l'),'t');
       s1+=txt(nid(),M,4420000,0,6800000,900000,
         para('집계 기간   '+cur.s+' ~ '+cur.e,11,'E5DEC9',true,'l')
-        +para('작 성 자   '+author+'   |   마감 기준   매일 18:00 자동마감 확정',11,'A8A199',false,'l'),'t');
+        +para('작 성 자   '+author+'   |   '+(includeLive?'집계 기준   금일 진행분 포함 (실시간)':'마감 기준   매일 18:00 자동마감 확정'),11,'A8A199',false,'l'),'t');
       const rX=SW-M-3450000, rW=3450000;
       const kv=(y,lbl,val,sub,vc)=>box(nid(),rX,y,rW,1260000,'221E1A',para(lbl,10.5,'A8A199',true,'l')+para(val,26,vc||'F29B79',true,'l')+para(sub,9.5,'B7AFA6',false,'l'),'38322C',5000,'ctr');
       s1+=kv(1260000,'전 구역 평균 목표 달성률',r1(pct)+'%',cur.done+'건 완료 / 전체 '+cur.work.length+'건','F29B79');
@@ -21053,32 +21156,42 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           s8+=txt(nid(),cx-300000,baseY-h-240000,0,600000,220000,para(it.v+'건',10,last?'059669':'4F4A44',true,'ctr'),'ctr');
           s8+=txt(nid(),cx-340000,baseY+60000,0,680000,240000,para(it.label,9.5,'4F4A44',true,'ctr'),'ctr');
         });
-        s8+=txt(nid(),lx+180000,5640000,0,lw-360000,300000,para('매일 18:00 자동마감 확정 · 완료 이월 제외 집계',9.5,'575049',true,'ctr'),'ctr');
+        s8+=txt(nid(),lx+180000,5640000,0,lw-360000,300000,para('매일 18:00 자동마감 확정 · 완료 이월 제외 집계'+(includeLive?' · 금일 진행분 포함(실시간)':''),9.5,'575049',true,'ctr'),'ctr');
 
+        /* 2026-12-18 수뽕 님 지시 — 이월 장표 보강: 반복 이월(2회 이상)·만성 병목 구역 Top 3 + 주·야간 자동 태깅 */
         s8+=box(nid(),rx,1780000,rw,4380000,'FFFFFF','','E2DACB',4000);
-        s8+=txt(nid(),rx+180000,1920000,0,rw-360000,280000,para('미완료 이월 TOP 항목 및 관리 표준',11.5,'1A1918',true,'l'),'ctr');
-        const topC=carryRecs.slice(0,3);
-        if(topC.length){
-          topC.forEach((c,i)=>{
-            const yy=2360000+i*880000, z=zoneOf(c.target), zp=zonePal(z), zName=NAMES[z]||z||'기타';
-            s8+=box(nid(),rx+180000,yy,rw-360000,760000,'FEFCE8',
-              para('['+zName+']  '+String(c.text||'').slice(0,44),10,'1A1918',true,'l')
-              +para('발생일: '+(c.origDay||dayOf(c))+'  ·  이월 '+(c.carryCount||1)+'회  ·  작성: '+(c.author||author),9,'B45309',false,'l'),
-              'FACC15',3000,'ctr');
+        s8+=txt(nid(),rx+180000,1920000,0,rw-360000,280000,para('반복 이월(2회 이상)·만성 병목 TOP 3 및 주·야간 태깅',11,'1A1918',true,'l'),'ctr');
+        s8+=txt(nid(),rx+180000,2260000,0,rw-360000,220000,para('반복 이월 TOP 3 (2회 이상 미완료)',9.5,'B45309',true,'l'),'ctr');
+        const tagFill=t=>t==='주간'?'FEF3C7':(t==='야간'?'1E3A5F':'E7E5E4'), tagInk=t=>t==='주간'?'92400E':(t==='야간'?'FFFFFF':'57534E');
+        if(ci.topRepeat.length){
+          ci.topRepeat.forEach((c,i)=>{
+            const yy=2520000+i*520000, wRow=rw-360000;
+            s8+=box(nid(),rx+180000,yy,wRow,460000,'FEFCE8',
+              para('['+c.zoneName+']  '+String(c.text||'').slice(0,32),9.5,'1A1918',true,'l')
+              +para('이월 '+c.carryCount+'회 · 발생 '+(c.origDay||'')+'  ·  '+(c.tag+(c.time?' '+c.time:''))+' 자동 태깅',8.5,'B45309',false,'l'),
+              'FACC15',2500,'ctr');
+            s8+=box(nid(),rx+180000+wRow-1250000,yy+120000,1150000,220000,tagFill(c.tag),para(c.tag+(c.time?' '+c.time:''),8.5,tagInk(c.tag),true,'ctr'),null,3000,'ctr');
           });
         }else{
-          s8+=box(nid(),rx+180000,2560000,rw-360000,1500000,'EEF7F2',
-            para('기간 내 미완료 이월 항목이 없습니다.',12,'047857',true,'ctr')
-            +para('전 구역 당일 마감 및 인수인계가 정상 완료되었습니다.',10,'374151',false,'ctr'),'059669',4000,'ctr');
+          s8+=box(nid(),rx+180000,2520000,rw-360000,460000,'EEF7F2',para('2회 이상 반복 이월 항목이 없습니다.',10,'047857',true,'ctr'),'059669',3000,'ctr');
         }
-        const stds=[['1. 정량 입력','TON · 대 · Bag'],['2. 자동 마감','매일 18:00 확정'],['3. 이월 추적','담당·기한 관리']];
-        const sw2=Math.floor((rw-360000-200000)/3);
-        stds.forEach((st,i)=>{
-          const xx=rx+180000+i*(sw2+100000);
-          s8+=box(nid(),xx,5200000,sw2,760000,'F7F4EE',para(st[0],9,'6E675F',true,'ctr')+para(st[1],10.5,'1A1918',true,'ctr'),'E2DACB',3000,'ctr');
-        });
+        s8+=txt(nid(),rx+180000,4140000,0,rw-360000,220000,para('만성 병목 구역 TOP 3',9.5,'1A1918',true,'l'),'ctr');
+        const cGap=100000, cW2=Math.floor((rw-360000-cGap*2)/3);
+        if(ci.chronic.length){
+          ci.chronic.forEach((c,i)=>{
+            const xx=rx+180000+i*(cW2+cGap);
+            s8+=box(nid(),xx,4380000,cW2,520000,'F7F4EE',para((i+1)+'위 · '+(NAMES[c.zone]||c.name||c.zone),9,'1A1918',true,'ctr')+para('이월 '+c.n+'건 · 반복 '+c.repeat+'건',8.5,'B45309',false,'ctr'),'E2DACB',2500,'ctr');
+          });
+        }else{
+          s8+=box(nid(),rx+180000,4380000,rw-360000,520000,'EEF7F2',para('기간 내 미완료 이월 기록이 없습니다.',9.5,'047857',true,'ctr'),'E2DACB',2500,'ctr');
+        }
+        s8+=box(nid(),rx+180000,4980000,rw-360000,560000,'F7F4EE',
+          para('시간대 자동 태깅  ·  주간 08:00~18:00  '+ci.dayNight.day+'건  /  야간 18:00~08:00  '+ci.dayNight.night+'건'+(ci.dayNight.unknown?'  /  시간 미상  '+ci.dayNight.unknown+'건':''),9.5,'1A1918',true,'ctr')
+          +para('이월 발생·등록 시각(08:00~18:00 주간 / 18:00~08:00 야간)으로 자동 분류',8.5,'575049',false,'ctr'),
+          'E2DACB',2500,'ctr');
+        s8+=box(nid(),rx+180000,5620000,rw-360000,360000,'EEF2F7',para('표준: ① 정량 입력(TON·대·Bag)   ② 18:00 자동마감   ③ 이월 담당·기한 추적',8.8,'1E3A5F',true,'ctr'),'D6DFEB',2500,'ctr');
       })();
-      s8+=footNote('완료 처리된 이월은 이월 건수에서 자동 제외 (carryCount > 0 && !completed 기준)');
+      s8+=footNote('완료 처리된 이월은 이월 건수에서 자동 제외 (carryCount > 0 && !completed 기준) · 반복 이월 = carryCount ≥ 2 · 주간 08:00~18:00 / 야간 18:00~08:00');
 
       /* ── 09) 6대 핵심 구역 실적 및 최근 작성자 총괄표 ── */
       let s9=head(9,'04 ZONE SUMMARY',false)+titleBlock('6대 핵심 구역 버튼별 실적 및 작성자 총괄표',
@@ -21233,21 +21346,25 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       await downloadPptReport(lastCur,lastPrev);
     });
     btn.addEventListener('click',e=>{ e.stopPropagation(); shift=0; modal.hidden=false; draw(); });
+    const liveToggleBtn=$('pfLiveToggle'); if(liveToggleBtn) liveToggleBtn.addEventListener('click',e=>{ e.stopPropagation(); includeLive=!includeLive; draw(); });
     $('pfClose').addEventListener('click',()=>{ modal.hidden=true; });
     modal.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===modal){ modal.hidden=true; return; }
       const b=e.target.closest('button'); if(!b) return;
       if(b.dataset.pfMode){ mode=b.dataset.pfMode; shift=0; draw(); } else if(b.dataset.pfShift){ shift+=+b.dataset.pfShift; draw(); } });
     document.addEventListener('keydown',e=>{ if(modal.hidden) return; if(e.key==='Escape'){ modal.hidden=true; } });
     window.jisuPerfOpen=()=>btn.click();
+    /* 2026-12-18 — 모바일 관리자 창(#jgAdmin)의 [엑셀 보고서]·[주간/월간 실적] 버튼이 숨겨진 상단 버튼을 대신 누른다 */
+    window.jisuOpenReportEntry=function(kind){ const b=$(kind==='perf'?'perfBtn':'xlsxDoneBtn'); if(b){ b.click(); return true; } return false; };
     window.jisuPerfDebug=function(){
       if(!lastCur) return null;
-      const d=lastCur, prev=lastPrev, v=volumeBetween(d.s,d.e);
-      return {mode:mode,range:[d.s,d.e],sheets:document.querySelectorAll('#pfSlide .jpr-sheet').length,
+      const d=lastCur, prev=lastPrev, v=volumeBetween(d.s,d.e), ci=carryInsights(d);
+      return {mode:mode,range:[d.s,d.e],sheets:document.querySelectorAll('#pfSlide .jpr-sheet').length,includeLive:includeLive,
         pct:pctOf(d.done,d.work.length),work:d.work.length,done:d.done,carry:d.carry,
         flow:v.flow,out:v.out,inT:v.inT,other:v.other,oProd:v.oProd,oPack:v.oPack,oPitch:v.oPitch,
         groups:groupStats(d).map(g=>({key:g.key,n:g.n,done:g.done,pct:g.pct})),
         crews:crewStats(d).map(c=>({key:c.key,n:c.n,done:c.done,carry:c.carry})),
         lines:lineStats(d).map(l=>({z:l.z,n:l.n,done:l.done,carry:l.carry})),
+        repeatCarry:ci.topRepeat, repeatCount:ci.repeatCount, chronicZones:ci.chronic, dayNight:ci.dayNight,
         palette:Object.fromEntries(Object.keys(ZP).map(k=>[k,ZP[k].c])),
         ppt:window.__jisuPerfPpt||null};
     };
@@ -23723,7 +23840,7 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202612181752"></script>
+<script src="./login-gate.js?v=202612181900"></script>
 <script>
 (function(){
   'use strict';
@@ -26744,9 +26861,21 @@ paint()})();</script>
       var rows = [];
       var sumTitle = R.get(1);
       if (sumTitle) rows.push(withCell(withCell(sumTitle, 'A1', dayTxt + ' 일일 실적 보고서'), 'E1', '작성자 : ' + (author || '김지수')));
-      rows.push(withCell(R.get(2), 'A2', '각 구역 버튼 시트(작업 내역·특이사항·현장 사진)의 완료·달성률·이월·합계를 수식으로 자동 집계합니다.'));
+      rows.push(withCell(R.get(2), 'A2', '각 구역 버튼 시트(작업 내역·특이사항·현장 사진)의 완료·달성률·이월·합계와 목표량 대비 실적(Plan vs Actual)을 수식으로 자동 집계합니다.'));
       if (R.get(3)) rows.push(mvRow(R.get(3), 3, 3));
-      rows.push(R.get(4));
+      /* 2026-12-18 수뽕 님 지시 — 일일 요약에 톤수·목표 대비 실적(Plan vs Actual) 추가.
+         각 구역 시트의 목표량(D열)·완료량(E열)을 SUM 수식으로 연결해 구역별 목표량, 실적량,
+         달성률(%), 차이(실적-목표)를 한눈에 보이게 G~J열에 넣는다. (기존 A~F 집계는 그대로) */
+      var hdr4 = R.get(4) || '', hst = rowStyles(hdr4);
+      if (hdr4) {
+        hdr4 = hdr4.replace(/<\/row>\s*$/, ''
+          + cellText('G4', hst.F || '', '목표량(톤/LOT)')
+          + cellText('H4', hst.F || '', '실적량(톤/LOT)')
+          + cellText('I4', hst.D || '', '실적 달성률')
+          + cellText('J4', hst.F || '', '차이(실적-목표)') + '</row>');
+        hdr4 = hdr4.replace(/spans="1:\d+"/, 'spans="1:10"');
+      }
+      rows.push(hdr4);
       ZONE_SHEETS.forEach(function (z, i) {
         var r = 5 + i, src = R.get(r) || R.get(5) || '';
         var st = rowStyles(src), ref = sheetRef(z.sheet), last = ranges[z.key];
@@ -26759,17 +26888,41 @@ paint()})();</script>
         var sD = zFill ? cloneStyleWithFill(st.D, zFill) : st.D;
         var sE = hasCarry ? cloneStyleWithFill(st.E, 'FFFFFF00') : (zFill ? cloneStyleWithFill(st.E, zFill) : st.E);
         var sF = zFill ? cloneStyleWithFill(st.F, zFill) : st.F;
+        var sG = zFill ? cloneStyleWithFill(st.F, zFill) : st.F;
+        var sH = sG;
+        var sI = zFill ? cloneStyleWithFill(st.D, zFill) : st.D;
+        var sJ = sG;
         rows.push(makeRow(r, [
           cellText('A' + r, sA, z.sheet),
           cellFormula('B' + r, sB, 'COUNTA(' + ref + 'C5:C' + last + ')'),
           cellFormula('C' + r, sC, 'COUNTIF(' + ref + 'G5:G' + last + ',"작업완료")'),
           cellFormula('D' + r, sD, 'IF(B' + r + '=0,0,C' + r + '/B' + r + ')'),
           cellFormula('E' + r, sE, 'COUNTIF(' + ref + 'G5:G' + last + ',"이월")'),
-          cellText('F' + r, sF, z.sheet + ' 시트 자동 집계')
+          cellText('F' + r, sF, z.sheet + ' 시트 자동 집계'),
+          cellFormula('G' + r, sG, 'SUM(' + ref + 'D5:D' + last + ')'),
+          cellFormula('H' + r, sH, 'SUM(' + ref + 'E5:E' + last + ')'),
+          cellFormula('I' + r, sI, 'IF(G' + r + '=0,0,H' + r + '/G' + r + ')'),
+          cellFormula('J' + r, sJ, 'H' + r + '-G' + r)
         ]));
       });
-      if (R.get(19)) rows.push(R.get(19));
+      var tot19 = R.get(19) || '', tst = rowStyles(tot19);
+      if (tot19) {
+        tot19 = tot19.replace(/<\/row>\s*$/, ''
+          + cellFormula('G19', tst.B || '', 'SUM(G5:G18)')
+          + cellFormula('H19', tst.B || '', 'SUM(H5:H18)')
+          + cellFormula('I19', tst.D || '', 'IF(G19=0,0,H19/G19)')
+          + cellFormula('J19', tst.B || '', 'H19-G19') + '</row>');
+        tot19 = tot19.replace(/spans="1:\d+"/, 'spans="1:10"');
+        rows.push(tot19);
+      }
       saveSheet(name, setSheetData(xml, rows, 'F'));
+      /* setSheetData('F') 로는 새 G~J 열이 dimension·열너비에서 빠지므로 실제 범위(A1:J19)와 열너비만 맞춘다 */
+      (function () {
+        var sx = utf8Decode(files.get(sheetFile[name]));
+        sx = sx.replace(/<dimension ref="A1:F(\d+)"/, 'A1:J$1');
+        if (sx.indexOf('</cols>') >= 0) sx = sx.replace('</cols>', '<col collapsed="false" customWidth="true" min="7" max="10" width="15"/></cols>');
+        files.set(sheetFile[name], utf8Encode(sx));
+      })();
     })();
 
     /* --- 2) 14개 구역 시트: 작업 내역 + (고유 표) + 특이사항 + 현장 사진 --- */
