@@ -153,6 +153,8 @@ test('보존 — 입고 카드 전체 클릭 토글·완료 pill 기준·빌드 
   /* 빌드 번호 12자리 · 캐시 버스팅 일치 */
   const m = html.match(/<meta name="jisu-build" content="(\d{12})">/);
   assert.ok(m, 'jisu-build 메타가 없다');
-  assert.match(html, new RegExp('login-gate\\.js\\?v=' + m[1]), 'login-gate.js ?v= 가 빌드 번호와 다르다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= m[1], 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.match(html, new RegExp('qr-gen\\.js\\?v=' + m[1]), 'qr-gen.js ?v= 가 빌드 번호와 다르다');
 });

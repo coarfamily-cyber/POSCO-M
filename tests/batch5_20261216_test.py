@@ -22,7 +22,8 @@ INDEX = io.open(os.path.join(JISU, 'index.html'), encoding='utf-8').read()
 BASE_COMMIT = 'f173217'   # 이번 작업의 기준 origin/main
 
 # warehouse-3d.html 은 2026-12-16 밤 '구역 정면 입면도' 개편으로 바뀐다(창고 전용 테스트가 지킨다)
-PROTECTED = ['auth.js', 'login-gate.js', 'signup.html',
+# 2026-12-18 '지수 로그인 V2' 지시가 login-gate.js 를 바꾼다(로그인 전용 검사가 지킨다). 목록에서 뺀다.
+PROTECTED = ['auth.js', 'signup.html',
              'admin.html', 'database.rules.json']
 
 

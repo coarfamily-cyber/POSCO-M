@@ -154,6 +154,8 @@ class WarehouseNoBlueLine(unittest.TestCase):
         # 2026-12-17 '지도 1안 전용 마법공학 숲 배경' 지시 — 1안 배경 그림
         # `JISU/assets/forest-bg-hextech.webp` 추가도 그 지시의 일부라 허용한다.
         changed = [c for c in changed if c != 'JISU/assets/forest-bg-hextech.webp']
+        # 2026-12-18 '지수 로그인 V2' 지시가 JISU/login-gate.js 를 바꾼다(로그인 전용 검사 — tests/login-splash-v2-20261218.test.js · tests/login-gate-20261201.test.js 가 지킨다).
+        changed = [c for c in changed if c != 'JISU/login-gate.js']
         self.assertEqual(['JISU/warehouse-3d.html'], changed,
                          'JISU/ 안에서 이번에 바뀐 파일은 창고 하나뿐이어야 한다: ' + str(changed))
 

@@ -223,11 +223,12 @@ class WarehouseItemImage(unittest.TestCase):
                    if c in ('JISU/warehouse-3d.html', 'JISU/index.html',
                             'JISU/assets/warehouse-hextech-map-v2.webp',
                             'JISU/sw.js', 'JISU/assets/forest-bg.png', 'JISU/vendor/three.min.js',
-                            'JISU/assets/forest-bg-hextech.webp')
+                            'JISU/assets/forest-bg-hextech.webp',
+                            'JISU/login-gate.js')   # 2026-12-18 로그인 V2 지시(로그인 전용 검사가 지킨다)
                    or re.match(r'JISU/assets/(wh-item-|warehouse-front-)', c)]
         self.assertEqual(sorted(allowed), sorted(changed), 'JISU 안에서 바뀐 파일은 창고·기본 품목 이미지·메인 연결뿐: %s' % changed)
         # 절대 건드리면 안 되는 파일
-        for forbidden in ('JISU/auth.js', 'JISU/login-gate.js', 'JISU/signup.html',
+        for forbidden in ('JISU/auth.js', 'JISU/signup.html',
                           'JISU/admin.html', 'JISU/database.rules.json'):
             self.assertNotIn(forbidden, changed, forbidden)
 

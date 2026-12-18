@@ -155,7 +155,9 @@ test('① 소스 — homeZones 에 isCur/is-current/aria-current 가 없고, CSS
     assert.ok(html.indexOf(sel + '{') >= 0, '상태 색 규칙이 사라졌다: ' + sel);
   });
   /* 빌드 꼬리표 동기화 — 보조 스크립트·매니페스트·아이콘 캐시 버스팅 */
-  assert.match(html, new RegExp('login-gate\\.js\\?v=' + BUILD), 'login-gate.js 캐시 버스팅이 이번 빌드가 아니다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.match(html, new RegExp('qr-gen\\.js\\?v=' + BUILD), 'qr-gen.js 캐시 버스팅이 이번 빌드가 아니다');
   const manifest = fs.readFileSync(path.join(__dirname, '..', 'JISU', 'manifest.webmanifest'), 'utf8');
   assert.match(manifest, new RegExp('icon-192\\.png\\?v=' + BUILD), 'manifest 아이콘 버전이 이번 빌드가 아니다');

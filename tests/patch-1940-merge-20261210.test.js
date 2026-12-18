@@ -196,10 +196,12 @@ test('빌드 태그 — index.html · sw.js 가 같은 새 빌드로 맞춰지�
   assert.equal((html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1], BUILD);
   assert.equal(html.indexOf('202612101945'), -1, '옛 빌드 태그(202612101945)가 남아 있다');
   assert.equal((html.match(/jisu-build/gi) || []).length >= 1, true);
-  ['.\\/qr-gen\\.js\\?v=' + BUILD, '.\\/login-gate\\.js\\?v=' + BUILD, 'plant-map\\.webp\\?v=' + BUILD].forEach(rx => {
+  ['.\\/qr-gen\\.js\\?v=' + BUILD, 'plant-map\\.webp\\?v=' + BUILD].forEach(rx => {
     assert.match(html, new RegExp(rx), '캐시 버스팅 누락: ' + rx);
   });
-  const sw = fs.readFileSync(SW, 'utf8');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);  const sw = fs.readFileSync(SW, 'utf8');
   assert.match(sw, new RegExp('jisu-sw ' + BUILD), 'sw.js 머리말 빌드가 다르다');
   assert.equal(sw.indexOf('202612101945'), -1, 'sw.js 에 옛 빌드 태그가 남아 있다');
 });

@@ -99,7 +99,10 @@ test('빌드 — jisu-build · sw.js 머리말 · 지도/보조 스크립트/이
   const build = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[1];
   assert.ok(build, 'jisu-build 메타가 없다');
   assert.match(sw, new RegExp('^/\\* jisu-sw ' + build), 'sw.js 머리말 버전이 이번 빌드가 아니다');
-  ['qr-gen.js', 'login-gate.js'].forEach(f => assert.ok(html.includes('./' + f + '?v=' + build), f + ' 캐시 버스팅이 빌드와 다르다'));
+  ['qr-gen.js'].forEach(f => assert.ok(html.includes('./' + f + '?v=' + build), f + ' 캐시 버스팅이 빌드와 다르다'));
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= build, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.ok(html.includes('./assets/plant-map-hextech.webp?v=' + build), '지도 1안(기본) 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('rain:\'./assets/plant-map-rain.webp?v=' + build) && html.includes('snow:\'./assets/plant-map-snow.webp?v=' + build), '날씨별 지도 캐시 버스팅이 빌드와 다르다');
   assert.ok(html.includes('./assets/mascot-detect.webp?v=' + build), '이상감지 캐릭터 캐시 버스팅이 빌드와 다르다');

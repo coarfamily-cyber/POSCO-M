@@ -241,7 +241,8 @@ class WarehouseThemeSync(unittest.TestCase):
 
     # ── ⑤ 무접촉 ───────────────────────────────────────────────────────
     def test_14_protected_files(self):
-        for f in ('JISU/auth.js', 'JISU/login-gate.js', 'database.rules.json',
+        # 2026-12-18 '지수 로그인 V2' 지시가 JISU/login-gate.js 를 바꾼다(로그인 전용 검사가 지킨다)
+        for f in ('JISU/auth.js', 'database.rules.json',
                   'api/push.js', 'api/session.js'):
             p = os.path.join(BASE, f)
             self.assertTrue(os.path.isfile(p), f)

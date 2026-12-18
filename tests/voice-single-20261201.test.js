@@ -69,7 +69,9 @@ test('목소리는 Kore · 기본톤 하나 — 다른 목소리 선택지가 �
      (예전에는 202612021220 을 그대로 박아 두어 빌드를 올릴 때마다 이 파일을 고쳐야 했다) */
   const mBuild = html.match(/<meta name="jisu-build" content="(\d{12})">/);
   assert.ok(mBuild, '빌드 번호가 갱신되지 않았다');
-  assert.match(html, new RegExp('login-gate\\.js\\?v=' + mBuild[1]), 'login-gate.js 캐시 버스팅이 빌드 번호와 다르다');
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= mBuild[1], 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.match(html, new RegExp('qr-gen\\.js\\?v=' + mBuild[1]), 'qr-gen.js 캐시 버스팅이 빌드 번호와 다르다');
 });
 

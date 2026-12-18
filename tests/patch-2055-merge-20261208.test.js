@@ -412,9 +412,12 @@ test('⑪ 빌드 태그 동기화 — index.html · sw.js · 보조 스크립트
   assert.ok(/^\d{12}$/.test(BUILD), 'jisu-build 메타를 찾지 못했다');
   assert.ok(BUILD >= '202612082300', '빌드 태그가 이전(202612082130/2055/2212)보다 앞이다: ' + BUILD);
   assert.match(sw, new RegExp('jisu-sw ' + BUILD), 'sw.js 머리말 빌드가 ' + BUILD + ' 가 아니다');
-  [`qr-gen.js`, `login-gate.js`].forEach(f => {
+  [`qr-gen.js`].forEach(f => {
     assert.match(html, new RegExp('src="\\./' + f.replace('.', '\\.') + '\\?v=' + BUILD + '"'), f + ' ?v= 가 ' + BUILD + ' 가 아니다');
   });
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  const _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js ?v= 가 빌드보다 뒤처졌다: ' + _lgv);
   [`plant-map.webp`, `plant-map-rain.webp`, `plant-map-snow.webp`, `mascot-detect.webp`].forEach(f => {
     assert.match(html, new RegExp(f.replace('.', '\\.') + '\\?v=' + BUILD), f + ' ?v= 가 ' + BUILD + ' 가 아니다');
   });

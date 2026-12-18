@@ -280,7 +280,9 @@ test('⑥ 7번 auth.js 캐시 버스팅 + 빌드 꼬리표 18파일이 이번 �
   assert.ok(BUILD && BUILD !== OLD_BUILD, '빌드 번호가 갱신되지 않았다: ' + BUILD);
   assert.match(html, new RegExp('<script src="\\./auth\\.js\\?v=' + BUILD + '"></script>'), 'auth.js 에 ?v=빌드 가 없다');
   assert.match(html, new RegExp('<script src="\\./qr-gen\\.js\\?v=' + BUILD + '"></script>'));
-  assert.match(html, new RegExp('<script src="\\./login-gate\\.js\\?v=' + BUILD + '"></script>'));
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표·다른 에셋은 그대로 */
+  const lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(lgv && lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + lgv);
   assert.equal(new RegExp(OLD_BUILD).test(html), false, 'index.html 에 옛 빌드 꼬리표(' + OLD_BUILD + ')가 남았다');
   const files = ['index.html', 'sw.js', 'login-gate.js'].concat(
     fs.readdirSync(JISU).filter(f => f.endsWith('.webmanifest')).sort());

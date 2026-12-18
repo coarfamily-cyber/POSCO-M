@@ -291,6 +291,8 @@ test('⑧ jisu-build · sw.js 머리말 · 보조 스크립트·지도 캐시 �
   assert.equal(build, BUILD, 'jisu-build 가 이번 빌드가 아니다: ' + build);
   assert.match(swjs, new RegExp('^/\\* jisu-sw ' + BUILD), 'sw.js 머리말 버전이 이번 빌드가 아니다');
   assert.match(html, new RegExp('qr-gen\\.js\\?v=' + BUILD));
-  assert.match(html, new RegExp('login-gate\\.js\\?v=' + BUILD));
+  /* 2026-12-18: login-gate.js 만 별도 꼬리표(?v=202612181220)로 올렸다 — 페이지 빌드 꼬리표는 그대로 */
+  var _lgv = (html.match(/login-gate\.js\?v=(\d{12})/) || [])[1];
+  assert.ok(_lgv && _lgv >= BUILD, 'login-gate.js 캐시 버스팅이 빌드보다 뒤처졌다: ' + _lgv);
   assert.match(html, new RegExp('plant-map\\.webp\\?v=' + BUILD));
 });
