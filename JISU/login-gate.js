@@ -629,10 +629,13 @@
       '.jg-tab.on .tc{background:rgba(244,63,94,.92);color:#fff;}',
       '.jg-tab.on svg{stroke:#DEFF3B;}',
       /* 2026-12-18 수뽕 님 지시 — 모바일에서도 쓰는 보고서 바로 열기(엑셀 보고서 · 주간/월간 실적). 상단 좁은 헤더 버튼은 숨긴 채 관리자 창 안에 둔다 */
+      /* 2026-12-18 수뽕 님 — 데스크탑·모바일 모두 보고서·실적(PPT) 버튼 UI 숨김 */
       '.jg-quick{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}',
       '.jg-quick button{flex:1 1 150px;min-height:44px;border-radius:14px;border:1px solid rgba(30,50,80,.14);background:#f5f9fe;color:#12233a;font-family:inherit;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}',
       '.jg-quick button.prim{background:#0f172a;color:#f8fafc;border-color:#0f172a;}',
       '.jg-quick button:active{transform:scale(.985);}',
+      /* 2026-12-18 수뽕 님 — 데스크탑·모바일 모두 보고서·실적(PPT) 버튼 UI 숨김 */
+      '.jg-quick, .jg-quick button{display:none !important;}',
       '.jg-panel{margin-top:18px;}',
       '.jg-psub{margin:0 0 12px 2px;font-size:12px;font-weight:600;letter-spacing:-.15px;color:rgba(32,48,70,.58);}',
       '.jg-list{display:flex;flex-direction:column;gap:10px;}',

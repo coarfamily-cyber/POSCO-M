@@ -17134,7 +17134,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(rest && !/^[\s:：|\-]/.test(rest) && !/^일/.test(rest)) return null;
         if(/^(?:호기|라인|동|톤|TON|KG|EA|개|대|박스|백|BAG|PLT|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
         if(mo<1||mo>12){
-          if(sep!=='/' || mo>31 || !rest.trim()) return null;
+          if(sep!=='/' || mo>31 || da<1 || da>45) return null;
           return {y:inferBatchYear(12),mo,d:da,trailing:rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'')};
         }
         return {y:inferBatchYear(mo),mo,d:da,trailing:rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'')};
@@ -17688,10 +17688,27 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* 괄호 안 날짜("(12/18)"·"(12월 18일)")는 그 줄 카드의 날짜 — 줄 앞에 날짜가 없을 때만 쓴다 */
       function parenBatchDate(text){
         const t=String(text==null?'':text);
-        const m=t.match(/[\[\(（]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\]\)）]/) || t.match(/[\[\(（]\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*[\]\)）]/);
+        /* 2026-12-18 — 괄호 안 분수((1/2)·(3/4))나 라인번호((1-2))가 다른 달 날짜로 오인되지 않게 차단 */
+        const mKor=t.match(/[\[\(（]\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?(?:\s*[월화수목금토일](?:요일)?)?\s*[\]\)）]/);
+        if(mKor){
+          const mo=+mKor[1], dd=+mKor[2];
+          if(mo>=1&&mo<=12&&dd>=1&&dd<=31){
+            try{ const y=inferBatchYear(mo); if(isValidYmd(y,mo,dd)) return fmtYmd(y,mo,dd); }catch(_){}
+          }
+          return '';
+        }
+        const mFull=t.match(/[\[\(（]\s*(\d{4})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\]\)）]/);
+        if(mFull){
+          const y=+mFull[1], mo=+mFull[2], dd=+mFull[3];
+          if(isValidYmd(y,mo,dd)) return fmtYmd(y,mo,dd);
+          return '';
+        }
+        const m=t.match(/[\[\(（]\s*(\d{1,2})\s*([\/.])\s*(\d{1,2})(?:\s*([월화수목금토일](?:요일)?))?\s*[\]\)）]/);
         if(!m) return '';
-        const mo=+m[1], dd=+m[2];
+        const mo=+m[1], sep=m[2], dd=+m[3], dow=m[4]||'';
         if(!(mo>=1&&mo<=12&&dd>=1&&dd<=31)) return '';
+        /* 요일 없는 소수 분수·회차((1/2), (1/3), (2/3), (3/4), (2/5) 등)는 날짜가 아니다 */
+        if(sep==='/' && !dow && mo<dd && mo<=4 && dd<=6) return '';
         try{
           const y=inferBatchYear(mo);
           if(isValidYmd(y,mo,dd)) return fmtYmd(y,mo,dd);
@@ -18767,7 +18784,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const prompt=buildAiBatchItemsPrompt(src);
       /* 2026-12-15 초지능 v3 — 404 데드 모델 제거 + 429/404 회피 모델 풀 + 자가검증 게이트 */
       const shield=window.jisuQuotaShield||null;
-      const baseModels=['gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.0-flash'];
+      const baseModels=['gemini-2.5-flash','gemini-2.5-flash-lite'];
       const models=(shield&&typeof shield.pickModels==='function')?shield.pickModels(baseModels):baseModels;
       let lastErr='';
       const parseItems=raw=>{
@@ -19952,6 +19969,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     .jpr-hi-foot{box-shadow:inset 0 1px 0 rgba(110,103,95,.22);}
     .jpr-cov-kpi:first-child{box-shadow:inset -1px 0 0 rgba(255,255,255,.14);}
     .jpr-stackbar{box-shadow:inset 0 0 0 1px #D8CEBE;}
+    /* 2026-12-18 수뽕 님 — 데스크탑·모바일 모두 엑셀·실적(PPT) 버튼 UI 숨김 (내부 로직·DOM id 는 유지) */
+    #xlsxDoneBtn, #perfBtn, .hdr-tools .xlsx-btn, #pfPptBtn{display:none !important;}
   </style>
   <div id="perfModal" class="cal-modal" hidden><div class="cal-box perf-box" role="dialog" aria-label="실적">
     <div class="perf-top"><div class="perf-seg"><button type="button" data-pf-mode="week" class="on">주간</button><button type="button" data-pf-mode="month">월간</button></div>
@@ -23841,7 +23860,7 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202612181900"></script>
+<script src="./login-gate.js?v=202612181920"></script>
 <script>
 (function(){
   'use strict';
@@ -26920,7 +26939,7 @@ paint()})();</script>
       /* setSheetData('F') 로는 새 G~J 열이 dimension·열너비에서 빠지므로 실제 범위(A1:J19)와 열너비만 맞춘다 */
       (function () {
         var sx = utf8Decode(files.get(sheetFile[name]));
-        sx = sx.replace(/<dimension ref="A1:F(\d+)"/, 'A1:J$1');
+        sx = sx.replace(/<dimension ref="A1:F(\d+)"/, '<dimension ref="A1:J$1"');
         if (sx.indexOf('</cols>') >= 0) sx = sx.replace('</cols>', '<col collapsed="false" customWidth="true" min="7" max="10" width="15"/></cols>');
         files.set(sheetFile[name], utf8Encode(sx));
       })();
@@ -27862,7 +27881,7 @@ paint()})();</script>
     var CD_MS = 15 * 60 * 1000;
     var NOT_FOUND_MS = 24 * 60 * 60 * 1000;
     var LAST_OK_KEY = 'jisu-ai-last-ok-model-v1';
-    var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    var EXTRA_FREE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     var debateTurnSeed = 0;
 
     function loadJson(key, fallback){
