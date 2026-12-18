@@ -82,8 +82,9 @@ const replyOf = obj => ({ candidates: [{ content: { parts: [{ text: typeof obj =
 /* ───────── ① 정적 사양 ───────── */
 test('① 정적 — AI 정밀 분석 버튼은 화면에서만 숨김(로직 유지) · 저장 버튼이 한 줄을 채움 · 자동 분석·자가진단 훅', () => {
   assert.match(HTML, /#czBatchAiBtn\{\s*display:none !important;\s*\}/, 'AI 정밀 분석 버튼 화면 숨김 규칙이 없다');
-  assert.match(HTML, /\.cz-batch-actions > #czBatchSaveBtn\{\s*flex:1 1 auto;\s*width:auto;/, '날짜별 일괄 저장 버튼이 한 줄을 채우는 규칙이 없다');
-  assert.match(HTML, /\.cz-batch-actions > #czBatchCancelBtn\{\s*flex:0 0 auto;/, '취소 버튼 너비 고정 규칙이 없다');
+  assert.match(HTML, /\.cz-batch-actions > #czBatchSaveBtn\{\s*flex:1 1 100%;\s*width:100%;/, '날짜별 일괄 저장 버튼이 한 줄 가로 100%를 채우는 규칙이 없다');
+  assert.match(HTML, /#czBatchCancelBtn\{\s*display:none !important;\s*\}/, '취소 (달력으로) 버튼 화면 숨김 규칙이 없다');
+  assert.match(HTML, /id="czBatchCancelBtn"/, '취소 버튼 DOM 이 사라졌다');
   /* 버튼 DOM·클릭 로직은 그대로 (기존 테스트·비서실장 연동 유지) */
   assert.match(HTML, /id="czBatchAiBtn"/, 'AI 정밀 분석 버튼 DOM 이 사라졌다');
   assert.match(HTML, /batchAiBtn\.addEventListener\('click'/, 'AI 정밀 분석 버튼 클릭 로직이 사라졌다');
@@ -141,6 +142,9 @@ test('③ 자동 정밀 분석 — 붙여넣기/복합 입력 1회 자동 실행
   assert.deepEqual(p.errors, [], p.errors.join(' | '));
   const btn = doc.getElementById('czBatchAiBtn');
   assert.equal(w.getComputedStyle(btn).display, 'none', 'AI 정밀 분석 버튼이 화면에서 보인다');
+  const cancelBtn = doc.getElementById('czBatchCancelBtn');
+  assert.equal(w.getComputedStyle(cancelBtn).display, 'none', '취소 (달력으로) 버튼이 화면에서 보인다');
+  assert.equal(w.getComputedStyle(doc.getElementById('czBatchSaveBtn')).display, 'inline-block', '날짜별 일괄 저장 버튼이 화면에서 숨겨졌다');
   const ta = doc.getElementById('czBatchText');
   w.__geminiReply = replyOf({ items: [{ date: KST, target: 'packaging', kind: 'instruction', text: '포장 2 LOT' }] });
   /* 디바운스: 300ms 안에 두 번 바꿔도 마지막 글자로 1회만 호출 */
