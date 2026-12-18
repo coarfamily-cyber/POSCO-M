@@ -66,10 +66,13 @@ function readPng(file) {
 
 /* ── 1·2. 2026-12-13 수뽕 님 지시 — 흰색 배경/테두리 빼고 털실 아이콘으로 ──────────────
    "흰색테두리 빼고 이걸로해" · "흰색배경빼고" · "사각형도 털실이야 사각형까지 나오게"
-   · 남색 털실 둥근 사각형은 털 끝까지 그대로 남고, 그 바깥의 순수 흰색 여백만 투명(alpha 0)
-   · 내부 흰색 H 글자는 불투명하게 그대로 (W 픽셀이 살아 있어야 한다)
-   · 파란 S 도 그대로 */
-const ICONS = [['icon-512.png', 512], ['icon-192.png', 192], ['apple-touch-icon.png', 180], ['hs-logo.png', 384]];
+   · hs-logo.png(상단 바) = 남색 털실 둥근 사각형 판 위 HS — 그대로
+   · 2026-12-18 수뽕 님 지시 — PWA 시작 화면 오프화이트:
+     icon-192/512.png = 투명 배경(RGBA) 중앙 HS(아이콘 폭의 약 60%), 네모 판 없음
+     apple-touch-icon.png = iOS 규격 #f6f5f2 불투명 배경 중앙 HS(아이콘 폭의 약 62%)
+     매니페스트 background_color = #f6f5f2 (15개) */
+const TRANSPARENT_ICONS = [['icon-512.png', 512], ['icon-192.png', 192]];
+const OFFWHITE = [246, 245, 242];   // #f6f5f2
 
 function stats(p) {
   let transp = 0, whiteInk = 0, blue = 0, lightEdge = 0, edge = 0;
@@ -84,35 +87,79 @@ function stats(p) {
   return { transp: transp / n, whiteInk: whiteInk / n, blue: blue / n, lightShare: edge ? lightEdge / edge : 0 };
 }
 
-test('icon-192 / icon-512 / apple-touch-icon / hs-logo — 바깥 흰 배경만 투명, 털실 사각형·흰 H·파란 S 그대로', () => {
-  for (const [name, size] of ICONS) {
+/* 알파가 있는(>20) 픽셀의 경계 상자 — HS 누끼(공백 텍스처 포함) */
+function alphaBox(p, limit) {
+  let x0 = p.w, y0 = p.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const [r, g, b, a] = p.px(x, y);
+    const ink = limit ? a > 20 && (Math.abs(r - OFFWHITE[0]) + Math.abs(g - OFFWHITE[1]) + Math.abs(b - OFFWHITE[2])) > 18 : a > 20;
+    if (ink) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  return { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+
+test('hs-logo.png — 상단 바용 남색 털실 판 그대로(바깥 흰 배경만 투명, 흰 H·파란 S 그대로)', () => {
+  const size = 384;
+  const p = readPng(path.join(ROOT, 'hs-logo.png'));
+  assert.equal(p.w, size, 'hs-logo.png 가로'); assert.equal(p.h, size, 'hs-logo.png 세로');
+  for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
+    assert.equal(p.px(x, y)[3], 0, 'hs-logo.png 모서리가 투명하지 않다');
+  }
+  const st = stats(p);
+  assert.ok(st.transp > 0.08 && st.transp < 0.35, 'hs-logo.png 투명 여백 비율이 이상하다: ' + st.transp.toFixed(3));
+  assert.ok(st.whiteInk > 0.02, 'hs-logo.png 흰 H 가 사라졌다: ' + st.whiteInk.toFixed(3));
+  assert.ok(st.blue > 0.03, 'hs-logo.png 파란 S 가 사라졌다: ' + st.blue.toFixed(3));
+  assert.ok(st.lightShare < 0.25, 'hs-logo.png 가장자리에 흰 기운 픽셀이 많다: ' + st.lightShare.toFixed(3));
+  assert.equal(p.px(Math.round(size * 0.5), Math.round(size * 0.82))[3], 255, 'hs-logo.png 털실 판 가운데가 비어 있다');
+});
+
+test('icon-192 / icon-512 — 투명 배경 중앙 HS 누끼(폭의 약 60%), 네모 배경·판 없음', () => {
+  for (const [name, size] of TRANSPARENT_ICONS) {
     const p = readPng(path.join(ROOT, name));
     assert.equal(p.w, size, name + ' 가로'); assert.equal(p.h, size, name + ' 세로');
-    /* 모서리 = 털실 둥근 사각형 바깥 → 완전 투명 (흰 테두리 없음) */
     for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) {
-      assert.equal(p.px(x, y)[3], 0, name + ' 모서리가 투명하지 않다(흰 배경이 남았다)');
+      assert.equal(p.px(x, y)[3], 0, name + ' 모서리가 투명하지 않다(네모 배경이 남았다)');
     }
     const st = stats(p);
-    assert.ok(st.transp > 0.08 && st.transp < 0.35, name + ' 투명 여백 비율이 이상하다(사각형이 깎였거나 흰 배경이 남음): ' + st.transp.toFixed(3));
-    /* 내부 흰색 H — 지워지지 않고 불투명하게 남아 있다 */
+    assert.ok(st.transp > 0.55 && st.transp < 0.90, name + ' 투명 여백 비율이 이상하다: ' + st.transp.toFixed(3));
     assert.ok(st.whiteInk > 0.02, name + ' 흰 H 가 사라졌다: ' + st.whiteInk.toFixed(3));
-    /* 파란 S */
     assert.ok(st.blue > 0.03, name + ' 파란 S 가 사라졌다: ' + st.blue.toFixed(3));
-    /* 가장자리 알파가 흰색으로 뜨지 않는다(거친 흰 테 없음) */
-    assert.ok(st.lightShare < 0.25, name + ' 가장자리에 흰 기운 픽셀이 많다(거친 테): ' + st.lightShare.toFixed(3));
-    /* 가운데(털실 판)는 불투명 */
-    assert.equal(p.px(Math.round(size * 0.5), Math.round(size * 0.82))[3], 255, name + ' 털실 판 가운데가 비어 있다');
+    const box = alphaBox(p, false);
+    const wRatio = box.w / size;
+    assert.ok(wRatio > 0.56 && wRatio < 0.64, name + ' HS 폭이 아이콘의 약 60% 가 아니다: ' + wRatio.toFixed(3));
+    assert.ok(Math.abs(box.cx - (size - 1) / 2) <= 2, name + ' HS 가 가로 가운데가 아니다: ' + box.cx);
+    assert.ok(Math.abs(box.cy - (size - 1) / 2) <= 2, name + ' HS 가 세로 가운데가 아니다: ' + box.cy);
   }
 });
 
-test('매니페스트 아이콘 배경색 — 털실 남색에 맞춘 딥 네이비(#0b1a30), 투명 아이콘 뒤 사각 경계 없음', () => {
+test('apple-touch-icon — iOS 규격 #f6f5f2 불투명 배경 중앙 HS 누끼(폭의 약 62%)', () => {
+  const size = 180;
+  const p = readPng(path.join(ROOT, 'apple-touch-icon.png'));
+  assert.equal(p.w, size, 'apple-touch-icon 가로'); assert.equal(p.h, size, 'apple-touch-icon 세로');
+  /* iOS 는 투명 픽셀을 검정으로 칠하므로 전체 불투명 + 모서리 #f6f5f2 */
+  for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1], [size / 2, 2]]) {
+    const [r, g, b, a] = p.px(x, y);
+    assert.equal(a, 255, 'apple-touch-icon 에 투명 픽셀이 있다: ' + [r, g, b, a]);
+    assert.deepEqual([r, g, b], OFFWHITE, 'apple-touch-icon 배경이 #f6f5f2 가 아니다: ' + [r, g, b]);
+  }
+  const st = stats(p);
+  assert.ok(st.transp === 0, 'apple-touch-icon 에 투명 픽셀이 있다: ' + st.transp.toFixed(3));
+  assert.ok(st.blue > 0.03, 'apple-touch-icon 파란 S 가 사라졌다: ' + st.blue.toFixed(3));
+  const box = alphaBox(p, true);
+  const wRatio = box.w / size;
+  assert.ok(wRatio > 0.58 && wRatio < 0.66, 'apple-touch-icon HS 폭이 아이콘의 약 62% 가 아니다: ' + wRatio.toFixed(3));
+  assert.ok(Math.abs(box.cx - (size - 1) / 2) <= 2, 'apple-touch-icon HS 가 가로 가운데가 아니다: ' + box.cx);
+  assert.ok(Math.abs(box.cy - (size - 1) / 2) <= 2, 'apple-touch-icon HS 가 세로 가운데가 아니다: ' + box.cy);
+});
+
+test('매니페스트 아이콘 배경색 — 오프화이트(#f6f5f2) 15개 통일', () => {
   const files = fs.readdirSync(ROOT).filter(f => /\.webmanifest$/.test(f));
   assert.ok(files.length >= 15, '매니페스트가 15개보다 적다: ' + files.length);
   for (const f of files) {
     const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
     const m = t.match(/"background_color":\s*"([^"]+)"/);
     assert.ok(m, f + ' 에 background_color 가 없다');
-    assert.equal(m[1].toLowerCase(), '#0b1a30', f + ' background_color 가 딥 네이비가 아니다: ' + m[1]);
+    assert.equal(m[1].toLowerCase(), '#f6f5f2', f + ' background_color 가 오프화이트가 아니다: ' + m[1]);
   }
 });
 

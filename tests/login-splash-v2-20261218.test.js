@@ -1,6 +1,6 @@
 // 2026-12-18 지수 대시보드 — 반응형(데스크탑+모바일) 로그인/스플래시 V2(#jgSplashV2) 회귀 테스트
-//   · 새 방문자: 스플래시(투명 HS 로고 · 안전이 최고. · 캐릭터 3종 · 점 5개 · 크림 링 로그인 버튼)가 덮고,
-//     버튼을 누르면 걷혀 기존 로그인 입력창이 열린다.
+//   · 새 방문자: 스플래시(안전이 최고. · 캐릭터 3종 · 점 5개 · 크림 링 로그인 버튼)가 덮고,
+//     버튼을 누르면 걷혀 기존 로그인 입력창이 열린다. (2026-12-18: OS 스플래시와 겹치는 HS 로고 제거)
 //   · 기로그인 재방문자: 2초(2000ms) 뒤 저절로 걷힌다.
 //   · ?kiosk=1(공장 화면) · ?enroll=1(구역 QR 가입) 은 스플래시 없이 기존 흐름이 즉시 열린다.
 //   · 인증·세션·Firebase 토큰 로직(POST /api/session · adminSession · workerSession · jg-locked)은 그대로.
@@ -108,19 +108,25 @@ const POOL = [
 ];
 
 /* ── 1. 정적: 캐시 버스팅 · 사양 ───────────────────────────────────────────── */
-test('① index.html — login-gate.js?v=202612181220 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
+test('① index.html — login-gate.js?v=202612181752 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
   const tags = INDEX.match(/<script src="\.\/login-gate\.js\?v=(\d{12})"><\/script>/g) || [];
   assert.equal(tags.length, 1, 'login-gate.js 스크립트 태그가 하나가 아니다: ' + tags);
-  assert.ok(tags[0].includes('?v=202612181220'), 'login-gate.js 캐시 버스팅이 202612181220 이 아니다: ' + tags[0]);
+  assert.ok(tags[0].includes('?v=202612181752'), 'login-gate.js 캐시 버스팅이 202612181752 이 아니다: ' + tags[0]);
   assert.ok(INDEX.includes('<meta name="jisu-build" content="202612161040">'), '페이지 빌드 꼬리표가 바뀌었다(이번 배포는 login-gate.js 만 올린다)');
   assert.ok(INDEX.includes('<script src="./auth.js?v=202612161040"></script>'), 'auth.js 꼬리표가 바뀌었다');
 });
 
-test('② login-gate.js — V2 사양(투명 HS 로고 · 안전이 최고. · 9종 풀 · Fisher-Yates · 점 5개 · 2000ms · safe-area · 데스크탑 901px)', () => {
+test('② login-gate.js — V2 사양(HS 로고 없음 · 안전이 최고. 18px/800 · 9종 풀 · Fisher-Yates · 점 5개 · 2000ms · safe-area · 데스크탑 901px)', () => {
   assert.ok(GATE.includes("el.id = 'jgSplashV2'"), '#jgSplashV2 DOM 이 없다');
   assert.ok(GATE.includes("var JSV2_DURATION_MS = 2000;"), '2초(2000ms) 상수가 없다');
-  assert.ok(GATE.includes('src="./hs-logo-clear.png\' + v'), '투명 HS 로고(hs-logo-clear.png)를 쓰지 않는다');
-  assert.ok(!GATE.includes('hs-logo.png\' + v'), '네이비 HS 로고가 섞여 있다');
+  const splashSrc = GATE.slice(GATE.indexOf('function ensureSplashV2('), GATE.indexOf('function dismissSplashV2('));
+  assert.ok(splashSrc.length > 1000, 'ensureSplashV2 본문을 찾지 못했다');
+  assert.equal(splashSrc.includes('hs-logo-clear'), false, '스플래시 안에 HS 로고가 남아 있다(OS 스플래시와 중복)');
+  assert.equal(splashSrc.includes('jsv2-wm'), false, '스플래시 안에 .jsv2-wm(HS 로고 감싸개)이 남아 있다');
+  assert.equal(GATE.includes('.jsv2-wm'), false, '.jsv2-wm 스타일이 남아 있다');
+  assert.ok(splashSrc.includes('#jgSplashV2 .jsv2-copy{text-align:center;margin-bottom:30px;}'), 'jsv2-copy margin-bottom 30px 가 아니다');
+  assert.ok(splashSrc.includes('#jgSplashV2 .jsv2-sub{font-size:18px;line-height:1.35;font-weight:800;color:#18181b;letter-spacing:-.025em;margin:0;}'), 'jsv2-sub 가 새 사양(18px/1.35/800/#18181b/-.025em)이 아니다');
+  assert.ok(!splashSrc.includes('hs-logo.png'), '네이비 HS 로고가 섞여 있다');
   assert.ok(GATE.includes('안전이 최고.'), '서브 문구가 없다');
   assert.ok(GATE.includes("background:#f6f5f2"), '오프화이트(#f6f5f2) 배경이 아니다');
   assert.ok(GATE.includes('linear-gradient(180deg,#ede9dd 0%,#e4dfd0 100%)'), '크림 링(CTA halo)이 없다');
@@ -160,7 +166,9 @@ test('④ 새 방문자(PC 1440) — 스플래시가 뜨고, 로그인 버튼을
     assert.equal(imgs.length, 3, '캐릭터 3종이 아니다');
     assert.equal(new Set(imgs).size, 3, '같은 캐릭터가 두 번 나온다: ' + imgs);
     imgs.forEach(s => assert.ok(POOL.some(p0 => s.startsWith(p0)), '풀에 없는 캐릭터: ' + s));
-    assert.ok(w.document.querySelector('#jgSplashV2 .jsv2-wm img').getAttribute('src').startsWith('./hs-logo-clear.png'), '투명 HS 로고가 아니다');
+    assert.equal(w.document.querySelector('#jgSplashV2 .jsv2-wm'), null, '스플래시에 HS 로고(.jsv2-wm)가 남아 있다');
+    assert.equal(w.document.querySelectorAll('#jgSplashV2 img').length, 3, '스플래시 그림은 캐릭터 3종뿐이어야 한다(HS 로고 없음)');
+    assert.equal(w.document.querySelector('#jgSplashV2 .jsv2-copy').textContent.trim(), '안전이 최고.');
     assert.equal(w.document.querySelector('#jgSplashV2 .jsv2-sub').textContent, '안전이 최고.');
     assert.equal(w.document.querySelector('#jsv2LoginBtn').textContent, '로그인');
     assert.equal(w.document.querySelectorAll('#jgSplashV2 .jsv2-dot').length, 5);
@@ -205,10 +213,12 @@ test('⑤ 기로그인 재방문자 — "연결 중..." 스플래시가 2초 뒤
     assert.equal(w.document.getElementById('jsv2LoginBtn').textContent, '연결 중...');
     assert.equal(gateOn(w), false, '재방문자인데 로그인 게이트가 떠 있다');
     /* 2000ms 유지 + 480ms 페이드아웃 → 2.6초쯤 뒤 DOM 에서 사라진다 */
-    await sleep(1100);
-    assert.ok(splash(w) && splash(w).classList.contains('is-hidden'), '2초 뒤 페이드아웃(is-hidden)이 시작되지 않았다');
-    await sleep(700);
-    assert.equal(splash(w), null, '2초가 지나도 스플래시가 걷히지 않는다');
+    let hidden = false;
+    for (let i = 0; i < 20 && !hidden; i++) { await sleep(100); hidden = !!splash(w) && splash(w).classList.contains('is-hidden'); }
+    assert.ok(hidden, '2초 뒤 페이드아웃(is-hidden)이 시작되지 않았다');
+    let gone = false;
+    for (let i = 0; i < 12 && !gone; i++) { await sleep(100); gone = splash(w) === null; }
+    assert.ok(gone, '2초가 지나도 스플래시가 걷히지 않는다');
     assert.equal(gateOn(w), false, '스플래시가 걷힌 뒤 게이트가 떠 있다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }

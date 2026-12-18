@@ -1074,10 +1074,8 @@
         '#jgSplashV2 .jsv2-dots{display:flex;align-items:center;justify-content:center;gap:7px;margin:4px 0 16px;}',
         '#jgSplashV2 .jsv2-dot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#d4d4d8;cursor:pointer;transition:width .26s cubic-bezier(.22,1,.36,1),background .22s ease;}',
         '#jgSplashV2 .jsv2-dot.on{width:18px;background:#18181b;}',
-        '#jgSplashV2 .jsv2-copy{text-align:center;margin-bottom:26px;}',
-        '#jgSplashV2 .jsv2-wm{height:54px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;}',
-        '#jgSplashV2 .jsv2-wm img{height:54px;width:auto;object-fit:contain;display:block;filter:drop-shadow(0 6px 14px rgba(15,23,42,.14));}',
-        '#jgSplashV2 .jsv2-sub{font-size:15px;line-height:1.4;font-weight:600;color:#71717a;letter-spacing:-.015em;margin:0;}',
+        '#jgSplashV2 .jsv2-copy{text-align:center;margin-bottom:30px;}',
+        '#jgSplashV2 .jsv2-sub{font-size:18px;line-height:1.35;font-weight:800;color:#18181b;letter-spacing:-.025em;margin:0;}',
         '#jgSplashV2 .jsv2-halo{width:100%;padding:5px;border-radius:999px;background:linear-gradient(180deg,#ede9dd 0%,#e4dfd0 100%);box-shadow:0 6px 18px rgba(0,0,0,.07),inset 0 1px 1.5px rgba(255,255,255,.85);}',
         '#jgSplashV2 .jsv2-btn{width:100%;height:54px;border:0;border-radius:999px;background:#09090b;color:#fff;font-family:inherit;font-size:15.5px;font-weight:700;letter-spacing:-.01em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}',
         '#jgSplashV2.is-returning .jsv2-btn{opacity:.92;pointer-events:none;}',
@@ -1085,7 +1083,6 @@
         '  #jgSplashV2 .jsv2-trio{max-width:290px;height:114px;}',
         '  #jgSplashV2 .jsv2-l,#jgSplashV2 .jsv2-r{width:90px;height:90px;}',
         '  #jgSplashV2 .jsv2-c{width:104px;height:104px;}',
-        '  #jgSplashV2 .jsv2-wm,#jgSplashV2 .jsv2-wm img{height:48px;}',
         '}',
         '@media (min-width:901px){',
         '  #jgSplashV2{justify-content:center;padding:32px;}',
@@ -1095,7 +1092,6 @@
         '  #jgSplashV2 .jsv2-trio{max-width:380px;height:152px;margin-bottom:20px;}',
         '  #jgSplashV2 .jsv2-l,#jgSplashV2 .jsv2-r{width:120px;height:120px;}',
         '  #jgSplashV2 .jsv2-c{width:138px;height:138px;}',
-        '  #jgSplashV2 .jsv2-wm,#jgSplashV2 .jsv2-wm img{height:60px;}',
         '  #jgSplashV2 .jsv2-halo{max-width:360px;}',
         '}',
         '@keyframes jsv2Breathe{0%,100%{transform:scale(1) translate3d(0,0,0)}50%{transform:scale(1.035) translate3d(4px,5px,0)}}',
@@ -1150,7 +1146,6 @@
           '<button type="button" class="jsv2-dot" data-i="4" aria-label="5"></button>' +
         '</div>' +
         '<div class="jsv2-copy">' +
-          '<div class="jsv2-wm"><img src="./hs-logo-clear.png' + v + '" alt="HS" draggable="false"></div>' +
           '<p class="jsv2-sub">안전이 최고.</p>' +
         '</div>' +
         '<div class="jsv2-halo"><button type="button" class="jsv2-btn" id="jsv2LoginBtn">' + (isReturningUser ? '연결 중...' : '로그인') + '</button></div>' +
