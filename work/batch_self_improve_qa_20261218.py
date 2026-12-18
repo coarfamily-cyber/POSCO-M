@@ -112,7 +112,7 @@ async def run_view(browser, vw, vh, tag, errors):
           info['badge'] == '18건' and info['dupBadges'] == 3 and '중복' in info['innerNote'] and sum(1 for x in info['flat'] if x['_dup']) == 3,
           {k: info[k] for k in ('badge', 'dupBadges', 'innerNote')})
     check('%s-B3 수량 배지·집계 표시' % tag,
-          info['qtyBadges'] >= 12 and '18 TON' in info['qtySum'] and '640 EA' in info['qtySum'], {'qtyBadges': info['qtyBadges'], 'qtySum': info['qtySum']})
+          info['qtyBadges'] >= 12 and '63 TON' in info['qtySum'] and '6 LOT' in info['qtySum'] and '3840 EA' in info['qtySum'], {'qtyBadges': info['qtyBadges'], 'qtySum': info['qtySum']})
     # 중복 자동 정리 옵션
     await pg.check('#czBatchDedupOpt')
     await pg.wait_for_timeout(300)
