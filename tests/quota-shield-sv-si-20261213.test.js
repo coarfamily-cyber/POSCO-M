@@ -136,7 +136,8 @@ test('② 3대 연결 소스 — 비서실장·일괄처리·구역 자유대화
   const batch = html.slice(html.indexOf('    async function callAiBatchItems(key,src){'), html.indexOf('/* ── 지수 비서실장 공통 일괄등록 다리'));
   assert.match(batch, /shield\.pickModels\(baseModels\)/, '일괄처리 429 회피가 없다');
   assert.match(batch, /shield\.verifyAndRepairBatch\(list,src,via\)/, '일괄처리 자가검증이 없다');
-  assert.match(batch, /shield\.localBatchItems\(src\),'local'/, '키·한도 없이 로컬 파서로 무중단이 아니다');
+  assert.match(batch, /const localBase=shield\.localBatchItems\(src\);/, '키·한도 없이 로컬 파서로 무중단이 아니다');
+  assert.match(batch, /return wrapVerified\(localBase,'local'\);/, '키·한도 없이 로컬 파서로 무중단이 아니다(폴백 반환)');
   assert.match(html, /✨ 자동 분배 완료 \('\+res\.items\.length\+'건\)/, '상태창이 조용한 자동 분배 결과를 보여 주지 않는다');
   assert.match(html, /✨ 일괄 분배 처리 중\.\.\./, '분석 중 안내 문구가 없다');
   /* 구역 자유대화 */
@@ -297,7 +298,7 @@ test('⑥ 모든 모델이 429 여도 비서실장이 자체 초지능 답변으
     assert.ok(seen.length >= 2, '여러 모델을 시도하지 않았다: ' + seen.join(','));
     const logs = plain(w.jisuQuotaShield.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1, '폴백 답변도 자가검증 감사에 남지 않았다');
-    assert.equal(logs[logs.length - 1].engine, 'super-intel-v4', '자체 초지능 엔진 표시가 아니다: ' + logs[logs.length - 1].engine);   /* 2026-12-17 v4 패치가 엔진 라벨을 super-intel-v4 로 올렸다 */
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v6', '자체 초지능 엔진 표시가 아니다: ' + logs[logs.length - 1].engine);   /* 2026-12-19 v6 패치가 엔진 라벨을 super-intel-v6 로 올렸다 */
     /* 429 모델은 15분 쿨다운에 들어간다(비서실장·일괄처리 공유) */
     const cd = plain(w.jisuQuotaShield.status().cooldowns);
     assert.ok(Object.keys(cd).length >= 1, '429 쿨다운이 기록되지 않았다');
