@@ -270,7 +270,12 @@ test('작업자 — 구역 QR 가입 요청 → 관리자 승인 → 로그인, 
     const t = cardText(w);
     assert.ok(/입고 구역 가입/.test(t), '구역 배지가 없다: ' + t);
     assert.ok(/가입 요청/.test(t), '가입 요청 제목이 없다');
-    assert.ok(w.document.getElementById('jgCam') && w.document.getElementById('jgAlb'), '카메라·앨범 버튼이 없다');
+    /* 2026-12-19: 카메라 촬영 제거 — 갤러리 선택 버튼·입력만 남고 capture 속성은 없다 */
+    assert.ok(w.document.getElementById('jgAlb') && w.document.getElementById('jgAlbInput'), '갤러리 선택 버튼/입력이 없다');
+    assert.equal(w.document.getElementById('jgCam'), null, '카메라 버튼이 남아 있다');
+    assert.equal(w.document.getElementById('jgCamInput'), null, '카메라 입력이 남아 있다');
+    assert.equal(w.document.querySelector('#jgAlbInput').hasAttribute('capture'), false, '갤러리 입력에 capture 속성이 있으면 안 된다');
+    assert.ok(/갤러리에서 사진 선택/.test(t), '갤러리 선택 버튼 문구가 없다: ' + t);
     /* 사진 없이 신청 → 막힌다 */
     put(w, 'jgEnrollName', '김민서');
     click(w, w.document.getElementById('jgEnrollGo'));

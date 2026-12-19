@@ -585,7 +585,7 @@
       '.jg-title{font-size:19px;font-weight:800;letter-spacing:-.6px;color:#0b1526;margin-top:10px;}',
       '.jg-sub{margin-top:5px;font-size:11.5px;line-height:1.55;font-weight:500;letter-spacing:-.15px;color:rgba(32,48,70,.6);}',
       '.jg-up{display:flex;align-items:center;gap:13px;padding:13px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(246,250,255,.5));border:1px dashed rgba(70,100,140,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);}',
-      '.jg-up-thumb{position:relative;width:66px;height:66px;border-radius:16px;flex:0 0 auto;overflow:hidden;background:#e7eef8;box-shadow:0 6px 14px rgba(6,20,40,.22),0 0 0 2px rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;color:#93a3b8;}',
+      '.jg-up-thumb{position:relative;width:66px;height:66px;border-radius:16px;flex:0 0 auto;overflow:hidden;background:#e7eef8;box-shadow:0 6px 14px rgba(6,20,40,.22),0 0 0 2px rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center;color:#93a3b8;cursor:pointer;}',
       '.jg-up-thumb img{width:100%;height:100%;object-fit:cover;display:block;}',
       '.jg-up-thumb .tick{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:999px;background:#0f9d6b;border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(4,60,44,.35);}',
       '.jg-up-txt{flex:1;min-width:0;}',
@@ -960,12 +960,10 @@
         '<div class="jg-field"><label class="jg-lb">사진 등록</label>' +
         '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (S.enrollPhoto ? '<img src="' + S.enrollPhoto + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
         '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (S.enrollPhoto ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
-        '<div class="t2">얼굴이 잘 보이는 사진으로 등록해 주세요</div>' +
+        '<div class="t2">얼굴이 잘 보이는 사진으로 갤러리에서 선택해 주세요</div>' +
         (S.enrollPhoto ? '<button type="button" class="re" id="jgUpRe">다시 선택</button>' : '') + '</div></div>' +
         '<div class="jg-up-btns">' +
-        '<button type="button" class="jg-chip" id="jgCam"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13.2" r="3.2"/></svg>카메라</button>' +
-        '<button type="button" class="jg-chip" id="jgAlb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M6 16l4-4.6 3.2 3.4L16 12l3 4" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.4"/></svg>앨범</button></div>' +
-        '<input type="file" id="jgCamInput" accept="image/*" capture="user" style="display:none">' +
+        '<button type="button" class="jg-chip" id="jgAlb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M6 16l4-4.6 3.2 3.4L16 12l3 4" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.4"/></svg>갤러리에서 사진 선택</button></div>' +
         '<input type="file" id="jgAlbInput" accept="image/*" style="display:none"></div>' +
         '<div class="jg-err" id="jgErr">' + esc(S.gateMsg || '') + '</div>' +
         '<button type="button" class="jg-btn" id="jgEnrollGo">가입 승인 요청</button>' +
@@ -1271,15 +1269,15 @@
 
   function bindEnroll() {
     var name = $('jgEnrollName'), go = $('jgEnrollGo'), err = $('jgErr');
-    var camBtn = $('jgCam'), albBtn = $('jgAlb'), camIn = $('jgCamInput'), albIn = $('jgAlbInput');
+    var albBtn = $('jgAlb'), albIn = $('jgAlbInput'), thumb = $('jgUpThumb');
     if (name) name.value = S.enrollName || '';
     if (name) name.addEventListener('input', function () { S.enrollName = name.value; });
-    if (camBtn && camIn) camBtn.addEventListener('click', function () { camIn.click(); });
-    if (albBtn && albIn) albBtn.addEventListener('click', function () { albIn.click(); });
-    [camIn, albIn].forEach(function (inp) {
-      if (!inp) return;
-      inp.addEventListener('change', function () {
-        var f = inp.files && inp.files[0];
+    function openGallery() { if (albIn) albIn.click(); }
+    if (albBtn) albBtn.addEventListener('click', openGallery);
+    if (thumb) thumb.addEventListener('click', openGallery);
+    if (albIn) {
+      albIn.addEventListener('change', function () {
+        var f = albIn.files && albIn.files[0];
         if (!f) return;
         readPhoto(f, function (dataUrl, e) {
           if (!dataUrl) { if (err) err.textContent = '사진을 읽지 못했습니다. 다른 사진을 선택해 주세요.'; return; }
@@ -1287,7 +1285,7 @@
           renderGate();
         });
       });
-    });
+    }
     var re = $('jgUpRe');
     if (re) re.addEventListener('click', function () { S.enrollPhoto = ''; renderGate(); });
     if (go) go.addEventListener('click', function () {
