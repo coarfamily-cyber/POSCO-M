@@ -32619,38 +32619,311 @@ paint()})();</script>
     };
   } catch (_) {}
 
+  /* ── [2026-12-19] 3종 메모리 분류·오염 방지·압축(Dreaming)·프롬프트 예산 ──
+     기존 untagged { id, text, at } 항목과 100% 하위 호환하며 STATE_KEYS 동기화 구조를 유지한다. */
+  var CHIEF_MEM_PROMPT_MAX_LINES = 40;
+  var CHIEF_MEM_PROMPT_MAX_CHARS = 1800;
+  var CHIEF_MEM_EPISODIC_TTL_DAYS = 14;
+  var CHIEF_MEM_TYPE_LABELS = { procedural: '절차', semantic: '사실', episodic: '이력' };
+  function classifyChiefMemoryType(text, explicitType) {
+    if (explicitType === 'episodic' || explicitType === 'semantic' || explicitType === 'procedural') {
+      return explicitType;
+    }
+    var s = String(text || '');
+    if (isPlaybookRule(s) || /하면\s|때는|순서|절차|매번|먼저\s|후에|검수|확인하고|보고해|지켜|처리해/.test(s)) {
+      return 'procedural';
+    }
+    if (/\d{1,2}[\/\.\-]\d{1,2}|어제|오늘|그제|지난|아까|방금|교대|발생|장애|고장|지연됨|완료함|사고|이력|회의|연락|통화|보고받/.test(s)) {
+      return 'episodic';
+    }
+    return 'semantic';
+  }
+  function normChiefMemKey(text) {
+    return String(text || '').toLowerCase().replace(/[\s.,!?;:'"()\[\]{}·]+/g, '').trim();
+  }
+  function isExtremeGlobalFeedback(text) {
+    var s = String(text || '').trim();
+    if (!s) return false;
+    return /(접속사|조사|어미|말투|표현|한글|영문|이모지|문장).{0,8}(다\s*빼|전부\s*빼|모두\s*빼|금지|없애|쓰지\s*마|바꿔)|^(다\s*빼|전부\s*금지|절대\s*쓰지|무조건\s*빼|모두\s*삭제|아예\s*하지)/.test(s)
+      || /(전부|모두|절대|무조건|일체).{0,6}(금지|빼|삭제|없애|쓰지\s*마)/.test(s);
+  }
+  function chiefMemDaysBetween(dayA, dayB) {
+    var a = Date.parse(String(dayA || '') + 'T00:00:00Z');
+    var b = Date.parse(String(dayB || '') + 'T00:00:00Z');
+    if (isNaN(a) || isNaN(b)) return 0;
+    return Math.round((b - a) / 86400000);
+  }
+  function chiefMemSubjectKey(text) {
+    var s = String(text || '').replace(/\s+/g, ' ').trim();
+    var m = s.match(/^([가-힣A-Za-z0-9_\-]{2,12})(?:은|는|이|가|을|를|\s)/);
+    return m ? m[1].toLowerCase() : '';
+  }
+  function isChiefMemPolarConflict(aText, bText) {
+    var negRe = /(금지|하지\s*마|안\s*함|제외|빼|중단|불가|미사용)/;
+    var posRe = /(항상|반드시|필수|우선|먼저|허용|사용|포함|유지)/;
+    var aNeg = negRe.test(aText), bNeg = negRe.test(bText);
+    var aPos = posRe.test(aText), bPos = posRe.test(bText);
+    return (aNeg && bPos && !aPos) || (bNeg && aPos && !bPos);
+  }
+  function normalizeChiefMemoryEntry(raw) {
+    if (!raw || !raw.text) return null;
+    var clean = String(raw.text).trim().slice(0, 120);
+    if (!clean) return null;
+    var typ = classifyChiefMemoryType(clean, raw.type);
+    var at = raw.at || kstDay();
+    var ev = raw.evidence ? String(raw.evidence).trim().slice(0, 80) : '';
+    var src = raw.source ? String(raw.source).trim().slice(0, 32) : 'legacy';
+    var hits = Math.max(1, Number(raw.hits) || 1);
+    var conf = (typeof raw.confidence === 'number' && !isNaN(raw.confidence))
+      ? Math.max(0.1, Math.min(1, Number(raw.confidence.toFixed(2))))
+      : (raw.confirmed ? 0.95 : (hits >= 2 ? 0.85 : 0.7));
+    var status = raw.status || 'active';
+    var out = {
+      id: raw.id || ('mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+      text: clean,
+      at: at,
+      updatedAt: raw.updatedAt || at,
+      type: typ,
+      source: src,
+      evidence: ev,
+      confidence: conf,
+      pinned: !!raw.pinned,
+      hits: hits,
+      status: status
+    };
+    if (raw.quarantineReason) out.quarantineReason = String(raw.quarantineReason);
+    if (raw.promotedRuleId) out.promotedRuleId = String(raw.promotedRuleId);
+    if (raw.rolledBackAt) out.rolledBackAt = String(raw.rolledBackAt);
+    return out;
+  }
+  function saveChiefMemoryList(list) {
+    var trimmed = Array.isArray(list) ? list : [];
+    if (trimmed.length > CHIEF_MEM_MAX) {
+      var pinned = trimmed.filter(function(x){ return x && x.pinned; });
+      var rest = trimmed.filter(function(x){ return x && !x.pinned; });
+      var keepRest = Math.max(0, CHIEF_MEM_MAX - pinned.length);
+      trimmed = pinned.concat(rest.slice(rest.length - keepRest));
+    }
+    try { localStorage.setItem(CHIEF_MEM_KEY, JSON.stringify(trimmed)); } catch (_) {}
+    /* 2026-12-17 감사 보완 — 현장 영구 기억도 기기에만 남기지 않고 바로 클라우드로 올린다(savePlaybook 과 같은 방식). */
+    try { if (typeof window.jisuCloudPushKey === 'function') window.jisuCloudPushKey(CHIEF_MEM_KEY); } catch (_) {}
+    return trimmed;
+  }
+  function canPromoteToPlaybook(entry, clean, opts) {
+    opts = opts || {};
+    if (!entry) return false;
+    if (entry.status === 'rolled_back' || entry.status === 'superseded') return false;
+    if (opts.confirmed !== true && isExtremeGlobalFeedback(clean)) {
+      entry.status = 'candidate';
+      entry.quarantineReason = 'extreme-single-feedback';
+      return false;
+    }
+    if (!isPlaybookRule(clean)) return false;
+    if (opts.confirmed === true) {
+      entry.status = 'active';
+      delete entry.quarantineReason;
+      return true;
+    }
+    if ((Number(entry.hits) || 1) >= 2) {
+      entry.status = 'active';
+      delete entry.quarantineReason;
+      return true;
+    }
+    entry.status = 'candidate';
+    entry.quarantineReason = 'awaiting-repeat-or-confirm';
+    return false;
+  }
+  function stampPlaybookProvenance(clean, entry) {
+    try {
+      var pbList = loadPlaybook();
+      var found = pbList.find(function(x){ return x && x.rule === clean; });
+      if (!found) return;
+      found.sourceMemId = entry.id;
+      found.source = entry.source || 'chief-memory';
+      found.evidence = entry.evidence || '';
+      found.promotedAt = kstDay();
+      found.hits = Math.max(Number(found.hits) || 1, Number(entry.hits) || 1);
+      savePlaybook(pbList);
+      entry.promotedRuleId = found.id;
+    } catch (_) {}
+  }
   function loadChiefMemory() {
     try {
       var list = JSON.parse(localStorage.getItem(CHIEF_MEM_KEY) || '[]');
-      return Array.isArray(list) ? list.filter(function(x){ return x && x.text; }) : [];
+      if (!Array.isArray(list)) return [];
+      return list.map(normalizeChiefMemoryEntry).filter(Boolean);
     } catch (_) { return []; }
   }
+  function upsertChiefMemoryEntry(list, clean, opts) {
+    var today = opts.at || kstDay();
+    var key = normChiefMemKey(clean);
+    var entry = list.find(function(x){ return normChiefMemKey(x.text) === key; });
+    if (entry) {
+      entry.hits = (Number(entry.hits) || 1) + 1;
+      entry.updatedAt = today;
+      entry.confidence = Math.min(1, Number(((Number(entry.confidence) || 0.7) + 0.1).toFixed(2)));
+      if (opts.type) entry.type = classifyChiefMemoryType(clean, opts.type);
+      if (opts.source) entry.source = String(opts.source).trim().slice(0, 32);
+      if (opts.evidence || opts.why) entry.evidence = String(opts.evidence || opts.why).trim().slice(0, 80);
+      if (opts.pinned === true) entry.pinned = true;
+      if (entry.status === 'rolled_back' && opts.confirmed === true) entry.status = 'active';
+      return entry;
+    }
+    entry = normalizeChiefMemoryEntry({
+      id: 'mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      text: clean, at: today, updatedAt: today, type: opts.type,
+      source: opts.source || 'user-chat', evidence: opts.evidence || opts.why || '',
+      confidence: typeof opts.confidence === 'number' ? opts.confidence : (opts.confirmed ? 0.95 : 0.7),
+      pinned: !!opts.pinned, hits: 1, status: 'active'
+    });
+    list.push(entry);
+    return entry;
+  }
   function addChiefMemory(text) {
+    var opts = (arguments.length > 1 && arguments[1] && typeof arguments[1] === 'object') ? arguments[1] : {};
     var clean = String(text || '').trim().slice(0, 120);
     if (!clean) return false;
     var list = loadChiefMemory();
-    if (!list.some(function(x){ return x.text === clean; })) {
-      list.push({ id: 'mem_' + Date.now(), text: clean, at: kstDay() });
-      if (list.length > CHIEF_MEM_MAX) list = list.slice(list.length - CHIEF_MEM_MAX);
-      try { localStorage.setItem(CHIEF_MEM_KEY, JSON.stringify(list)); } catch (_) {}
-      /* 2026-12-17 감사 보완 — 현장 영구 기억도 기기에만 남기지 않고 바로 클라우드로 올린다(savePlaybook 과 같은 방식). */
-      try { if (typeof window.jisuCloudPushKey === 'function') window.jisuCloudPushKey(CHIEF_MEM_KEY); } catch (_) {}
+    var entry = upsertChiefMemoryEntry(list, clean, opts);
+    /* 판단 기준·우선순위 성격의 기억은 오염 방지 가드레일 통과 시에만 영구 플레이북으로 승격 */
+    if (canPromoteToPlaybook(entry, clean, opts)) {
+      if (isPlaybookRule(clean)) addPlaybookRule(clean);
+      stampPlaybookProvenance(clean, entry);
     }
-    /* 판단 기준·우선순위 성격의 기억은 영구 플레이북에도 자동 승격 축적 */
-    if (isPlaybookRule(clean)) addPlaybookRule(clean);
+    saveChiefMemoryList(list);
     return true;
   }
-  function buildChiefMemoryPrompt() {
-    var parts = [];
+  function rollbackChiefMemory(idOrRule) {
+    var target = String(idOrRule || '').trim();
+    if (!target) return { ok: false, reason: 'empty' };
     var list = loadChiefMemory();
+    var hitMem = null;
+    list.forEach(function(m){
+      if (m.id === target || m.promotedRuleId === target || m.text === target) hitMem = m;
+    });
+    var removedPb = 0;
+    var pbList = loadPlaybook();
+    var keptPb = pbList.filter(function(p){
+      var match = (p.id === target)
+        || (hitMem && (p.id === hitMem.promotedRuleId || p.sourceMemId === hitMem.id || p.rule === hitMem.text));
+      if (match) { removedPb++; return false; }
+      return true;
+    });
+    if (removedPb > 0) savePlaybook(keptPb);
+    if (hitMem) {
+      hitMem.status = 'rolled_back';
+      hitMem.rolledBackAt = kstDay();
+      hitMem.updatedAt = kstDay();
+      saveChiefMemoryList(list);
+    }
+    return { ok: !!(hitMem || removedPb > 0), rolledBackMemId: hitMem ? hitMem.id : '', removedPlaybookCount: removedPb };
+  }
+  function compactChiefMemory(opts) {
+    opts = opts || {};
+    var today = opts.today || kstDay();
+    var maxEpisodicDays = Math.max(1, Number(opts.maxEpisodicDays) || CHIEF_MEM_EPISODIC_TTL_DAYS);
+    var list = loadChiefMemory();
+    var before = list.length;
+    var deduped = 0, prunedEpisodic = 0, prunedStale = 0, superseded = 0;
+    var byKey = {};
+    list.forEach(function(m){
+      var k = normChiefMemKey(m.text);
+      if (!byKey[k]) { byKey[k] = Object.assign({}, m); return; }
+      deduped++;
+      var cur = byKey[k];
+      cur.hits = (Number(cur.hits) || 1) + (Number(m.hits) || 1);
+      cur.confidence = Math.max(Number(cur.confidence) || 0, Number(m.confidence) || 0);
+      cur.pinned = !!(cur.pinned || m.pinned);
+      if ((m.updatedAt || m.at || '') >= (cur.updatedAt || cur.at || '')) {
+        cur.updatedAt = m.updatedAt || m.at || cur.updatedAt;
+        if (m.evidence) cur.evidence = m.evidence;
+        if (m.status === 'active' || m.status === 'rolled_back') cur.status = m.status;
+      }
+    });
+    var merged = Object.keys(byKey).map(function(k){ return byKey[k]; });
+    var kept = [];
+    merged.forEach(function(m){
+      var age = chiefMemDaysBetween(m.updatedAt || m.at, today);
+      if (!m.pinned && m.type === 'episodic' && age > maxEpisodicDays) { prunedEpisodic++; return; }
+      if (!m.pinned && (m.status === 'rolled_back' || m.status === 'superseded') && age > 7) { prunedStale++; return; }
+      kept.push(m);
+    });
+    /* 동일 주제에 대한 상충 지시는 최신·고신뢰·확정 항목을 우선하고 구버전은 superseded 로 격리 */
+    for (var i = 0; i < kept.length; i++) {
+      for (var j = i + 1; j < kept.length; j++) {
+        var a = kept[i], b = kept[j];
+        if (a.status !== 'active' || b.status !== 'active') continue;
+        if (a.type !== 'procedural' && b.type !== 'procedural') continue;
+        var sa = chiefMemSubjectKey(a.text), sb = chiefMemSubjectKey(b.text);
+        if (!sa || sa !== sb) continue;
+        if (!isChiefMemPolarConflict(a.text, b.text)) continue;
+        var aScore = (a.pinned ? 10 : 0) + (a.hits || 1) + ((a.updatedAt || '') >= (b.updatedAt || '') ? 1 : 0);
+        var bScore = (b.pinned ? 10 : 0) + (b.hits || 1) + ((b.updatedAt || '') > (a.updatedAt || '') ? 1 : 0);
+        var loser = aScore >= bScore ? b : a;
+        loser.status = 'superseded';
+        loser.quarantineReason = 'contradiction-resolved';
+        superseded++;
+      }
+    }
+    var saved = saveChiefMemoryList(kept);
+    return {
+      before: before,
+      after: saved.length,
+      deduped: deduped,
+      prunedEpisodic: prunedEpisodic,
+      prunedStale: prunedStale,
+      superseded: superseded,
+      kept: saved.length
+    };
+  }
+  function scoreChiefMemoryPriority(m) {
+    var typeBoost = m.type === 'procedural' ? 20 : (m.type === 'semantic' ? 10 : 0);
+    var statusPenalty = m.status === 'active' ? 0 : -40;
+    return (m.pinned ? 100 : 0) + typeBoost + Math.round((Number(m.confidence) || 0.7) * 20) + Math.min(10, Number(m.hits) || 1) + statusPenalty;
+  }
+  function buildChiefMemoryPrompt(opts) {
+    opts = opts || {};
+    var maxLines = Math.max(6, Number(opts.maxLines) || CHIEF_MEM_PROMPT_MAX_LINES);
+    var maxChars = Math.max(240, Number(opts.maxChars) || CHIEF_MEM_PROMPT_MAX_CHARS);
+    var lines = [];
+    var usedChars = 0;
+    function pushLine(line) {
+      if (lines.length >= maxLines) return false;
+      var nextLen = usedChars + line.length + 1;
+      if (nextLen > maxChars && lines.length > 0) return false;
+      lines.push(line);
+      usedChars = nextLen;
+      return true;
+    }
+    var list = loadChiefMemory().filter(function(m){
+      if (m.status === 'rolled_back' || m.status === 'superseded') return false;
+      if (m.status === 'candidate' && opts.includeCandidates !== true) return false;
+      return true;
+    });
+    list.sort(function(a, b){
+      var diff = scoreChiefMemoryPriority(b) - scoreChiefMemoryPriority(a);
+      if (diff !== 0) return diff;
+      return String(b.updatedAt || b.at || '').localeCompare(String(a.updatedAt || a.at || ''));
+    });
     if (list.length) {
-      parts.push('[현장 영구 기억]\n' + list.map(function(m, idx){
-        return (idx + 1) + '. ' + m.text;
-      }).join('\n'));
+      pushLine('[현장 영구 기억]');
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        var tLabel = CHIEF_MEM_TYPE_LABELS[m.type] || '사실';
+        var tag = '[' + tLabel + (m.pinned ? '·고정' : '') + '] ';
+        var ev = m.evidence ? (' (근거: ' + m.evidence.slice(0, 36) + ')') : '';
+        if (!pushLine((i + 1) + '. ' + tag + m.text + ev)) break;
+      }
     }
     var pb = buildPlaybookPrompt('chief');
-    if (pb) parts.push(pb);
-    return parts.join('\n\n');
+    if (pb && lines.length < maxLines && usedChars < maxChars) {
+      var pbLines = pb.split('\n');
+      if (lines.length > 0) pushLine('');
+      for (var j = 0; j < pbLines.length; j++) {
+        if (!pushLine(pbLines[j])) break;
+      }
+    }
+    return lines.join('\n').trim();
   }
   /* ── [패치 A-2] 응답 JSON 스키마 — 턴이 길어져도 형식이 흔들리지 않게 강제한다 ── */
   var CHIEF_RESPONSE_SCHEMA = {
@@ -35607,13 +35880,76 @@ paint()})();</script>
     var m = proactiveSeenMap();
     return m[id] === kstDay();
   }
-  function markProactiveSeen(id){
+  var PROACTIVE_META_KEY = 'jisu-chief-proactive-meta-v1';
+  var PROACTIVE_DEFAULT_COOLDOWN_MS = 4 * 3600 * 1000;
+  var PROACTIVE_MAX_PER_HOUR = 2;
+  var PROACTIVE_MAX_PER_DAY = 6;
+  function proactiveMetaLoad(){
+    try{
+      var d = JSON.parse(localStorage.getItem(PROACTIVE_META_KEY) || '{}');
+      return (d && typeof d === 'object') ? { shownAt: d.shownAt || {}, log: Array.isArray(d.log) ? d.log : [] } : { shownAt: {}, log: [] };
+    }catch(_){ return { shownAt: {}, log: [] }; }
+  }
+  function proactiveMetaSave(meta){
+    try{ localStorage.setItem(PROACTIVE_META_KEY, JSON.stringify(meta)); }catch(_){}
+  }
+  function isProactiveQuietHours(hm){
+    return hm < 360 || hm >= 1260;   /* 21:00~05:59 KST: 비긴급 선제 알림 침묵 */
+  }
+  function isProactiveItemResolved(alert){
+    if(!alert) return true;
+    if(alert.resolved === true || alert.closed === true || alert.completed === true || alert.ackToday === true) return true;
+    if(alert.status === '완료' || alert.status === '해결' || alert.status === '확인') return true;
+    if(typeof alert.count === 'number' && alert.count <= 0) return true;
+    if(alert.itemId){
+      var found = arr('jisu-commands-v1').find(function(c){ return c && String(c.id) === String(alert.itemId); });
+      if(found && (found.closed || found.completed || found.ackToday || found.status === '완료')) return true;
+    }
+    return false;
+  }
+  function shouldSuppressProactiveAlert(alert, opts){
+    opts = opts || {};
+    var nowMs = (typeof opts.nowMs === 'number') ? opts.nowMs : Date.now();
+    var hm = (typeof opts.hm === 'number') ? opts.hm : kstHM();
+    var cooldownMs = (typeof opts.cooldownMs === 'number') ? opts.cooldownMs : PROACTIVE_DEFAULT_COOLDOWN_MS;
+    var maxPerHour = (typeof opts.maxPerHour === 'number') ? opts.maxPerHour : PROACTIVE_MAX_PER_HOUR;
+    var maxPerDay = (typeof opts.maxPerDay === 'number') ? opts.maxPerDay : PROACTIVE_MAX_PER_DAY;
+    var isCritical = !!(alert && (alert.level === 'critical' || alert.severity === 'critical' || alert.urgent === true));
+    if(isProactiveItemResolved(alert)) return { suppress: true, reason: 'resolved' };
+    if(!isCritical && opts.ignoreQuietHours !== true && isProactiveQuietHours(hm)){
+      return { suppress: true, reason: 'quiet-hours' };
+    }
+    var meta = proactiveMetaLoad();
+    var aid = String((alert && (alert.id || alert.key)) || '');
+    if(aid && opts.ignoreCooldown !== true && !isCritical){
+      var lastTs = Number(meta.shownAt[aid] || 0);
+      if(lastTs > 0 && (nowMs - lastTs) < cooldownMs){
+        return { suppress: true, reason: 'cooldown', remainingMs: cooldownMs - (nowMs - lastTs) };
+      }
+    }
+    if(!isCritical && opts.ignoreCap !== true){
+      var dayAgo = nowMs - 24 * 3600 * 1000;
+      var hourAgo = nowMs - 3600 * 1000;
+      var recentDay = meta.log.filter(function(ts){ return ts >= dayAgo && ts <= nowMs; });
+      var recentHour = recentDay.filter(function(ts){ return ts >= hourAgo; });
+      if(recentHour.length >= maxPerHour) return { suppress: true, reason: 'hourly-cap' };
+      if(recentDay.length >= maxPerDay) return { suppress: true, reason: 'daily-cap' };
+    }
+    return { suppress: false, reason: 'ok' };
+  }
+  function markProactiveSeen(id, nowMs){
     try{
       var m = proactiveSeenMap();
       var today = kstDay();
       Object.keys(m).forEach(function(k){ if(m[k] !== today) delete m[k]; });
       m[id] = today;
       localStorage.setItem(PROACTIVE_KEY, JSON.stringify(m));
+      var ts = (typeof nowMs === 'number') ? nowMs : Date.now();
+      var meta = proactiveMetaLoad();
+      meta.shownAt[id] = ts;
+      var dayAgo = ts - 24 * 3600 * 1000;
+      meta.log = meta.log.filter(function(t){ return t >= dayAgo; }).concat([ts]);
+      proactiveMetaSave(meta);
     }catch(_){}
   }
   function renderProactiveCard(tag, text, buttons){
@@ -35707,6 +36043,12 @@ paint()})();</script>
         });
       }
     }
+    var opts = (arguments.length > 1 && arguments[1] && typeof arguments[1] === 'object') ? arguments[1] : null;
+    if (opts && opts.applySilence === true) {
+      return alerts.filter(function(al){
+        return !shouldSuppressProactiveAlert(al, opts).suppress;
+      });
+    }
     return alerts;
   }
   /* 말풍선이 열려 있을 때(또는 열리는 순간) 아직 안 본 경고를 카드로 붙인다 — 레이아웃은 기존 대화 카드 그대로 */
@@ -35747,8 +36089,8 @@ paint()})();</script>
       var shiftSlot = (hm >= 440 && hm <= 459) ? 'am' : ((hm >= 1040 && hm <= 1059) ? 'pm' : '');
       if(shiftSlot && cmds.length > 0){
         var sid = 'shift-warn:' + shiftSlot;
-        if(!proactiveWasSeen(sid)){
-          markProactiveSeen(sid);
+        if(!proactiveWasSeen(sid) && !shouldSuppressProactiveAlert({ id: sid, key: 'shift-warn', level: 'briefing', count: cmds.length }, opts).suppress){
+          markProactiveSeen(sid, opts && opts.nowMs);
           open();
           renderProactiveCard(
             '교대 마감 40분 전',
@@ -35770,8 +36112,8 @@ paint()})();</script>
         var st = parseAtToMs(c.startedAt || c.at);
         if(st > 0 && (nowMs - st) >= 3 * 3600 * 1000 && (nowMs - st) < 18 * 3600 * 1000){
           var did = 'delay:' + String(c.id || i);
-          if(!proactiveWasSeen(did)){
-            markProactiveSeen(did);
+          if(!proactiveWasSeen(did) && !shouldSuppressProactiveAlert({ id: did, key: 'delay', itemId: c.id, level: c.urgent ? 'critical' : 'alert', closed: c.closed, completed: c.completed }, opts).suppress){
+            markProactiveSeen(did, opts && opts.nowMs);
             var zLbl = itemLabel(c.target || '*');
             var shortTxt = String(c.text || '').slice(0, 28);
             open();
@@ -35796,8 +36138,8 @@ paint()})();</script>
         });
         if(unapplied.length > 0){
           var uid = 'unapplied-sched:' + unapplied.length;
-          if(!proactiveWasSeen(uid)){
-            markProactiveSeen(uid);
+          if(!proactiveWasSeen(uid) && !shouldSuppressProactiveAlert({ id: uid, key: 'unapplied-sched', level: 'alert', count: unapplied.length }, opts).suppress){
+            markProactiveSeen(uid, opts && opts.nowMs);
             open();
             renderProactiveCard(
               '미반영 예약 감지',
@@ -36049,6 +36391,10 @@ paint()})();</script>
     normalizeChiefReply:normalizeChiefReply,
     chiefSystemRules:chiefSystemRules, responseSchema:CHIEF_RESPONSE_SCHEMA,
     loadChiefMemory:loadChiefMemory, addChiefMemory:addChiefMemory, buildChiefMemoryPrompt:buildChiefMemoryPrompt,
+    /* 2026-12-19 메모리 3종 분리·오염 방지·압축·낄끼빠빠 침묵 가드 */
+    classifyChiefMemoryType:classifyChiefMemoryType, isExtremeGlobalFeedback:isExtremeGlobalFeedback,
+    compactChiefMemory:compactChiefMemory, rollbackChiefMemory:rollbackChiefMemory,
+    shouldSuppressProactiveAlert:shouldSuppressProactiveAlert, markProactiveSeen:markProactiveSeen,
     detectReason:chiefDetectReason,
     outerLeftTop:outerLeftTop, outerTop:outerTop, leftTail:LEFT_TAIL, buildPaths:buildPaths,
     chiefBubbleHeight:chiefBubbleHeight, bottomAnchorTop:bottomAnchorTop, pillGap:function(){ return CB_PILL_GAP; },
