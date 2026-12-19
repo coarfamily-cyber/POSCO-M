@@ -156,6 +156,9 @@ class T(unittest.TestCase):
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
+        # 2026-12-19 P0-2: ntfy 접두사는 JISU_NTFY_PREFIX 환경변수로만 받는다 — 기존 동작 검사용 값
+        self._orig_ntfy = os.environ.get("JISU_NTFY_PREFIX")
+        os.environ["JISU_NTFY_PREFIX"] = "posco-jisu-test"
         sched._AUTH_CACHE.clear()
         self._orig_push_url = sched.PUSH_API_URL
         sched.PUSH_API_URL = "https://posco-m.vercel.app/api/push"
@@ -166,6 +169,10 @@ class T(unittest.TestCase):
     def tearDown(self):
         sched.PUSH_API_URL = self._orig_push_url
         sched.in_0800_window = self._orig_window
+        if self._orig_ntfy is None:
+            os.environ.pop("JISU_NTFY_PREFIX", None)
+        else:
+            os.environ["JISU_NTFY_PREFIX"] = self._orig_ntfy
 
     def run_with(self, db, dry=False):
         orig, orig_open = sched._request, sched.urllib.request.urlopen
@@ -419,6 +426,15 @@ process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(s=>f(s[0], s
         self.assertEqual(summary, [], "늦은 요약 알림은 보내지 않음")
         self.assertTrue(any("ntfy.sh" in u for u, _ in db.posts), "새 카드 알림은 그대로")
 
+    def test_ntfy_skipped_when_prefix_unset(self):
+        """2026-12-19 P0-2: JISU_NTFY_PREFIX 가 비면 ntfy 만 건너뛰고 Web Push 는 그대로 보낸다."""
+        os.environ.pop("JISU_NTFY_PREFIX", None)
+        db = make_full_db()
+        self.run_with(db)
+        self.assertFalse(any("ntfy.sh" in u for u, _ in db.posts), "접두사 미설정이면 ntfy 를 보내지 않는다")
+        push = [p for u, p in db.posts if "/api/push" in u and isinstance(p, dict) and "zone" in p]
+        self.assertTrue(push, "ntfy 를 건너뛰어도 Web Push 요약은 보낸다")
+
     def test_dry_run_reads_only(self):
         db = make_full_db()
         before = json.dumps(db.tree, sort_keys=True, ensure_ascii=False)
@@ -496,6 +512,9 @@ class V2(unittest.TestCase):
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
+        # 2026-12-19 P0-2: ntfy 접두사는 JISU_NTFY_PREFIX 환경변수로만 받는다 — 기존 동작 검사용 값
+        self._orig_ntfy = os.environ.get("JISU_NTFY_PREFIX")
+        os.environ["JISU_NTFY_PREFIX"] = "posco-jisu-test"
         sched._AUTH_CACHE.clear()
         self._orig_push_url = sched.PUSH_API_URL
         sched.PUSH_API_URL = "https://posco-m.vercel.app/api/push"
@@ -505,6 +524,10 @@ class V2(unittest.TestCase):
     def tearDown(self):
         sched.PUSH_API_URL = self._orig_push_url
         sched.in_0800_window = self._orig_window
+        if self._orig_ntfy is None:
+            os.environ.pop("JISU_NTFY_PREFIX", None)
+        else:
+            os.environ["JISU_NTFY_PREFIX"] = self._orig_ntfy
 
     def run_with(self, db, dry=False):
         orig, orig_open = sched._request, sched.urllib.request.urlopen

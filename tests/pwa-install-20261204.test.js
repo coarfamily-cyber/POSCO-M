@@ -76,7 +76,18 @@ test('구역 QR 은 구역별 실제 매니페스트를 가리킨다 (data: URI 
     assert.equal(m.icons.length, 2, z + ' 아이콘(192·512)이 없다');
   }
   const ob = JSON.parse(fs.readFileSync(path.join(ROOT, 'JISU', 'manifest-outbound.webmanifest'), 'utf8'));
-  assert.equal(ob.id, '/POSCO-M/JISU/?zone=outbound', '출고 매니페스트 id 가 바뀌었다(이미 설치한 앱이 중복 생성된다)');
+  /* 2026-12-19 P1-4: 출고 매니페스트도 상대경로 id·scope 로 통일 — 매니페스트 URL 로 해석한 값이
+     기존 절대경로와 같아야 이미 설치한 앱의 정체성이 유지된다 */
+  const obBase = 'https://coarfamily-cyber.github.io/POSCO-M/JISU/manifest-outbound.webmanifest';
+  const obId = new URL(ob.id, obBase);
+  assert.equal(obId.pathname + obId.search, '/POSCO-M/JISU/?zone=outbound', '출고 매니페스트 id 가 바뀌었다(이미 설치한 앱이 중복 생성된다)');
+  const obStart = new URL(ob.start_url, obBase);
+  assert.equal(obStart.pathname + obStart.search, '/POSCO-M/JISU/?zone=outbound', '출고 start_url 이 출고 화면이 아니다');
+  assert.equal(new URL(ob.scope, obBase).pathname, '/POSCO-M/JISU/', '출고 scope 가 대시보드 밖이다');
+  assert.equal(ob.theme_color, '#102248', '출고 theme_color 가 나머지 14종과 다르다');
+  assert.equal(ob.background_color, '#f6f5f2', '출고 background_color 가 오프화이트가 아니다');
+  const mf = JSON.parse(fs.readFileSync(path.join(ROOT, 'JISU', 'manifest.webmanifest'), 'utf8'));
+  assert.equal(new URL(mf.id, 'https://coarfamily-cyber.github.io/POSCO-M/JISU/manifest.webmanifest').pathname, '/POSCO-M/JISU/', '통합 매니페스트 id 가 없거나 대시보드 루트가 아니다');
 });
 
 /* ── 2. 동작 검사: jsdom 에서 실제로 배너를 띄워 본다 ─────────────────────── */

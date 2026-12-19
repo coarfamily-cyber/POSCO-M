@@ -33,6 +33,9 @@ class H2(unittest.TestCase):
         os.environ.pop("JISU_ZONE_MIRROR", None)
         os.environ.pop("JISU_PUSH_API_URL", None)
         os.environ.pop("JISU_PUSH_AUTH_TOKEN", None)
+        # 2026-12-19 P0-2: ntfy 접두사는 JISU_NTFY_PREFIX 환경변수로만 받는다 — 기존 동작 검사용 값
+        self._orig_ntfy = os.environ.get("JISU_NTFY_PREFIX")
+        os.environ["JISU_NTFY_PREFIX"] = "posco-jisu-test"
         sched._AUTH_CACHE.clear()
         self._orig_push_url = sched.PUSH_API_URL
         sched.PUSH_API_URL = "https://posco-m.vercel.app/api/push"
@@ -42,6 +45,10 @@ class H2(unittest.TestCase):
     def tearDown(self):
         sched.PUSH_API_URL = self._orig_push_url
         sched.in_0800_window = self._orig_window
+        if self._orig_ntfy is None:
+            os.environ.pop("JISU_NTFY_PREFIX", None)
+        else:
+            os.environ["JISU_NTFY_PREFIX"] = self._orig_ntfy
 
     def run_with(self, db, dry=False):
         orig, orig_open = sched._request, sched.urllib.request.urlopen
@@ -131,6 +138,35 @@ class H2(unittest.TestCase):
         zone, target = pushes(db)
         self.assertEqual(target, [])
         self.assertTrue(any("ntfy.sh" in u for u, _ in db.posts), "ntfy 는 그대로")
+
+    # ---------------- 2026-12-19 P0-2: 토픽 접두사는 환경변수로만 ----------------
+    def test_ntfy_topic_uses_env_prefix(self):
+        db = base.FakeDB({})
+        orig = sched._request
+        sched._request = db.request
+        try:
+            sched.notify_new([{"id": "x3", "target": "pitch", "text": "새 지시"}], web_push=False)
+        finally:
+            sched._request = orig
+        topics = [b.get("topic") for u, b in db.posts if "ntfy.sh" in u and isinstance(b, dict)]
+        self.assertEqual(sorted(topics), ["posco-jisu-test-master", "posco-jisu-test-pitch"],
+                         "ntfy 토픽이 JISU_NTFY_PREFIX 로 만들어지지 않았다: %r" % (topics,))
+        self.assertNotIn("posco-jisu-9m4k2p", str(topics), "하드코딩된 옛 접두사가 남았다")
+
+    def test_ntfy_skipped_without_prefix_but_web_push_kept(self):
+        """JISU_NTFY_PREFIX 가 비면 ntfy 만 건너뛰고 Web Push 는 그대로 보낸다."""
+        os.environ.pop("JISU_NTFY_PREFIX", None)
+        db = base.FakeDB({})
+        orig = sched._request
+        sched._request = db.request
+        try:
+            sched.notify_new([{"id": "x4", "target": "pitch", "text": "새 지시"}])
+        finally:
+            sched._request = orig
+        self.assertFalse(any("ntfy.sh" in u for u, _ in db.posts), "접두사 미설정이면 ntfy 를 보내면 안 된다")
+        zone, target = pushes(db)
+        self.assertEqual(len(target), 1, "ntfy 를 건너뛰어도 Web Push 는 보낸다")
+        self.assertEqual(target[0]["target"], "pitch")
 
 
 class Mirror(unittest.TestCase):

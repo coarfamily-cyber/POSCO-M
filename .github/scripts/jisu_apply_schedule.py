@@ -804,7 +804,11 @@ def notify_new(recs: list, web_push: bool = True) -> None:
     바로 뒤 morning_tail() → send_push_notifications() 가 구역별 + 관리자 요약 1건을 한 번에 보내므로,
     여기서 개별 발송까지 하면 같은 작업지시에 대해 작업자는 2회, 관리자는 N+1회 중복 알림을 받는다.
     ntfy.sh 알림은 그대로 보낸다.
+
+    P0-2(2026-12-19): ntfy 토픽 접두사는 api/push.js 와 같이 환경변수 JISU_NTFY_PREFIX 로만 받는다.
+    비어 있으면 ntfy 발송만 건너뛰고 Web Push 는 그대로 보낸다.
     """
+    ntfy_prefix = os.environ.get("JISU_NTFY_PREFIX", "").strip()
     for rec in recs:
         try:
             base = str(rec.get("target") or "*").split(":")[0] or "*"
@@ -812,17 +816,20 @@ def notify_new(recs: list, web_push: bool = True) -> None:
             title = f"{'전체' if base == '*' else base} · {kind}"
             msg = str(rec.get("text") or "새 지시가 등록되었습니다.")
             prio = 5 if rec.get("urgent") else (4 if rec.get("kind") == "notice" else 3)
-            topics = ["posco-jisu-9m4k2p-all", "posco-jisu-9m4k2p-master"] if base == "*" else [f"posco-jisu-9m4k2p-{base}", "posco-jisu-9m4k2p-master"]
-            for tp in topics:
-                payload = json.dumps({
-                    "topic": tp,
-                    "title": title,
-                    "message": msg,
-                    "priority": prio,
-                    "tags": ["rotating_light"] if rec.get("urgent") else ["bell"],
-                    "click": "https://coarfamily-cyber.github.io/POSCO-M/JISU/" + (f"?zone={base}" if base != "*" else "")
-                }, ensure_ascii=False).encode("utf-8")
-                _request("https://ntfy.sh/", "POST", payload, {"Content-Type": "application/json"})
+            if ntfy_prefix:
+                topics = [f"{ntfy_prefix}-all", f"{ntfy_prefix}-master"] if base == "*" else [f"{ntfy_prefix}-{base}", f"{ntfy_prefix}-master"]
+                for tp in topics:
+                    payload = json.dumps({
+                        "topic": tp,
+                        "title": title,
+                        "message": msg,
+                        "priority": prio,
+                        "tags": ["rotating_light"] if rec.get("urgent") else ["bell"],
+                        "click": "https://coarfamily-cyber.github.io/POSCO-M/JISU/" + (f"?zone={base}" if base != "*" else "")
+                    }, ensure_ascii=False).encode("utf-8")
+                    _request("https://ntfy.sh/", "POST", payload, {"Content-Type": "application/json"})
+            else:
+                print(f"[jisu] JISU_NTFY_PREFIX 미설정 — ntfy 발송 생략: {base}")
             # PWA Web Push 연동 (선택적 인증 토큰 지원)
             if not web_push:
                 print(f"[jisu] 08시 정기 실행 — 개별 Web Push 는 생략(요약 발송이 대신함): {base}")
