@@ -15190,6 +15190,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       if(lbIdx<0) lbIdx=items.length-1;
       if(lbIdx>=items.length) lbIdx=0;
       const cur=items[lbIdx];
+      /* 2026-12-19 — 라이트박스로 실제 보여 준 사진은 확인(seen)으로 기록 (비서실장 미확인 사진 안내) */
+      try{ if(window.jisuPhotoMeta&&cur&&cur.id!=null) window.jisuPhotoMeta.markSeenById(cur.id); }catch(_){}
       const imgEl=$('obLbImg');
       lbZoomReset();
       const setRot=on=>{ imgEl.classList.toggle('is-rotated',false); lb.classList.toggle('is-rotated',false); };
@@ -25540,6 +25542,12 @@ paint()})();</script>
     P.put=function(value,key){
       var req=(arguments.length>1)?oPut.call(this,value,key):oPut.call(this,value);
       try{
+        if(isPhotoStore(this)&&value&&typeof value.data==='string'&&value.data.indexOf('data:image')===0){
+          var zMeta=zoneOfStore(this,value);
+          if(zMeta&&window.jisuPhotoMeta) window.jisuPhotoMeta.add(zMeta,value);
+        }
+      }catch(_){}
+      try{
         if(!photoMuted&&isPhotoStore(this)&&value&&typeof value.data==='string'&&value.data.indexOf('data:image')===0){
           var z=zoneOfStore(this,value);
           if(z) indexPhotoZone({id:value.id,zone:z});
@@ -25553,6 +25561,12 @@ paint()})();</script>
     };
     P.delete=function(key){
       var req=oDel.apply(this,arguments);
+      try{
+        if(isPhotoStore(this)){
+          var sidM=String(key), zM=zoneOfStore(this,null)||photoZoneOf[sidM]||'';
+          if(window.jisuPhotoMeta) window.jisuPhotoMeta.remove(zM, sidM);
+        }
+      }catch(_){}
       try{
         if(!photoMuted&&isPhotoStore(this)){
           var sid=String(key), z=zoneOfStore(this,null);       /* 구역 전용 저장소(outbound/inbound/pitch)는 저장소 이름이 곷 구역 */
@@ -25943,6 +25957,177 @@ paint()})();</script>
   /* M-3: 백그라운드에서는 주기를 멈추고, 화면으로 돌아오면 한 번만 다시 읽는다 */
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) schedule(); });
   setInterval(refresh, 4500);
+})();
+</script>
+<script>
+/* ══ 구역별 현장 사진 메타 색인 (2026-12-19) ══════════════════════════════════
+   · 비서실장이 "OO 구역에 사진 N장이 올라왔어요, 지도 버튼에서 확인해 보세요"를 말하도록
+     사진 이미지(base64)는 담지 않고 메타(id·zone·day·at·ts)만 가볍게 모은다.
+   · localStorage 'jisu-photo-meta-v1' : 오늘 사진 메타(색인)
+     localStorage 'jisu-photo-seen-v1' : 이 기기에서 라이트박스로 실제 확인한 사진(zone:id)
+   · 색인 갱신: 페이지 시작 · jisu:photo-sync(저장·동기화) · 30초 주기 · 사진 저장/삭제 후크.
+   · 확인 표시: 라이트박스(renderLb)가 실제로 보여 준 사진을 markSeenById 로 기록. */
+(function(){
+  'use strict';
+  var META_KEY='jisu-photo-meta-v1', SEEN_KEY='jisu-photo-seen-v1';
+  var STORES=[['jisu-photos','outbound','outbound'],['jisu-inbound-photos','inbound','inbound'],['jisu-pitch-photos','pitch','pitch'],['jisu-zone-photos-v1','photos','']];
+  var LABELS={outbound:'출고',inbound:'입고',pitch:'피치',environment:'환경',packaging:'포장','packaging-d':'포장(3동)',warehouse:'창고','other':'기타',
+    'production-a':'생산A','production-b':'생산B','production-c':'생산C','production-d':'생산D','production-e':'생산E','production-f':'생산F','production-g':'생산G','production-h':'생산H'};
+  var ORDER=['outbound','inbound','packaging','packaging-d','pitch','environment','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h','warehouse','other'];
+  function pad(n){ return (n<10?'0':'')+n; }
+  function kstDay(){ var d=new Date(Date.now()+9*3600000); return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate()); }
+  function kstHm(ts){ var v=Number(ts); if(!isFinite(v)||v<=0) return ''; var d=new Date(v+9*3600000); return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes()); }
+  function normDay(s){
+    s=String(s||'').trim(); if(!s) return '';
+    var m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[1]+'-'+m[2]+'-'+m[3];
+    m=s.match(/(\d{4})\s*[.\/\-]\s*(\d{1,2})\s*[.\/\-]\s*(\d{1,2})/); if(m) return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+    m=s.match(/(\d{1,2})\s*\.\s*(\d{1,2})\s*\./);
+    if(m){ var t=kstDay(), y=+t.slice(0,4), ymd=y+'-'+pad(+m[1])+'-'+pad(+m[2]); if(ymd>t) ymd=(y-1)+ymd.slice(4); return ymd; }
+    return '';
+  }
+  function hmOf(p){
+    var at=String((p&&p.at)||''), m=at.match(/(\d{1,2}):(\d{2})/);
+    if(m) return pad(+m[1])+':'+m[2];
+    return kstHm(p&&p.ts);
+  }
+  function readJson(key, def){ try{ var v=JSON.parse(localStorage.getItem(key)||'null'); return (v==null)?def:v; }catch(_){ return def; } }
+  function writeJson(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(_){} }
+  function labelOf(z){ z=String(z||''); return LABELS[z]||z; }
+  function loadMeta(){ var m=readJson(META_KEY, null); return (m&&typeof m==='object'&&Array.isArray(m.photos))?m:{v:1,photos:[]}; }
+  function loadSeen(){ var s=readJson(SEEN_KEY, null); return (s&&typeof s==='object'&&s.seen&&typeof s.seen==='object')?s.seen:{}; }
+  function keyOf(z,id){ return String(z||'')+':'+String(id==null?'':id); }
+  function saveMeta(m){
+    var today=kstDay();
+    var floor=(function(){ var t=Date.parse(today+'T00:00:00Z')-86400000; return isFinite(t)?new Date(t).toISOString().slice(0,10):today; })();
+    var seen={}, out=[];
+    (m.photos||[]).forEach(function(p){
+      if(!p||!p.zone||p.id==null) return;
+      if(p.day && p.day<floor) return;
+      var k=keyOf(p.zone,p.id); if(seen[k]) return; seen[k]=1; out.push(p);
+    });
+    if(out.length>240) out=out.slice(out.length-240);
+    writeJson(META_KEY,{v:1,day:today,photos:out});
+  }
+  function add(zone, rec){
+    try{
+      if(!zone||!rec||rec.id==null) return;
+      var id=String(rec.id); if(!id||id.indexOf('demo')===0) return;
+      var day=normDay(rec.day)||normDay(rec.at)||kstDay();
+      var m=loadMeta(), k=keyOf(zone,id), hit=null;
+      for(var i=0;i<m.photos.length;i++){ if(keyOf(m.photos[i].zone,m.photos[i].id)===k){ hit=m.photos[i]; break; } }
+      var ent={id:id,zone:String(zone),day:day,at:String(rec.at||(hit&&hit.at)||''),ts:Number(rec.ts||rec.t||(hit&&hit.ts)||0)||0};
+      if(hit){ hit.day=day; if(ent.at)hit.at=ent.at; if(ent.ts)hit.ts=ent.ts; }
+      else m.photos.push(ent);
+      saveMeta(m);
+    }catch(_){}
+  }
+  function remove(zone, id){
+    try{
+      var m=loadMeta(), out=[]; var changed=false;
+      for(var i=0;i<m.photos.length;i++){
+        var p=m.photos[i];
+        if(String(p.id)===String(id) && (!zone || p.zone===zone)){ changed=true; continue; }
+        out.push(p);
+      }
+      if(changed){ m.photos=out; saveMeta(m); }
+      var seen=loadSeen();
+      if(zone && seen[keyOf(zone,id)]){ delete seen[keyOf(zone,id)]; writeJson(SEEN_KEY,{v:1,seen:seen}); }
+    }catch(_){}
+  }
+  function markSeenById(id){
+    try{
+      if(id==null) return;
+      var sid=String(id), m=loadMeta(), seen=loadSeen(), changed=false;
+      for(var i=0;i<m.photos.length;i++){
+        var p=m.photos[i];
+        if(String(p.id)===sid && !seen[keyOf(p.zone,p.id)]){ seen[keyOf(p.zone,p.id)]=Date.now(); changed=true; }
+      }
+      if(changed) writeJson(SEEN_KEY,{v:1,seen:seen});
+    }catch(_){}
+  }
+  function openStore(dbName, storeName){
+    return new Promise(function(res){
+      try{
+        var r=indexedDB.open(dbName,1);
+        r.onupgradeneeded=function(){ try{ if(!r.result.objectStoreNames.contains(storeName)) r.result.createObjectStore(storeName,{keyPath:'id'}); }catch(_){} };
+        r.onsuccess=function(){ res(r.result); };
+        r.onerror=function(){ res(null); };
+      }catch(_){ res(null); }
+    });
+  }
+  function readStore(dbName, storeName){
+    return openStore(dbName, storeName).then(function(db){
+      if(!db) return [];
+      return new Promise(function(res){
+        try{
+          var q=db.transaction(storeName,'readonly').objectStore(storeName).getAll();
+          q.onsuccess=function(){ try{db.close();}catch(_){} res(q.result||[]); };
+          q.onerror=function(){ try{db.close();}catch(_){} res([]); };
+        }catch(_){ try{db.close();}catch(__){} res([]); }
+      });
+    });
+  }
+  var rebuilding=false, again=false;
+  function rebuild(){
+    if(rebuilding){ again=true; return Promise.resolve(); }
+    rebuilding=true;
+    var jobs=STORES.map(function(s){
+      return readStore(s[0], s[1]).then(function(list){
+        var out=[];
+        (list||[]).forEach(function(p){
+          if(!p||p.id==null) return;
+          var pid=String(p.id); if(pid.indexOf('demo')===0) return;
+          var zone=s[2]||p.zone; if(!zone) return;
+          var day=normDay(p.day)||normDay(p.at); if(!day) return;
+          out.push({id:pid, zone:String(zone), day:day, at:String(p.at||''), ts:Number(p.ts||0)||0});
+        });
+        return out;
+      });
+    });
+    return Promise.all(jobs).then(function(lists){
+      /* 기존 색인에 합친다 — 다른 경로(add 후크·복구)가 이미 넣은 메타를 지우지 않는다 */
+      var cur=loadMeta(), byKey={};
+      (cur.photos||[]).forEach(function(p){ if(p&&p.zone&&p.id!=null) byKey[keyOf(p.zone,p.id)]=p; });
+      lists.forEach(function(lst){
+        lst.forEach(function(e){
+          var k=keyOf(e.zone,e.id), old=byKey[k];
+          if(old){ if(e.at)old.at=e.at; if(e.ts)old.ts=e.ts; if(e.day)old.day=e.day; }
+          else byKey[k]=e;
+        });
+      });
+      saveMeta({photos:Object.keys(byKey).map(function(k){ return byKey[k]; })});
+    }).catch(function(){}).then(function(){
+      rebuilding=false;
+      if(again){ again=false; return rebuild(); }
+    });
+  }
+  function summary(day){
+    day=normDay(day)||kstDay();
+    var m=loadMeta(), seen=loadSeen();
+    var map={}, total=0, unseen=0;
+    (m.photos||[]).forEach(function(p){
+      if(!p||p.day!==day) return;
+      var z=String(p.zone||''); if(!z) return;
+      if(!map[z]) map[z]={zone:z,label:labelOf(z),total:0,unseen:0,latestAt:'',latestTs:0};
+      var g=map[z]; g.total++; total++;
+      if(!seen[keyOf(z,p.id)]){ g.unseen++; unseen++; }
+      var ts=Number(p.ts||0)||0, hm=hmOf(p);
+      if(ts>g.latestTs || (!g.latestAt && hm)){ if(ts) g.latestTs=ts; if(hm) g.latestAt=hm; }
+    });
+    function rank(z){ var i=ORDER.indexOf(z); return i<0?99:i; }
+    var zones=Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+      if(b.unseen!==a.unseen) return b.unseen-a.unseen;
+      return rank(a.zone)-rank(b.zone);
+    });
+    var unseenZones=zones.filter(function(z){ return z.unseen>0; });
+    return {day:day,total:total,unseen:unseen,zones:zones,unseenZones:unseenZones};
+  }
+  window.jisuPhotoMeta={key:META_KEY, seenKey:SEEN_KEY, rebuild:rebuild, add:add, remove:remove, markSeenById:markSeenById, summary:summary, load:loadMeta, seen:loadSeen, labelOf:labelOf};
+  var timer=null;
+  function later(ms){ clearTimeout(timer); timer=setTimeout(function(){ rebuild(); }, ms); }
+  window.addEventListener('jisu:photo-sync', function(){ later(250); });
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(rebuild, 500); setTimeout(rebuild, 2500); });
+  try{ setInterval(function(){ if(!document.hidden) rebuild(); }, 30000); }catch(_){}
 })();
 </script>
 <script>
@@ -30026,6 +30211,15 @@ paint()})();</script>
       var pbList = readPlaybook();
       var zonesObj = sn.zones;
 
+      /* 2026-12-19 구역별 현장 사진(지도 버튼 사진) — 이미지 없이 장수·미확인만 읽는다 */
+      if(/사진|사진첩|지도\s*버튼/.test(q) && snap && snap.photos){
+        var phS = snap.photos;
+        if(!phS.total) return { reply:'오늘 구역별로 올라온 현장 사진은 없습니다.', actions:[], followups:['오늘 전체 현황 보고해줘'] };
+        var lns = (phS.zones || []).map(function(z){ return '• ' + z.label + ' 구역 사진 ' + z.total + '장(미확인 ' + z.unseen + '장)' + (z.latestAt ? ' · 최근 ' + z.latestAt : ''); }).join('\n');
+        var gdS = (phS.unseenZones || []).map(function(z){ return z.label + ' 구역에 사진 ' + z.unseen + '장'; }).join(', ');
+        return { reply:'오늘 구역별 현장 사진은 총 ' + phS.total + '장, 미확인 ' + phS.unseen + '장입니다.\n' + lns + (gdS ? '\n' + gdS + '이 올라왔으니 지도 버튼에서 확인해 보세요.' : ''),
+          actions:[], followups:['오늘 전체 현황 보고해줘'] };
+      }
       /* 자가검증 감사 로그 조회 */
       if(/자가검증|검증\s*(로그|이력|점수|결과)|감사\s*로그/.test(q)){
         var logs = loadJson(AUDIT_KEY, []);
@@ -30183,8 +30377,13 @@ paint()})();</script>
       var allPct = tot.total ? Math.round(tot.done / tot.total * 100) : 0;
       var flowLine = wh ? ('\n• 금일 출·입고 물량: ' + wh.today.flowTon + 't (출고 ' + wh.today.outTon + 't / 입고 ' + wh.today.inTon + 't)') : '';
       var busyLine = siD.top3.length ? ('\n• 우선 점검 구역: ' + siD.top3.map(function(m){ return m.label + '(위험 ' + m.totalRisk + ')'; }).join(', ')) : '\n• 전 구역 잔여 업무 없이 안정 상태입니다.';
+      var photoLine = '';
+      if(snap && snap.photos && snap.photos.unseen){
+        var pzL = (snap.photos.unseenZones || []).map(function(z){ return z.label + ' 구역 ' + z.unseen + '장'; }).join(', ');
+        if(pzL) photoLine = '\n• 미확인 현장 사진: ' + pzL + ' — 지도 버튼에서 확인해 보세요.';
+      }
       return {
-        reply: '자체 초지능 집계 엔진으로 금일 현황 보고드립니다.\n• 금일 전체: 총 ' + tot.total + '건 중 완료 ' + tot.done + '건(' + allPct + '%), 작업중 ' + tot.working + '건, 이월 ' + tot.carried + '건, 대기 ' + tot.pending + '건 · 18시 마감 예측 ' + siD.deadlineProb + '%' + flowLine + busyLine,
+        reply: '자체 초지능 집계 엔진으로 금일 현황 보고드립니다.\n• 금일 전체: 총 ' + tot.total + '건 중 완료 ' + tot.done + '건(' + allPct + '%), 작업중 ' + tot.working + '건, 이월 ' + tot.carried + '건, 대기 ' + tot.pending + '건 · 18시 마감 예측 ' + siD.deadlineProb + '%' + flowLine + busyLine + photoLine,
         actions: [], followups: ['초지능 전체 진단해줘', '18시 마감 확률 예측해줘', '자가검증 로그 보여줘']
       };
     }
@@ -31400,6 +31599,17 @@ paint()})();</script>
       if(/^production-[a-h]$/.test(String(z.zone || ''))){ prod.total += z.total; prod.done += z.done; prod.remaining += z.remaining; prod.zones.push(z); }
     });
 
+    /* 2026-12-19 — 구역별 현장 사진(지도 버튼 사진 스택) 요약. 이미지(base64) 없이
+       장수·미확인(이 기기에서 라이트박스로 아직 안 본 사진)·최근 시각만 읽는다.
+       글 없이 사진만 올라온 경우도 사진 목록(jisuPhotoMeta)으로 따로 집계되어 누락되지 않는다. */
+    var photoSummary = { day:day, total:0, unseen:0, zones:[], unseenZones:[] };
+    try{
+      if(window.jisuPhotoMeta && typeof window.jisuPhotoMeta.summary === 'function'){
+        var psum = window.jisuPhotoMeta.summary(day);
+        if(psum && typeof psum === 'object') photoSummary = psum;
+      }
+    }catch(_){}
+
     var snapOut = {
       day:day, weekday:dow(day), time:nowHM(), shift:shiftNow(),
       work:{ total:tot.total, done:tot.done, remaining:tot.remaining, working:tot.working, pending:tot.pending, carried:tot.carried, zones:zoneList },
@@ -31407,6 +31617,8 @@ paint()})();</script>
       zoneAlerts:zoneAlerts, worstZone:worstZone, production:prod,
       inbound:{ tons:Math.round(totalTons * 100) / 100, rows:rows.length, bags:rows.length, lots:lotList },
       memos:{ total:memos.length, unacked:memos.filter(function(m){ return !m.ack; }).length, list:memos },
+      /* 2026-12-19 — 구역별 현장 사진: {total, unseen, zones:[{zone,label,total,unseen,latestAt}], unseenZones} */
+      photos:photoSummary,
       notices:notices,
       env:{ units:envUnits, done:envDone, total:envTotal },
       plans:{ today:plansToday, tomorrow:plansTomorrow, upcomingCount:plansUpcoming.length, upcomingDays:upcomingDays, addedToday:addedToday, addedTodayDates:addedTodayDates,
@@ -31448,6 +31660,8 @@ paint()})();</script>
     /* 2026-12-09 — 7구역 실시간 알림·상태를 묻는 질문("구역별 알림 상태", "지금 제일 급한 구역")은
        작업 목록만 보내면 배지·단계 없이 답하게 된다. 화면과 같은 알림 섹션을 함께 싣는다. */
     var wantAlerts = /(?:구역|동)?\s*(?:별)?\s*(?:알림|상태)\s*(?:을|를|은|는|좀|도)?\s*(?:알려|보여|정리|확인|어때)|급한\s*구역|(?:제일|가장)\s*급한|어느\s*구역|구역별|먼저\s*볼\s*구역|위험한\s*구역/.test(low);
+    /* 2026-12-19 구역별 현장 사진(지도 버튼 사진) 질문 — 장수·미확인 섹션을 함께 싣는다 */
+    var wantPhotos = /(사진|사진첩|지도\s*버튼|올라온|업로드)/.test(low);
 
     /* 특정 구역 감지 (예: 출고, 입고, 포장, 피치, 환경, 생산A~H) */
     var matchedZones = [];
@@ -31475,7 +31689,7 @@ paint()})();</script>
     if(wantAlerts) wantWork = true;   /* 알림 질문은 남은 건수와 함께 답해야 한다 */
 
     /* 아무 키워드도 안 걸리면 안전하게 전체 모드 */
-    if(!isBroad && !wantWork && !wantInbound && !wantMemos && !wantNotices && !wantEnv && !wantPlans && !wantHistory){
+    if(!isBroad && !wantWork && !wantInbound && !wantMemos && !wantNotices && !wantEnv && !wantPlans && !wantHistory && !wantPhotos){
       isBroad = true;
     }
 
@@ -31494,6 +31708,7 @@ paint()})();</script>
     if(isBroad || wantEnv) sections.push('env');
     if(isBroad || wantPlans) sections.push('plans');
     if(isBroad || wantHistory) sections.push('history');
+    if(isBroad || wantPhotos) sections.push('photos');
     if(wantAlerts && sections.indexOf('alerts') < 0) sections.push('alerts');
 
     if(!isBroad && route.tier === 'pro'){
@@ -31906,6 +32121,26 @@ paint()})();</script>
     var parts = (p.zones || []).map(function(z){ return String(z.label || '').replace(/^생산\s*/, '') + ' ' + z.total + '건(완료 ' + z.done + ')'; });
     return '■ 생산 A~H 통합(사이드바 별 한 줄): 전체 ' + p.total + '건 · 완료 ' + p.done + ' · 잔여 ' + p.remaining + (parts.length ? ' — ' + parts.join(' · ') : '');
   }
+  /* 2026-12-19 구역별 현장 사진 안내 문구 — 비서실장 인사·로컬 답변·프롬프트가 같은 문장을 쓴다 */
+  function photoGuideText(s){
+    var p = (s && s.photos) || null;
+    if(!p || !Array.isArray(p.unseenZones) || !p.unseenZones.length) return '';
+    var parts = p.unseenZones.slice(0, 4).map(function(z){ return (z.label || z.zone) + ' 구역에 사진 ' + z.unseen + '장'; });
+    var more = p.unseenZones.length > 4 ? ' 외 ' + (p.unseenZones.length - 4) + '구역' : '';
+    return parts.join(', ') + more + '이 올라왔으니 지도 버튼에서 확인해 보세요.';
+  }
+  function photoBriefLines(s){
+    var L = [];
+    var p = (s && s.photos) || null;
+    if(!p || !p.total){ L.push('■ 구역별 현장 사진: 오늘 올라온 사진 없음'); return L; }
+    L.push('■ 구역별 현장 사진: 총 ' + p.total + '장 · 미확인 ' + p.unseen + '장');
+    (p.zones || []).forEach(function(pz){
+      L.push('  - ' + pz.label + ' 구역: 사진 ' + pz.total + '장 (미확인 ' + pz.unseen + '장' + (pz.latestAt ? ' · 최근 ' + pz.latestAt : '') + ')');
+    });
+    var g = photoGuideText(s);
+    if(g) L.push('  ※ 미확인 사진이 있으면 "' + g + '"라고 안내하세요.');
+    return L;
+  }
   function snapshotBriefFull(s){
     var L = [];
     L.push('■ 기준: ' + s.day + '(' + s.weekday + ') ' + s.time + ' KST · ' + s.shift + ' · 세종2공장 날씨 ' + s.weather);
@@ -31937,6 +32172,8 @@ paint()})();</script>
       L.push('■ 게시 중 공지: ' + s.notices.length + '건');
       s.notices.slice(0, 8).forEach(function(n){ L.push('  - [' + n.target + '] ' + n.text + (n.urgent ? ' [긴급]' : '')); });
     } else L.push('■ 게시 중 공지: 없음');
+    /* 2026-12-19 구역별 현장 사진(지도 버튼 사진 스택) — 장수·미확인만 (이미지 없음) */
+    photoBriefLines(s).forEach(function(l){ L.push(l); });
     L.push('■ 환경 호기: 완료 ' + s.env.done + ' / ' + s.env.total);
     s.env.units.forEach(function(u){
       var done = u.equips.filter(function(e){ return e.status === '완료'; }).length;
@@ -32052,7 +32289,7 @@ paint()})();</script>
     var L = [];
     L.push('■ 기준: ' + s.day + '(' + s.weekday + ') ' + s.time + ' KST · ' + s.shift + ' · 세종2공장 날씨 ' + s.weather);
     /* 항상 1줄 전체 요약은 유지(다른 영역 숫자 오답 방지) */
-    L.push('■ 전체 한눈에: 작업 ' + s.work.total + '(완료 ' + s.work.done + '·잔여 ' + s.work.remaining + '·이월 ' + s.work.carried + ') | 입고 ' + s.inbound.tons + ' TON | 특이 ' + s.memos.total + '(미확인 ' + s.memos.unacked + ') | 공지 ' + s.notices.length + ' | 환경 ' + s.env.done + '/' + s.env.total + ' | 예약 오늘 ' + s.plans.today.length + '·내일 ' + s.plans.tomorrow.length + '·향후 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? '(오늘 등록 ' + s.plans.addedToday + '건)' : ''));
+    L.push('■ 전체 한눈에: 작업 ' + s.work.total + '(완료 ' + s.work.done + '·잔여 ' + s.work.remaining + '·이월 ' + s.work.carried + ') | 입고 ' + s.inbound.tons + ' TON | 특이 ' + s.memos.total + '(미확인 ' + s.memos.unacked + ') | 공지 ' + s.notices.length + ' | 환경 ' + s.env.done + '/' + s.env.total + ' | 예약 오늘 ' + s.plans.today.length + '·내일 ' + s.plans.tomorrow.length + '·향후 ' + (s.plans.upcomingCount || 0) + '건' + (s.plans.addedToday ? '(오늘 등록 ' + s.plans.addedToday + '건)' : '') + ' | 사진 미확인 ' + ((s.photos && s.photos.unseen) || 0) + '장');
 
     if(has('work')){
       L.push('■ 금일작업 상세' + (plan.zones.length ? ' (질문 구역: ' + plan.zones.join(', ') + ')' : (plan.carryOnly ? ' (이월 집중)' : '')) + ': 전체 ' + s.work.total + '건 / 완료 ' + s.work.done + ' / 잔여 ' + s.work.remaining + ' (작업중 ' + s.work.working + ', 대기 ' + s.work.pending + ') / 이월 ' + s.work.carried);
@@ -32093,6 +32330,11 @@ paint()})();</script>
       s.memos.list.slice(0, 12).forEach(function(m){
         L.push('  - [' + m.target + '] ' + m.text + (m.urgent ? ' [긴급]' : '') + (m.ack ? ' (확인 ' + (m.ackAt || '') + ')' : ' (미확인)'));
       });
+    }
+
+    /* 2026-12-19 구역별 현장 사진 — 질문에 사진이 있거나 미확인 사진이 있으면 항상 싣는다 */
+    if(has('photos') || (s.photos && s.photos.unseen > 0)){
+      photoBriefLines(s).forEach(function(l){ L.push(l); });
     }
 
     if(has('notices')){
@@ -32634,6 +32876,7 @@ paint()})();</script>
       '[교차 점검] 은 코드가 계산한 사실입니다. 중복 의심·장기 이월·환경 7일 경과·날씨×입출고·미확인 긴급이 있으면 결론과 함께 수치로 먼저 언급하고, "이상 없음"이면 없는 이상을 지어내지 마세요.',
       '[모듈 연동] 은 자율토론의 최근 결론·약속 이행과 최근 일괄처리 실행·경고입니다. 같은 현안을 물으면 토른 결론·약속을 먼저 인용해 일관되게 답하고, 약속이 미해소면 1순위로 다시 집으며, 일괄처리 경고·중복은 등록 전에 먼저 짚으세요.',
       '구역 알림 규칙: [구역별 알림 · 상태] 는 사이드바 HOME 과 같은 실시간 판정입니다(danger > warn > late > ok > idle). "지금 제일 급한 구역"·"구역 상태" 질문에는 가장 높은 단계의 구역을 먼저 말하고 배지·건수를 그대로 인용하세요.',
+      '구역 사진 규칙: [구역별 현장 사진] 에 미확인 사진이 있는 구역이 있으면 답변에 그 구역 이름과 사진 장수를 넣어 "OO 구역에 사진 N장이 올라왔으니 지도 버튼에서 확인해 보세요"처럼 짧게 안내하세요. 사진 내용은 보이지 않으니 추측하지 마세요.',
       '생산 통합: 생산은 [생산 A~H 통합] 합계를 먼저 말하고 필요하면 A~H 건수를 덧붙이세요.',
       '이월 확인: [확인]·[전체 확인]은 작업완료 + 그날 마감으로 목록에서 내리는 처리(삭제 아님)입니다. "이월 확인해줘"·"이월 다 정리해줘"에는 carry_confirm(all:true 또는 id)을 쓰고, 부족 완료 판단 대기(short·review pending)는 관리자 판단이 먼저입니다. ',
       '',
@@ -34165,6 +34408,17 @@ paint()})();</script>
 
   function localAnswer(s, q){
     q = String(q || '');
+    /* 2026-12-19 구역별 현장 사진 — "사진 확인해봐"·"지도 버튼에 사진 올라왔어?" */
+    if(/사진|사진첩|지도\s*버튼/.test(q) && s){
+      var phA = s.photos || { total:0, unseen:0, zones:[], unseenZones:[] };
+      if(!phA.total) return '오늘 구역별로 올라온 <b>현장 사진이 없습니다</b>.';
+      var pgA = photoGuideText(s);
+      var rowsA = (phA.zones || []).map(function(z){
+        return '<li><b>' + esc(z.label) + '</b> — 사진 ' + z.total + '장 · 미확인 ' + z.unseen + '장' + (z.latestAt ? ' · 최근 ' + esc(z.latestAt) : '') + '</li>';
+      }).join('');
+      return '오늘 구역별 현장 사진은 총 <b>' + phA.total + '장</b>, 미확인 <b>' + phA.unseen + '장</b>입니다.' +
+        (pgA ? '<br>' + esc(pgA) : '') + (rowsA ? '<ul class="cb-plan">' + rowsA + '</ul>' : '');
+    }
     /* 2026-12-12 AGI — "내일 아침에 뭐부터 해야 해": 달력 예약·이월만으로 순서를 코드가 정해 답한다. */
     if(/내일|명일/.test(q) && /아침|뭐부터|뭘부터|순서|계획|먼저|시작/.test(q)){
       var tp = buildChiefTomorrowPlan(s);
@@ -34294,6 +34548,8 @@ paint()})();</script>
     });
     if(left.length) s2 += '<ul class="cb-plan">' + left.slice(0, 6).map(function(t){ return '<li>' + t + '</li>'; }).join('') + '</ul>';
     s2 += '<br>입고 <b>' + s.inbound.tons + ' TON</b> · 특이사항 <b>' + s.memos.total + '</b>건 · 날씨 <b>' + esc(s.weather) + '</b>';
+    /* 2026-12-19 미확인 현장 사진이 있으면 빠른 응답 끝에도 안내를 붙인다 */
+    if(s.photos && s.photos.unseen){ var pg2 = photoGuideText(s); if(pg2) s2 += '<br>📷 ' + esc(pg2); }
     return s2;
   }
 
@@ -34471,6 +34727,8 @@ paint()})();</script>
       '</b> · 잔여 <b>' + s.work.remaining + '</b>' + (s.work.carried ? ' · 이월 <b>' + s.work.carried + '</b>' : '') + '입니다.';
     var extra = '입고 <b>' + s.inbound.tons + ' TON</b> · 특이사항 <b>' + s.memos.total + '</b>건 · ' + esc(s.weather) +
       ' · 할 일을 말하면 확인 후 처리하겠습니다.';
+    /* 2026-12-19 구역별 현장 사진이 올라왔으면 인사말에서 먼저 지도 버튼 확인을 안내한다 */
+    try{ var pg0 = photoGuideText(s); if(pg0) extra += '<br>📷 ' + esc(pg0); }catch(_){}
     var has = !!getKey();
     addMsg('ai', line + '<br>' + extra + (has ? '' : '<br><span class="cb-keyhint">Gemini API 키를 넣으면 자유로운 질문·실행까지 됩니다.</span>'));
     showKeyBox(!has);
@@ -35807,6 +36065,8 @@ paint()})();</script>
     histLoad:histLoad, plainOf:plainOf,
     selectSmartContext:selectSmartContext, snapshotBrief:snapshotBrief,
     ensureChiefPrefix:ensureChiefPrefix, greeting:greeting,
+    /* 2026-12-19 구역별 현장 사진 안내(지도 버튼) — 테스트·진단용 */
+    photoGuideText:photoGuideText, photoBriefLines:photoBriefLines,
     /* 2026-12-10 AGI 일괄처리 — 테스트·진단용 */
     batchInfo:batchInfo, batchCleanText:batchCleanText, splitMultiInstructionLine:splitMultiInstructionLine,
     mergeBatchWithAiItems:function(groups,items,raw){ try{ return window.jisuBatchMergeAi?window.jisuBatchMergeAi(groups,items,raw):null; }catch(_){ return null; } },
