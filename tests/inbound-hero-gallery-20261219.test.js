@@ -75,6 +75,7 @@ async function load(opt) {
         if (opt.session) w.localStorage.setItem('jisu-admin-session-v1', JSON.stringify({ role: 'dev', id: '7777', sid: 'hero_1', device: 'desktop', at: 1 }));
         w.localStorage.setItem('jisu-auto-excel-shift', '2026-12-19-am');
         if (opt.heroPhoto) w.localStorage.setItem('jisu-inbound-hero-photo-v1', opt.heroPhoto);
+        if (opt.zonePhotos) Object.keys(opt.zonePhotos).forEach(z => w.localStorage.setItem('jisu-zone-hero-photo-v1:' + z, opt.zonePhotos[z]));
       } catch (_) { }
       w.__jisuClosed = false; w.__jisuTimers = new Set();
       const _st = w.setTimeout.bind(w), _si = w.setInterval.bind(w);
@@ -108,29 +109,36 @@ test('① 가입 화면 — 카메라 제거 · 갤러리 선택 단일 버튼 �
   assert.match(bind, /if \(thumb\) thumb\.addEventListener\('click', openGallery\);/);
   assert.match(bind, /if \(albIn\) albIn\.click\(\)/);
   /* index.html 캐시 버스팅 */
-  assert.ok(INDEX.includes('<script src="./login-gate.js?v=202612192250"></script>'), 'login-gate.js?v= 캐시 버스팅이 갱신되지 않았다');
+  assert.ok(INDEX.includes('<script src="./login-gate.js?v=202612192330"></script>'), 'login-gate.js?v= 캐시 버스팅이 갱신되지 않았다');
 });
 
-test('② INBOUND 히어로 — 격리 CSS · 기본 이미지 · 웨이브 · 클릭 요소 보호', () => {
+const ALL_ZONES = ['production-a', 'production-b', 'production-c', 'production-d', 'production-e', 'production-f', 'production-g', 'production-h',
+  'environment', 'outbound', 'inbound', 'packaging', 'packaging-d', 'pitch'];
+
+test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) · 14개 헤더 구조 · ✕ 마지막 자식 유지', () => {
   const iStyle = INDEX.indexOf('<style id="inbound-hero-cat-css">');
   assert.ok(iStyle > 0, '#inbound-hero-cat-css 스타일 블록이 없다');
   const css = INDEX.slice(INDEX.indexOf('>', iStyle) + 1, INDEX.indexOf('</style>', iStyle));
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ sel: m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim(), body: m[2] }));
-  assert.ok(rules.length >= 10, 'CSS 규칙이 너무 적다');
-  /* 모든 선택자는 #hotspot-inbound 로 격리 — 다른 구역(OUTBOUND·PITCH·PACKAGING·ENVIRONMENT·PRODUCTION) 무영향 */
+  assert.ok(rules.length >= 20, 'CSS 규칙이 너무 적다');
+  /* 히어로·알약 규칙은 모두 .hotspot-wrapper[id^="hotspot-"] 로 공통 적용(구역별 하드코딩 0)
+     — body 에 붙는 팝오버(.zone-av-pop)·바텀시트(.shift-sheet)·토스트(.shift-toast)·임시패스 표시만 전역 허용 */
+  const globalOk = sel => /^(\.zone-av-pop|\.shift-sheet|\.shift-toast|\.shift-mode-btn|\.shift-worker)/.test(sel);
   rules.forEach(r => {
     const sels = r.sel.split(',').map(x => x.trim()).filter(Boolean);
     sels.forEach(sel => {
       if (sel.startsWith('@') || sel.includes('{')) return;
-      assert.ok(sel.startsWith('html.pastel-ui body:not(#z1#z2#z3#z4#z5) #hotspot-inbound'), '격리되지 않은 선택자: ' + sel);
-      assert.equal(/#hotspot-(outbound|pitch|packaging|environment|production)/.test(sel), false, '다른 구역을 건드린다: ' + sel);
+      if (globalOk(sel)) return;
+      assert.ok(sel.startsWith('html.pastel-ui body') && sel.includes(':not(#z1#z2#z3#z4#z5)'), '공통 파스텔 격리 선택자가 아니다: ' + sel);
+      assert.ok(sel.includes('.hotspot-wrapper[id^="hotspot-"]'), 'hotspot 공통 범위가 아니다: ' + sel);
+      assert.equal(/#hotspot-(outbound|pitch|packaging|environment|production|inbound)/.test(sel), false, '특정 구역을 하드코딩한다: ' + sel);
     });
   });
   /* 로고 배지 숨김(작업자 사진 .jg-wbadge 포함) */
-  assert.match(css, /#hotspot-inbound \.enscape-logo-badge,\s*html\.pastel-ui body:not\(#z1#z2#z3#z4#z5\) #hotspot-inbound \.enscape-logo-badge\.jg-wbadge\s*\{\s*display: none !important;/);
+  assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-logo-badge,\s*html\.pastel-ui body:not\(#z1#z2#z3#z4#z5\):not\(#zz\) \.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-logo-badge\.jg-wbadge\s*\{\s*display: none !important;/);
   /* 헤더: 박스 없는 히어로 영역 · 히어로 z-index 1 · 타이틀/닫기 z-index 3 · 웨이브 2(pointer-events none) */
-  const header = rules.find(r => /#hotspot-inbound \.enscape-header$/.test(r.sel) && !/@media/.test(css.slice(0, css.indexOf(r.sel))));
-  assert.ok(header, '헤더 규칙이 없다');
+  const header = rules.find(r => /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header$/.test(r.sel) && r.body.includes('padding-left'));
+  assert.ok(header, '공통 헤더 규칙이 없다');
   assert.match(header.body, /overflow:\s*hidden !important/);
   assert.match(header.body, /padding-left:\s*var\(--inb-title-pad-left\) !important/);
   const btn = rules.find(r => /\.inb-hero-btn$/.test(r.sel));
@@ -149,17 +157,44 @@ test('② INBOUND 히어로 — 격리 CSS · 기본 이미지 · 웨이브 · �
   assert.ok(wave, '.inb-hero-wave 규칙이 없다');
   assert.match(wave.body, /pointer-events:\s*none !important/);
   assert.match(wave.body, /z-index:\s*2 !important/);
-  const top = rules.find(r => /\.enscape-title-group,\s*html\.pastel-ui body:not\(#z1#z2#z3#z4#z5\) #hotspot-inbound \.enscape-close-x$/.test(r.sel));
+  const top = rules.find(r => /\.enscape-title-group,\s*html\.pastel-ui body.*\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-close-x$/.test(r.sel));
   assert.ok(top, '타이틀·닫기 버튼 z-index 규칙이 없다');
   assert.match(top.body, /z-index:\s*3 !important/);
-  /* HTML 구조: #hotspot-inbound 헤더 안에만 */
-  const ib = INDEX.slice(INDEX.indexOf('id="hotspot-inbound"'), INDEX.indexOf('id="hotspot-inbound"') + 4000);
-  assert.match(ib, /<button type="button" class="inb-hero-btn" id="inbHeroBtn"[^>]*>\s*<img\s+class="inb-hero-cat"\s+src="\.\/assets\/inbound-hero-default\.webp\?v=202612192250"/, '히어로 버튼/이미지가 없다');
-  assert.match(ib, /<input type="file" id="inbHeroFileInput" accept="image\/\*" style="display:none"/, '갤러리 파일 입력이 없다');
-  assert.equal(/id="inbHeroFileInput"[^>]*capture/.test(INDEX), false, 'inbHeroFileInput 에 capture 가 있다');
-  assert.match(ib, /<svg class="inb-hero-wave" viewBox="0 0 480 42" preserveAspectRatio="none" aria-hidden="true">[\s\S]*?id="inbHeroWaveGrad"[\s\S]*?fill="url\(#inbHeroWaveGrad\)"/, '크림 웨이브 svg 가 없다');
-  assert.equal((INDEX.match(/id="inbHeroWaveGrad"/g) || []).length, 1, '웨이브 그라디언트 id 중복');
-  assert.equal((INDEX.match(/class="inb-hero-cat"/g) || []).length, 1, '히어로 이미지는 1개만');
+  /* 작업자 아바타 알약 · 관리자 전용 + 버튼(비관리자 숨김) */
+  assert.match(css, /\.shift-avatar-pill\s*\{[^}]*position:\s*absolute !important/s, '.shift-avatar-pill 규칙이 없다');
+  assert.match(css, /body\.worker-zone-only[^{]*\.shift-add-btn,\s*html\.pastel-ui body:not\(\.is-jisu-admin\)[^{]*\.shift-add-btn\s*\{[^}]*display:\s*none !important[^}]*pointer-events:\s*none !important/s, '비관리자 + 버튼 숨김 규칙이 없다');
+  assert.match(css, /body:not\(\.is-jisu-admin\)[^{]*\.shift-avatar-stack\s*\{\s*cursor:\s*default !important/, '비관리자 읽기 전용 아바타 스택 규칙이 없다');
+
+  /* HTML 구조: 14개 구역 헤더 모두에 히어로 버튼 · 기본 이미지 · 파일 입력 · 웨이브, ✕ 는 마지막 자식 */
+  const dom = new JSDOM('<!doctype html><html><body>' + INDEX.slice(INDEX.indexOf('<body'), INDEX.indexOf('</body>')) + '</body></html>');
+  const doc = dom.window.document;
+  const headers = [...doc.querySelectorAll('.hotspot-wrapper[id^="hotspot-"] .enscape-header')];
+  assert.equal(headers.length, 14, '구역 헤더가 14개가 아니다: ' + headers.length);
+  headers.forEach(h => {
+    const root = h.closest('.hotspot-wrapper');
+    const zone = root.id.replace('hotspot-', '');
+    assert.ok(ALL_ZONES.includes(zone), '알 수 없는 구역: ' + zone);
+    const hb = h.querySelector('.inb-hero-btn');
+    assert.ok(hb && hb.getAttribute('data-zone-hero') === zone, zone + ' 히어로 버튼/ data-zone-hero 가 없다');
+    assert.ok(hb.querySelector('img.inb-hero-cat[src="./assets/inbound-hero-default.webp?v=202612192250"]'), zone + ' 기본 히어로 이미지가 없다');
+    const fi = h.querySelector('input.inb-hero-file[type="file"]');
+    assert.ok(fi && fi.getAttribute('accept') === 'image/*' && !fi.hasAttribute('capture') && !fi.hasAttribute('multiple'), zone + ' 갤러리 입력(accept=image/*, capture 없음)이 없다');
+    assert.ok(fi.style.display === 'none', zone + ' 파일 입력이 숨겨져 있지 않다');
+    const wv = h.querySelector('svg.inb-hero-wave');
+    assert.ok(wv && wv.querySelector('path[fill="url(#inbHeroWaveGrad)"]'), zone + ' 크림 웨이브가 없다');
+    const cx = h.querySelector('.enscape-close-x');
+    assert.ok(cx, zone + ' ✕ 닫기 버튼이 없다');
+    assert.equal(h.lastElementChild, cx, zone + ' 에서 ✕ 가 헤더 마지막 자식이 아니다');
+  });
+  /* INBOUND 웨이브에 공유 그라디언트 1개만 정의 */
+  assert.equal((INDEX.match(/id="inbHeroWaveGrad"/g) || []).length, 1, '웨이브 그라디언트 id 중복/누락');
+  assert.equal((INDEX.match(/class="inb-hero-cat"/g) || []).length, 14, '히어로 이미지가 14개가 아니다');
+  assert.equal((INDEX.match(/class="inb-hero-btn"/g) || []).length, 14, '히어로 버튼이 14개가 아니다');
+  assert.equal((INDEX.match(/class="inb-hero-wave"/g) || []).length, 14, '히어로 웨이브가 14개가 아니다');
+  assert.equal(/class="inb-hero-file"[^>]*capture/.test(INDEX), false, '히어로 파일 입력에 capture 가 있다');
+  /* 파스텔 카드 배경 공유 확인 — 웨이브 색상이 모든 구역 카드에 맞는다 */
+  assert.ok(/html\.pastel-ui\s*\{[^}]*--pv-bg-top:\s*#faf7e6;/.test(INDEX), '--pv-bg-top #faf7e6 토큰이 없다');
+  assert.ok(INDEX.includes('.hotspot-wrapper[id^="hotspot-"] > .expand-card {\n  background: linear-gradient(180deg, var(--pv-bg-top) 0%, var(--pv-bg-bottom) 100%) !important;'), '전 구역 카드 공통 배경 그라디언트 규칙이 없다');
   /* 기본 이미지: 480px 투명 WebP */
   const buf = fs.readFileSync(path.join(ROOT, 'JISU', 'assets', 'inbound-hero-default.webp'));
   assert.equal(buf.slice(0, 4).toString(), 'RIFF'); assert.equal(buf.slice(8, 12).toString(), 'WEBP');
@@ -172,21 +207,36 @@ test('② INBOUND 히어로 — 격리 CSS · 기본 이미지 · 웨이브 · �
   assert.ok(buf.length < 120 * 1024, '기본 이미지가 너무 크다: ' + buf.length);
 });
 
-test('③ 히어로 갤러리 JS — 클릭 → file input · 480px 캔버스 리사이즈 · localStorage 저장/복원', () => {
+test('③ 히어로 갤러리 JS — 구역별 키 저장/복원 · 480px 캔버스 리사이즈 · 임시 구역 패스 가드 함수', () => {
   const i = INDEX.indexOf('<script id="inbound-hero-gallery-js">');
   assert.ok(i > 0, '#inbound-hero-gallery-js 스크립트가 없다');
   const js = INDEX.slice(i, INDEX.indexOf('</script>', i));
-  assert.ok(js.includes("var KEY = 'jisu-inbound-hero-photo-v1';"), 'localStorage 키가 다르다');
+  assert.ok(js.includes("var KEY_PREFIX = 'jisu-zone-hero-photo-v1:';"), '구역별 localStorage 키 접두사가 다르다');
+  assert.ok(js.includes("var LEGACY_KEY = 'jisu-inbound-hero-photo-v1';"), 'INBOUND 기존 키 호환 상수가 없다');
+  assert.ok(js.includes("var LEGACY_ZONE = 'inbound';"), 'INBOUND 레거시 구역 상수가 없다');
+  assert.ok(js.includes('localStorage.getItem(KEY_PREFIX + zone)'), '구역별 키 복원이 없다');
+  assert.ok(js.includes('localStorage.setItem(KEY_PREFIX + zone, dataUrl)'), '구역별 키 저장이 없다');
+  assert.ok(js.includes('localStorage.getItem(LEGACY_KEY)'), 'INBOUND 기존 키 읽기 호환이 없다');
+  assert.ok(js.includes('localStorage.setItem(LEGACY_KEY, dataUrl)'), 'INBOUND 기존 키 쓰기 호환이 없다');
   assert.ok(js.includes('var max = 480;'), '최대 480px 리사이즈가 없다');
   assert.ok(js.includes('cv.toDataURL('), '캔버스 리사이즈가 없다');
   assert.ok(/e\.btn\.addEventListener\('click'[\s\S]*?e\.input\.click\(\);/.test(js), '히어로 클릭 → 파일 입력 열기 연결이 없다');
-  assert.ok(/e\.input\.addEventListener\('change'[\s\S]*?localStorage\.setItem\(KEY, dataUrl\)/.test(js), '선택 이미지 저장이 없다');
-  assert.ok(js.includes("localStorage.getItem(KEY)"), '저장된 사진 복원이 없다');
-  assert.ok(/if \(saved\) applyHeroPhoto\(saved\);/.test(js), '복원 시 히어로에 적용하지 않는다');
+  assert.ok(/e\.input\.addEventListener\('change'[\s\S]*?writeHeroPhoto\(e\.zone, dataUrl\)/.test(js), '선택 이미지 저장이 없다');
+  assert.ok(/function restoreHeroPhoto\(e\) \{\s*var saved = readHeroPhoto\(e\.zone\);\s*if \(saved\) applyHeroPhoto\(e, saved\);/.test(js), '복원 시 히어로에 적용하지 않는다');
   assert.ok(/if \(\/\^data:image\\\/\(png\|jpeg\|jpg\|webp\);base64/.test(js), '저장값 안전 검증이 없다');
   assert.ok(js.includes("DEFAULT_SRC = './assets/inbound-hero-default.webp?v=202612192250'"), '기본 이미지 경로가 다르다');
+  /* 가이드 4절 함수(관리자 전용 가드) 존재 */
+  ['function canGrantTempPass(actor)', 'function canAccessZone(user, zoneId, tempPassMap, nowMs)', 'function getShiftExpiresAt(nowDate)',
+    'function openShiftSheetGuarded(openSheetFn)', 'function grantTempZonePass(db, root, shiftKey, actor, worker, toZone, mode)',
+    'function getStrictAdminSession()', 'function isStrictAdmin()', 'function syncShiftAdminUI()'].forEach(sig => {
+    assert.ok(js.includes(sig), '가이드 함수가 없다: ' + sig);
+  });
+  assert.ok(js.includes("throw new Error('임시 구역 권한 및 대근 설정은 관리자만 실행할 수 있습니다.')"), '비관리자 발급 차단 오류가 없다');
+  assert.ok(js.includes("throw new Error('승인된 작업자에게만 임시 구역 권한을 부여할 수 있습니다.')"), '미승인 작업자 차단 오류가 없다');
+  assert.ok(js.includes("window.canGrantTempPass = canGrantTempPass;") && js.includes("window.grantTempZonePass = grantTempZonePass;"), '공개 API 노출이 없다');
   /* 다른 구역·기능의 스크립트/에셋에 이번 키가 새어 나가지 않는다 */
   assert.equal((INDEX.match(/jisu-inbound-hero-photo-v1/g) || []).length, js.split('jisu-inbound-hero-photo-v1').length - 1, '키가 스크립트 밖에도 있다');
+  assert.equal((INDEX.match(/jisu-zone-hero-photo-v1/g) || []).length, js.split('jisu-zone-hero-photo-v1').length - 1, '구역별 키가 스크립트 밖에도 있다');
 });
 
 /* ── 동작 검증 (jsdom) ───────────────────────────────────────────────────── */
@@ -213,37 +263,55 @@ test('④ ?enroll=1 가입 화면 — 카메라 없음 · 갤러리 버튼/썸�
     assert.equal(opened, 2, '썸네일 클릭이 파일 입력을 열지 않았다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }
+  await sleep(500);
 });
 
-test('⑤ INBOUND 히어로 — 기본 이미지 로드 · 클릭 → #inbHeroFileInput · 저장된 사진 복원 · 다른 버튼 정상', async () => {
+test('⑤ 전 구역 히어로 — 구역별 저장값 복원 · 클릭 → 그 구역 파일 입력 · 다른 요소 정상 · ✕ 마지막 자식', async () => {
   const saved = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const p = await load({ session: true, width: 1440, heroPhoto: saved, wait: 900 });
   try {
     const w = p.w, d = w.document;
+    /* INBOUND 기존 키 호환 복원 */
     const root = d.getElementById('hotspot-inbound');
     const img = root.querySelector('.inb-hero-cat'), btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
-    assert.ok(img && btn && inp, '히어로 요소가 없다');
-    assert.equal(img.getAttribute('src'), saved, '저장된 히어로 사진이 복원되지 않았다');
+    assert.ok(img && btn && inp, 'INBOUND 히어로 요소가 없다');
+    assert.equal(img.getAttribute('src'), saved, 'INBOUND 기존 키 저장 사진이 복원되지 않았다');
     assert.equal(inp.getAttribute('accept'), 'image/*');
     assert.equal(inp.hasAttribute('capture'), false, '히어로 입력에 capture 가 있다');
     assert.equal(inp.style.display, 'none');
-    /* localStorage 가 깨진 값이면 기본 이미지 그대로 */
-    w.localStorage.setItem('jisu-inbound-hero-photo-v1', 'javascript:alert(1)');
     let opened = 0; inp.click = () => { opened++; };
     btn.click();
     assert.equal(opened, 1, '#inbHeroBtn 클릭이 파일 입력을 열지 않았다');
-    /* 다른 클릭 요소(닫기 X · 스택 사진 · PHOTO)는 그대로 존재하고 가려지지 않는다(DOM 순서/z-index 규칙으로 확인) */
-    const closeX = root.querySelector('.enscape-close-x'), stack = d.getElementById('ibStackBtn'), cam = d.getElementById('ibCamBtn');
-    assert.ok(closeX && stack && cam, '기존 버튼이 사라졌다');
-    assert.ok(closeX.getAttribute('aria-label') === '창 닫기');
-    /* 로고 배지는 CSS 로만 숨김(작업자 사진 연동 유지) */
-    assert.ok(root.querySelector('.enscape-logo-badge'), '로고 배지 DOM 은 유지(롤백/작업자 사진 호환)');
-    /* 다른 구역 헤더는 히어로가 없다 */
-    const others = ['outbound', 'pitch', 'packaging', 'environment', 'production-a'];
-    others.forEach(z => {
-      const w2 = d.getElementById('hotspot-' + z);
-      if (w2) { assert.equal(w2.querySelector('.inb-hero-cat'), null, z + ' 에 히어로가 들어갔다'); assert.equal(w2.querySelector('.inb-hero-wave'), null); }
+    /* 14개 구역 모두 히어로 · ✕ 는 헤더 마지막 자식 · 로고 배지 DOM 유지(롤백/작업자 사진 호환) */
+    const zones = ['outbound', 'pitch', 'packaging', 'packaging-d', 'environment', 'production-a', 'production-h'];
+    zones.forEach(z => {
+      const r = d.getElementById('hotspot-' + z);
+      assert.ok(r.querySelector('.inb-hero-cat'), z + ' 에 히어로 이미지가 없다');
+      assert.ok(r.querySelector('svg.inb-hero-wave'), z + ' 에 웨이브가 없다');
+      assert.ok(r.querySelector('.enscape-logo-badge'), z + ' 로고 배지 DOM 이 사라졌다');
+      const cx = r.querySelector('.enscape-close-x');
+      assert.equal(cx.parentNode.lastElementChild, cx, z + ' ✕ 가 헤더 마지막 자식이 아니다');
+      const b2 = r.querySelector('.inb-hero-btn'), i2 = r.querySelector('.inb-hero-file');
+      assert.ok(b2 && i2, z + ' 히어로 버튼/입력이 없다');
+      let o2 = 0; i2.click = () => { o2++; };
+      b2.click();
+      assert.equal(o2, 1, z + ' 히어로 클릭이 파일 입력을 열지 않았다');
     });
+    /* 구역별 새 키 복원 — OUTBOUND 에 저장된 사진은 OUTBOUND 히어로에만 적용된다 */
+    const p2 = await load({ session: true, width: 1440, zonePhotos: { outbound: saved }, wait: 900 });
+    try {
+      const d2 = p2.w.document;
+      assert.equal(d2.querySelector('#hotspot-outbound .inb-hero-cat').getAttribute('src'), saved, 'OUTBOUND 구역 키가 복원되지 않았다');
+      assert.equal(d2.querySelector('#hotspot-pitch .inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', 'PITCH 에 다른 구역 사진이 새었다');
+    } finally { p2.w.__jisuClosed = true; }
+    /* 저장값이 깨진 값이면 무시하고 기본 이미지 유지 */
+    const p3 = await load({ session: true, width: 1440, zonePhotos: { pitch: 'javascript:alert(1)' }, wait: 900 });
+    assert.equal(p3.w.document.querySelector('#hotspot-pitch .inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', '깨진 저장값이 적용됐다');
+    p3.w.__jisuClosed = true;
+    /* 작업자 메뉴얼: 기존 닫기·스택·PHOTO 버튼 유지 */
+    assert.ok(root.querySelector('.enscape-close-x') && d.getElementById('ibStackBtn') && d.getElementById('ibCamBtn'), '기존 버튼이 사라졌다');
+    assert.equal(root.querySelector('.enscape-close-x').getAttribute('aria-label'), '창 닫기');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }
+  await sleep(500);
 });

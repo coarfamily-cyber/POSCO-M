@@ -52,10 +52,10 @@ test('③ login-gate.js boot() — ensureSplashV2 가 jg-pending-lock 해제보�
   assert.ok(/if \(!kioskUrl && !enrollUrl\) \{[\s\S]*?ensureSplashV2\(hasSession\);/.test(boot));
 });
 
-test('④ 캐시 버전 갱신 — login-gate.js?v=202612192250', () => {
+test('④ 캐시 버전 갱신 — login-gate.js?v=202612192330', () => {
   const tags = INDEX.match(/<script src="\.\/login-gate\.js\?v=(\d{12})"><\/script>/g) || [];
   assert.equal(tags.length, 1);
-  assert.ok(tags[0].includes('?v=202612192250'), tags[0]);
+  assert.ok(tags[0].includes('?v=202612192330'), tags[0]);
 });
 
 class LocalLoader extends ResourceLoader {
@@ -130,6 +130,7 @@ test('⑤ 기로그인(관리자 세션) 첫 로드 — DOMContentLoaded 전 잠
     assert.equal(p.w.document.documentElement.classList.contains('jg-pending-lock'), false, '잠금이 풀리지 않았다');
     assert.equal(p.w.document.getElementById('jgSplashV2').className, 'is-returning');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    await sleep(400); /* 2026-12-19: 인라인 스크립트 증가로 outbound 사진 IDB 렌더가 늦게 끝나는 것을 기다림 */
   } finally { p.w.__jisuClosed = true; }
 });
 
@@ -142,6 +143,7 @@ test('⑥ 비로그인 첫 로드 — 대기 잠금 → 스플래시 + 뒤에 �
     const gate = p.w.document.getElementById('jgGate');
     assert.ok(gate && gate.classList.contains('on'), '뒤에 로그인 게이트가 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
+    await sleep(400);
   } finally { p.w.__jisuClosed = true; }
 });
 
@@ -153,6 +155,7 @@ test('⑦ ?kiosk=1 · ?zone=outbound&enroll=1 — 잠금·스플래시 없이 �
       assert.equal(p.w.document.getElementById('jgSplashV2'), null, url + ' 에서 스플래시가 떴다');
       assert.equal(p.w.JISU_LOGIN.gateMode(), wantMode, url + ' 게이트 모드: ' + p.w.JISU_LOGIN.gateMode());
       assert.equal(p.errors.length, 0, p.errors.join(' | '));
+      await sleep(400);
     } finally { p.w.__jisuClosed = true; }
   }
 });

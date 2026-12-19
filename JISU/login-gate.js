@@ -229,7 +229,11 @@
   }
 
   /* ── 사용자(작업자) ───────────────────────────────────────────────────── */
-  function saveUsersLocal() { writeJson(K_USERS, S.users); }
+  /* 2026-12-19: 구역 헤더 작업자 아바타 알약(index.html #zone-av-pill JS)이 사용자·세션 변화를 바로 반영하도록 알린다 */
+  function notifyZoneAvatars() {
+    try { document.dispatchEvent(new CustomEvent('jisu-auth-changed')); } catch (_) { }
+  }
+  function saveUsersLocal() { writeJson(K_USERS, S.users); notifyZoneAvatars(); }
   function saveUser(key, u, opts) {
     S.users[key] = u; saveUsersLocal();
     return dbSet('auth_users/' + key, u, opts);
@@ -1601,6 +1605,7 @@
     applyLock();
     paintWorkerCard();
     paintDeskPill();
+    notifyZoneAvatars();
   }
 
   function applyLock() {
@@ -1993,7 +1998,7 @@
        네트워크·권한 실패나 일시적 빈 응답으로 로컬 사용자 캐시·작업자 세션을 지우면
        승인된 작업자가 다시 가입 화면으로 떨어진다(보고서 M-4). 빈 응답은 캐시를 그대로 둔다.
        ※ 관리자가 사용자를 한 명씩 삭제하면 목록이 비지 않고 그 사용자가 빠진 채로 오므로 즉시 반영된다. */
-    if (!Object.keys(next).length) { S.remote.users = true; return; }
+    if (!Object.keys(next).length) { S.remote.users = true; notifyZoneAvatars(); return; }
     S.users = next;
     saveUsersLocal();
     S.remote.users = true;
@@ -2001,6 +2006,7 @@
     if (S.gateMode === 'worker' || S.gateMode === 'admin') renderGate();
     if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();
     paintBadge();
+    notifyZoneAvatars();
   }
 
   /* 사용자 목록이 바뀔 때마다 세션을 맞춘다(승인된 대기 → 로그인 · 삭제된 작업자 → 로그아웃) */
