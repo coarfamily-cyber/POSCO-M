@@ -2183,19 +2183,22 @@
     S.pending = readJson(K_PENDING, null);
     ensureDom();
     initSync();
-    document.documentElement.classList.remove('jg-pending-lock');
 
     var admin = adminSession();
     var worker = workerSession();
     var zone = currentZone();
 
-    /* 2026-12-18 v2 진입 화면 — 키오스크(?kiosk=1)·구역 QR 가입(?enroll=1)은 기존 흐름을 그대로 즉시 연다.
-       기로그인 재방문자는 2초 뒤 스스로 걷히고, 처음 온 사람은 로그인 버튼을 누르면 걷힌다. */
-    if (!isKioskUrl() && !isEnrollUrl()) {
+    /* 2026-12-19 수뽕 님 지시 [#54339]: 첫 페인트부터 상황실이 먼저 보였다가 로그인 V2 화면이 덮는 깜빡임 제거.
+       html.jg-pending-lock 은 head 스크립트가 (?kiosk=1·?enroll=1 이 아닌 한) 로그인 세션 유무와 무관하게 걸어 둔다.
+       · 일반 화면: #jgSplashV2 를 body 에 먼저 붙인 다음에 잠금을 풀어, 첫 장면이 바로 오프화이트 진입 화면이 된다.
+       · 키오스크·구역 QR 가입: 스플래시 없이 기존처럼 즉시 연다. */
+    var kioskUrl = isKioskUrl(), enrollUrl = isEnrollUrl();
+    if (!kioskUrl && !enrollUrl) {
       var hasSession = !!(admin || worker);
       ensureSplashV2(hasSession);
       if (hasSession) dismissSplashV2(JSV2_DURATION_MS);
     }
+    document.documentElement.classList.remove('jg-pending-lock');
 
     /* 뒷단 토큰 연결 (2026-12-11) — 화면은 그대로, 저장된 세션으로 다시 들어올 때만 조용히 맞준다.
        · 관리자·개발자: Firebase 로그인(LOCAL)이 기기에 남아 있으면 그대로 쓰고(재로그인 없음), 없으면 입력이

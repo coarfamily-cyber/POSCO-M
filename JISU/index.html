@@ -39,19 +39,22 @@
   (function(){
     try{
       var q=new URLSearchParams(location.search);
-      var z=String(q.get('zone')||'').split(':')[0];
-      var a=null,w=null;
-      try{a=JSON.parse(localStorage.getItem('jisu-admin-session-v1')||'null');}catch(_){}
-      try{w=JSON.parse(localStorage.getItem('jisu-worker-session-v1')||'null');}catch(_){}
-      var okAdmin=!!(a&&(a.role==='admin'||a.role==='dev'));
-      var okWorker=!!(z&&w&&w.key&&w.zone);
-      if(!okAdmin&&!okWorker) document.documentElement.classList.add('jg-pending-lock');
+      /* 2026-12-19 수뽕 님 지시 [#54339]: 데스크탑 첫 진입 때 상황실이 잠깐 보였다가 로그인 V2 화면이 덮는 깜빡임 제거.
+         ?kiosk=1(공장 화면)·?enroll=1(구역 QR 가입)이 아니면 로그인 세션 유무와 상관없이
+         첫 페인트부터 body 를 감춰 두고, login-gate.js 가 #jgSplashV2(또는 로그인 게이트)를 붙인 다음에 푼다. */
+      if(q.get('kiosk')!=='1' && q.get('enroll')!=='1') document.documentElement.classList.add('jg-pending-lock');
       /* login-gate.js 가 어떤 이유로든 뜰지 못하면 6초 뒤에는 화면을 보여 준다 */
       setTimeout(function(){ try{ if(!window.JISU_LOGIN) document.documentElement.classList.remove('jg-pending-lock'); }catch(_){} },6000);
     }catch(_){}
   })();
   </script>
-  <style>html.jg-pending-lock body{opacity:0}</style>
+  <style>
+  /* 대기 잠금 중(첫 페인트~login-gate.js 준비)에는 어두운 숲 대신 로그인 V2 와 같은 오프화이트(#f6f5f2)만 보인다.
+     배경 숲 규칙(html:not(.kiosk):not(.worker-zone-only), 날씨 판)보다 선택자를 세게 해 어떤 날씨·해상도에서도 이긴다. */
+  html.jg-pending-lock{background:#f6f5f2 !important;}
+  html.jg-pending-lock.jg-pending-lock.jg-pending-lock:not(.kiosk):not(.worker-zone-only){background:#f6f5f2 !important;}
+  html.jg-pending-lock body{opacity:0 !important;}
+  </style>
   <script>/* ==========================================================================
      저장값 자동 복구 (2026-11-25) — 다른 기기·직접 수정 등으로 localStorage 값이
      "null"·객체·깨진 JSON 처럼 앱이 기대하는 모양(배열/객체)이 아니게 되면
@@ -4070,20 +4073,20 @@ body:not(#zz) #hotspot-pitch .pitch-input:focus{box-shadow:0 0 0 1px rgba(37,99,
     /* 전체 관리자 대시보드 조감도 버튼 왼쪽 위 겹친 사진 썸네일 배지 */
     .hotspot-pill { overflow: visible !important; }
     .jisu-zone-photo-stack {
-      position: absolute; top: -18px; left: -12px; width: 32px; height: 26px;
+      position: absolute; top: -36px; left: -24px; width: 64px; height: 52px;
       pointer-events: none; z-index: 6;
     }
     .jisu-zone-photo-stack .jisu-zps-card {
-      position: absolute; left: 0; top: 0; width: 24px; height: 22px;
-      border-radius: 7px; border: 1.5px solid rgba(255,255,255,0.72);
+      position: absolute; left: 0; top: 0; width: 48px; height: 44px;
+      border-radius: 11px; border: 2px solid rgba(255,255,255,0.78);
       background: rgba(30,41,59,0.72); object-fit: cover;
       box-shadow: 0 3px 9px rgba(0,0,0,0.45);
     }
     .jisu-zone-photo-stack.n1 .jisu-zps-card.i0 { z-index: 3; transform: rotate(-4deg); }
-    .jisu-zone-photo-stack.n2 .jisu-zps-card.i1 { z-index: 2; transform: translate(6px, -3px) rotate(8deg); opacity: 0.85; }
+    .jisu-zone-photo-stack.n2 .jisu-zps-card.i1 { z-index: 2; transform: translate(12px, -6px) rotate(8deg); opacity: 0.85; }
     .jisu-zone-photo-stack.n2 .jisu-zps-card.i0 { z-index: 3; transform: rotate(-5deg); }
-    .jisu-zone-photo-stack.n3 .jisu-zps-card.i2 { z-index: 1; transform: translate(11px, -6px) rotate(13deg); opacity: 0.72; }
-    .jisu-zone-photo-stack.n3 .jisu-zps-card.i1 { z-index: 2; transform: translate(6px, -3px) rotate(6deg); opacity: 0.88; }
+    .jisu-zone-photo-stack.n3 .jisu-zps-card.i2 { z-index: 1; transform: translate(22px, -12px) rotate(13deg); opacity: 0.72; }
+    .jisu-zone-photo-stack.n3 .jisu-zps-card.i1 { z-index: 2; transform: translate(12px, -6px) rotate(6deg); opacity: 0.88; }
     .jisu-zone-photo-stack.n3 .jisu-zps-card.i0 { z-index: 3; transform: rotate(-6deg); }
     html.worker-zone-only .jisu-zone-photo-stack { display: none !important; }
     @media (max-width: 768px) { .jisu-zone-photo-stack { display: none !important; } }
@@ -24350,7 +24353,7 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202612181920"></script>
+<script src="./login-gate.js?v=202612191800"></script>
 <script>
 (function(){
   'use strict';
