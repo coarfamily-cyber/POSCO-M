@@ -139,8 +139,19 @@ test('① 정적 — 아바타 알약(.shift-avatar-pill) · 모두에게 노출
   assert.match(mob, /body:not\(\.worker-zone-only\):not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.enscape-close-x\s*\{[^}]*grid-column:\s*2 !important;[^}]*grid-row:\s*1 !important;[^}]*justify-self:\s*end !important;[^}]*margin:\s*4px 0 0 0 !important;/s, '관리자 모바일 ✕ 우상단 원래 자리 규칙이 없다');
   assert.match(mob, /body:not\(\.worker-zone-only\):not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header\s*\{[^}]*grid-template-rows:\s*56px auto !important;/s, '관리자 모바일 1행 고정 높이 규칙이 없다');
   assert.match(mob, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) !important;[^}]*padding-top:\s*16px !important;/s, '작업자 모바일 1열 그리드·상단 패딩 규칙이 없다');
+  /* 2026-12-20 2차 수뽕 님: 모바일 작업자 화면 알약(+ 버튼)은 제목 아래가 아니라 제목(INBOUND 등)과 같은 가로 라인 오른쪽
+     (오른쪽 여백 right:16px · 제목 세로 중앙선 맞춤 top:11px · 높이 36px) — 관리자 모바일 2행 그리드 규칙은 위 그대로 */
+  assert.match(mob, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.shift-avatar-pill\s*\{[^}]*position:\s*absolute !important;[^}]*grid-column:\s*auto !important;[^}]*grid-row:\s*auto !important;[^}]*top:\s*11px !important;[^}]*bottom:\s*auto !important;[^}]*left:\s*auto !important;[^}]*right:\s*16px !important;[^}]*margin:\s*0 !important;[^}]*height:\s*36px !important;/s, '작업자 모바일 알약 제목 라인 오른쪽(right:16px·top:11px) 규칙이 없다');
+  assert.match(mob, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.enscape-title\s*\{[^}]*line-height:\s*26px !important;/s, '작업자 모바일 제목 줄 상자 고정(line-height 26px) 규칙이 없다');
+  assert.match(mob, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.enscape-title-group \.jg-wname\s*\{[^}]*width:\s*fit-content !important;/s, '작업자명이 오른쪽 알약과 겹치지 않게 글자 폭만 쓰는 규칙이 없다');
   const i360 = css.indexOf('/* 9-0)', iMob);
-  assert.ok(i360 > 0 && css.slice(i360, css.indexOf('/* 9)', i360)).includes('grid-template-rows: 52px auto !important;'), '360px 관리자 1행 높이 규칙이 없다');
+  const mob360 = css.slice(i360, css.indexOf('/* 9)', i360));
+  assert.ok(i360 > 0 && mob360.includes('grid-template-rows: 52px auto !important;'), '360px 관리자 1행 높이 규칙이 없다');
+  assert.match(mob360, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.shift-avatar-pill\s*\{[^}]*top:\s*5px !important;/s, '360px 작업자 알약 top 보정이 없다');
+  assert.match(mob360, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.enscape-title\s*\{[^}]*line-height:\s*22px !important;/s, '360px 작업자 제목 line-height 규칙이 없다');
+  /* 히어로 꾸미기 잠김 커서 — 관리자·타 구역·비로그인은 클릭해도 갤러리가 안 열리고 화살표 커서도 띄우지 않는다 */
+  assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header \.inb-hero-btn\.is-hero-locked\s*\{\s*cursor:\s*default !important;\s*\}/, '잠김 히어로 버튼 cursor:default 규칙이 없다');
+  assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header \.inb-hero-btn\.is-hero-locked:focus-visible\s*\{\s*outline:\s*none !important;\s*\}/, '잠김 히어로 버튼 포커스 테두리 제거 규칙이 없다');
   assert.match(css, /--inb-close-w:\s*32px;/);
   assert.match(css, /--inb-pill-gap:\s*12px;/);
   assert.match(css, /@media \(max-width: 900px\), \(pointer: coarse\)\s*\{[^}]*--inb-close-w:\s*36px;/s, '좁은 화면/터치 ✕ 36px 보정이 없다');

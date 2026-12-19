@@ -76,6 +76,10 @@ async function load(opt) {
         w.localStorage.setItem('jisu-auto-excel-shift', '2026-12-19-am');
         if (opt.heroPhoto) w.localStorage.setItem('jisu-inbound-hero-photo-v1', opt.heroPhoto);
         if (opt.zonePhotos) Object.keys(opt.zonePhotos).forEach(z => w.localStorage.setItem('jisu-zone-hero-photo-v1:' + z, opt.zonePhotos[z]));
+        if (opt.worker) w.localStorage.setItem('jisu-worker-session-v1', JSON.stringify(opt.worker));
+        if (opt.users) w.localStorage.setItem('jisu-auth-users-v1', JSON.stringify(opt.users));
+        const st = opt.storage || {};
+        Object.keys(st).forEach(k => w.localStorage.setItem(k, typeof st[k] === 'string' ? st[k] : JSON.stringify(st[k])));
       } catch (_) { }
       w.__jisuClosed = false; w.__jisuTimers = new Set();
       const _st = w.setTimeout.bind(w), _si = w.setInterval.bind(w);
@@ -213,18 +217,26 @@ test('③ 히어로 갤러리 JS — 구역별 키 저장/복원 · 480px 캔버
   const i = INDEX.indexOf('<script id="inbound-hero-gallery-js">');
   assert.ok(i > 0, '#inbound-hero-gallery-js 스크립트가 없다');
   const js = INDEX.slice(i, INDEX.indexOf('</script>', i));
-  assert.ok(js.includes("var KEY_PREFIX = 'jisu-zone-hero-photo-v1:';"), '구역별 localStorage 키 접두사가 다르다');
+  assert.ok(js.includes("var KEY_PREFIX = 'jisu-zone-hero-photo-v1:';"), '개인계정별 localStorage 키 접두사가 다르다');
   assert.ok(js.includes("var LEGACY_KEY = 'jisu-inbound-hero-photo-v1';"), 'INBOUND 기존 키 호환 상수가 없다');
   assert.ok(js.includes("var LEGACY_ZONE = 'inbound';"), 'INBOUND 레거시 구역 상수가 없다');
-  assert.ok(js.includes('localStorage.getItem(KEY_PREFIX + zone)'), '구역별 키 복원이 없다');
-  assert.ok(js.includes('localStorage.setItem(KEY_PREFIX + zone, dataUrl)'), '구역별 키 저장이 없다');
+  /* 2026-12-20 권한 분리: 저장 키는 개인계정별 jisu-zone-hero-photo-v1:<zone>:<workerKey>, 기존 공용 키는 읽기 호환만 */
+  assert.ok(js.includes("localStorage.getItem(KEY_PREFIX + zone + ':' + workerKey)"), '개인계정별 키 복원이 없다');
+  assert.ok(js.includes("localStorage.setItem(KEY_PREFIX + zone + ':' + workerKey, dataUrl)"), '개인계정별 키 저장이 없다');
+  assert.ok(js.includes('localStorage.getItem(KEY_PREFIX + zone)'), '기존 공용 구역 키 읽기 호환이 없다');
   assert.ok(js.includes('localStorage.getItem(LEGACY_KEY)'), 'INBOUND 기존 키 읽기 호환이 없다');
-  assert.ok(js.includes('localStorage.setItem(LEGACY_KEY, dataUrl)'), 'INBOUND 기존 키 쓰기 호환이 없다');
+  assert.equal(js.includes('localStorage.setItem(LEGACY_KEY'), false, 'INBOUND 기존 공용 키에 쓰기가 남아 있다(개인계정 분리 위반)');
+  assert.equal(js.includes('localStorage.setItem(KEY_PREFIX + zone, dataUrl)'), false, '공용 구역 키에 쓰기가 남아 있다(개인계정 분리 위반)');
   assert.ok(js.includes('var max = 480;'), '최대 480px 리사이즈가 없다');
   assert.ok(js.includes('cv.toDataURL('), '캔버스 리사이즈가 없다');
-  assert.ok(/e\.btn\.addEventListener\('click'[\s\S]*?e\.input\.click\(\);/.test(js), '히어로 클릭 → 파일 입력 열기 연결이 없다');
-  assert.ok(/e\.input\.addEventListener\('change'[\s\S]*?writeHeroPhoto\(e\.zone, dataUrl\)/.test(js), '선택 이미지 저장이 없다');
-  assert.ok(/function restoreHeroPhoto\(e\) \{\s*var saved = readHeroPhoto\(e\.zone\);\s*if \(saved\) applyHeroPhoto\(e, saved\);/.test(js), '복원 시 히어로에 적용하지 않는다');
+  /* 2026-12-20 권한 분리: 관리자(isStrictAdmin)·타 구역·비로그인은 클릭 무반응, 본인 소속 구역만 갤러리 열림 */
+  assert.ok(js.includes('function canEditZoneHero(zone)') && js.includes('function heroEditorKey(zone)') && js.includes('function applyHeroPermission(root)'), '히어로 권한 함수가 없다');
+  assert.ok(/function canEditZoneHero\(zone\) \{\s*if \(isStrictAdmin\(\)\) return false;/.test(js), '관리자 히어로 편집 차단이 없다');
+  assert.ok(/if \(!heroEditorKey\(e\.zone\)\) return;\s*e\.input\.click\(\);/.test(js), '히어로 클릭 권한 가드가 없다');
+  assert.ok(/e\.input\.addEventListener\('change'[\s\S]*?writeHeroPhoto\(e\.zone, dataUrl, editorKey\)/.test(js), '개인계정별 저장 호출이 없다');
+  assert.ok(/function restoreHeroPhoto\(e\) \{\s*var w = heroWorkerSession\(\);\s*var saved = readHeroPhoto\(e\.zone, w && w\.key \? String\(w\.key\) : ''\);\s*if \(saved\) applyHeroPhoto\(e, saved\);/.test(js), '개인계정별 복원이 히어로에 적용되지 않는다');
+  assert.ok(js.includes("window.canEditZoneHero = canEditZoneHero;"), '권한 판정 공개 API 가 없다');
+  assert.ok(js.includes("e.btn.classList.toggle('is-hero-locked', !allowed)"), '잠김 클래스 표시가 없다');
   assert.ok(/if \(\/\^data:image\\\/\(png\|jpeg\|jpg\|webp\);base64/.test(js), '저장값 안전 검증이 없다');
   assert.ok(js.includes("DEFAULT_SRC = './assets/inbound-hero-default.webp?v=202612192250'"), '기본 이미지 경로가 다르다');
   /* 가이드 4절 함수(관리자 전용 가드) 존재 */
@@ -268,11 +280,12 @@ test('④ ?enroll=1 가입 화면 — 카메라 없음 · 갤러리 버튼/썸�
   await sleep(500);
 });
 
-test('⑤ 전 구역 히어로 — 구역별 저장값 복원 · 클릭 → 그 구역 파일 입력 · 다른 요소 정상 · ✕ 마지막 자식', async () => {
+test('⑤ 관리자(데스크탑·모바일) — 히어로 클릭 차단(갤러리 안 열림) · 기존 저장 사진 복원 호환 · 다른 요소 정상 · ✕ 마지막 자식', async () => {
   const saved = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const p = await load({ session: true, width: 1440, heroPhoto: saved, wait: 900 });
   try {
     const w = p.w, d = w.document;
+    assert.equal(w.isStrictAdmin(), true, '관리자 세션이 아니다');
     /* INBOUND 기존 키 호환 복원 */
     const root = d.getElementById('hotspot-inbound');
     const img = root.querySelector('.inb-hero-cat'), btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
@@ -281,11 +294,17 @@ test('⑤ 전 구역 히어로 — 구역별 저장값 복원 · 클릭 → 그 
     assert.equal(inp.getAttribute('accept'), 'image/*');
     assert.equal(inp.hasAttribute('capture'), false, '히어로 입력에 capture 가 있다');
     assert.equal(inp.style.display, 'none');
+    /* 관리자는 클릭해도 갤러리(파일 입력)가 열리지 않는다 — 데스크탑·모바일 모두 */
     let opened = 0; inp.click = () => { opened++; };
     btn.click();
-    assert.equal(opened, 1, '#inbHeroBtn 클릭이 파일 입력을 열지 않았다');
-    /* 14개 구역 모두 히어로 · ✕ 는 헤더 마지막 자식 · 로고 배지 DOM 유지(롤백/작업자 사진 호환) */
-    const zones = ['outbound', 'pitch', 'packaging', 'packaging-d', 'environment', 'production-a', 'production-h'];
+    assert.equal(opened, 0, '관리자 #inbHeroBtn 클릭으로 파일 입력이 열렸다');
+    assert.equal(btn.classList.contains('is-hero-locked'), true, '관리자 히어로에 잠김 표시가 없다');
+    assert.equal(btn.getAttribute('aria-disabled'), 'true');
+    assert.equal(root.getAttribute('data-hero-edit'), '0');
+    assert.equal(btn.hasAttribute('title'), false, '잠긴 히어로에 바꾸기 안내 title 이 남아 있다');
+    assert.equal(w.getComputedStyle(btn).cursor, 'default', '잠긴 히어로 커서가 default 가 아니다');
+    /* 14개 구역 모두 관리자 클릭 차단 · ✕ 는 헤더 마지막 자식 · 로고 배지 DOM 유지(롤백/작업자 사진 호환) */
+    const zones = ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environment', 'production-a', 'production-h'];
     zones.forEach(z => {
       const r = d.getElementById('hotspot-' + z);
       assert.ok(r.querySelector('.inb-hero-cat'), z + ' 에 히어로 이미지가 없다');
@@ -297,13 +316,15 @@ test('⑤ 전 구역 히어로 — 구역별 저장값 복원 · 클릭 → 그 
       assert.ok(b2 && i2, z + ' 히어로 버튼/입력이 없다');
       let o2 = 0; i2.click = () => { o2++; };
       b2.click();
-      assert.equal(o2, 1, z + ' 히어로 클릭이 파일 입력을 열지 않았다');
+      assert.equal(o2, 0, z + ' 관리자 히어로 클릭이 파일 입력을 열었다');
+      assert.equal(b2.classList.contains('is-hero-locked'), true, z + ' 관리자 히어로가 잠기지 않았다');
+      assert.equal(r.getAttribute('data-hero-edit'), '0');
     });
-    /* 구역별 새 키 복원 — OUTBOUND 에 저장된 사진은 OUTBOUND 히어로에만 적용된다 */
+    /* 기존 공용 구역 키 복원 호환 — OUTBOUND 에 저장된 사진은 OUTBOUND 히어로에만 적용된다 */
     const p2 = await load({ session: true, width: 1440, zonePhotos: { outbound: saved }, wait: 900 });
     try {
       const d2 = p2.w.document;
-      assert.equal(d2.querySelector('#hotspot-outbound .inb-hero-cat').getAttribute('src'), saved, 'OUTBOUND 구역 키가 복원되지 않았다');
+      assert.equal(d2.querySelector('#hotspot-outbound .inb-hero-cat').getAttribute('src'), saved, 'OUTBOUND 기존 구역 키가 복원되지 않았다');
       assert.equal(d2.querySelector('#hotspot-pitch .inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', 'PITCH 에 다른 구역 사진이 새었다');
     } finally { p2.w.__jisuClosed = true; }
     /* 저장값이 깨진 값이면 무시하고 기본 이미지 유지 */
@@ -316,4 +337,113 @@ test('⑤ 전 구역 히어로 — 구역별 저장값 복원 · 클릭 → 그 
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }
   await sleep(500);
+});
+
+const PERSONAL_SAVED = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+const HERO_USERS = {
+  u_inb1: { name: '최입고', zone: 'inbound', photo: '', status: 'approved', at: 3000, approvedAt: 3000 },
+  u_inb2: { name: '한입고', zone: 'inbound', photo: '', status: 'approved', at: 3100, approvedAt: 3100 },
+  u_out1: { name: '김출고', zone: 'outbound', photo: '', status: 'approved', at: 2000, approvedAt: 2000 }
+};
+const WORKER_INB1 = { key: 'u_inb1', name: '최입고', zone: 'inbound', at: 3000, loggedAt: 3000 };
+
+test('⑥ 작업자 개인계정 — 본인 소속 구역(homeZone) 히어로만 클릭해 갤러리 열림 · 타 구역 차단 · 개인계정별 키 복원', async () => {
+  const p = await load({
+    worker: WORKER_INB1, users: HERO_USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 900,
+    storage: { 'jisu-zone-hero-photo-v1:inbound:u_inb1': PERSONAL_SAVED, 'jisu-zone-hero-photo-v1:outbound:u_out1': PERSONAL_SAVED }
+  });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.isStrictAdmin(), false, '작업자 화면이 관리자로 판정됐다');
+    assert.equal(d.body.classList.contains('worker-zone-only'), true, '작업자 화면이 아니다');
+    assert.equal(w.canEditZoneHero('inbound'), true, '본인 소속 구역(inbound) 히어로 편집이 허용되지 않았다');
+    assert.equal(w.canEditZoneHero('outbound'), false, '타 구역(outbound) 히어로 편집이 허용됐다');
+    assert.equal(w.canEditZoneHero('inbound'), true);
+    /* 본인 구역(INBOUND): 클릭 → 갤러리(파일 입력) 열림 · 개인계정 키 사진 복원 */
+    const root = d.getElementById('hotspot-inbound');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    assert.equal(root.querySelector('.inb-hero-cat').getAttribute('src'), PERSONAL_SAVED, '개인계정 키(inbound:u_inb1) 사진이 복원되지 않았다');
+    assert.equal(btn.classList.contains('is-hero-locked'), false, '본인 구역 히어로에 잠김 표시가 붙었다');
+    assert.equal(btn.getAttribute('aria-disabled'), 'false');
+    assert.equal(root.getAttribute('data-hero-edit'), '1');
+    assert.equal(w.getComputedStyle(btn).cursor, 'pointer', '본인 구역 히어로 커서가 pointer 가 아니다');
+    let opened = 0; inp.click = () => { opened++; };
+    btn.click();
+    assert.equal(opened, 1, '본인 소속 구역 히어로 클릭이 파일 입력을 열지 않았다');
+    /* 타 구역(OUTBOUND): 클릭해도 갤러리 안 열림 · 다른 작업자 개인 사진이 새어 나오지 않는다 */
+    const outRoot = d.getElementById('hotspot-outbound');
+    const outBtn = d.getElementById('inbHeroBtn-outbound'), outInp = d.getElementById('inbHeroFileInput-outbound');
+    assert.equal(w.getComputedStyle(outBtn).cursor, 'default', '타 구역 히어로 커서가 default 가 아니다');
+    let o2 = 0; outInp.click = () => { o2++; };
+    outBtn.click();
+    assert.equal(o2, 0, '타 구역 히어로 클릭으로 파일 입력이 열렸다');
+    assert.equal(outBtn.classList.contains('is-hero-locked'), true, '타 구역 히어로가 잠기지 않았다');
+    assert.equal(outRoot.getAttribute('data-hero-edit'), '0');
+    assert.equal(outRoot.querySelector('.inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', '다른 작업자(u_out1)의 개인 사진이 OUTBOUND 에 표시됐다');
+    /* 다른 개인계정(같은 구역 u_inb2)은 u_inb1 의 개인 사진을 보지 못하고 자기 키만 본다 */
+    const p2 = await load({
+      worker: { key: 'u_inb2', name: '한입고', zone: 'inbound', at: 3100, loggedAt: 3100 }, users: HERO_USERS, width: 412,
+      url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 900,
+      storage: { 'jisu-zone-hero-photo-v1:inbound:u_inb1': PERSONAL_SAVED }
+    });
+    try {
+      const w2 = p2.w, d2 = w2.document;
+      assert.equal(d2.querySelector('#hotspot-inbound .inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', 'u_inb1 개인 사진이 u_inb2 에게 보였다');
+      assert.equal(w2.canEditZoneHero('inbound'), true);
+      let o3 = 0; const i3 = d2.getElementById('inbHeroFileInput'); i3.click = () => { o3++; };
+      d2.getElementById('inbHeroBtn').click();
+      assert.equal(o3, 1, 'u_inb2 본인 구역 히어로 클릭이 파일 입력을 열지 않았다');
+      assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
+    } finally { p2.w.__jisuClosed = true; }
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { p.w.__jisuClosed = true; }
+  await sleep(400);
+});
+
+test('⑦ 비로그인 · 임시 이동(타 구역) · 미승인 계정 — 히어로 편집 차단', async () => {
+  /* 비로그인(작업자 세션 없음) */
+  let p = await load({ users: HERO_USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.canEditZoneHero('inbound'), false, '비로그인에게 히어로 편집이 허용됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '비로그인 히어로 클릭으로 파일 입력이 열렸다');
+    assert.equal(btn.classList.contains('is-hero-locked'), true);
+  } finally { p.w.__jisuClosed = true; }
+  /* 임시 지원으로 INBOUND 에 들어온 OUTBOUND 작업자 — 지금 보는 구역(inbound) != homeZone(outbound) → 차단 */
+  p = await load({ worker: { key: 'u_out1', name: '김출고', zone: 'outbound', at: 2000, loggedAt: 2000 }, users: HERO_USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.canEditZoneHero('inbound'), false, '임시 이동 구역(inbound)이 편집 허용됐다');
+    assert.equal(w.canEditZoneHero('outbound'), true, '본인 소속(outbound)이 차단됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '임시 이동 구역에서 히어로 클릭으로 파일 입력이 열렸다');
+    assert.equal(d.getElementById('hotspot-inbound').getAttribute('data-hero-edit'), '0');
+  } finally { p.w.__jisuClosed = true; }
+  /* 관리자 + 작업자 세션이 함께 있어도 관리자 우선 → 차단 */
+  p = await load({ session: true, worker: WORKER_INB1, users: HERO_USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.canEditZoneHero('inbound'), false, '관리자 세션이 있는데 편집이 허용됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '관리자+작업자 세션에서 히어로 클릭으로 파일 입력이 열렸다');
+  } finally { p.w.__jisuClosed = true; }
+  /* 미승인(pending) 계정 → 차단 */
+  const pendUsers = Object.assign({}, HERO_USERS, { u_wait: { name: '대기자', zone: 'inbound', photo: '', status: 'pending', at: 100 } });
+  p = await load({ worker: { key: 'u_wait', name: '대기자', zone: 'inbound', at: 100, loggedAt: 100 }, users: pendUsers, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.canEditZoneHero('inbound'), false, '미승인 계정에 히어로 편집이 허용됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '미승인 계정 히어로 클릭으로 파일 입력이 열렸다');
+  } finally { p.w.__jisuClosed = true; }
+  await sleep(400);
 });

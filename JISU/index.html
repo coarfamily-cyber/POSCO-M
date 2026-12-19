@@ -42740,7 +42740,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 /* 7) 구역 헤더 오른쪽 — 작업자 프로필 아바타 알약 + (+) 버튼 (2026-12-19 · 2026-12-20 정렬 보정)
    · 2026-12-20 수뽕 님: 알약과 ✕ 의 세로 중앙선을 정확히 맞추고 ✕ 왼쪽에 12px 간격을 둔다
      (top:0 · bottom:10px + margin auto = 패딩-bottom 10px 을 보정한 헤더 내용 영역의 정중앙 = ✕ 중심선)
-   · 모바일 worker-zone-only: ✕ 가 숨겨지므로 오른쪽 끝에 붙인다 */
+   · 모바일 worker-zone-only: 아래 @media 블록에서 제목 라인 오른쪽(right:16px)으로 옮긴다 */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
   position: absolute !important;
   top: 0 !important;
@@ -42767,7 +42767,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   background: rgba(244, 241, 231, 0.72) !important;
 }
 html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
-  right: 4px !important;
+  right: 16px !important;
 }
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-stack {
   display: inline-flex !important;
@@ -43027,13 +43027,33 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     font-size: 14px !important;
     letter-spacing: -0.03em !important;
   }
-  /* 작업자 화면(?zone=): ✕ 없음 → 1열 그리드 · 제목+작업자명 아래 · 헤더가 알약만큼 높아진다(히어로·웨이브와 겹침 0) */
+  /* 작업자 화면(?zone=) — 2026-12-20 2차 수뽕 님: ✕ 없음 · 아바타 알약(+ 버튼)을 제목 아래가 아니라
+     제목(INBOUND 등)과 같은 가로 라인 오른쪽에 둔다(오른쪽 여백 16px · 제목 글자 세로 중앙선 맞춤).
+     · 1열 그리드 유지(제목+작업자명 블록이 1행 전체 사용) · 알약은 absolute 로 헤더(카드) 오른쪽 16px
+     · 알약 top = 헤더 padding-top 16px + 제목 줄 상자 높이(21px × 1.25 = 26.3px)/2 − 알약 높이 36px/2 = 11.15px ≈ 11px
+       → 알약 세로 중심이 제목 글자 세로 중심과 같아진다 (≤360px 는 별도 블록에서 top 보정)
+     · 제목이 길면 fitZoneTitle() 이 알약 왼쪽 앞에 들어오게 글자 크기를 줄인다 */
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
     grid-template-columns: minmax(0, 1fr) !important;
     padding-top: 16px !important;
     padding-bottom: 10px !important;
   }
+  /* 제목 줄 상자 높이를 26px 로 고정 — fitZoneTitle() 이 긴 제목을 줄여도 글자가 줄 상자 안 가운데에 남아
+     알약(top 11px · 중심 29px)과 세로 중앙선이 계속 맞는다 */
+  html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .enscape-title {
+    line-height: 26px !important;
+  }
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
+    position: absolute !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    justify-self: auto !important;
+    align-self: auto !important;
+    top: 11px !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: 16px !important;
+    margin: 0 !important;
     height: 36px !important;
   }
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-item {
@@ -43044,6 +43064,11 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     width: 28px !important;
     height: 28px !important;
     font-size: 19px !important;
+  }
+  /* 작업자명(.jg-wname)은 글자 길이만큼만 차지해 오른쪽 알약과 상자도 겹치지 않는다 */
+  html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .enscape-title-group .jg-wname {
+    width: fit-content !important;
+    max-width: 100% !important;
   }
 }
 
@@ -43073,6 +43098,13 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
     padding-top: 12px !important;
     padding-bottom: 8px !important;
+  }
+  /* ≤360px 작업자: 제목 18px(줄 상자 22px) 중심 = 12 + 11 = 23 → 알약 top = 23 − 18 = 5px */
+  html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
+    top: 5px !important;
+  }
+  html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .enscape-title {
+    line-height: 22px !important;
   }
 }
 
@@ -43117,6 +43149,17 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 }
 html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-stack {
   cursor: default !important;
+}
+
+/* 11) 히어로 이미지 꾸미기 권한 (2026-12-20 수뽕 님)
+   · 관리자(데스크탑·모바일): 수정 불가 — 클릭해도 갤러리가 열리지 않고 화살표 커서도 띄우지 않는다
+   · 개인계정 작업자: 본인 소속 구역(homeZone)의 히어로만 클릭해 갤러리에서 사진을 고를 수 있다(그 외 잠김)
+   · 잠김 버튼에는 JS 가 .is-hero-locked + aria-disabled=true 를 붙인다(클릭은 JS 가드에서 무반응) */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hero-btn.is-hero-locked {
+  cursor: default !important;
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hero-btn.is-hero-locked:focus-visible {
+  outline: none !important;
 }
 
 /* ── 근무자 선택 바텀시트 (관리자 전용 · body 에 fixed 로 붙는다) ─────────────── */
@@ -43206,13 +43249,63 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 <script id="inbound-hero-gallery-js">
 (function () {
   'use strict';
-  /* 전 구역 히어로 사진 — 어느 구역 창이든 히어로를 클릭해 갤러리에서 고르면 최대 480px 로 줄여 즉시 반영하고
-     구역별 localStorage['jisu-zone-hero-photo-v1:' + zoneKey] 에 저장해 새로고침 후에도 유지한다.
-     INBOUND 는 기존 키 'jisu-inbound-hero-photo-v1' 도 함께 읽고 쓴다(호환 유지). */
+  /* 전 구역 히어로 사진 — 2026-12-20 권한 분리(수뽕 님):
+     · 관리자(데스크탑·모바일)는 히어로를 꾸밀 수 없다(클릭 무반응 · 갤러리 안 열림)
+     · 개인계정(비관리자) 작업자는 본인 소속 구역(homeZone)의 히어로만 클릭해 갤러리에서 사진을 고른다
+       (임시 지원·대근으로 옮긴 타 구역 zone !== homeZone 은 차단)
+     · 고른 사진은 개인계정별 키 localStorage['jisu-zone-hero-photo-v1:' + zone + ':' + workerKey] 에 저장하고
+       최대 480px 로 줄여 즉시 반영한다. 예전 공용 키('jisu-zone-hero-photo-v1:' + zone, INBOUND 는 'jisu-inbound-hero-photo-v1')는
+       복원용 호환으로만 읽고, 저장은 개인계정 키에만 한다. */
   var KEY_PREFIX = 'jisu-zone-hero-photo-v1:';
   var LEGACY_ZONE = 'inbound';
   var LEGACY_KEY = 'jisu-inbound-hero-photo-v1';
   var DEFAULT_SRC = './assets/inbound-hero-default.webp?v=202612192250';
+  var K_ADMIN = 'jisu-admin-session-v1';
+  var K_WORKER = 'jisu-worker-session-v1';
+  var K_USERS = 'jisu-auth-users-v1';
+
+  function heroReadJson(k) {
+    try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
+  }
+  function heroAdminSession() {
+    var s = heroReadJson(K_ADMIN);
+    return s && (s.role === 'admin' || s.role === 'dev') ? s : null;
+  }
+  /* 개인계정(일반 작업자) 세션 — 관리자 세션이 있으면 관리자가 우선(작업자로 취급하지 않는다) */
+  function heroWorkerSession() {
+    if (heroAdminSession() || isStrictAdmin()) return null;
+    var w = heroReadJson(K_WORKER);
+    if (!w || !w.key) return null;
+    return w;
+  }
+  function heroUsers() {
+    var live = null;
+    try { live = window.JISU_LOGIN && window.JISU_LOGIN.state && window.JISU_LOGIN.state.users; } catch (_) { live = null; }
+    if (live && typeof live === 'object' && Object.keys(live).length) return live;
+    return heroReadJson(K_USERS) || {};
+  }
+  function heroWorkerHomeZone(w) {
+    if (!w) return '';
+    var u = heroUsers()[w.key];
+    if (u && u.zone) return String(u.zone);
+    return String(w.zone || '');
+  }
+  /* 히어로 꾸미기 허용 여부 — 관리자 차단 · 개인계정 본인 소속 구역만 허용 */
+  function canEditZoneHero(zone) {
+    if (isStrictAdmin()) return false;
+    var w = heroWorkerSession();
+    if (!w || !zone) return false;
+    var u = heroUsers()[w.key];
+    if (u && u.status && u.status !== 'approved') return false;
+    var home = heroWorkerHomeZone(w);
+    return !!home && String(home) === String(zone);
+  }
+  /* 저장·반영에 쓸 개인계정 키 — 꾸미기가 허용된 본인 구역일 때만 workerKey 를 돌려준다 */
+  function heroEditorKey(zone) {
+    if (!canEditZoneHero(zone)) return '';
+    var w = heroWorkerSession();
+    return w && w.key ? String(w.key) : '';
+  }
 
   function zoneKeyOf(root) {
     var id = String((root && root.id) || '');
@@ -43242,24 +43335,49 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(t)) return t;
     return '';
   }
-  function readHeroPhoto(zone) {
+  function readHeroPhoto(zone, workerKey) {
     var saved = '';
-    try { saved = safeHeroPhoto(localStorage.getItem(KEY_PREFIX + zone)); } catch (_) { saved = ''; }
-    if (!saved && zone === LEGACY_ZONE) {
-      try { saved = safeHeroPhoto(localStorage.getItem(LEGACY_KEY)); } catch (_) { saved = ''; }
-    }
+    if (workerKey) { try { saved = safeHeroPhoto(localStorage.getItem(KEY_PREFIX + zone + ':' + workerKey)); } catch (_) { saved = ''; } }
+    /* 기존 호환: 예전 공용 구역 키(및 INBOUND 레거시 키)가 있으면 복원용으로만 읽는다 */
+    if (!saved) { try { saved = safeHeroPhoto(localStorage.getItem(KEY_PREFIX + zone)); } catch (_) { saved = ''; } }
+    if (!saved && zone === LEGACY_ZONE) { try { saved = safeHeroPhoto(localStorage.getItem(LEGACY_KEY)); } catch (_) { saved = ''; } }
     return saved;
   }
-  function writeHeroPhoto(zone, dataUrl) {
-    try { localStorage.setItem(KEY_PREFIX + zone, dataUrl); } catch (_) { /* 저장 실패해도 이번 화면에는 적용 */ }
-    if (zone === LEGACY_ZONE) { try { localStorage.setItem(LEGACY_KEY, dataUrl); } catch (_) {} }
+  function writeHeroPhoto(zone, dataUrl, workerKey) {
+    if (!workerKey) return false; /* 개인계정 키에만 저장 — 공용 키(다른 계정·관리자 화면)를 덮어쓰지 않는다 */
+    try { localStorage.setItem(KEY_PREFIX + zone + ':' + workerKey, dataUrl); } catch (_) { /* 저장 실패해도 이번 화면에는 적용 */ }
+    return true;
   }
   function applyHeroPhoto(e, src) {
     if (e && e.img) e.img.src = src || DEFAULT_SRC;
   }
   function restoreHeroPhoto(e) {
-    var saved = readHeroPhoto(e.zone);
+    var w = heroWorkerSession();
+    var saved = readHeroPhoto(e.zone, w && w.key ? String(w.key) : '');
     if (saved) applyHeroPhoto(e, saved);
+  }
+  /* 버튼 모양·접근성 = 현재 권한(잠김이면 cursor default + aria-disabled, 클릭 무반응은 JS 가드가 맡는다) */
+  function applyHeroPermission(root) {
+    var e = heroEls(root);
+    if (!e) return false;
+    var allowed = canEditZoneHero(e.zone);
+    if (!e.btn.dataset.heroTitle) e.btn.dataset.heroTitle = e.btn.getAttribute('title') || '사진을 선택해 바꾸기';
+    if (!e.btn.dataset.heroAria) e.btn.dataset.heroAria = e.btn.getAttribute('aria-label') || (zoneLabelOf(e.zone) + ' 히어로 사진 바꾸기');
+    e.btn.classList.toggle('is-hero-locked', !allowed);
+    e.btn.setAttribute('aria-disabled', allowed ? 'false' : 'true');
+    if (allowed) {
+      e.btn.setAttribute('title', e.btn.dataset.heroTitle);
+      e.btn.setAttribute('aria-label', e.btn.dataset.heroAria);
+    } else {
+      e.btn.removeAttribute('title');
+      e.btn.setAttribute('aria-label', zoneLabelOf(e.zone) + ' 구역 이미지');
+    }
+    root.setAttribute('data-hero-edit', allowed ? '1' : '0');
+    return allowed;
+  }
+  function refreshAllHeroPermissions() {
+    var roots = heroRoots();
+    for (var i = 0; i < roots.length; i++) applyHeroPermission(roots[i]);
   }
   function resizeHeroFile(file, cb) {
     try {
@@ -43304,19 +43422,25 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     e.btn.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
+      /* 2026-12-20: 관리자(데스크탑·모바일) · 타 구역 · 비로그인은 클릭해도 갤러리가 열리지 않는다 */
+      if (!heroEditorKey(e.zone)) return;
       e.input.click();
     });
     e.input.addEventListener('change', function () {
       var f = e.input.files && e.input.files[0];
       if (!f) return;
+      var editorKey = heroEditorKey(e.zone);
+      if (!editorKey) { try { e.input.value = ''; } catch (_) {} return; }
       resizeHeroFile(f, function (dataUrl) {
         if (!dataUrl) return;
+        if (!heroEditorKey(e.zone)) return;
         delete e.img.dataset.inbFallback;
         e.img.src = dataUrl;
-        writeHeroPhoto(e.zone, dataUrl);
+        writeHeroPhoto(e.zone, dataUrl, editorKey);
         try { e.input.value = ''; } catch (_) {}
       });
     });
+    applyHeroPermission(root);
     restoreHeroPhoto(e);
   }
   function initZoneHeroes() {
@@ -44202,6 +44326,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   }
   function initAll() {
     initZoneHeroes();
+    refreshAllHeroPermissions();
     syncShiftAdminUI();
     renderZoneAvatars();
     /* 구역 창이 열릴 때(is-open) 제목–알약 겹침을 다시 재어 글자 크기를 맞춘다 */
@@ -44218,7 +44343,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     } catch (_) {}
   }
   document.addEventListener('jisu-auth-changed', function () {
-    try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {}
+    try { syncShiftAdminUI(); renderZoneAvatars(); refreshAllHeroPermissions(); } catch (_) {}
   });
   document.addEventListener('jisu-temp-zone-request-changed', function () {
     try { renderZoneAvatars(); } catch (_) {}
@@ -44226,6 +44351,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   try {
     window.addEventListener('storage', function (ev) {
       if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES || ev.key === K_REQS)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
+      if (ev && (ev.key === K_ADMIN || ev.key === K_WORKER || ev.key === K_USERS)) { try { refreshAllHeroPermissions(); } catch (_) {} }
     });
   } catch (_) {}
   document.addEventListener('click', function (ev) {
@@ -44256,6 +44382,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   window.readTempZoneRequests = readReqCache;
   window.pendingRequestsForZone = pendingRequestsForZone;
   window.renderZoneAvatars = renderZoneAvatars;
+  window.canEditZoneHero = canEditZoneHero;
+  window.refreshAllHeroPermissions = refreshAllHeroPermissions;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
