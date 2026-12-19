@@ -12761,8 +12761,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
             <svg class="inb-hero-wave" viewBox="0 0 480 42" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="inbHeroWaveGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#faf7e6" stop-opacity="0" />
-                  <stop offset="48%" stop-color="#faf7e6" stop-opacity="0.88" />
+                  <stop offset="0%" stop-color="#faf7e6" stop-opacity="0.94" />
+                  <stop offset="26%" stop-color="#faf7e6" stop-opacity="1" />
                   <stop offset="100%" stop-color="#f9f6e7" stop-opacity="1" />
                 </linearGradient>
               </defs>
@@ -42629,9 +42629,12 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   display: none !important;
 }
 
-/* 2) 구역 헤더 레이아웃 */
+/* 2) 구역 헤더 레이아웃
+   · 2026-12-20 2차(수뽕 님): 물결 위 헤더 상단을 본문(#faf7e6)보다 한 톤 따뜻한 베이지·라떼 그라디언트로 채워
+     S자 물결 경계(.inb-hero-wave, 불투명 크림 #faf7e6)가 자연스럽게 살아나 보이게 한다 — 14개 구역 공통 */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
   position: relative !important;
+  background: linear-gradient(180deg, #f3ebd3 0%, #f6f0dc 100%) !important;
   min-height: var(--inb-header-min-h) !important;
   /* 카드 패딩만큼 바깥으로 블리드해 헤더 상자 = 카드 모서리. 타이틀·✕ 위치는 패딩으로 원래 자리 유지 */
   margin-top: calc(-1 * var(--inb-bleed-y)) !important;
@@ -43151,9 +43154,10 @@ html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-w
   cursor: default !important;
 }
 
-/* 11) 히어로 이미지 꾸미기 권한 (2026-12-20 수뽕 님)
-   · 관리자(데스크탑·모바일): 수정 불가 — 클릭해도 갤러리가 열리지 않고 화살표 커서도 띄우지 않는다
-   · 개인계정 작업자: 본인 소속 구역(homeZone)의 히어로만 클릭해 갤러리에서 사진을 고를 수 있다(그 외 잠김)
+/* 11) 히어로 이미지 꾸미기 권한 (2026-12-20 수뽕 님 · 2차)
+   · 데스크탑(>900px · worker-zone-only 아님): 관리자·작업자 누구든 수정 불가 — 클릭해도 갤러리가 열리지 않고 화살표 커서도 띄우지 않는다
+   · 모바일(≤900px 또는 worker-zone-only): 관리자(isStrictAdmin)는 모든 구역에서 히어로를 꾸밀 수 있고,
+     개인계정 작업자는 본인 소속 구역(homeZone)의 히어로만 클릭해 갤러리에서 사진을 고를 수 있다(그 외 잠김)
    · 잠김 버튼에는 JS 가 .is-hero-locked + aria-disabled=true 를 붙인다(클릭은 JS 가드에서 무반응) */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hero-btn.is-hero-locked {
   cursor: default !important;
@@ -43249,11 +43253,13 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 <script id="inbound-hero-gallery-js">
 (function () {
   'use strict';
-  /* 전 구역 히어로 사진 — 2026-12-20 권한 분리(수뽕 님):
-     · 관리자(데스크탑·모바일)는 히어로를 꾸밀 수 없다(클릭 무반응 · 갤러리 안 열림)
-     · 개인계정(비관리자) 작업자는 본인 소속 구역(homeZone)의 히어로만 클릭해 갤러리에서 사진을 고른다
-       (임시 지원·대근으로 옮긴 타 구역 zone !== homeZone 은 차단)
-     · 고른 사진은 개인계정별 키 localStorage['jisu-zone-hero-photo-v1:' + zone + ':' + workerKey] 에 저장하고
+  /* 전 구역 히어로 사진 — 2026-12-20 권한 분리(수뽕 님 · 2차):
+     · 데스크탑(window.innerWidth > 900 && body 에 worker-zone-only 없음): 관리자·작업자 누구든 클릭 차단(갤러리 안 열림)
+     · 모바일(window.innerWidth <= 900 || body.worker-zone-only):
+       - 관리자 세션(isStrictAdmin): 모든 구역에서 클릭해 갤러리에서 사진을 고를 수 있다(저장 키 admin:<who>)
+       - 개인계정(비관리자) 작업자: 본인 소속 구역(homeZone)만 허용(임시 지원·대근으로 옮긴 타 구역 zone !== homeZone 은 차단)
+       - 비로그인·미승인 계정: 차단
+     · 고른 사진은 localStorage['jisu-zone-hero-photo-v1:' + zone + ':' + editorKey] 에 저장하고
        최대 480px 로 줄여 즉시 반영한다. 예전 공용 키('jisu-zone-hero-photo-v1:' + zone, INBOUND 는 'jisu-inbound-hero-photo-v1')는
        복원용 호환으로만 읽고, 저장은 개인계정 키에만 한다. */
   var KEY_PREFIX = 'jisu-zone-hero-photo-v1:';
@@ -43290,19 +43296,43 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     if (u && u.zone) return String(u.zone);
     return String(w.zone || '');
   }
-  /* 히어로 꾸미기 허용 여부 — 관리자 차단 · 개인계정 본인 소속 구역만 허용 */
+  /* 모바일 화면 판정 — 좁은 화면(≤900px) 이거나 작업자 전용 화면(worker-zone-only)이면 모바일로 본다 */
+  function isMobileHeroView() {
+    try {
+      if (document.body && document.body.classList && document.body.classList.contains('worker-zone-only')) return true;
+      return Number(window.innerWidth || 0) <= 900;
+    } catch (_) { return false; }
+  }
+  /* 관리자 세션의 저장 키 — 'admin:<id>' (아이디가 없으면 'admin') */
+  function heroAdminKey() {
+    var s = null;
+    try { s = getStrictAdminSession() || heroAdminSession(); } catch (_) { s = heroAdminSession(); }
+    var who = s && s.id != null ? String(s.id).trim() : '';
+    return who ? ('admin:' + who) : 'admin';
+  }
+  /* 히어로 꾸미기 허용 여부 — 데스크탑은 전원 차단 · 모바일은 관리자 전 구역 / 작업자 본인 소속 구역만 허용 */
   function canEditZoneHero(zone) {
-    if (isStrictAdmin()) return false;
+    if (!zone) return false;
+    var mobile = isMobileHeroView();
+    if (isStrictAdmin()) return mobile;
     var w = heroWorkerSession();
-    if (!w || !zone) return false;
+    if (!w) return false;
     var u = heroUsers()[w.key];
     if (u && u.status && u.status !== 'approved') return false;
+    if (!mobile) return false;
     var home = heroWorkerHomeZone(w);
     return !!home && String(home) === String(zone);
   }
-  /* 저장·반영에 쓸 개인계정 키 — 꾸미기가 허용된 본인 구역일 때만 workerKey 를 돌려준다 */
+  /* 저장·반영에 쓸 편집자 키 — 꾸미기가 허용될 때만 관리자(admin:<who>) 또는 개인계정 workerKey 를 돌려준다 */
   function heroEditorKey(zone) {
     if (!canEditZoneHero(zone)) return '';
+    if (isStrictAdmin()) return heroAdminKey();
+    var w = heroWorkerSession();
+    return w && w.key ? String(w.key) : '';
+  }
+  /* 복원용 읽기 키 — 편집이 잠긴 화면(데스크탑 관리자·작업자)도 자기/레거시 저장 사진은 그대로 보여 준다 */
+  function heroRestoreKey() {
+    if (isStrictAdmin()) return heroAdminKey();
     var w = heroWorkerSession();
     return w && w.key ? String(w.key) : '';
   }
@@ -43352,8 +43382,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     if (e && e.img) e.img.src = src || DEFAULT_SRC;
   }
   function restoreHeroPhoto(e) {
-    var w = heroWorkerSession();
-    var saved = readHeroPhoto(e.zone, w && w.key ? String(w.key) : '');
+    var saved = readHeroPhoto(e.zone, heroRestoreKey());
     if (saved) applyHeroPhoto(e, saved);
   }
   /* 버튼 모양·접근성 = 현재 권한(잠김이면 cursor default + aria-disabled, 클릭 무반응은 JS 가드가 맡는다) */
@@ -44353,6 +44382,16 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
       if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES || ev.key === K_REQS)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
       if (ev && (ev.key === K_ADMIN || ev.key === K_WORKER || ev.key === K_USERS)) { try { refreshAllHeroPermissions(); } catch (_) {} }
     });
+  } catch (_) {}
+  /* 화면 폭(데스크탑 ↔ 모바일) 전환 즉시 히어로 꾸미기 권한을 다시 적용한다 */
+  try {
+    window.addEventListener('resize', function () { try { refreshAllHeroPermissions(); } catch (_) {} });
+    if (typeof window.matchMedia === 'function') {
+      var heroMobileMq = window.matchMedia('(max-width: 900px)');
+      var onHeroMobileMq = function () { try { refreshAllHeroPermissions(); } catch (_) {} };
+      if (heroMobileMq && typeof heroMobileMq.addEventListener === 'function') heroMobileMq.addEventListener('change', onHeroMobileMq);
+      else if (heroMobileMq && typeof heroMobileMq.addListener === 'function') heroMobileMq.addListener(onHeroMobileMq);
+    }
   } catch (_) {}
   document.addEventListener('click', function (ev) {
     if (!avPop) return;

@@ -152,6 +152,16 @@ test('① 정적 — 아바타 알약(.shift-avatar-pill) · 모두에게 노출
   /* 히어로 꾸미기 잠김 커서 — 관리자·타 구역·비로그인은 클릭해도 갤러리가 안 열리고 화살표 커서도 띄우지 않는다 */
   assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header \.inb-hero-btn\.is-hero-locked\s*\{\s*cursor:\s*default !important;\s*\}/, '잠김 히어로 버튼 cursor:default 규칙이 없다');
   assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header \.inb-hero-btn\.is-hero-locked:focus-visible\s*\{\s*outline:\s*none !important;\s*\}/, '잠김 히어로 버튼 포커스 테두리 제거 규칙이 없다');
+  /* 2026-12-20 2차: 히어로 꾸미기 권한 — 데스크탑 전원 잠금 · 모바일 관리자 전 구역 허용 · 작업자 본인 구역만 · resize 즉시 반영 */
+  const iHeroPermJs = INDEX.indexOf('<script id="inbound-hero-gallery-js">');
+  const heroPermJs = INDEX.slice(iHeroPermJs, INDEX.indexOf('</script>', iHeroPermJs));
+  assert.ok(heroPermJs.includes('function isMobileHeroView()') && heroPermJs.includes("document.body.classList.contains('worker-zone-only')") && heroPermJs.includes('Number(window.innerWidth || 0) <= 900'), '히어로 모바일 화면 판정이 없다');
+  assert.match(heroPermJs, /if \(isStrictAdmin\(\)\) return mobile;/, '모바일 관리자 허용·데스크탑 잠금 규칙이 없다');
+  assert.match(heroPermJs, /if \(!mobile\) return false;[\s\S]*?return !!home && String\(home\) === String\(zone\);/, '작업자 본인 소속 구역만 허용하는 규칙이 없다');
+  assert.ok(heroPermJs.includes('window.canEditZoneHero = canEditZoneHero;') && heroPermJs.includes("window.addEventListener('resize'"), '히어로 권한 공개·resize 재적용이 없다');
+  /* 2026-12-20 2차: 헤더 상단 따뜻한 베이지·라떼 그라디언트 + 불투명 크림 웨이브(14개 구역 공통) */
+  assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header\s*\{[^}]*background:\s*linear-gradient\(180deg, #f3ebd3 0%, #f6f0dc 100%\) !important;/s, '헤더 베이지·라떼 그라디언트가 없다');
+  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad"[^>]*>\s*<stop offset="0%" stop-color="#faf7e6" stop-opacity="0\.94" \/>\s*<stop offset="26%" stop-color="#faf7e6" stop-opacity="1" \/>/, '불투명 크림 웨이브 그라디언트가 없다');
   assert.match(css, /--inb-close-w:\s*32px;/);
   assert.match(css, /--inb-pill-gap:\s*12px;/);
   assert.match(css, /@media \(max-width: 900px\), \(pointer: coarse\)\s*\{[^}]*--inb-close-w:\s*36px;/s, '좁은 화면/터치 ✕ 36px 보정이 없다');

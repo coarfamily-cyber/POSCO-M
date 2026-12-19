@@ -145,6 +145,8 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.ok(header, '공통 헤더 규칙이 없다');
   assert.match(header.body, /overflow:\s*hidden !important/);
   assert.match(header.body, /padding-left:\s*var\(--inb-title-pad-left\) !important/);
+  /* 2026-12-20 2차(수뽕 님): 물결 위 헤더는 본문(#faf7e6)보다 한 톤 따뜻한 베이지·라떼 그라디언트 — 14개 구역 공통 */
+  assert.match(header.body, /background:\s*linear-gradient\(180deg, #f3ebd3 0%, #f6f0dc 100%\) !important/, '헤더 상단 따뜻한 베이지·라떼 그라디언트가 없다');
   const btn = rules.find(r => /\.inb-hero-btn$/.test(r.sel));
   assert.ok(btn, '.inb-hero-btn 규칙이 없다');
   assert.match(btn.body, /position:\s*absolute !important/);
@@ -161,6 +163,8 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.ok(wave, '.inb-hero-wave 규칙이 없다');
   assert.match(wave.body, /pointer-events:\s*none !important/);
   assert.match(wave.body, /z-index:\s*2 !important/);
+  /* 물결은 불투명 크림(#faf7e6)에 가깝게 — 헤더 베이지와의 S자 물결 경계가 살아나고 히어로 하단을 뒤로 덮는다 */
+  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad" x1="0" y1="0" x2="0" y2="1">\s*<stop offset="0%" stop-color="#faf7e6" stop-opacity="0\.94" \/>\s*<stop offset="26%" stop-color="#faf7e6" stop-opacity="1" \/>\s*<stop offset="100%" stop-color="#f9f6e7" stop-opacity="1" \/>\s*<\/linearGradient>/, '불투명 크림 웨이브 그라디언트가 없다');
   const top = rules.find(r => /\.enscape-title-group,\s*html\.pastel-ui body.*\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-close-x$/.test(r.sel));
   assert.ok(top, '타이틀·닫기 버튼 z-index 규칙이 없다');
   assert.match(top.body, /z-index:\s*3 !important/);
@@ -229,12 +233,20 @@ test('③ 히어로 갤러리 JS — 구역별 키 저장/복원 · 480px 캔버
   assert.equal(js.includes('localStorage.setItem(KEY_PREFIX + zone, dataUrl)'), false, '공용 구역 키에 쓰기가 남아 있다(개인계정 분리 위반)');
   assert.ok(js.includes('var max = 480;'), '최대 480px 리사이즈가 없다');
   assert.ok(js.includes('cv.toDataURL('), '캔버스 리사이즈가 없다');
-  /* 2026-12-20 권한 분리: 관리자(isStrictAdmin)·타 구역·비로그인은 클릭 무반응, 본인 소속 구역만 갤러리 열림 */
+  /* 2026-12-20 2차 권한 분리(수뽕 님): 데스크탑(>900px·worker-zone-only 아님)은 관리자·작업자 누구든 차단 ·
+     모바일(≤900px 또는 worker-zone-only)은 관리자 전 구역 허용(admin:<who> 키) · 개인계정 작업자는 본인 소속 구역만 */
   assert.ok(js.includes('function canEditZoneHero(zone)') && js.includes('function heroEditorKey(zone)') && js.includes('function applyHeroPermission(root)'), '히어로 권한 함수가 없다');
-  assert.ok(/function canEditZoneHero\(zone\) \{\s*if \(isStrictAdmin\(\)\) return false;/.test(js), '관리자 히어로 편집 차단이 없다');
+  assert.ok(js.includes('function isMobileHeroView()') && js.includes("document.body.classList.contains('worker-zone-only')") && js.includes('Number(window.innerWidth || 0) <= 900'), '모바일 화면 판정(≤900px · worker-zone-only)이 없다');
+  assert.ok(/function canEditZoneHero\(zone\) \{\s*if \(!zone\) return false;\s*var mobile = isMobileHeroView\(\);\s*if \(isStrictAdmin\(\)\) return mobile;/.test(js), '데스크탑 잠금 · 모바일 관리자 허용 규칙이 없다');
+  assert.ok(/if \(!mobile\) return false;\s*var home = heroWorkerHomeZone\(w\);\s*return !!home && String\(home\) === String\(zone\);/.test(js), '작업자 모바일 본인 소속 구역만 허용하는 규칙이 없다');
+  assert.ok(js.includes('function heroAdminKey()') && js.includes("return who ? ('admin:' + who) : 'admin';"), '관리자 저장 키(admin:<who>)가 없다');
+  assert.ok(/function heroEditorKey\(zone\) \{\s*if \(!canEditZoneHero\(zone\)\) return '';\s*if \(isStrictAdmin\(\)\) return heroAdminKey\(\);/.test(js), '관리자 편집자 키 반환이 없다');
   assert.ok(/if \(!heroEditorKey\(e\.zone\)\) return;\s*e\.input\.click\(\);/.test(js), '히어로 클릭 권한 가드가 없다');
   assert.ok(/e\.input\.addEventListener\('change'[\s\S]*?writeHeroPhoto\(e\.zone, dataUrl, editorKey\)/.test(js), '개인계정별 저장 호출이 없다');
-  assert.ok(/function restoreHeroPhoto\(e\) \{\s*var w = heroWorkerSession\(\);\s*var saved = readHeroPhoto\(e\.zone, w && w\.key \? String\(w\.key\) : ''\);\s*if \(saved\) applyHeroPhoto\(e, saved\);/.test(js), '개인계정별 복원이 히어로에 적용되지 않는다');
+  assert.ok(/function restoreHeroPhoto\(e\) \{\s*var saved = readHeroPhoto\(e\.zone, heroRestoreKey\(\)\);\s*if \(saved\) applyHeroPhoto\(e, saved\);/.test(js), '개인계정/관리자별 복원이 히어로에 적용되지 않는다');
+  assert.ok(/function heroRestoreKey\(\) \{\s*if \(isStrictAdmin\(\)\) return heroAdminKey\(\);/.test(js), '관리자 복원 키가 없다');
+  assert.ok(js.includes("window.addEventListener('resize', function () { try { refreshAllHeroPermissions(); } catch (_) {} });"), '화면 폭 변경(resize) 시 권한 재적용이 없다');
+  assert.ok(js.includes("window.matchMedia('(max-width: 900px)')"), 'matchMedia(≤900px) 권한 재적용이 없다');
   assert.ok(js.includes("window.canEditZoneHero = canEditZoneHero;"), '권한 판정 공개 API 가 없다');
   assert.ok(js.includes("e.btn.classList.toggle('is-hero-locked', !allowed)"), '잠김 클래스 표시가 없다');
   assert.ok(/if \(\/\^data:image\\\/\(png\|jpeg\|jpg\|webp\);base64/.test(js), '저장값 안전 검증이 없다');
@@ -280,12 +292,13 @@ test('④ ?enroll=1 가입 화면 — 카메라 없음 · 갤러리 버튼/썸�
   await sleep(500);
 });
 
-test('⑤ 관리자(데스크탑·모바일) — 히어로 클릭 차단(갤러리 안 열림) · 기존 저장 사진 복원 호환 · 다른 요소 정상 · ✕ 마지막 자식', async () => {
+test('⑤ 관리자 데스크탑(1440×900) — 히어로 클릭 차단(갤러리 안 열림) · 기존 저장 사진 복원 호환 · 다른 요소 정상 · ✕ 마지막 자식', async () => {
   const saved = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const p = await load({ session: true, width: 1440, heroPhoto: saved, wait: 900 });
   try {
     const w = p.w, d = w.document;
     assert.equal(w.isStrictAdmin(), true, '관리자 세션이 아니다');
+    assert.equal(w.canEditZoneHero('inbound'), false, '데스크탑 관리자에게 히어로 편집이 허용됐다');
     /* INBOUND 기존 키 호환 복원 */
     const root = d.getElementById('hotspot-inbound');
     const img = root.querySelector('.inb-hero-cat'), btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
@@ -424,15 +437,26 @@ test('⑦ 비로그인 · 임시 이동(타 구역) · 미승인 계정 — 히�
     assert.equal(o, 0, '임시 이동 구역에서 히어로 클릭으로 파일 입력이 열렸다');
     assert.equal(d.getElementById('hotspot-inbound').getAttribute('data-hero-edit'), '0');
   } finally { p.w.__jisuClosed = true; }
-  /* 관리자 + 작업자 세션이 함께 있어도 관리자 우선 → 차단 */
+  /* 관리자 + 작업자 세션이 함께 있어도 관리자 우선 — 모바일(412)은 관리자 권한으로 허용, 데스크탑(1440)은 차단 */
   p = await load({ session: true, worker: WORKER_INB1, users: HERO_USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
   try {
     const w = p.w, d = w.document;
-    assert.equal(w.canEditZoneHero('inbound'), false, '관리자 세션이 있는데 편집이 허용됐다');
+    assert.equal(w.canEditZoneHero('inbound'), true, '모바일 관리자+작업자 세션에서 관리자 권한이 허용되지 않았다');
     const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
     let o = 0; inp.click = () => { o++; };
     btn.click();
-    assert.equal(o, 0, '관리자+작업자 세션에서 히어로 클릭으로 파일 입력이 열렸다');
+    assert.equal(o, 1, '모바일 관리자+작업자 세션에서 히어로 클릭으로 파일 입력이 열리지 않았다');
+    assert.equal(btn.classList.contains('is-hero-locked'), false);
+    assert.equal(d.getElementById('hotspot-inbound').getAttribute('data-hero-edit'), '1');
+  } finally { p.w.__jisuClosed = true; }
+  p = await load({ session: true, worker: WORKER_INB1, users: HERO_USERS, width: 1440, url: 'https://jisu.test/POSCO-M/JISU/index.html', wait: 800 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.canEditZoneHero('inbound'), false, '데스크탑 관리자+작업자 세션에서 편집이 허용됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '데스크탑 관리자+작업자 세션에서 히어로 클릭으로 파일 입력이 열렸다');
   } finally { p.w.__jisuClosed = true; }
   /* 미승인(pending) 계정 → 차단 */
   const pendUsers = Object.assign({}, HERO_USERS, { u_wait: { name: '대기자', zone: 'inbound', photo: '', status: 'pending', at: 100 } });
@@ -445,5 +469,112 @@ test('⑦ 비로그인 · 임시 이동(타 구역) · 미승인 계정 — 히�
     btn.click();
     assert.equal(o, 0, '미승인 계정 히어로 클릭으로 파일 입력이 열렸다');
   } finally { p.w.__jisuClosed = true; }
+  await sleep(400);
+});
+
+const ADMIN_SHOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+test('⑤-2 모바일(412×915) 관리자 — ?zone=inbound · 일반 관리자 팝업 모두 히어로 클릭 → 갤러리 열림 · admin:<id> 저장 사진 복원', async () => {
+  /* (a) ?zone=inbound 작업자 링크를 모바일 관리자 세션으로 연 경우 — 모든 구역 허용 */
+  const p = await load({ session: true, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 900 });
+  try {
+    const w = p.w, d = w.document;
+    assert.equal(w.isStrictAdmin(), true);
+    assert.equal(d.body.classList.contains('worker-zone-only'), true, '?zone=inbound 작업자 화면이 아니다');
+    ['inbound', 'outbound', 'pitch', 'packaging-d', 'environment', 'production-a', 'production-h'].forEach(z => {
+      assert.equal(w.canEditZoneHero(z), true, '모바일 관리자에게 ' + z + ' 히어로 편집이 불허됐다');
+    });
+    const root = d.getElementById('hotspot-inbound');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    assert.equal(root.getAttribute('data-hero-edit'), '1');
+    assert.equal(btn.classList.contains('is-hero-locked'), false, '모바일 관리자 히어로에 잠김 표시가 붙었다');
+    assert.equal(btn.getAttribute('aria-disabled'), 'false');
+    assert.equal(btn.hasAttribute('title'), true, '모바일 관리자 히어로에 바꾸기 안내 title 이 없다');
+    assert.equal(w.getComputedStyle(btn).cursor, 'pointer', '모바일 관리자 히어로 커서가 pointer 가 아니다');
+    let opened = 0; inp.click = () => { opened++; };
+    btn.click();
+    assert.equal(opened, 1, '모바일 관리자(?zone=inbound) 히어로 클릭이 파일 입력을 열지 않았다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { p.w.__jisuClosed = true; }
+  /* (b) 일반 관리자 팝업 화면(no ?zone, 412) — 지도에서 구역 창을 열면 그 구역 히어로 클릭으로 갤러리 열림 */
+  const p2 = await load({ session: true, width: 412, url: 'https://jisu.test/POSCO-M/JISU/index.html', wait: 900 });
+  try {
+    const w = p2.w, d = p2.w.document;
+    assert.equal(d.body.classList.contains('worker-zone-only'), false, '일반 관리자 화면이 작업자 화면으로 잠겼다');
+    assert.equal(w.canEditZoneHero('inbound'), true);
+    assert.equal(w.canEditZoneHero('outbound'), true);
+    const tgl = d.querySelector('#mapStage [data-toggle-zone="outbound"]');
+    assert.ok(tgl, 'OUTBOUND 지도 버튼이 없다');
+    tgl.click();
+    await sleep(80);
+    const root = d.getElementById('hotspot-outbound');
+    const btn = d.getElementById('inbHeroBtn-outbound'), inp = d.getElementById('inbHeroFileInput-outbound');
+    assert.equal(root.getAttribute('data-hero-edit'), '1', '일반 관리자 팝업 OUTBOUND 히어로가 잠겨 있다');
+    assert.equal(btn.classList.contains('is-hero-locked'), false);
+    let opened = 0; inp.click = () => { opened++; };
+    btn.click();
+    assert.equal(opened, 1, '모바일 관리자 팝업 히어로 클릭이 파일 입력을 열지 않았다');
+    assert.equal(p2.errors.length, 0, p2.errors.join(' | '));
+  } finally { p2.w.__jisuClosed = true; }
+  /* (c) 관리자 개인 키(jisu-zone-hero-photo-v1:<zone>:admin:<id>) 저장 사진 복원 */
+  const p3 = await load({ session: true, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 900, storage: { 'jisu-zone-hero-photo-v1:inbound:admin:7777': ADMIN_SHOT } });
+  try {
+    const d3 = p3.w.document;
+    assert.equal(d3.querySelector('#hotspot-inbound .inb-hero-cat').getAttribute('src'), ADMIN_SHOT, '관리자 개인 키(inbound:admin:7777) 사진이 복원되지 않았다');
+    assert.equal(d3.querySelector('#hotspot-outbound .inb-hero-cat').getAttribute('src'), './assets/inbound-hero-default.webp?v=202612192250', '관리자 사진이 다른 구역에 새었다');
+    assert.equal(p3.errors.length, 0, p3.errors.join(' | '));
+  } finally { p3.w.__jisuClosed = true; }
+  await sleep(400);
+});
+
+test('⑧ 화면 폭 전환(resize) 즉시 반영 — 관리자 데스크탑(1440) 잠김 ↔ 모바일(412) 허용 · 작업자 데스크탑 차단 · worker-zone-only 넓은 창은 모바일 규칙', async () => {
+  const p = await load({ session: true, width: 1440, url: 'https://jisu.test/POSCO-M/JISU/index.html', wait: 900 });
+  try {
+    const w = p.w, d = w.document;
+    const btn = d.getElementById('inbHeroBtn'), root = d.getElementById('hotspot-inbound'), inp = d.getElementById('inbHeroFileInput');
+    assert.equal(w.canEditZoneHero('inbound'), false, '데스크탑 관리자 차단이 안 됐다');
+    assert.equal(btn.classList.contains('is-hero-locked'), true);
+    let opened = 0; inp.click = () => { opened++; };
+    btn.click();
+    assert.equal(opened, 0, '데스크탑 관리자 클릭으로 파일 입력이 열렸다');
+    /* 모바일 폭으로 줄이면 resize 이벤트만으로 즉시 허용 */
+    w.innerWidth = 412;
+    w.dispatchEvent(new w.Event('resize'));
+    assert.equal(w.canEditZoneHero('inbound'), true, 'resize 후 모바일 관리자 허용으로 바뀌지 않았다');
+    assert.equal(btn.classList.contains('is-hero-locked'), false, 'resize 후 잠김 클래스가 풀리지 않았다');
+    assert.equal(btn.getAttribute('aria-disabled'), 'false');
+    assert.equal(root.getAttribute('data-hero-edit'), '1');
+    btn.click();
+    assert.equal(opened, 1, 'resize 후 모바일 관리자 클릭이 파일 입력을 열지 않았다');
+    /* 다시 데스크탑 폭으로 넓히면 즉시 차단 */
+    w.innerWidth = 1440;
+    w.dispatchEvent(new w.Event('resize'));
+    assert.equal(w.canEditZoneHero('inbound'), false, 'resize 후 데스크탑 관리자 차단으로 돌아가지 않았다');
+    assert.equal(btn.classList.contains('is-hero-locked'), true);
+    assert.equal(root.getAttribute('data-hero-edit'), '0');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { p.w.__jisuClosed = true; }
+  /* 작업자 데스크탑(worker-zone-only 아님) → 본인 구역도 차단 */
+  let pw = await load({ worker: WORKER_INB1, users: HERO_USERS, width: 1440, url: 'https://jisu.test/POSCO-M/JISU/index.html', wait: 800 });
+  try {
+    const w = pw.w, d = w.document;
+    assert.equal(d.body.classList.contains('worker-zone-only'), false);
+    assert.equal(w.canEditZoneHero('inbound'), false, '데스크탑 작업자에게 히어로 편집이 허용됐다');
+    const btn = d.getElementById('inbHeroBtn'), inp = d.getElementById('inbHeroFileInput');
+    assert.equal(btn.classList.contains('is-hero-locked'), true);
+    let o = 0; inp.click = () => { o++; };
+    btn.click();
+    assert.equal(o, 0, '데스크탑 작업자 클릭으로 파일 입력이 열렸다');
+    assert.equal(pw.errors.length, 0, pw.errors.join(' | '));
+  } finally { pw.w.__jisuClosed = true; }
+  /* worker-zone-only 화면은 넓은 창이어도 모바일 규칙 — 본인 소속 구역만 허용, 타 구역 차단 */
+  pw = await load({ worker: WORKER_INB1, users: HERO_USERS, width: 1440, url: 'https://jisu.test/POSCO-M/JISU/?zone=inbound', wait: 800 });
+  try {
+    const w = pw.w, d = w.document;
+    assert.equal(d.body.classList.contains('worker-zone-only'), true);
+    assert.equal(w.canEditZoneHero('inbound'), true, 'worker-zone-only 넓은 창에서 본인 소속 구역이 차단됐다');
+    assert.equal(w.canEditZoneHero('outbound'), false, 'worker-zone-only 넓은 창에서 타 구역이 허용됐다');
+    assert.equal(pw.errors.length, 0, pw.errors.join(' | '));
+  } finally { pw.w.__jisuClosed = true; }
   await sleep(400);
 });
