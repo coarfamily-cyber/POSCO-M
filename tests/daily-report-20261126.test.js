@@ -190,7 +190,9 @@ function clickConfirm(w, yes) {
       assert.ok(/COUNTA\(출고!C5:C\d+\)/.test(s1), '출고 COUNTA 없음');
       assert.ok(/COUNTIF\(입고!G5:G\d+,&quot;작업완료&quot;\)/.test(s1), '입고 COUNTIF 없음');
       assert.ok(/COUNTIF\('포장\(2동\)'!G5:G\d+,&quot;이월&quot;\)/.test(s1), '포장(2동) 이월 없음');
-      assert.ok(/IF\(B19=0,0,C19\/B19\)/.test(s1), '전체 합계 달성률 없음');
+      /* 2026-12-19 대시보드형 개편 — 합계 행이 35행으로 내려가고 Plan vs Actual(목표량 H·실적량 I·달성률 J·차이 L) 수식도 35행에서 합산 */
+      assert.ok(/IF\(H35=0,0,I35\/H35\)/.test(s1), '전체 합계 달성률 없음');
+      assert.ok(/SUM\(E21:E34\)/.test(s1) && /SUM\(F21:F34\)/.test(s1) && /SUM\(H21:H34\)/.test(s1), '전체 합계 수식 없음');
     });
     ok('구역 시트에 실제 작업지시가 들어간다', () => {
       const files = w.jisuDailyReport._internals.zipRead(w.__jisuLastReport.bytes);

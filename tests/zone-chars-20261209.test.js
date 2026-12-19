@@ -143,7 +143,13 @@ test('① 7구역 캐릭터는 수뽕 님이 고른 털 질감 WebP 7장(assets/
     assert.equal(buf.slice(8, 12).toString(), 'WEBP', f + '.webp 가 WEBP 컨테이너가 아니다');
     assert.ok(buf.length > 15000, f + '.webp 가 너무 작다(빈 파일 의심): ' + buf.length);
     const block = (html.match(new RegExp('ZONE_CHAR\\.' + k + '=\\{[\\s\\S]*?\\};')) || [''])[0];
-    assert.match(block, new RegExp("img:'\\./assets/" + f + "\\.webp\\?v=" + BUILD + "'"), 'ZONE_CHAR.' + k + ' 가 ' + f + '.webp(빌드 꼬리표)를 가리키지 않는다');
+    if (k === 'ev') {
+      /* 2026-12-19 환경 캐릭터 이미지만 교체 — 이 에셋의 캐시 쿼리만 빌드 꼬리표보다 뒤로 올렸다 */
+      const q = (block.match(/img:'\.\/assets\/zone-environment\.webp\?v=(\d{12})'/) || [])[1];
+      assert.ok(q && Number(q) >= Number(BUILD), 'ZONE_CHAR.ev 가 zone-environment.webp(빌드 꼬리표)를 가리키지 않는다: ' + q);
+    } else {
+      assert.match(block, new RegExp("img:'\\./assets/" + f + "\\.webp\\?v=" + BUILD + "'"), 'ZONE_CHAR.' + k + ' 가 ' + f + '.webp(빌드 꼬리표)를 가리키지 않는다');
+    }
     assert.match(block, /imgBox:\[[\d.]+,[\d.]+,[\d.]+,[\d.]+\]/, 'ZONE_CHAR.' + k + ' 에 imgBox 가 없다');
   });
   /* 옛 도형 몸통·눈·액세서리는 소스에서 사라졌다(그림에 다 들어 있다) */

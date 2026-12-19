@@ -196,11 +196,14 @@ test('기존 화면 요소가 그대로다(로그인 모달·4K webp 3장·3D �
 });
 
 /* ═════════════ 2026-12-01 버그리포트(2-1~2-6) 수정 회귀 ═════════════ */
-/* 2-1 일일 요약 시트: 제목(A1)·작성자(E1)가 한 행(r=1)에만 들어간다 */
-test('2-1 일일 요약 시트 — <row r="1"> 이 하나뿐이고 A1·E1 이 같은 행에 있다', () => {
-  const block = slice("var name = '일일 요약';", 'saveSheet(name, setSheetData(xml, rows, \'F\'));');
-  assert.match(block, /withCell\(withCell\(sumTitle, 'A1'/, '제목·작성자를 한 행에 체이닝하지 않는다');
-  assert.doesNotMatch(block, /rows\.push\(withCell\(R\.get\(1\), 'E1'/, 'E1 이 별도 행으로 또 들어간다');
+/* 2-1 일일 요약 시트: 타이틀·기준일·작성자가 한 행(2행)에 함께 들어간다 */
+test('2-1 일일 요약 시트 — 타이틀·작성자가 같은 행(2행)에 있다', () => {
+  const block = slice("var name = '일일 요약';", 'saveSheet(name, out);');
+  /* 2026-12-19 대시보드형 시안 — 2행 C~H 제목(dayTxt + ' 일일 실적 보고서'), I~J 기준일, K~L 작성자 */
+  assert.match(block, /block\(2, 2, 'C', 'H', [^\n]*dayTxt \+ ' 일일 실적 보고서'/, '제목이 2행 C~H 병합으로 들어가지 않는다');
+  assert.match(block, /'작성자 : ' \+ AUTHOR/, '작성자가 같은 행(2행)에 없다');
+  assert.match(block, /block\(2, 2, 'K', 'L'/, '작성자 칸이 2행 K~L 이 아니다');
+  assert.doesNotMatch(block, /rows\.push\(withCell\(R\.get\(1\)/, '옛 1행 제목 writer 가 남아 있다');
 });
 
 test('2-1 구역 시트 하위 표 — 순번 수식이 표 시작 행 기준(ROW()-(startRow-1))', () => {

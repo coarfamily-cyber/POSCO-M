@@ -68,14 +68,16 @@ async function loadPage() {
   return { w: dom.window, errors };
 }
 
-test('① 정적 — 일일 요약 G~J열(Plan vs Actual) · 금일 진행분 포함 토글 · 이월 보강 사양', () => {
-  const sumBlock = HTML.slice(HTML.indexOf("var name = '일일 요약'"), HTML.indexOf("files.set(sheetFile[name], utf8Encode(sx));") + 40);
-  assert.ok(sumBlock.includes("'목표량(톤/LOT)'") && sumBlock.includes("'실적량(톤/LOT)'") && sumBlock.includes("'실적 달성률'") && sumBlock.includes("'차이(실적-목표)'"), 'G~J 머리글이 없다');
+test('① 정적 — 일일 요약 Plan vs Actual(목표량·실적량·달성률·차이) · 금일 진행분 포함 토글 · 이월 보강 사양', () => {
+  /* 2026-12-19 대시보드형 개편 — 집계 표가 20행 머리글·21~34행 14구역·35행 합계로 내려가고
+     목표량(H)·실적량(I)·달성률(J)·차이(L) 열과 G~J 의미(Goal·Actual·Rate·Diff)는 그대로 수식으로 살아 있다. */
+  const sumBlock = HTML.slice(HTML.indexOf("var name = '일일 요약'"), HTML.indexOf('saveSheet(name, out);') + 40);
+  assert.ok(sumBlock.includes("'목표량'") && sumBlock.includes("'실적량'") && sumBlock.includes("'달성률'") && sumBlock.includes("'차이'"), 'Plan vs Actual 머리 글이 없다');
   assert.ok(sumBlock.includes("'SUM(' + ref + 'D5:D' + last + ')'"), '목표량 SUM 수식이 없다');
   assert.ok(sumBlock.includes("'SUM(' + ref + 'E5:E' + last + ')'"), '실적량 SUM 수식이 없다');
-  assert.ok(sumBlock.includes("'IF(G' + r + '=0,0,H' + r + '/G' + r + ')'"), '실적 달성률 수식이 없다');
-  assert.ok(sumBlock.includes("'H' + r + '-G' + r"), '차이 수식이 없다');
-  assert.ok(sumBlock.includes("SUM(G5:G18)") && sumBlock.includes("SUM(H5:H18)") && sumBlock.includes("IF(G19=0,0,H19/G19)") && sumBlock.includes("H19-G19"), '전체 합계 행 수식이 없다');
+  assert.ok(sumBlock.includes("'IF(H' + r + '=0,0,I' + r + '/H' + r + ')'"), '실적 달성률 수식이 없다');
+  assert.ok(sumBlock.includes("'I' + r + '-H' + r"), '차이 수식이 없다');
+  assert.ok(sumBlock.includes('SUM(H21:H34)') && sumBlock.includes('SUM(I21:I34)') && sumBlock.includes('IF(H35=0,0,I35/H35)') && sumBlock.includes('I35-H35'), '전체 합계 행 수식이 없다');
   assert.match(HTML, /id="pfLiveToggle"[^>]*aria-pressed="false"[^>]*>금일 진행분 포함<\/button>/, '금일 진행분 포함 토글이 없다');
   assert.match(HTML, /\(includeLive&&dayOf\(x\)===today\(\)\)/, '토글이 오늘 미마감 작업을 포함하지 않는다');
   assert.match(HTML, /\(includeLive&&day===t\)/, '토글이 오늘 미마감 물량을 포함하지 않는다');
@@ -100,22 +102,49 @@ import json, openpyxl, sys
 wb = openpyxl.load_workbook(sys.argv[1])
 ws = wb['일일 요약']
 out = {'dims': ws.dimensions, 'max_row': ws.max_row, 'max_col': ws.max_column, 'rows': {}}
-for r in (4, 5, 6, 8, 11, 18, 19):
-    out['rows'][str(r)] = [ws.cell(r, c).value for c in range(1, 11)]
-out['fmt5'] = [ws.cell(5, c).number_format for c in range(1, 11)]
+for r in (2, 6, 7, 20, 21, 24, 34, 35):
+    out['rows'][str(r)] = [ws.cell(r, c).value for c in range(1, 13)]
+out['fmt'] = {'j21': ws.cell(21, 10).number_format, 'e21': ws.cell(21, 5).number_format, 'j35': ws.cell(35, 10).number_format}
 out['zones'] = wb.sheetnames
+out['links'] = [(ws.cell(r, 2).value, ws.cell(r, 2).hyperlink.location if ws.cell(r, 2).hyperlink else None) for r in (7, 10, 13, 14, 17, 24, 25)]
+out['grid'] = ws.sheet_view.showGridLines
+out['cf'] = [str(c.sqref) for c in ws.conditional_formatting]
 print(json.dumps(out, ensure_ascii=False))
 `;
     const pyOut = JSON.parse(execFileSync('python3', ['-c', py, xlsxPath], { maxBuffer: 16 * 1024 * 1024 }).toString());
     fs.rmSync(xlsxPath, { force: true });
-    assert.equal(pyOut.dims, 'A1:J19', '요약 시트 범위가 A1:J19 가 아니다: ' + pyOut.dims);
-    assert.equal(pyOut.max_col, 10);
-    assert.deepEqual(pyOut.rows['4'].slice(6, 10), ['목표량(톤/LOT)', '실적량(톤/LOT)', '실적 달성률', '차이(실적-목표)'], 'G~J 머리글');
-    assert.deepEqual(pyOut.rows['5'].slice(6, 10), ['=SUM(출고!D5:D14)', '=SUM(출고!E5:E14)', '=IF(G5=0,0,H5/G5)', '=H5-G5'], '출고 Plan vs Actual 수식');
-    assert.deepEqual(pyOut.rows['8'].slice(6, 10), ["=SUM('포장(2동)'!D5:D14)", "=SUM('포장(2동)'!E5:E14)", '=IF(G8=0,0,H8/G8)', '=H8-G8'], '포장(2동) 수식');
-    assert.deepEqual(pyOut.rows['19'].slice(6, 10), ['=SUM(G5:G18)', '=SUM(H5:H18)', '=IF(G19=0,0,H19/G19)', '=H19-G19'], '전체 합계 수식');
-    assert.equal(pyOut.fmt5[8], '0.0%', '실적 달성률(I열)이 % 서식이 아니다: ' + pyOut.fmt5[8]);
-    assert.equal(pyOut.rows['19'][5], '14개 구역 통합', '기존 전체 합계 행이 깨졌다');
+    assert.equal(pyOut.dims, 'A1:L44', '요약 시트 범위가 A1:L44 가 아니다: ' + pyOut.dims);
+    assert.equal(pyOut.max_col, 12);
+    assert.equal(pyOut.grid, false, '눈금선이 숨겨지지 않았다');
+    /* 상단 타이틀 + 기준일 + 작성자 (2행 한 줄) */
+    assert.match(String(pyOut.rows['2'][2]), /일일 실적 보고서$/, '타이틀이 없다: ' + pyOut.rows['2'][2]);
+    assert.equal(pyOut.rows['2'][10], '작성자 : 김지수', '작성자 칸이 없다');
+    /* KPI 4카드 수식 */
+    assert.deepEqual(pyOut.rows['7'].slice(2, 10), ['=SUM(E21:E34)', null, '14개 구역', '=SUM(F21:F34)', '=IF(E35=0,0,F35/E35)', '=MAX(0,E35-F35)', '="이월 "&G35&"건"', '=I35'], 'KPI 카드 수식이 다르다');
+    assert.equal(pyOut.rows['7'][11], '=IF(H35=0,0,I35/H35)', 'KPI 목표 대비 달성률 수식이 다르다');
+    /* 구역별 집계 표 머리글 (20행) — 목표량·실적량·달성률·차이 */
+    assert.deepEqual(pyOut.rows['20'].slice(2, 12), ['구역', null, '작업', '완료', '이월', '목표량', '실적량', '달성률', null, '차이'], '집계 표 머리글');
+    /* 출고 행(21) — COUNTA·COUNTIF(완료·이월)·SUM(목표·실적)·달성률·차이 */
+    assert.deepEqual(pyOut.rows['21'].slice(2, 12), ['출고', null, '=COUNTA(출고!C5:C14)', '=COUNTIF(출고!G5:G14,"작업완료")', '=COUNTIF(출고!G5:G14,"이월")', '=SUM(출고!D5:D14)', '=SUM(출고!E5:E14)', '=IF(H21=0,0,I21/H21)', null, '=I21-H21'], '출고 Plan vs Actual 수식');
+    /* 포장(2동) 행(24) */
+    assert.equal(pyOut.rows['24'][2], '포장(2동)');
+    assert.equal(pyOut.rows['24'][7], "=SUM('포장(2동)'!D5:D14)");
+    assert.equal(pyOut.rows['24'][8], "=SUM('포장(2동)'!E5:E14)");
+    assert.equal(pyOut.rows['24'][9], '=IF(H24=0,0,I24/H24)');
+    assert.equal(pyOut.rows['24'][11], '=I24-H24');
+    /* 생산H 행(34) */
+    assert.equal(pyOut.rows['34'][2], '생산H');
+    assert.equal(pyOut.rows['34'][4], '=COUNTA(생산H!C5:C14)');
+    /* 합계 행(35) */
+    assert.match(String(pyOut.rows['35'][2]), /14개 구역 통합/, '전체 합계 행 라벨이 깨졌다');
+    assert.deepEqual(pyOut.rows['35'].slice(4, 12), ['=SUM(E21:E34)', '=SUM(F21:F34)', '=SUM(G21:G34)', '=SUM(H21:H34)', '=SUM(I21:I34)', '=IF(H35=0,0,I35/H35)', null, '=I35-H35'], '전체 합계 수식');
+    assert.equal(pyOut.fmt.j21, '0.0%', '실적 달성률(J열)이 % 서식이 아니다: ' + pyOut.fmt.j21);
+    assert.equal(pyOut.fmt.j35, '0.0%', '전체 달성률이 % 서식이 아니다');
+    assert.equal(pyOut.fmt.e21, '#,##0', '작업 건수 서식이 다르다');
+    /* 왼쪽 인덱스 메뉴(A~B열) 내부 하이퍼링크(#시트명!A1) */
+    assert.deepEqual(pyOut.links.map(x => x[1]), ['\'일일 요약\'!A1', '출고!A1', '\'포장(2동)\'!A1', '\'포장(3동)\'!A1', '생산A!A1', '생산H!A1', '\'공지·예정\'!A1'], '내부 하이퍼링크가 다르다');
+    /* 조건부 서식 데이터 바 14구역 */
+    assert.equal(pyOut.cf.filter(s => s.startsWith('J')).length, 14, '데이터 바 조건부 서식이 14구역이 아니다');
     assert.equal(pyOut.zones.length, 16, '시트 수가 16개가 아니다');
     /* 구역 시트의 목표량(D)·완료량(E) 실제 값이 SUM 범위 안에 들어 있다 */
     assert.equal(rep.model.zones.outbound.tasks[0].goalN, 10.56);

@@ -127,7 +127,13 @@ test('① 7구역 캐릭터 WebP 7장(320×320) + 빼꼼 고양이(420×429) —
     assert.deepEqual(webpSize(buf), [320, 320], z.asset + '.webp 크기가 320×320 이 아니다');
     assert.ok(buf.length > 15000, z.asset + '.webp 가 너무 작다: ' + buf.length);
     const block = (html.match(new RegExp('ZONE_CHAR\\.' + z.shape + '=\\{[\\s\\S]*?\\};')) || [''])[0];
-    assert.ok(block.indexOf("img:'./assets/" + z.asset + ".webp?v=" + BUILD + "'") >= 0, 'ZONE_CHAR.' + z.shape + ' 가 ' + z.asset + '.webp(빌드 꼬리표)를 가리키지 않는다');
+    if (z.shape === 'ev') {
+      /* 2026-12-19 환경 캐릭터 이미지만 교체 — 이 에셋의 캐시 쿼리만 빌드 꼬리표보다 뒤(202612192230)로 올렸다 */
+      const q = (block.match(/img:'\.\/assets\/zone-environment\.webp\?v=(\d{12})'/) || [])[1];
+      assert.ok(q && q.length === 12 && Number(q) >= Number(BUILD), 'ZONE_CHAR.ev 캐시 쿼리가 빌드 꼬리표보다 뒤가 아니다: ' + q);
+    } else {
+      assert.ok(block.indexOf("img:'./assets/" + z.asset + ".webp?v=" + BUILD + "'") >= 0, 'ZONE_CHAR.' + z.shape + ' 가 ' + z.asset + '.webp(빌드 꼬리표)를 가리키지 않는다');
+    }
   });
   const cat = fs.readFileSync(path.join(ROOT, 'assets', 'peeking-cat.webp'));
   assert.deepEqual(webpSize(cat), [420, 429], '빼꼼 고양이 원본 크기가 420×429 가 아니다');

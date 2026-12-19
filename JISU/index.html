@@ -13730,7 +13730,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     ZONE_CHAR.pt={ c1:'#a78bfa', c2:'#6d28d9',
       img:'./assets/zone-pitch.webp?v=202612161040', imgBox:[0.5,0.5,39,39] };         /* 피치 · 사이버 그레이프 시크 눈빛 */
     ZONE_CHAR.ev={ c1:'#fde047', c2:'#eab308',
-      img:'./assets/zone-environment.webp?v=202612161040', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
+      img:'./assets/zone-environment.webp?v=202612192230', imgBox:[0.5,0.5,39,39] };   /* 환경 · 사프란 골드 순둥이 더듬이 */
     /* ── 눈 표정 5종 (2026-12-09 수뽕 님 2안 · work/zone-eyes-preview.html 의 drawEyes 와 같은 도형·좌표) ──
        sparkle(반짝) · happy(눈웃음 ^ ^) · wink(윙크 • <) · cool(반달 눈) · round_blush(동글+볼터치).
        몸통과 같이 g.zc-core 의 40칸 좌표계에서 그린다(넓힌 액세서리 좌표계가 아니다).
@@ -27684,7 +27684,11 @@ paint()})();</script>
       delete sheetFile[name];
     });
 
-    /* --- 1) 일일 요약 (구역 시트 작업 내역만 집계) --- */
+    /* --- 1) 일일 요약 (2026-12-19 수뽕 님 승인 대시보드형 시안) ---
+       · 왼쪽 A~B열: 시트 이동 인덱스 메뉴(엑셀 내부 하이퍼링크 #시트명!A1)
+       · C~L열: 타이틀·기준일·작성자 / KPI 4카드(수식) / 네이티브 차트 2종(drawing1 + chart1·chart2)
+                / 구역별 집계 표(14구역 + 합계 · 조건부 서식 dataBar) / 특이사항·현장 사진 요약
+       · 구역별 COUNTA·COUNTIF·SUM(목표량 D열·실적량 E열·상태 G열)·달성률·차이 수식과 14개 구역 시트는 그대로 살아있다. */
     var ranges = {};
     ZONE_SHEETS.forEach(function (z) {
       var d = zoneData(model, z.key);
@@ -27692,72 +27696,548 @@ paint()})();</script>
     });
     (function () {
       var name = '일일 요약';
-      var xml = loadSheet(name), R = rowMap(xml);
-      var rows = [];
-      var sumTitle = R.get(1);
-      if (sumTitle) rows.push(withCell(withCell(sumTitle, 'A1', dayTxt + ' 일일 실적 보고서'), 'E1', '작성자 : ' + (author || '김지수')));
-      rows.push(withCell(R.get(2), 'A2', '각 구역 버튼 시트(작업 내역·특이사항·현장 사진)의 완료·달성률·이월·합계와 목표량 대비 실적(Plan vs Actual)을 수식으로 자동 집계합니다.'));
-      if (R.get(3)) rows.push(mvRow(R.get(3), 3, 3));
-      /* 2026-12-18 수뽕 님 지시 — 일일 요약에 톤수·목표 대비 실적(Plan vs Actual) 추가.
-         각 구역 시트의 목표량(D열)·완료량(E열)을 SUM 수식으로 연결해 구역별 목표량, 실적량,
-         달성률(%), 차이(실적-목표)를 한눈에 보이게 G~J열에 넣는다. (기존 A~F 집계는 그대로) */
-      var hdr4 = R.get(4) || '', hst = rowStyles(hdr4);
-      if (hdr4) {
-        hdr4 = hdr4.replace(/<\/row>\s*$/, ''
-          + cellText('G4', hst.F || '', '목표량(톤/LOT)')
-          + cellText('H4', hst.F || '', '실적량(톤/LOT)')
-          + cellText('I4', hst.D || '', '실적 달성률')
-          + cellText('J4', hst.F || '', '차이(실적-목표)') + '</row>');
-        hdr4 = hdr4.replace(/spans="1:\d+"/, 'spans="1:10"');
-      }
-      rows.push(hdr4);
-      ZONE_SHEETS.forEach(function (z, i) {
-        var r = 5 + i, src = R.get(r) || R.get(5) || '';
-        var st = rowStyles(src), ref = sheetRef(z.sheet), last = ranges[z.key];
+      var xml = loadSheet(name);
+      var sheetPath = sheetFile[name];
+      var AUTHOR = author || '김지수';
+      var wdTxt = '';
+      try {
+        var dt = new Date(day + 'T00:00:00Z');
+        if (!isNaN(dt.getTime())) wdTxt = ' (' + ['일', '월', '화', '수', '목', '금', '토'][dt.getUTCDay()] + ')';
+      } catch (e) { }
+
+      /* ── 데이터 스냅샷 (차트 캐시·요약 문구용 — 실제 셀 값은 수식이 계산한다) ── */
+      var ZROW0 = 21, ZROW1 = 34, TOTR = 35;   /* 구역 행 21~34 (14개) · 합계 행 35 */
+      var zStat = ZONE_SHEETS.map(function (z, i) {
         var zd = zoneData(model, z.key);
-        var hasCarry = (zd.tasks || []).some(function (t) { return t && t.status === '이월'; });
-        var zFill = (i % 2 === 1) ? 'FFFFFDE0' : '';
-        var sA = cloneStyleWithFill(st.A, zoneBandHex(z.key));
-        var sB = zFill ? cloneStyleWithFill(st.B, zFill) : st.B;
-        var sC = zFill ? cloneStyleWithFill(st.C, zFill) : st.C;
-        var sD = zFill ? cloneStyleWithFill(st.D, zFill) : st.D;
-        var sE = hasCarry ? cloneStyleWithFill(st.E, 'FFFFFF00') : (zFill ? cloneStyleWithFill(st.E, zFill) : st.E);
-        var sF = zFill ? cloneStyleWithFill(st.F, zFill) : st.F;
-        var sG = zFill ? cloneStyleWithFill(st.F, zFill) : st.F;
-        var sH = sG;
-        var sI = zFill ? cloneStyleWithFill(st.D, zFill) : st.D;
-        var sJ = sG;
-        rows.push(makeRow(r, [
-          cellText('A' + r, sA, z.sheet),
-          cellFormula('B' + r, sB, 'COUNTA(' + ref + 'C5:C' + last + ')'),
-          cellFormula('C' + r, sC, 'COUNTIF(' + ref + 'G5:G' + last + ',"작업완료")'),
-          cellFormula('D' + r, sD, 'IF(B' + r + '=0,0,C' + r + '/B' + r + ')'),
-          cellFormula('E' + r, sE, 'COUNTIF(' + ref + 'G5:G' + last + ',"이월")'),
-          cellText('F' + r, sF, z.sheet + ' 시트 자동 집계'),
-          cellFormula('G' + r, sG, 'SUM(' + ref + 'D5:D' + last + ')'),
-          cellFormula('H' + r, sH, 'SUM(' + ref + 'E5:E' + last + ')'),
-          cellFormula('I' + r, sI, 'IF(G' + r + '=0,0,H' + r + '/G' + r + ')'),
-          cellFormula('J' + r, sJ, 'H' + r + '-G' + r)
-        ]));
+        var tasks = zd.tasks || [];
+        var count = 0, done = 0, carry = 0, goal = 0, act = 0;
+        tasks.forEach(function (t) {
+          if (!t) return;
+          if (String(t.text == null ? '' : t.text) !== '') count++;
+          if (t.status === '작업완료') done++;
+          if (t.status === '이월') carry++;
+          var gn = Number(t.goalN), dn = Number(t.done);
+          if (t.goalN !== '' && t.goalN != null && isFinite(gn)) goal += gn;
+          if (t.done !== '' && t.done != null && isFinite(dn)) act += dn;
+        });
+        return {
+          key: z.key, sheet: z.sheet, r: ZROW0 + i, last: ranges[z.key],
+          count: count, done: done, carry: carry, goal: goal, act: act,
+          rate: goal > 0 ? act / goal : 0,
+          memos: (zd.memos || []).length, photos: (zd.photos || []).length
+        };
       });
-      var tot19 = R.get(19) || '', tst = rowStyles(tot19);
-      if (tot19) {
-        tot19 = tot19.replace(/<\/row>\s*$/, ''
-          + cellFormula('G19', tst.B || '', 'SUM(G5:G18)')
-          + cellFormula('H19', tst.B || '', 'SUM(H5:H18)')
-          + cellFormula('I19', tst.D || '', 'IF(G19=0,0,H19/G19)')
-          + cellFormula('J19', tst.B || '', 'H19-G19') + '</row>');
-        tot19 = tot19.replace(/spans="1:\d+"/, 'spans="1:10"');
-        rows.push(tot19);
-      }
-      saveSheet(name, setSheetData(xml, rows, 'F'));
-      /* setSheetData('F') 로는 새 G~J 열이 dimension·열너비에서 빠지므로 실제 범위(A1:J19)와 열너비만 맞춘다 */
+      var tot = { count: 0, done: 0, carry: 0, goal: 0, act: 0 };
+      zStat.forEach(function (s) { tot.count += s.count; tot.done += s.done; tot.carry += s.carry; tot.goal += s.goal; tot.act += s.act; });
+      tot.rate = tot.goal > 0 ? tot.act / tot.goal : 0;
+      tot.rateDone = tot.count > 0 ? tot.done / tot.count : 0;
+      tot.waiting = Math.max(0, tot.count - tot.done - tot.carry);
+      tot.notDone = Math.max(0, tot.count - tot.done);
+
+      /* ── 스타일 빌더: styles.xml 에 폰트·채우기·테두리·숫자서식·셀서식 추가 ── */
+      var ds = { fonts: 0, fills: 0, borders: 0, xfs: 0, fillCache: {}, fontCache: {}, borderCache: {}, numFmtCache: {}, xfCache: {} };
       (function () {
-        var sx = utf8Decode(files.get(sheetFile[name]));
-        sx = sx.replace(/<dimension ref="A1:F(\d+)"/, '<dimension ref="A1:J$1"');
-        if (sx.indexOf('</cols>') >= 0) sx = sx.replace('</cols>', '<col collapsed="false" customWidth="true" min="7" max="10" width="15"/></cols>');
-        files.set(sheetFile[name], utf8Encode(sx));
+        function cnt(re) { var m = styleXmlNow.match(re); return m ? Number(m[1]) : 0; }
+        ds.fonts = cnt(/<fonts count="(\d+)"/);
+        ds.fills = cnt(/<fills count="(\d+)"/);
+        ds.borders = cnt(/<borders count="(\d+)"/);
+        ds.xfs = cnt(/<cellXfs count="(\d+)"/);
       })();
+      function dFill(argb) {
+        if (!argb) return 0;
+        if (ds.fillCache[argb] != null) return ds.fillCache[argb];
+        var id = ds.fills++;
+        styleXmlNow = styleXmlNow.replace(/<fills count="\d+">/, '<fills count="' + ds.fills + '">')
+          .replace('</fills>', '<fill><patternFill patternType="solid"><fgColor rgb="' + argb + '"/><bgColor indexed="64"/></patternFill></fill></fills>');
+        ds.fillCache[argb] = id;
+        return id;
+      }
+      function dFont(o) {
+        var key = (o.b ? 1 : 0) + '|' + (o.i ? 1 : 0) + '|' + (o.sz || 10) + '|' + (o.color || 'FF111827');
+        if (ds.fontCache[key] != null) return ds.fontCache[key];
+        var id = ds.fonts++;
+        styleXmlNow = styleXmlNow.replace(/<fonts count="\d+">/, '<fonts count="' + ds.fonts + '">')
+          .replace('</fonts>', '<font>' + (o.b ? '<b val="true"/>' : '') + (o.i ? '<i val="true"/>' : '')
+            + '<sz val="' + (o.sz || 10) + '"/><color rgb="' + (o.color || 'FF111827') + '"/><name val="Noto Sans CJK KR"/><family val="0"/><charset val="1"/></font></fonts>');
+        ds.fontCache[key] = id;
+        return id;
+      }
+      function dBorder(color, spec) {
+        var key = color + '|' + (spec.l || '') + '|' + (spec.r || '') + '|' + (spec.t || '') + '|' + (spec.b || '');
+        if (ds.borderCache[key] != null) return ds.borderCache[key];
+        var id = ds.borders++;
+        var side = function (k) { return spec[k] ? '<' + k + ' style="' + spec[k] + '"><color rgb="' + color + '"/></' + k + '>' : '<' + k + '/>'; };
+        styleXmlNow = styleXmlNow.replace(/<borders count="\d+">/, '<borders count="' + ds.borders + '">')
+          .replace('</borders>', '<border diagonalUp="false" diagonalDown="false">' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border></borders>');
+        ds.borderCache[key] = id;
+        return id;
+      }
+      function NF(code) {
+        if (!code || code === 'General') return 0;
+        if (ds.numFmtCache[code] != null) return ds.numFmtCache[code];
+        var esc = code.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        var list = styleXmlNow.match(/<numFmt numFmtId="\d+" formatCode="[^"]*"\/>/g) || [];
+        var mx = 163;
+        for (var i = 0; i < list.length; i++) {
+          var idm = list[i].match(/numFmtId="(\d+)"/), fcm = list[i].match(/formatCode="([^"]*)"/);
+          if (idm) mx = Math.max(mx, Number(idm[1]));
+          if (idm && fcm && fcm[1] === esc) { ds.numFmtCache[code] = Number(idm[1]); return ds.numFmtCache[code]; }
+        }
+        var id = mx + 1;
+        styleXmlNow = styleXmlNow.replace(/<numFmts count="(\d+)">/, function (a, n) { return '<numFmts count="' + (Number(n) + 1) + '">'; })
+          .replace('</numFmts>', '<numFmt numFmtId="' + id + '" formatCode="' + esc + '"/></numFmts>');
+        ds.numFmtCache[code] = id;
+        return id;
+      }
+      function X(o) {
+        o = o || {};
+        var key = [o.font || 0, o.fill || 0, o.border || 0, o.numFmt || 0, o.h || 'left', o.v || 'center', o.wrap ? 1 : 0, o.indent || 0].join('|');
+        if (ds.xfCache[key] != null) return ds.xfCache[key];
+        var id = ds.xfs++;
+        styleXmlNow = styleXmlNow.replace(/<cellXfs count="\d+">/, '<cellXfs count="' + ds.xfs + '">')
+          .replace('</cellXfs>', '<xf numFmtId="' + (o.numFmt || 0) + '" fontId="' + (o.font || 0) + '" fillId="' + (o.fill || 0) + '" borderId="' + (o.border || 0) + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="' + (o.h || 'left') + '" vertical="' + (o.v || 'center') + '" textRotation="0" wrapText="' + (o.wrap ? '1' : '0') + '" indent="' + (o.indent || 0) + '" shrinkToFit="0"/></xf></cellXfs>');
+        ds.xfCache[key] = id;
+        return id;
+      }
+
+      /* ── 팔레트 (시안의 오프화이트·포인트 컬러) ── */
+      var CL = {
+        bg: 'FFF6F5FA', white: 'FFFFFFFF', ink: 'FF111827', ink2: 'FF374151', mute: 'FF6B7280', mute2: 'FF9CA3AF',
+        line: 'FFE5E7EB', line2: 'FFCBD5E1', hair: 'FFEEF0F3',
+        orange: 'FFF97316', orangeSoft: 'FFFFF1E6', orangeDark: 'FFC2410C', orangeLine: 'FFFDBA74',
+        green: 'FF10B981', greenSoft: 'FFECFDF5', greenDark: 'FF047857', greenLine: 'FFA7F3D0',
+        purple: 'FF8B5CF6', purpleSoft: 'FFF5F3FF', purpleDark: 'FF6D28D9', purpleLine: 'FFDDD6FE',
+        blue: 'FF3B82F6', blueSoft: 'FFEFF6FF', blueDark: 'FF1D4ED8', blueLine: 'FFBFDBFE',
+        graySoft: 'FFF3F4F6', rowAlt: 'FFFAFAFC', total: 'FFF1F5F9', redSoft: 'FFFEF2F2',
+        teal: 'FF14B8A6', tealSoft: 'FFF0FDFA', tealDark: 'FF0F766E',
+        dotGreen: 'FF22C55E', dotOrange: 'FFF97316', dotAmber: 'FFF59E0B', dotGray: 'FFCBD5E1'
+      };
+      var fWhite = dFill(CL.white), fBg = dFill(CL.bg), fOrange = dFill(CL.orange), fGreen = dFill(CL.green),
+        fPurple = dFill(CL.purple), fBlue = dFill(CL.blue), fOrangeSoft = dFill(CL.orangeSoft),
+        fGreenSoft = dFill(CL.greenSoft), fPurpleSoft = dFill(CL.purpleSoft), fBlueSoft = dFill(CL.blueSoft),
+        fGraySoft = dFill(CL.graySoft), fRowAlt = dFill(CL.rowAlt), fTotal = dFill(CL.total),
+        fRedSoft = dFill(CL.redSoft), fTealSoft = dFill(CL.tealSoft);
+
+      var FT = {
+        title: dFont({ b: 1, sz: 15, color: CL.ink }),
+        sub: dFont({ sz: 9, color: CL.mute }),
+        small: dFont({ sz: 9, color: CL.mute2 }),
+        chipPurple: dFont({ b: 1, sz: 8, color: CL.purpleDark }),
+        chipGreen: dFont({ b: 1, sz: 8, color: CL.greenDark }),
+        chipGray: dFont({ sz: 9, color: CL.ink2 }),
+        kpiLabel: dFont({ b: 1, sz: 9, color: CL.mute }),
+        kpiVal: dFont({ b: 1, sz: 20, color: CL.ink }),
+        chipOrangeB: dFont({ b: 1, sz: 9, color: CL.orangeDark }),
+        chipGreenB: dFont({ b: 1, sz: 9, color: CL.greenDark }),
+        chipBlueB: dFont({ b: 1, sz: 9, color: CL.blueDark }),
+        logo: dFont({ b: 1, sz: 16, color: CL.white }),
+        brand: dFont({ b: 1, sz: 14, color: 'FF1F2937' }),
+        brandSub: dFont({ sz: 8, color: CL.mute2 }),
+        sectionLabel: dFont({ b: 1, sz: 8, color: CL.mute2 }),
+        menu: dFont({ sz: 10, color: CL.ink2 }),
+        menuActive: dFont({ b: 1, sz: 11, color: CL.orangeDark }),
+        menuSection: dFont({ b: 1, sz: 8, color: CL.mute2 }),
+        dotGreen: dFont({ sz: 10, color: CL.dotGreen }),
+        dotOrange: dFont({ sz: 10, color: CL.dotOrange }),
+        dotAmber: dFont({ sz: 10, color: CL.dotAmber }),
+        dotGray: dFont({ sz: 10, color: CL.dotGray }),
+        footer: dFont({ sz: 9, color: CL.mute }),
+        sectionTitle: dFont({ b: 1, sz: 11, color: CL.ink }),
+        tableHead: dFont({ b: 1, sz: 9, color: CL.mute }),
+        cell: dFont({ sz: 9, color: CL.ink2 }),
+        zoneName: dFont({ b: 1, sz: 9, color: CL.ink }),
+        carryHot: dFont({ b: 1, sz: 9, color: CL.orangeDark }),
+        rate: dFont({ b: 1, sz: 9, color: CL.ink }),
+        total: dFont({ b: 1, sz: 9, color: CL.ink }),
+        cardTitleTeal: dFont({ b: 1, sz: 9, color: CL.tealDark }),
+        cardTitleOrange: dFont({ b: 1, sz: 9, color: CL.orangeDark }),
+        cardBody: dFont({ sz: 9, color: CL.ink2 }),
+        smallB: dFont({ b: 1, sz: 9, color: CL.ink2 }),
+        foot: dFont({ sz: 8, color: CL.mute2 })
+      };
+      var NF_INT = NF('#,##0'), NF_CNT = NF('#,##0"건"'), NF_NUM1 = NF('#,##0.0'), NF_PCT = NF('0.0%');
+
+      /* ── 테두리 ── */
+      var bCardTop = dBorder(CL.line, { l: 'thin', r: 'thin', t: 'thin' });
+      var bCardMid = dBorder(CL.line, { l: 'thin', r: 'thin' });
+      var bCardBot = dBorder(CL.line, { l: 'thin', r: 'thin', b: 'thin' });
+      var bChipPurple = dBorder(CL.purpleLine, { l: 'thin', r: 'thin', t: 'thin', b: 'thin' });
+      var bChipGreen = dBorder(CL.greenLine, { l: 'thin', r: 'thin', t: 'thin', b: 'thin' });
+      var bChipGray = dBorder(CL.line, { l: 'thin', r: 'thin', t: 'thin', b: 'thin' });
+      var bActL = dBorder(CL.orangeLine, { l: 'thin', t: 'thin', b: 'thin' });
+      var bActR = dBorder(CL.orangeLine, { r: 'thin', t: 'thin', b: 'thin' });
+      var bHeadBot = dBorder(CL.line2, { b: 'medium' });
+      var bRowLine = dBorder(CL.hair, { b: 'thin' });
+      var bRowZone = dBorder(CL.line, { b: 'thin' });
+      var bTotal = dBorder(CL.line2, { t: 'medium', b: 'thin' });
+      var bSec = dBorder(CL.line, { b: 'thin' });
+      var bCardTealHead = dBorder(CL.teal, { l: 'medium', r: 'thin', t: 'thin', b: 'thin' });
+      var bCardTealBody = dBorder(CL.teal, { l: 'medium', r: 'thin', b: 'thin' });
+      var bCardOrangeHead = dBorder(CL.orange, { l: 'medium', r: 'thin', t: 'thin', b: 'thin' });
+      var bCardOrangeBody = dBorder(CL.orange, { l: 'medium', r: 'thin', b: 'thin' });
+      var bSideTopL = dBorder(CL.line, { l: 'thin', t: 'thin' });
+      var bSideTopR = dBorder(CL.line, { r: 'thin', t: 'thin' });
+      var bSideL = dBorder(CL.line, { l: 'thin' });
+      var bSideR = dBorder(CL.line, { r: 'thin' });
+      var bSideBotL = dBorder(CL.line, { l: 'thin', b: 'thin' });
+      var bSideBotR = dBorder(CL.line, { r: 'thin', b: 'thin' });
+
+      var X_BG = X({ fill: fBg });
+
+      /* ── 행/셀 조립 도구 ── */
+      var ALL_ROWS = 44;
+      var ROWS = {}, MERGES = [], LINKS = [], CF = [];
+      function RH(r, ht) { var o = ROWS[r] || (ROWS[r] = { ht: 15, cells: {} }); o.ht = ht; return o; }
+      function PUT(r, col, xml) { (ROWS[r] || RH(r, 15)).cells[col] = xml; }
+      var COLSORD = 'ABCDEFGHIJKL';
+      function block(r1, r2, c1, c2, style, val, kind) {
+        var i1 = COLSORD.indexOf(c1), i2 = COLSORD.indexOf(c2);
+        for (var rr = r1; rr <= r2; rr++) {
+          for (var k = i1; k <= i2; k++) {
+            var col = COLSORD.charAt(k), coord = col + rr;
+            if (rr === r1 && k === i1) {
+              if (kind === 'formula') PUT(rr, col, cellFormula(coord, style, String(val).replace(/^=/, '')));
+              else if (kind === 'num') PUT(rr, col, cellNum(coord, style, val));
+              else if (kind === 'blank') PUT(rr, col, cellBlank(coord, style));
+              else PUT(rr, col, cellText(coord, style, val == null ? '' : val));
+            } else PUT(rr, col, cellBlank(coord, style));
+          }
+        }
+        if (r2 > r1 || i2 > i1) MERGES.push(c1 + r1 + ':' + c2 + r2);
+      }
+      function cell(r, col, kind, style, val) {
+        var coord = col + r;
+        if (kind === 'formula') PUT(r, col, cellFormula(coord, style, String(val).replace(/^=/, '')));
+        else if (kind === 'num') PUT(r, col, cellNum(coord, style, val));
+        else if (kind === 'blank') PUT(r, col, cellBlank(coord, style));
+        else PUT(r, col, cellText(coord, style, val == null ? '' : val));
+      }
+      function LOC(sheetName) {
+        return /^[A-Za-z0-9가-힣_]+$/.test(sheetName) ? (sheetName + '!A1') : ("'" + sheetName.replace(/'/g, "''") + "'!A1");
+      }
+      function LINK(ref, loc, label) {
+        LINKS.push('<hyperlink ref="' + ref + '" location="' + xmlEsc(loc) + '" display="' + xmlEsc(label) + '"/>');
+      }
+
+      /* ── 기본 골격: 사이드바(A·B 흰 카드) + 콘텐츠(C~L 오프화이트) 44행 ── */
+      for (var sr = 1; sr <= ALL_ROWS; sr++) {
+        var bA = sr === 1 ? bSideTopL : (sr === ALL_ROWS ? bSideBotL : bSideL);
+        var bB = sr === 1 ? bSideTopR : (sr === ALL_ROWS ? bSideBotR : bSideR);
+        PUT(sr, 'A', cellBlank('A' + sr, X({ font: FT.menu, fill: fWhite, border: bA })));
+        PUT(sr, 'B', cellBlank('B' + sr, X({ font: FT.menu, fill: fWhite, border: bB })));
+        for (var sc = 2; sc < 12; sc++) { var scl = COLSORD.charAt(sc); PUT(sr, scl, cellBlank(scl + sr, X_BG)); }
+      }
+      var HT = { 1: 6, 2: 24, 3: 16, 4: 6, 5: 5, 6: 18, 7: 30, 8: 17, 9: 8, 18: 18, 19: 22, 20: 20, 35: 20, 36: 8, 37: 22, 38: 18, 39: 26, 40: 20, 41: 20, 42: 18, 43: 18, 44: 18 };
+      for (var hr = 10; hr <= 17; hr++) HT[hr] = 24;
+      for (var zr0 = 21; zr0 <= 34; zr0++) HT[zr0] = 18;
+      Object.keys(HT).forEach(function (k) { RH(Number(k), HT[k]); });
+
+      /* ── 사이드바 메뉴 ── */
+      function side(r, col, font, fill, bd, text, opt) {
+        opt = opt || {};
+        var st = X({ font: font || FT.menu, fill: fill == null ? fWhite : fill, border: bd, h: opt.h || 'left', v: opt.v || 'center', indent: opt.indent || 0 });
+        PUT(r, col, text == null ? cellBlank(col + r, st) : cellText(col + r, st, text));
+      }
+      side(2, 'A', FT.logo, fOrange, bSideL, 'P', { h: 'center' });
+      side(2, 'B', FT.brand, null, bSideR, 'POSCO-M', { indent: 1 });
+      side(3, 'B', FT.brandSub, null, bSideR, '2공장 일일보고서', { indent: 1 });
+      side(6, 'B', FT.sectionLabel, null, bSideR, 'SUMMARY', { indent: 1 });
+      /* 활성 메뉴 — 일일 요약 (내부 하이퍼링크) */
+      side(7, 'A', FT.menuActive, fOrangeSoft, bActL, '▤', { h: 'center' });
+      side(7, 'B', FT.menuActive, fOrangeSoft, bActR, '일일 요약', { indent: 1 });
+      LINK('B7', LOC('일일 요약'), '일일 요약');
+      side(8, 'B', FT.menuSection, null, bSideR, '주요 구역 시트 이동', { indent: 1 });
+      ZONE_SHEETS.slice(0, 6).forEach(function (z, i) {
+        var st = zStat[i], r = 10 + i;
+        var dotF = (st.count === 0) ? FT.dotGray : (st.carry > 0 ? FT.dotOrange : ((st.done >= st.count && st.count > 0) ? FT.dotGreen : FT.dotAmber));
+        side(r, 'A', dotF, null, bSideL, '●', { h: 'center' });
+        side(r, 'B', FT.menu, null, bSideR, z.sheet, { indent: 1 });
+        LINK('B' + r, LOC(z.sheet), z.sheet);
+      });
+      side(16, 'B', FT.menuSection, null, bSideR, '생산 라인', { indent: 1 });
+      ZONE_SHEETS.slice(6, 14).forEach(function (z, i) {
+        var st = zStat[6 + i], r = 17 + i;
+        var dotF = (st.count === 0) ? FT.dotGray : (st.carry > 0 ? FT.dotOrange : ((st.done >= st.count && st.count > 0) ? FT.dotGreen : FT.dotAmber));
+        side(r, 'A', dotF, null, bSideL, '●', { h: 'center' });
+        side(r, 'B', FT.menu, null, bSideR, z.sheet, { indent: 1 });
+        LINK('B' + r, LOC(z.sheet), z.sheet);
+      });
+      side(25, 'A', FT.dotOrange, null, bSideL, '▶', { h: 'center' });
+      side(25, 'B', FT.menu, null, bSideR, '공지·예정', { indent: 1 });
+      LINK('B25', LOC('공지·예정'), '공지·예정');
+      side(42, 'B', FT.footer, null, bSideR, '작성자 : ' + AUTHOR, { indent: 1 });
+      side(43, 'B', FT.footer, null, bSideR, '기준일: ' + day, { indent: 1 });
+
+      /* ── 상단 타이틀 + 기준일 + 작성자 ── */
+      block(2, 2, 'C', 'H', X({ font: FT.title, fill: fBg, h: 'left' }), dayTxt + ' 일일 실적 보고서', 'txt');
+      block(2, 2, 'I', 'J', X({ font: FT.chipGray, fill: fWhite, border: bChipGray, h: 'center' }), dayTxt + wdTxt, 'txt');
+      block(2, 2, 'K', 'L', X({ font: FT.chipGray, fill: fWhite, border: bChipGray, h: 'center' }), '작성자 : ' + AUTHOR, 'txt');
+      block(3, 3, 'C', 'E', X({ font: FT.chipPurple, fill: fPurpleSoft, border: bChipPurple, h: 'center' }), 'Plan vs Actual', 'txt');
+      block(3, 3, 'F', 'G', X({ font: FT.chipGreen, fill: fGreenSoft, border: bChipGreen, h: 'center' }), '수식 자동 집계', 'txt');
+      block(3, 3, 'H', 'L', X({ font: FT.sub, fill: fBg, h: 'left' }), '구역 시트 실적·특이사항·사진을 수식으로 자동 집계합니다.', 'txt');
+
+      /* ── KPI 4카드 (흰색 병합 카드 + 얇은 테두리 + 상단 포인트 컬러 바) ── */
+      var carryZones = zStat.filter(function (s) { return s.carry > 0; });
+      var carryNames = carryZones.map(function (s) { return s.sheet + ' ' + s.carry + '건'; }).join(' · ');
+      /* 카드 1 — 전체 금일작업 (C~E, 오렌지) */
+      block(5, 5, 'C', 'E', X({ fill: fOrange, border: bCardTop }), '', 'blank');
+      block(6, 6, 'C', 'E', X({ font: FT.kpiLabel, fill: fWhite, border: bCardMid }), '전체 금일작업', 'txt');
+      block(7, 7, 'C', 'D', X({ font: FT.kpiVal, fill: fWhite, border: bCardMid, numFmt: NF_CNT, h: 'left', indent: 1 }), '=SUM(E21:E34)', 'formula');
+      cell(7, 'E', 'txt', X({ font: FT.chipGreenB, fill: fGreenSoft, border: bCardMid, h: 'center' }), '14개 구역');
+      block(8, 8, 'C', 'E', X({ font: FT.small, fill: fWhite, border: bCardBot }), '구역 시트 COUNTA 자동 합산', 'txt');
+      /* 카드 2 — 작업 완료 (F~G, 그린) */
+      block(5, 5, 'F', 'G', X({ fill: fGreen, border: bCardTop }), '', 'blank');
+      block(6, 6, 'F', 'G', X({ font: FT.kpiLabel, fill: fWhite, border: bCardMid }), '작업 완료', 'txt');
+      cell(7, 'F', 'formula', X({ font: FT.kpiVal, fill: fWhite, border: bCardMid, numFmt: NF_CNT, h: 'left', indent: 1 }), '=SUM(F21:F34)');
+      cell(7, 'G', 'formula', X({ font: FT.chipGreenB, fill: fGreenSoft, border: bCardMid, h: 'center', numFmt: NF_PCT }), '=IF(E35=0,0,F35/E35)');
+      block(8, 8, 'F', 'G', X({ font: FT.small, fill: fWhite, border: bCardBot }), 'COUNTIF "작업완료" 기준', 'txt');
+      /* 카드 3 — 이월 · 미완료 (H~I, 퍼플) */
+      block(5, 5, 'H', 'I', X({ fill: fPurple, border: bCardTop }), '', 'blank');
+      block(6, 6, 'H', 'I', X({ font: FT.kpiLabel, fill: fWhite, border: bCardMid }), '이월 · 미완료', 'txt');
+      cell(7, 'H', 'formula', X({ font: FT.kpiVal, fill: fWhite, border: bCardMid, numFmt: NF_CNT, h: 'left', indent: 1 }), '=MAX(0,E35-F35)');
+      cell(7, 'I', 'formula', X({ font: FT.chipOrangeB, fill: fOrangeSoft, border: bCardMid, h: 'center' }), '="이월 "&G35&"건"');
+      block(8, 8, 'H', 'I', X({ font: FT.small, fill: fWhite, border: bCardBot }), carryZones.length ? carryNames + ' 확인 필요' : '이월·미완료 없음 — 전 구역 정상', 'txt');
+      /* 카드 4 — 목표 대비 실적 (J~L, 블루) */
+      block(5, 5, 'J', 'L', X({ fill: fBlue, border: bCardTop }), '', 'blank');
+      block(6, 6, 'J', 'L', X({ font: FT.kpiLabel, fill: fWhite, border: bCardMid }), '목표 대비 실적 (톤/LOT)', 'txt');
+      block(7, 7, 'J', 'K', X({ font: FT.kpiVal, fill: fWhite, border: bCardMid, numFmt: NF_NUM1, h: 'left', indent: 1 }), '=I35', 'formula');
+      cell(7, 'L', 'formula', X({ font: FT.chipBlueB, fill: fBlueSoft, border: bCardMid, h: 'center', numFmt: NF_PCT }), '=IF(H35=0,0,I35/H35)');
+      block(8, 8, 'J', 'L', X({ font: FT.small, fill: fWhite, border: bCardBot }), '="목표 "&TEXT(H35,"#,##0.0")&" · 차이 "&TEXT(L35,"#,##0.0")', 'formula');
+
+      /* ── 구역별 집계 표 (14구역 + 합계 · 데이터 바 조건부 서식) ── */
+      block(19, 19, 'C', 'L', X({ font: FT.sectionTitle, fill: fBg, h: 'left' }), '구역별 집계 및 달성률 (엑셀 데이터 바 서식) · 구역명 클릭 시 해당 시트로 이동', 'txt');
+      var stTH = X({ font: FT.tableHead, fill: fGraySoft, border: bHeadBot, h: 'center' });
+      block(20, 20, 'C', 'D', stTH, '구역', 'txt');
+      cell(20, 'E', 'txt', stTH, '작업');
+      cell(20, 'F', 'txt', stTH, '완료');
+      cell(20, 'G', 'txt', stTH, '이월');
+      cell(20, 'H', 'txt', stTH, '목표량');
+      cell(20, 'I', 'txt', stTH, '실적량');
+      block(20, 20, 'J', 'K', stTH, '달성률', 'txt');
+      cell(20, 'L', 'txt', stTH, '차이');
+      zStat.forEach(function (s, i) {
+        var r = s.r, ref = sheetRef(s.sheet), last = s.last;
+        var fRow = (i % 2 === 1) ? fRowAlt : fWhite;
+        var stName = X({ font: FT.zoneName, fill: dFill(zoneBandHex(s.key)), border: bRowZone, h: 'left', indent: 1 });
+        block(r, r, 'C', 'D', stName, s.sheet, 'txt');
+        LINK('C' + r, LOC(s.sheet), s.sheet);
+        cell(r, 'E', 'formula', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), 'COUNTA(' + ref + 'C5:C' + last + ')');
+        cell(r, 'F', 'formula', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), 'COUNTIF(' + ref + 'G5:G' + last + ',"작업완료")');
+        cell(r, 'G', 'formula', X({ font: s.carry > 0 ? FT.carryHot : FT.cell, fill: s.carry > 0 ? fOrangeSoft : fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), 'COUNTIF(' + ref + 'G5:G' + last + ',"이월")');
+        cell(r, 'H', 'formula', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center' }), 'SUM(' + ref + 'D5:D' + last + ')');
+        cell(r, 'I', 'formula', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center' }), 'SUM(' + ref + 'E5:E' + last + ')');
+        block(r, r, 'J', 'K', X({ font: FT.rate, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_PCT }), 'IF(H' + r + '=0,0,I' + r + '/H' + r + ')', 'formula');
+        cell(r, 'L', 'formula', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center' }), 'I' + r + '-H' + r);
+        var barColor = s.carry > 0 ? CL.orange : (/^production-/.test(s.key) ? CL.purple : CL.green);
+        CF.push('<conditionalFormatting sqref="J' + r + '"><cfRule type="dataBar" priority="' + (i + 1) + '"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="' + barColor + '"/></dataBar></cfRule></conditionalFormatting>');
+      });
+      /* 합계 행 (35) */
+      var stT = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center' });
+      block(TOTR, TOTR, 'C', 'D', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'left', indent: 1 }), '합계 · 14개 구역 통합', 'txt');
+      cell(TOTR, 'E', 'formula', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_INT }), 'SUM(E21:E34)');
+      cell(TOTR, 'F', 'formula', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_INT }), 'SUM(F21:F34)');
+      cell(TOTR, 'G', 'formula', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_INT }), 'SUM(G21:G34)');
+      cell(TOTR, 'H', 'formula', stT, 'SUM(H21:H34)');
+      cell(TOTR, 'I', 'formula', stT, 'SUM(I21:I34)');
+      block(TOTR, TOTR, 'J', 'K', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_PCT }), 'IF(H35=0,0,I35/H35)', 'formula');
+      cell(TOTR, 'L', 'formula', stT, 'I35-H35');
+
+      /* ── 특이사항·현장 사진 요약 + 전체 작업 상태 비중 원본 표 ── */
+      block(37, 37, 'C', 'G', X({ font: FT.sectionTitle, fill: fBg, border: bSec, h: 'left' }), '특이사항 · 현장 사진 요약', 'txt');
+      block(37, 37, 'H', 'L', X({ font: FT.sectionTitle, fill: fBg, border: bSec, h: 'left' }), '전체 작업 상태 비중 (도넛 차트 원본)', 'txt');
+      block(38, 38, 'C', 'E', X({ font: FT.cardTitleTeal, fill: fTealSoft, border: bCardTealHead, h: 'left', indent: 1 }), '이월 · 미완료', 'txt');
+      block(38, 38, 'F', 'G', X({ font: FT.cardTitleOrange, fill: fOrangeSoft, border: bCardOrangeHead, h: 'left', indent: 1 }), '특이사항 · 현장 사진', 'txt');
+      var carryTxt = carryZones.length ? carryZones.map(function (s) { return s.sheet + ' ' + s.carry + '건'; }).join(' · ') : '';
+      var openZones = zStat.filter(function (s) { return (s.count - s.done - s.carry) > 0; });
+      var openTxt = openZones.map(function (s) { return s.sheet + ' ' + (s.count - s.done - s.carry) + '건'; }).join(' · ');
+      var body1 = (carryTxt ? '이월: ' + carryTxt : '이월 없음') + '\n' + (openTxt ? '진행·대기: ' + openTxt : '진행·대기 없음 — 전 구역 완료');
+      block(39, 41, 'C', 'E', X({ font: FT.cardBody, fill: fWhite, border: bCardTealBody, h: 'left', v: 'top', wrap: 1, indent: 1 }), body1, 'txt');
+      var totalMemos = 0, unackMemos = 0, totalPhotos = 0, zmList = [], zpList = [];
+      ZONE_SHEETS.forEach(function (z, i) {
+        var s = zStat[i];
+        totalMemos += s.memos; totalPhotos += s.photos;
+        var zd = zoneData(model, z.key);
+        (zd.memos || []).forEach(function (m) { if (m && !m.ack) unackMemos++; });
+        if (s.memos) zmList.push(z.sheet + ' ' + s.memos + '건');
+        if (s.photos) zpList.push(z.sheet + ' ' + s.photos + '장');
+      });
+      var body2 = '특이사항 ' + totalMemos + '건' + (totalMemos ? (unackMemos ? ' (미확인 ' + unackMemos + '건)' : ' (모두 확인)') : '') + ' · 현장 사진 ' + totalPhotos + '장'
+        + '\n' + (zmList.length ? '특이사항: ' + zmList.join(' · ') : '특이사항: 없음')
+        + '\n' + (zpList.length ? '사진: ' + zpList.join(' · ') : '사진: 없음');
+      block(39, 41, 'F', 'G', X({ font: FT.cardBody, fill: fWhite, border: bCardOrangeBody, h: 'left', v: 'top', wrap: 1, indent: 1 }), body2, 'txt');
+      /* 상태 비중 표 (H~L) — 도넛 차트가 참조하는 원본 셀 */
+      var stSSH = X({ font: FT.tableHead, fill: fGraySoft, border: bRowZone, h: 'center' });
+      block(38, 38, 'H', 'I', stSSH, '작업 상태', 'txt');
+      cell(38, 'J', 'txt', stSSH, '건수');
+      block(38, 38, 'K', 'L', stSSH, '비중', 'txt');
+      var stSLbl = X({ font: FT.cell, fill: fWhite, border: bRowLine, h: 'left', indent: 1 });
+      var stSNum = X({ font: FT.rate, fill: fWhite, border: bRowLine, h: 'center', numFmt: NF_INT });
+      var stSPct = X({ font: FT.cell, fill: fWhite, border: bRowLine, h: 'center', numFmt: NF_PCT });
+      block(39, 39, 'H', 'I', stSLbl, '작업완료', 'txt');
+      cell(39, 'J', 'formula', stSNum, '=F35');
+      block(39, 39, 'K', 'L', stSPct, '=IF($J$42=0,0,J39/$J$42)', 'formula');
+      block(40, 40, 'H', 'I', stSLbl, '진행/대기', 'txt');
+      cell(40, 'J', 'formula', stSNum, '=MAX(0,E35-F35-G35)');
+      block(40, 40, 'K', 'L', stSPct, '=IF($J$42=0,0,J40/$J$42)', 'formula');
+      block(41, 41, 'H', 'I', stSLbl, '이월', 'txt');
+      cell(41, 'J', 'formula', stSNum, '=G35');
+      block(41, 41, 'K', 'L', stSPct, '=IF($J$42=0,0,J41/$J$42)', 'formula');
+      var stSTotL = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'left', indent: 1 });
+      block(42, 42, 'H', 'I', stSTotL, '합계', 'txt');
+      cell(42, 'J', 'formula', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_INT }), '=SUM(J39:J41)');
+      block(42, 42, 'K', 'L', X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_PCT }), '=IF($J$42=0,0,SUM(K39:K41))', 'formula');
+      block(42, 42, 'C', 'G', X({ fill: fBg }), '', 'blank');
+      block(43, 43, 'C', 'L', X({ font: FT.smallB, fill: fBg, h: 'left' }), '="총 "&E35&"건 중 "&F35&"건 완료 ("&TEXT(J35,"0.0%")&") · 목표 "&TEXT(H35,"#,##0.0")&" 대비 실적 "&TEXT(I35,"#,##0.0")&" · 차이 "&TEXT(L35,"#,##0.0")', 'formula');
+      /* 하단 안내 */
+      block(44, 44, 'C', 'L', X({ font: FT.foot, fill: fBg, h: 'left' }), '※ 모든 수치는 각 구역 시트를 수식으로 자동 집계합니다. · 메뉴와 구역명을 클릭하면 해당 시트로 이동합니다.', 'txt');
+
+      /* ── 행 XML 조립 + 시트 XML 마무리 ── */
+      var rowsXml = [];
+      for (var rX = 1; rX <= ALL_ROWS; rX++) {
+        var ro = ROWS[rX] || { ht: 15, cells: {} };
+        var cells = [];
+        for (var ci = 0; ci < COLSORD.length; ci++) { var ccl = COLSORD.charAt(ci); if (ro.cells[ccl]) cells.push(ro.cells[ccl]); }
+        rowsXml.push('<row r="' + rX + '" ht="' + (ro.ht || 15) + '" customHeight="true" spans="1:' + COLSORD.length + '">' + cells.join('') + '</row>');
+      }
+      var COLS_XML = '<cols>'
+        + '<col min="1" max="1" width="4" customWidth="1"/>'
+        + '<col min="2" max="2" width="15.5" customWidth="1"/>'
+        + '<col min="3" max="5" width="7.5" customWidth="1"/>'
+        + '<col min="6" max="9" width="11" customWidth="1"/>'
+        + '<col min="10" max="12" width="7.5" customWidth="1"/>'
+        + '</cols>';
+      var out = setSheetData(xml, rowsXml, 'L');
+      out = out.replace(/(<sheetView\b[^>]*?)showGridLines="true"/, '$1showGridLines="0"');
+      out = out.replace(/<cols>[\s\S]*?<\/cols>/, COLS_XML);
+      var mergesXml = '<mergeCells count="' + MERGES.length + '">' + MERGES.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
+      out = out.replace(/<mergeCells count="\d+">[\s\S]*?<\/mergeCells>/, mergesXml);
+      var cfXml = CF.join('');
+      var linksXml = LINKS.length ? '<hyperlinks>' + LINKS.join('') + '</hyperlinks>' : '';
+      out = out.replace(mergesXml, mergesXml + cfXml + linksXml);
+      if (out.indexOf('<drawing ') < 0) out = out.replace('</worksheet>', '<drawing r:id="rIdDr1"/></worksheet>');
+      if (out.indexOf('xmlns:r=') < 0) out = out.replace('<worksheet ', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+      saveSheet(name, out);
+
+      /* ── 네이티브 엑셀 차트 2종 (drawing1.xml + chart1.xml · chart2.xml) ── */
+      function strCache(list) {
+        return '<c:strCache><c:ptCount val="' + list.length + '"/>' + list.map(function (v, i) {
+          return '<c:pt idx="' + i + '"><c:v>' + xmlEsc(String(v)) + '</c:v></c:pt>';
+        }).join('') + '</c:strCache>';
+      }
+      function numCache(list, fmt) {
+        return '<c:numCache><c:formatCode>' + (fmt || 'General') + '</c:formatCode><c:ptCount val="' + list.length + '"/>' + list.map(function (v, i) {
+          var n = Number(v); if (!isFinite(n)) n = 0;
+          return '<c:pt idx="' + i + '"><c:v>' + n + '</c:v></c:pt>';
+        }).join('') + '</c:numCache>';
+      }
+      function txPr(sz, color, bold, rot) {
+        return '<c:txPr><a:bodyPr' + (rot ? ' rot="' + rot + '"' : '') + '/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="' + sz + '"' + (bold ? ' b="1"' : '') + '><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:latin typeface="Noto Sans CJK KR"/><a:ea typeface="Noto Sans CJK KR"/></a:defRPr></a:pPr><a:endParaRPr lang="ko-KR"/></a:p></c:txPr>';
+      }
+      function chartTitle(text, sz, color) {
+        return '<c:title><c:tx><c:rich><a:bodyPr rot="0" vert="horz"/><a:lstStyle/><a:p><a:r><a:rPr lang="ko-KR" sz="' + (sz || 1200) + '" b="1"><a:solidFill><a:srgbClr val="' + (color || '1F2937') + '"/></a:solidFill><a:latin typeface="Noto Sans CJK KR"/><a:ea typeface="Noto Sans CJK KR"/></a:rPr><a:t>' + xmlEsc(text) + '</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
+      }
+      var CH_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        + '<c:lang val="ko-KR"/><c:roundedCorners val="0"/><c:chart>';
+      var CH_TAIL = '</c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+      var cats = zStat.map(function (s) { return s.sheet; });
+      var goals = zStat.map(function (s) { return s.goal; });
+      var acts = zStat.map(function (s) { return s.act; });
+      var catRange = "'일일 요약'!$C$" + ZROW0 + ":$C$" + ZROW1;
+      var goalRange = "'일일 요약'!$H$" + ZROW0 + ":$H$" + ZROW1;
+      var actRange = "'일일 요약'!$I$" + ZROW0 + ":$I$" + ZROW1;
+      var catXml = '<c:cat><c:strRef><c:f>' + catRange + '</c:f>' + strCache(cats) + '</c:strRef></c:cat>';
+      /* 차트 1 — 구역별 목표 대비 실적 추이 (실적량 영역 + 목표량 점선 꺾은선) */
+      var chart1 = CH_HEAD
+        + chartTitle('구역별 목표 대비 실적 추이 (실적량 영역 · 목표량 점선)', 1100, '1F2937')
+        + '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'
+        + '<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>'
+        + '<c:ser><c:idx val="0"/><c:order val="0"/>'
+        + '<c:tx><c:strRef><c:f>\'일일 요약\'!$I$20</c:f>' + strCache(['실적량']) + '</c:strRef></c:tx>'
+        + '<c:spPr><a:solidFill><a:srgbClr val="FB923C"><a:alpha val="28000"/></a:srgbClr></a:solidFill><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="EA580C"/></a:solidFill><a:round/></a:ln></c:spPr>'
+        + catXml
+        + '<c:val><c:numRef><c:f>' + actRange + '</c:f>' + numCache(acts) + '</c:numRef></c:val>'
+        + '</c:ser><c:axId val="111111111"/><c:axId val="222222222"/></c:areaChart>'
+        + '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>'
+        + '<c:ser><c:idx val="1"/><c:order val="1"/>'
+        + '<c:tx><c:strRef><c:f>\'일일 요약\'!$H$20</c:f>' + strCache(['목표량']) + '</c:strRef></c:tx>'
+        + '<c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="94A3B8"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr>'
+        + '<c:marker><c:symbol val="none"/></c:marker>'
+        + catXml
+        + '<c:val><c:numRef><c:f>' + goalRange + '</c:f>' + numCache(goals) + '</c:numRef></c:val>'
+        + '<c:smooth val="0"/></c:ser><c:marker val="1"/><c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>'
+        + '<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>'
+        + '<c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'
+        + '<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln></c:spPr>'
+        + txPr(800, '6B7280', false, '-2700000')
+        + '<c:crossAx val="222222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'
+        + '<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>'
+        + '<c:majorGridlines><c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="EEF0F3"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>'
+        + '<c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>'
+        + '<c:spPr><a:ln><a:noFill/></a:ln></c:spPr>'
+        + txPr(800, '9CA3AF')
+        + '<c:crossAx val="111111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>'
+        + '</c:plotArea>'
+        + '<c:legend><c:legendPos val="t"/><c:overlay val="0"/>' + txPr(800, '6B7280') + '</c:legend>'
+        + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/>'
+        + CH_TAIL;
+      /* 차트 2 — 전체 작업 상태 비중 (도넛: J39 작업완료 · J40 진행/대기 · J41 이월) */
+      var dPt = function (idx, hex) {
+        return '<c:dPt><c:idx val="' + idx + '"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="' + hex + '"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:dPt>';
+      };
+      var dLblsX = '<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>' + txPr(900, 'FFFFFF', true)
+        + '<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbls>';
+      var chart2 = CH_HEAD
+        + chartTitle('전체 작업 상태 비중 (도넛 차트)', 1100, '1F2937')
+        + '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>'
+        + '<c:doughnutChart><c:varyColors val="1"/>'
+        + '<c:ser><c:idx val="0"/><c:order val="0"/>'
+        + '<c:tx><c:strRef><c:f>\'일일 요약\'!$J$38</c:f>' + strCache(['건수']) + '</c:strRef></c:tx>'
+        + dPt(0, '8B5CF6') + dPt(1, '22C55E') + dPt(2, 'F97316')
+        + dLblsX
+        + '<c:cat><c:strRef><c:f>\'일일 요약\'!$H$39:$H$41</c:f>' + strCache(['작업완료', '진행/대기', '이월']) + '</c:strRef></c:cat>'
+        + '<c:val><c:numRef><c:f>\'일일 요약\'!$J$39:$J$41</c:f>' + numCache([tot.done, tot.waiting, tot.carry]) + '</c:numRef></c:val>'
+        + '</c:ser>'
+        + '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/></c:dLbls>'
+        + '<c:firstSliceAng val="0"/><c:holeSize val="62"/></c:doughnutChart>'
+        + '</c:plotArea>'
+        + '<c:legend><c:legendPos val="r"/><c:overlay val="0"/>' + txPr(800, '374151') + '</c:legend>'
+        + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/>'
+        + CH_TAIL;
+      var anchor = function (fromCol, fromRow, toCol, toRow, rid, nm, id) {
+        return '<xdr:twoCellAnchor editAs="oneCell">'
+          + '<xdr:from><xdr:col>' + fromCol + '</xdr:col><xdr:colOff>28575</xdr:colOff><xdr:row>' + fromRow + '</xdr:row><xdr:rowOff>28575</xdr:rowOff></xdr:from>'
+          + '<xdr:to><xdr:col>' + toCol + '</xdr:col><xdr:colOff>-28575</xdr:colOff><xdr:row>' + toRow + '</xdr:row><xdr:rowOff>-28575</xdr:rowOff></xdr:to>'
+          + '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + id + '" name="' + xmlEsc(nm) + '"/><xdr:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></xdr:cNvGraphicFramePr></xdr:nvGraphicFramePr>'
+          + '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
+          + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="' + rid + '"/></a:graphicData></a:graphic>'
+          + '</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>';
+      };
+      var drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        + anchor(2, 9, 7, 17, 'rId1', '구역별 목표 대비 실적 추이', 2)
+        + anchor(7, 9, 12, 17, 'rId2', '전체 작업 상태 비중', 3)
+        + '</xdr:wsDr>';
+      var drawingRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>'
+        + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/>'
+        + '</Relationships>';
+      files.set('xl/drawings/drawing1.xml', utf8Encode(drawingXml));
+      files.set('xl/drawings/_rels/drawing1.xml.rels', utf8Encode(drawingRels));
+      files.set('xl/charts/chart1.xml', utf8Encode(chart1));
+      files.set('xl/charts/chart2.xml', utf8Encode(chart2));
+      var relsPath = sheetPath.replace('xl/worksheets/', 'xl/worksheets/_rels/') + '.rels';
+      var relsHead = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+      var srels = files.has(relsPath) ? utf8Decode(files.get(relsPath)) : (relsHead + '</Relationships>');
+      if (srels.indexOf('drawing1.xml') < 0) srels = srels.replace('</Relationships>', '<Relationship Id="rIdDr1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
+      files.set(relsPath, utf8Encode(srels));
+      var ctNow = utf8Decode(files.get('[Content_Types].xml'));
+      var addCT = function (part, type) { if (ctNow.indexOf('PartName="' + part + '"') < 0) ctNow = ctNow.replace('</Types>', '<Override PartName="' + part + '" ContentType="' + type + '"/></Types>'); };
+      addCT('/xl/drawings/drawing1.xml', 'application/vnd.openxmlformats-officedocument.drawing+xml');
+      addCT('/xl/charts/chart1.xml', 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml');
+      addCT('/xl/charts/chart2.xml', 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml');
+      files.set('[Content_Types].xml', utf8Encode(ctNow));
+      files.set('xl/styles.xml', utf8Encode(styleXmlNow));
     })();
 
     /* --- 2) 14개 구역 시트: 작업 내역 + (고유 표) + 특이사항 + 현장 사진 --- */

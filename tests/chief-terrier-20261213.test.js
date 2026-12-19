@@ -186,9 +186,11 @@ test('⑥ 사이드바·달력의 롤 헥스텍 CSS(Patch 3·5-2)는 적용되�
   assert.ok(!html.includes('--hex-bg-outer'), '사이드바 헥스텍 변수가 들어갔다');
   // 기존 지도 1안과 7구역 캐릭터·빼꼼 고양이는 그대로
   assert.ok(html.includes("assets/plant-map-hextech.webp?v=" + BUILD), '지도 1안이 사라졌다');
-  for (const z of ['outbound', 'inbound', 'production', 'packaging', 'packaging-d', 'pitch', 'environment']) {
+  for (const z of ['outbound', 'inbound', 'production', 'packaging', 'packaging-d', 'pitch']) {
     assert.ok(html.includes('assets/zone-' + z + '.webp?v=' + BUILD), 'zone-' + z + ' 캐릭터 참조가 깨졌다');
   }
+  /* 2026-12-19 환경 캐릭터 이미지만 교체 — 이 에셋의 캐시 쿼리만 빌드 꼬리표보다 뒤로 올렸다 */
+  assert.match(html, /assets\/zone-environment\.webp\?v=(\d{12})/, 'zone-environment 캐릭터 참조가 깨졌다');
   assert.ok(html.includes('assets/peeking-cat.webp?v=' + BUILD), '빼꼼 고양이 참조가 깨졌다');
 });
 

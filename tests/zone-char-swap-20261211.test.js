@@ -34,7 +34,13 @@ test('② 7구역 모두 그림 캐릭터 · 빌드 꼬리표 일치', () => {
   Object.entries(expect).forEach(([k, f]) => {
     const block = (html.match(new RegExp('ZONE_CHAR\\.' + k + '=\\{[\\s\\S]*?\\};')) || [''])[0];
     assert.ok(block, 'ZONE_CHAR.' + k + ' 블록이 없다');
-    assert.match(block, new RegExp("img:'\\./assets/" + f + "\\.webp\\?v=" + BUILD + "'"), 'ZONE_CHAR.' + k + ' 이미지 경로/빌드 꼬리표가 다르다');
+    if (k === 'ev') {
+      /* 2026-12-19 환경 캐릭터 이미지만 교체 — 이 에셋의 캐시 쿼리만 빌드 꼬리표보다 뒤로 올렸다 */
+      const q = (block.match(/img:'\.\/assets\/zone-environment\.webp\?v=(\d{12})'/) || [])[1];
+      assert.ok(q && Number(q) >= Number(BUILD), 'ZONE_CHAR.ev 이미지 경로/빌드 꼬리표가 다르다: ' + q);
+    } else {
+      assert.match(block, new RegExp("img:'\\./assets/" + f + "\\.webp\\?v=" + BUILD + "'"), 'ZONE_CHAR.' + k + ' 이미지 경로/빌드 꼬리표가 다르다');
+    }
     assert.equal(block.indexOf("body:'"), -1, 'ZONE_CHAR.' + k + ' 에 옛 도형 몸통이 남아 있다');
     assert.equal(block.indexOf('acc:'), -1, 'ZONE_CHAR.' + k + ' 에 액세서리가 남아 있다');
   });

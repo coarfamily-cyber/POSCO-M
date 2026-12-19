@@ -55,14 +55,17 @@ test('① 스타일 복제 헬퍼·구역 파스텔 색·줄무늬·노랑 강�
   assert.match(html, /srcXf\.replace\(\/\\bfillId="\\d\+"\/, 'fillId="' \+ fillIdx \+ '"'\)/, 'fillId 만 복제하지 않는다');
 });
 
-test('② 시트 1(일일 요약) — 구역 파스텔 띠 + 짝수 행 연노랑 + 이월 칸 노랑', () => {
-  const block = html.slice(html.indexOf("var name = '일일 요약'"), html.indexOf("saveSheet(name, setSheetData(xml, rows, 'F'));"));
+test('② 시트 1(일일 요약) — 대시보드형: 구역 파스텔 띠 · 짝수 행 줄무늬 · 이월 칸 강조 + 데이터 바', () => {
+  const block = html.slice(html.indexOf("var name = '일일 요약'"), html.indexOf('saveSheet(name, out);'));
   assert.ok(block.length > 100, '시트 1 블록을 찾지 못했다');
-  assert.match(block, /var hasCarry = \(zd\.tasks \|\| \[\]\)\.some\(function \(t\) \{ return t && t\.status === '이월'; \}\);/, '이월 판정이 없다');
-  assert.match(block, /var zFill = \(i % 2 === 1\) \? 'FFFFFDE0' : '';/, '짝수 행 연노랑 줄무늬가 없다');
-  assert.match(block, /var sA = cloneStyleWithFill\(st\.A, zoneBandHex\(z\.key\)\);/, 'A열 파스텔 띠가 없다');
-  assert.match(block, /var sE = hasCarry \? cloneStyleWithFill\(st\.E, 'FFFFFF00'\)/, '이월 칸 노랑 강조가 없다');
-  ['sA', 'sB', 'sC', 'sD', 'sE', 'sF'].forEach(v => assert.match(block, new RegExp('cell(?:Text|Formula)\\(' + "'[A-F]' \\+ r, " + v), v + ' 가 셀에 쓰이지 않는다'));
+  /* 2026-12-19 승인 대시보드형 시안 — 구역별 집계 표의 구역명 셀(zoneBandHex)에 구역 파스텔 띠, 짝수 행 연한 줄무늬,
+     이월이 있는 구역의 이월 칸은 주황 강조, 달성률 열에는 조건부 서식 데이터 바(cfRule type="dataBar") */
+  assert.match(block, /var stName = X\(\{ font: FT\.zoneName, fill: dFill\(zoneBandHex\(s\.key\)\)/, '구역 파스텔 띠가 없다');
+  assert.match(block, /var fRow = \(i % 2 === 1\) \? fRowAlt : fWhite;/, '짝수 행 줄무늬가 없다');
+  assert.match(block, /s\.carry > 0 \? FT\.carryHot : FT\.cell/, '이월 건수 강조가 없다');
+  assert.match(block, /s\.carry > 0 \? fOrangeSoft : fRow/, '이월 칸 배경 강조가 없다');
+  assert.match(block, /type="dataBar"/, '조건부 서식 데이터 바가 없다');
+  ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'L'].forEach(col => assert.ok(block.includes("'" + col + "'"), col + ' 열이 집계 표에 없다'));
 });
 
 test('③ 구역 시트 — 행 줄무늬·이월/긴급 노랑·특이사항 미확인 노랑·사진 행 높이 138', () => {
@@ -189,10 +192,11 @@ print(json.dumps(out))
   /* 16개 시트 이름·순서 유지 */
   assert.deepEqual(info.sheets, SHEET_NAMES, '시트 16개 구성이 바뀌었다');
 
-  /* 사진이 들어간 7개 구역: drawing XML + 미디어 + D열 앵커 */
+  /* 사진이 들어간 7개 구역: drawing XML + 미디어 + D열 앵커 (일일 요약 차트용 drawing1.xml 은 사진이 아니다) */
   const withPhotos = ['outbound', 'inbound', 'packaging', 'packagingd', 'environment', 'productiona', 'pitch'];
-  const drawKeys = Object.keys(info.draw);
-  assert.equal(drawKeys.length, 7, 'drawing 파트가 7개가 아니다: ' + drawKeys.join(','));
+  const drawKeys = Object.keys(info.draw).filter(k => k.includes('jisuphotos'));
+  assert.equal(drawKeys.length, 7, '사진 drawing 파트가 7개가 아니다: ' + drawKeys.join(','));
+  assert.ok(info.parts.includes('xl/drawings/drawing1.xml') && info.parts.includes('xl/charts/chart1.xml') && info.parts.includes('xl/charts/chart2.xml'), '일일 요약 대시보드 차트 파트가 없다');
   withPhotos.forEach(tag => {
     const key = drawKeys.find(k => k.includes('jisuphotos' + tag));
     assert.ok(key, tag + ' drawing 이 없다');
