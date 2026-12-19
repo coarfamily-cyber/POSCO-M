@@ -128,6 +128,19 @@ test('① 정적 — 아바타 알약(.shift-avatar-pill) · 모두에게 노출
   assert.match(css, /body:not\(\.is-jisu-admin\)[^{]*\.shift-avatar-stack\s*\{\s*cursor:\s*default !important/s, '읽기 전용 아바타 스택 CSS 가 없다');
   /* 2026-12-20: 알약과 ✕ 세로 중앙선 정렬(top:0·bottom:10px·margin auto) + ✕ 왼쪽 12px 간격(calc) */
   assert.match(css, /\.enscape-header \.shift-avatar-pill\s*\{[^}]*top:\s*0 !important;[^}]*bottom:\s*10px !important;[^}]*right:\s*calc\(var\(--inb-bleed-x\) \+ var\(--inb-close-w\) \+ var\(--inb-pill-gap\)\) !important;[^}]*margin:\s*auto 0 !important;/s, '알약 중앙선 정렬·간격 규칙이 없다');
+  /* 2026-12-20 모바일(≤900px): 알약을 헤더 우상단에서 내려 구역 제목(작업자 화면은 제목+작업자명) 바로 아래 왼쪽 정렬로 배치
+     · 헤더 2행 그리드(1행 제목 + 관리자 ✕ 우상단 원래 자리, 2행 알약 = 1열 시작선 정렬) · PC(>900px) 규칙은 위 그대로 */
+  const iMob = css.indexOf('@media (max-width: 900px) {');
+  assert.ok(iMob > 0, '모바일(≤900px) 레이아웃 블록이 없다');
+  const mob = css.slice(iMob, css.indexOf('/* 9-0)', iMob));
+  assert.match(mob, /\.enscape-header\s*\{[^}]*display:\s*grid !important;[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto !important;[^}]*grid-template-rows:\s*auto auto !important;/s, '모바일 헤더 2행 그리드 규칙이 없다');
+  assert.match(mob, /\.enscape-header \.enscape-title-group\s*\{[^}]*grid-column:\s*1 !important;[^}]*grid-row:\s*1 !important;/s, '모바일 제목 블록 1행 1열 규칙이 없다');
+  assert.match(mob, /\.enscape-header \.shift-avatar-pill\s*\{[^}]*position:\s*static !important;[^}]*grid-column:\s*1 !important;[^}]*grid-row:\s*2 !important;[^}]*justify-self:\s*start !important;/s, '모바일 알약 — 제목 아래 왼쪽 정렬 규칙이 없다');
+  assert.match(mob, /body:not\(\.worker-zone-only\):not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.enscape-close-x\s*\{[^}]*grid-column:\s*2 !important;[^}]*grid-row:\s*1 !important;[^}]*justify-self:\s*end !important;[^}]*margin:\s*4px 0 0 0 !important;/s, '관리자 모바일 ✕ 우상단 원래 자리 규칙이 없다');
+  assert.match(mob, /body:not\(\.worker-zone-only\):not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header\s*\{[^}]*grid-template-rows:\s*56px auto !important;/s, '관리자 모바일 1행 고정 높이 규칙이 없다');
+  assert.match(mob, /body\.worker-zone-only:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) !important;[^}]*padding-top:\s*16px !important;/s, '작업자 모바일 1열 그리드·상단 패딩 규칙이 없다');
+  const i360 = css.indexOf('/* 9-0)', iMob);
+  assert.ok(i360 > 0 && css.slice(i360, css.indexOf('/* 9)', i360)).includes('grid-template-rows: 52px auto !important;'), '360px 관리자 1행 높이 규칙이 없다');
   assert.match(css, /--inb-close-w:\s*32px;/);
   assert.match(css, /--inb-pill-gap:\s*12px;/);
   assert.match(css, /@media \(max-width: 900px\), \(pointer: coarse\)\s*\{[^}]*--inb-close-w:\s*36px;/s, '좁은 화면/터치 ✕ 36px 보정이 없다');
