@@ -6898,6 +6898,27 @@ html body:not(#zz) #mapStage [data-toggle-zone].st-carry:not(.st-urgent):not(.st
   opacity:0 !important;
 }
 
+/* ②-2 사진·미확인 특이사항이 있는 구역 = 앞 점(.pulse-ring)만 계속 녹색 (2026-12-19 수뽕 님 지시
+   "각버튼앞에 점에도 녹색불 유지되게해줘 완료되면 버튼은 파란색 사진도있으면 버튼앞에점은 녹색")
+   · 사진 배지가 붙는 사진(유효 사진) 또는 미확인 특이사항(jisu-memos-v1 !ack)이 있는 구역에
+     JS 가 st-green-dot 클래스를 붙인다. 10초 깜빡임(st-flash-green)이 도는 동안에는 그 깜빡임이 위.
+   · 버튼 본체 색(완료 파랑·이월 핑크·긴급 빨강·정비 노랑 등)은 건드리지 않고 점만 녹색으로 유지한다.
+   · 이월(핑크 점)·긴급(흰 점)·작업중(회색 점) 규칙보다 뒤에 두고 특이도를 맞춰 녹색이 이기게 한다. */
+html body:not(#zz) #mapStage [data-toggle-zone].st-green-dot:not(.st-flash-green) .pulse-ring,
+html body:not(#zz) #mapStage .hotspot-pill[data-toggle-zone].st-green-dot:not(.st-flash-green) .pulse-ring,
+html body:not(#zz) #mapStage [data-toggle-zone].st-green-dot.st-green-dot:not(.st-flash-green) .pulse-ring{
+  background:#22c55e !important;
+  color:#86efac !important;
+  box-shadow:0 0 9px rgba(34,197,94,.95) !important;
+  animation:none !important;
+}
+html body:not(#zz) #mapStage [data-toggle-zone].st-green-dot:not(.st-flash-green) .pulse-ring::after,
+html body:not(#zz) #mapStage .hotspot-pill[data-toggle-zone].st-green-dot:not(.st-flash-green) .pulse-ring::after,
+html body:not(#zz) #mapStage [data-toggle-zone].st-green-dot.st-green-dot:not(.st-flash-green) .pulse-ring::after{
+  animation:none !important;
+  opacity:0 !important;
+}
+
 /* ① 지도 버튼 기본 크기 = 생산 A~H 버튼 크기 (텍스트 4자·2자 상관없이 같은 글자크기·여백)
       데스크탑(901px~)은 11-22 규칙이 이미 통일해 두었고, 그 아래 폭은 여기서 맞춘다. */
 @media (min-width:601px) and (max-width:900px){
@@ -20210,7 +20231,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const sb=document.querySelector('[data-zone-btn="'+k+'"]');if(sb){ST.forEach(c=>sb.classList.toggle(c,c===st));sb.classList.toggle('st-carry',carryOn);sb.classList.toggle('has-carry',carry);sb.classList.toggle('st-urgent',urg);sb.classList.toggle('has-active-work',st==='st-work');}
         { let um=b.querySelector('.urgent-mark'); if(urg&&!um){ um=document.createElement('span'); um.className='urgent-mark'; um.textContent='!'; um.title='긴급 작업'; b.appendChild(um); } else if(!urg&&um) um.remove(); }
         if(b.classList.contains('hotspot-pill')) b.classList.toggle('st-warn',!!warn[k]); });
-      try{ if(window.jisuMaintPaint) window.jisuMaintPaint(); }catch(e){} }
+      try{ if(window.jisuMaintPaint) window.jisuMaintPaint(); }catch(e){}
+      /* 2026-12-19: 사진·미확인 특이사항 구역의 앞 점 녹색 유지(st-green-dot)도 상태 갱신 때마다 다시 칠한다 */
+      try{ if(typeof window.jisuZoneGreenDotRefresh==='function') window.jisuZoneGreenDotRefresh(); }catch(_){} }
     window.jisuStateRefresh=function(){ refresh(); try{ if(typeof window.jisuChiefMoodSync==='function') window.jisuChiefMoodSync(); }catch(_){} }; refresh();
     /* 화면을 켜 둔 채로도 예약된 정비 시작·종료 시각이 되면 저절로 켜지고 꺼지게 30초마다 다시 계산 */
     setInterval(function(){ try{ refresh(); }catch(e){} },30000);
@@ -25975,10 +25998,38 @@ paint()})();</script>
     return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(String(src || ''));
   }
   var timer = null;
+  /* 2026-12-19 수뽕 님 — 사진·미확인 특이사항이 있는 구역은 10초 녹색 깜빡임(st-flash-green)이 끝난 뒤에도
+     버튼 앞 점(.pulse-ring)만 계속 녹색(st-green-dot)으로 유지한다. 버튼 본체 상태색은 건드리지 않는다.
+     · 사진: 사진 배지가 붙는 유효 사진(아래 valid 와 같은 기준)이 1장 이상 있는 구역 → lastPhotoZones
+     · 특이사항: localStorage jisu-memos-v1 의 미확인(!ack · !closed) 항목의 target 구역(앞 ':' 앞부분)
+     · 지도 상태 갱신(jisuStateRefresh)에서도 window.jisuZoneGreenDotRefresh() 로 즉시 다시 칠한다. */
+  var lastRun = 0, forceRun = false;
+  var lastPhotoZones = Object.create(null);
+  function paintGreenDots() {
+    var memoZones = Object.create(null);
+    try {
+      var ms = JSON.parse(window.localStorage.getItem('jisu-memos-v1') || '[]');
+      if (Array.isArray(ms)) ms.forEach(function(m){
+        if (!m || m.ack || m.closed) return;
+        var z = String(m.target || '').split(':')[0];
+        if (z) memoZones[z] = 1;
+      });
+    } catch (_) {}
+    var btns = document.querySelectorAll('.hotspot-pill[data-toggle-zone]');
+    for (var i = 0; i < btns.length; i++) {
+      var k = btns[i].getAttribute('data-toggle-zone');
+      btns[i].classList.toggle('st-green-dot', !!(lastPhotoZones[k] || memoZones[k]));
+    }
+  }
+  window.jisuZoneGreenDotRefresh = paintGreenDots;
   async function refresh() {
     /* M-3: 탭이 백그라운드면 IndexedDB 4곳을 읽지 않는다(현장 폰·태블릿 배터리·디스크 I/O) */
     if (document.hidden) return;
-    if (window.innerWidth <= 768 || document.documentElement.classList.contains('worker-zone-only')) return;
+    if (document.documentElement.classList.contains('worker-zone-only')) return;
+    /* 모바일(≤768px)은 사진 배지 스택을 숨긴다 — 주기 읽기는 15초에 한 번만, 사진 저장·동기화·resize 때는 바로 읽는다 */
+    if (window.innerWidth <= 768 && !forceRun && lastRun && Date.now() - lastRun < 15000) return;
+    forceRun = false;
+    lastRun = Date.now();
     var DAY_MS = 24*60*60*1000;
     var kst = new Date(Date.now() + 9*3600*1000);
     var today18 = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), 18, 0, 0, 0) - 9*3600*1000;
@@ -26007,6 +26058,12 @@ paint()})();</script>
       });
     } catch(_) { return; }
 
+    lastPhotoZones = Object.create(null);
+    Object.keys(map).forEach(function(z){ lastPhotoZones[z] = 1; });
+    paintGreenDots();
+    /* 모바일(≤768px)·좁은 화면은 사진 배지 스택이 CSS 로 숨겨진다 — 점(st-green-dot)만 갱신하고 배지는 그리지 않는다 */
+    if (window.innerWidth <= 768) return;
+
     document.querySelectorAll('.hotspot-pill[data-toggle-zone]').forEach(function(btn){
       var zone = btn.getAttribute('data-toggle-zone');
       var list = (map[zone] || []).slice(0, 3);
@@ -26032,6 +26089,7 @@ paint()})();</script>
   }
   function schedule() {
     clearTimeout(timer);
+    forceRun = true;
     timer = setTimeout(refresh, 180);
   }
   window.jisuRefreshZonePhotoBadges = schedule;
