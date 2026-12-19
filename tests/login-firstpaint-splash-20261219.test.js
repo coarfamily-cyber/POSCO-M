@@ -52,10 +52,10 @@ test('③ login-gate.js boot() — ensureSplashV2 가 jg-pending-lock 해제보�
   assert.ok(/if \(!kioskUrl && !enrollUrl\) \{[\s\S]*?ensureSplashV2\(hasSession\);/.test(boot));
 });
 
-test('④ 캐시 버전 갱신 — login-gate.js?v=202612191835', () => {
+test('④ 캐시 버전 갱신 — login-gate.js?v=202612191900', () => {
   const tags = INDEX.match(/<script src="\.\/login-gate\.js\?v=(\d{12})"><\/script>/g) || [];
   assert.equal(tags.length, 1);
-  assert.ok(tags[0].includes('?v=202612191835'), tags[0]);
+  assert.ok(tags[0].includes('?v=202612191900'), tags[0]);
 });
 
 class LocalLoader extends ResourceLoader {

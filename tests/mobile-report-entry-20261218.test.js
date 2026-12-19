@@ -5,6 +5,10 @@
 // 2026-12-19 수뽕 님 선택 카드 "관리자 창 안에만 보이게 하기": 상단 헤더 버튼은 계속 숨기고,
 //   관리자 창 보고서 버튼(.jg-quick)과 실적 모달 PPT(#pfPptBtn)는 다시 보이게 복원.
 //   DOM id 와 내부 열기 로직은 유지한다.
+// 2026-12-19 18:43 수뽕 님 #54462 "상단헤더 오른쪽에 숨기지말고 보이게해줘 관리자창에서는 빼고":
+//   상단 헤더 오른쪽 엑셀(#xlsxDoneBtn)·실적(#perfBtn) 버튼 복원(마우스 올려야 보이던 투명 규칙도 제거),
+//   관리자 창 보고서 바로 열기(.jg-quick)는 마크업·CSS·클릭 연결 모두 제거.
+//   모바일(≤900px) 헤더 숨김 규칙과 실적 모달 PPT(#pfPptBtn)는 그대로 둔다.
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 네트워크·운영 DB·푸시 서버로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -85,35 +89,58 @@ async function loadPage() {
 }
 const click = (w, el) => { assert.ok(el, '요소가 없다'); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); };
 
-test('③ 정적 — 상단 헤더 엑셀·실적 버튼은 숨김 유지, 관리자 창 보고서 버튼(.jg-quick)·실적 모달 PPT(#pfPptBtn)는 복원 (데스크탑·모바일 공통)', () => {
+test('③ 정적 — 상단 헤더 엑셀·실적 버튼 복원(투명 숨김 규칙 제거), 관리자 창 보고서 버튼(.jg-quick)은 마크업·CSS·연결 모두 제거, 모바일(≤900px) 숨김 유지', () => {
   assert.ok(HTML.includes('html:not(.kiosk) body:not(.worker-zone-only) .hdr-tools .xlsx-btn{display:none !important;}'), '상단 헤더의 모바일 숨김 규칙이 바뀌었다');
-  assert.ok(HTML.includes('#xlsxDoneBtn, #perfBtn, .hdr-tools .xlsx-btn{display:none !important;}'), '상단 헤더 엑셀·실적 버튼 숨김 규칙이 없다');
+  assert.ok(!HTML.includes('#xlsxDoneBtn, #perfBtn, .hdr-tools .xlsx-btn{display:none !important;}'), '상단 헤더 엑셀·실적 버튼 숨김 규칙이 남아 있다');
+  assert.ok(!HTML.includes('.hdr-tools .xlsx-btn{background:transparent !important;'), '상단 헤더 버튼을 마우스 올릴 때만 보이던 투명 규칙이 남아 있다');
   assert.ok(!HTML.includes('#xlsxDoneBtn, #perfBtn, .hdr-tools .xlsx-btn, #pfPptBtn{display:none !important;}'), '실적 모달 PPT 버튼 숨김 규칙이 남아 있다');
   assert.ok(!HTML.includes('#pfPptBtn{display:none !important;}'), '실적 모달 PPT 버튼 숨김 규칙이 남아 있다');
   assert.ok(HTML.includes('id="xlsxDoneBtn"') && HTML.includes('id="perfBtn"') && HTML.includes('id="pfPptBtn"'), '버튼 DOM id 가 사라졌다(내부 로직 참조 유지)');
-  assert.ok(!GATE.includes('.jg-quick, .jg-quick button{display:none !important;}'), '관리자 창 보고서 바로 열기 버튼 영역 숨김 규칙이 남아 있다');
-  assert.ok(GATE.includes("'.jg-quick{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}'"), '관리자 창 보고서 바로 열기 버튼 영역 표시 규칙이 없다');
-  assert.match(GATE, /id="jgQuickExcel" data-jg-act="open-excel">📊 엑셀 보고서<\/button>/, '관리자 창에 엑셀 보고서 버튼이 없다');
-  assert.match(GATE, /id="jgQuickPerf" data-jg-act="open-perf">📈 주간\/월간 실적<\/button>/, '관리자 창에 주간/월간 실적 버튼이 없다');
-  assert.match(GATE, /else if \(act === 'open-excel' \|\| act === 'open-perf'\) \{[\s\S]*?closePanel\(\);[\s\S]*?jisuOpenReportEntry\(kind\)/, '버튼 클릭 → 관리자 창 닫기 → 보고서 열기 연결이 없다');
+  assert.ok(!GATE.includes('class="jg-quick"'), '관리자 창 보고서 바로 열기 영역(.jg-quick) 마크업이 남아 있다');
+  assert.ok(!GATE.includes('jgQuickExcel') && !GATE.includes('jgQuickPerf'), '관리자 창 보고서 버튼이 남아 있다');
+  assert.ok(!GATE.includes('.jg-quick{display:flex'), '관리자 창 보고서 버튼 CSS 가 남아 있다');
+  assert.ok(!/open-excel|open-perf/.test(GATE), '관리자 창 보고서 버튼 클릭 연결이 남아 있다');
   assert.match(HTML, /window\.jisuOpenReportEntry=function\(kind\)\{ const b=\$\(kind==='perf'\?'perfBtn':'xlsxDoneBtn'\); if\(b\)\{ b\.click\(\); return true; \} return false; \};/, 'jisuOpenReportEntry 창구가 없다');
 });
 
-test('③ jsdom(412px) — 상단 헤더 버튼만 숨겨지고, 관리자 창 보고서 버튼·실적 모달 PPT 버튼은 보이며 내부 열기 로직도 그대로 동작한다', async () => {
+test('③ jsdom — 상단 헤더 엑셀·실적 버튼이 보이고 내부 열기 로직도 그대로 동작하며, 관리자 창에는 보고서 버튼이 없고 실적 모달 PPT 버튼은 보인다', async () => {
   const { w, errors } = await loadPage();
   try {
     assert.ok(w.JISU_LOGIN, 'login-gate.js 가 로드되지 않았다');
     const disp = el => w.getComputedStyle(el).display;
-    /* 상단 헤더 버튼: 계속 숨김 */
+    /* 상단 헤더 버튼: 복원(보임) — jsdom 은 미디어쿼리를 평가하지 않으므로 데스크탑 계산값으로 본다 */
     const hx = w.document.getElementById('xlsxDoneBtn'), hp = w.document.getElementById('perfBtn');
     assert.ok(hx && hp, '상단 엑셀·실적 버튼이 없다');
-    assert.equal(disp(hx), 'none', '상단 엑셀 버튼이 보인다: ' + disp(hx));
-    assert.equal(disp(hp), 'none', '상단 실적 버튼이 보인다: ' + disp(hp));
+    assert.notEqual(disp(hx), 'none', '상단 엑셀 버튼이 숨겨져 있다: ' + disp(hx));
+    assert.notEqual(disp(hp), 'none', '상단 실적 버튼이 숨겨져 있다: ' + disp(hp));
+    assert.ok(!/transparent|rgba\(0, 0, 0, 0\)/.test(w.getComputedStyle(hx).color), '상단 엑셀 버튼 글자가 투명(숨김)이다: ' + w.getComputedStyle(hx).color);
+    assert.ok(!/transparent|rgba\(0, 0, 0, 0\)/.test(w.getComputedStyle(hp).color), '상단 실적 버튼 글자가 투명(숨김)이다: ' + w.getComputedStyle(hp).color);
     /* 실적 모달 내부 PPT 버튼: 복원(보임) */
     const ppt = w.document.getElementById('pfPptBtn');
     assert.ok(ppt, 'PPT 버튼이 없다');
     assert.notEqual(disp(ppt), 'none', '실적 모달 PPT 버튼이 숨겨져 있다');
 
+    /* 상단 헤더 [실적] 클릭 → 실적 모달 열림 + 모달 안 PPT 버튼 보임 */
+    click(w, hp);
+    await sleep(400);
+    const perf = w.document.getElementById('perfModal');
+    assert.equal(perf.hidden, false, '실적 모달이 열리지 않았다');
+    assert.equal(w.document.querySelectorAll('#pfSlide .jpr-sheet').length, 11, '실적 시트 11장이 그려지지 않았다');
+    assert.ok(w.document.getElementById('pfLiveToggle'), '금일 진행분 포함 토글이 없다');
+    assert.notEqual(disp(w.document.getElementById('pfPptBtn')), 'none', '실적 모달 PPT 버튼이 숨겨져 있다: ' + disp(w.document.getElementById('pfPptBtn')));
+    w.document.getElementById('pfClose').click();
+    await sleep(80);
+
+    /* 상단 헤더 [액셀] 클릭 → 엑셀 보고서 확인창 열기 */
+    click(w, hx);
+    await sleep(400);
+    const dl = w.document.getElementById('dlConfirmModal');
+    assert.ok(dl && dl.classList.contains('is-open'), '엑셀 보고서 다운로드 확인창이 열리지 않았다');
+    assert.match(w.document.getElementById('dlConfirmTitle').textContent, /일일 보고서/);
+    const cancel = w.document.getElementById('dlConfirmCancel'); if (cancel) cancel.click();
+    await sleep(60);
+
+    /* 관리자 창 — 보고서 바로 열기(.jg-quick) 버튼이 없고 탭은 기존 2개 그대로 */
     const id = w.document.getElementById('jgAdminId'), pw = w.document.getElementById('jgAdminPw'), go = w.document.getElementById('jgAdminGo');
     assert.ok(id && pw && go, '로그인 입력칸이 없다');
     id.value = '7777'; pw.value = 'test-pw';
@@ -124,38 +151,10 @@ test('③ jsdom(412px) — 상단 헤더 버튼만 숨겨지고, 관리자 창 �
     await sleep(120);
     const adm = w.document.getElementById('jgAdmin');
     assert.ok(adm && adm.classList.contains('on'), '관리자 창이 열리지 않았다');
-    const qx = w.document.getElementById('jgQuickExcel'), qp = w.document.getElementById('jgQuickPerf');
-    assert.ok(qx && qp, '보고서 바로 열기 버튼이 없다');
-    assert.notEqual(disp(qx), 'none', '관리자 창 엑셀 보고서 버튼이 숨겨져 있다: ' + disp(qx));
-    assert.notEqual(disp(qp), 'none', '관리자 창 주간/월간 실적 버튼이 숨겨져 있다: ' + disp(qp));
-    assert.notEqual(disp(qx.closest('.jg-quick')), 'none', '관리자 창 보고서 버튼 영역이 숨겨져 있다: ' + disp(qx.closest('.jg-quick')));
+    assert.equal(adm.querySelector('.jg-quick'), null, '관리자 창에 보고서 바로 열기 영역(.jg-quick)이 남아 있다');
+    assert.equal(w.document.getElementById('jgQuickExcel'), null, '관리자 창에 엑셀 보고서 버튼이 남아 있다');
+    assert.equal(w.document.getElementById('jgQuickPerf'), null, '관리자 창에 주간/월간 실적 버튼이 남아 있다');
     assert.equal(adm.querySelectorAll('[data-jg-tab]').length, 2, '관리자 창 탭은 기존 2개 그대로여야 한다');
-
-    /* 관리자 창 버튼 → 주간/월간 실적 모달 열기 + 모달 안 PPT 버튼 보임 */
-    click(w, qp);
-    await sleep(400);
-    assert.equal(adm.classList.contains('on'), false, '실적 버튼 내부 연결이 끊겼다(관리자 창이 닫히지 않음)');
-    const perf = w.document.getElementById('perfModal');
-    assert.equal(perf.hidden, false, '실적 모달이 열리지 않았다');
-    assert.equal(w.document.querySelectorAll('#pfSlide .jpr-sheet').length, 11, '실적 시트 11장이 그려지지 않았다');
-    assert.ok(w.document.getElementById('pfLiveToggle'), '금일 진행분 포함 토글이 없다');
-    assert.notEqual(disp(w.document.getElementById('pfPptBtn')), 'none', '실적 모달 PPT 버튼이 숨겨져 있다: ' + disp(w.document.getElementById('pfPptBtn')));
-    w.document.getElementById('pfClose').click();
-    await sleep(80);
-
-    /* 관리자 창 버튼 → 엑셀 보고서 확인창 열기 */
-    openPanel();
-    await sleep(120);
-    assert.ok(adm.classList.contains('on'), '관리자 창 재열기 실패');
-    const qx2 = w.document.getElementById('jgQuickExcel');
-    click(w, qx2);
-    await sleep(400);
-    assert.equal(adm.classList.contains('on'), false, '엑셀 버튼 내부 연결이 끊겼다(관리자 창이 닫히지 않음)');
-    const dl = w.document.getElementById('dlConfirmModal');
-    assert.ok(dl && dl.classList.contains('is-open'), '엑셀 보고서 다운로드 확인창이 열리지 않았다');
-    assert.match(w.document.getElementById('dlConfirmTitle').textContent, /일일 보고서/);
-    const cancel = w.document.getElementById('dlConfirmCancel'); if (cancel) cancel.click();
-    await sleep(60);
     assert.deepEqual(errors, [], 'JS 오류: ' + errors.join(' | '));
   } finally {
     quietWindow.stop(w); quietWindow.closeAll();

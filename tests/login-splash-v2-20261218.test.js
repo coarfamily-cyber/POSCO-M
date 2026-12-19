@@ -108,10 +108,10 @@ const POOL = [
 ];
 
 /* ── 1. 정적: 캐시 버스팅 · 사양 ───────────────────────────────────────────── */
-test('① index.html — login-gate.js?v=202612191835 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
+test('① index.html — login-gate.js?v=202612191900 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
   const tags = INDEX.match(/<script src="\.\/login-gate\.js\?v=(\d{12})"><\/script>/g) || [];
   assert.equal(tags.length, 1, 'login-gate.js 스크립트 태그가 하나가 아니다: ' + tags);
-  assert.ok(tags[0].includes('?v=202612191835'), 'login-gate.js 캐시 버스팅이 202612191835 이 아니다: ' + tags[0]);
+  assert.ok(tags[0].includes('?v=202612191900'), 'login-gate.js 캐시 버스팅이 202612191900 이 아니다: ' + tags[0]);
   assert.ok(INDEX.includes('<meta name="jisu-build" content="202612161040">'), '페이지 빌드 꼬리표가 바뀌었다(이번 배포는 login-gate.js 만 올린다)');
   assert.ok(INDEX.includes('<script src="./auth.js?v=202612161040"></script>'), 'auth.js 꼬리표가 바뀌었다');
 });

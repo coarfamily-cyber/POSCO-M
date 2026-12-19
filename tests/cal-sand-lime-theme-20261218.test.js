@@ -2,7 +2,7 @@
 // 2026-12-18 POSCO-M 달력 2안(라이트 샌드 글래스) + 형광 연두 유지 라이브 반영 + 추가 3건
 //   ① <style id="cal-sand-lime-theme"> 한 블록(달력 미리보기 theme2.css + theme2_lime.css 를 html.theme-2 한정자 없이 #calModal 에 적용)
 //   ② 모바일 안내 문구 분기 — PC 'Ctrl+V 붙여넣기 가능' / 모바일(≤900px) '캡처 사진 바로 첨부'
-//   ③ 하단 작은 설명 접기 — ? 도움말 버튼(#calHelpBtn) + #calHelpBody(hidden) 토글
+//   ③ 하단 작은 설명 접기 — ? 도움말 버튼(#calHelpBtn) + #calHelpBody(hidden) 토글 → 2026-12-19 #54484 로 제거
 //   ④ 제목 줄과 일괄등록 카드 사이 여백 확보
 const fs = require('fs');
 const path = require('path');
@@ -63,15 +63,13 @@ test('② 모바일 안내 문구 분기 — PC Ctrl+V / 모바일 캡처 사진
   assert.ok(!html.includes('>Ctrl+V 붙여넣기 가능</span>\n          </div>'), '기존 단일 텍스트 노드가 남아 있으면 안 된다');
 });
 
-test('③ 하단 설명은 ? 도움말 버튼 뒤로 접혀 있고 누르면 펼쳐진다', () => {
-  assert.match(html, /<button type="button" class="cal-help-btn" id="calHelpBtn" aria-expanded="false" aria-controls="calHelpBody"[^>]*>\?<\/button>/);
-  assert.match(html, /<div class="cal-hint cal-help-body" id="calHelpBody" hidden>맨 앞에 버튼 이름, 띄우고 내용\. 공지는 앞에 "공지"\. 지시서 표 붙여넣기 시 2공장만 자동 추출됩니다\.<\/div>/);
-  assert.match(block, /#calModal \.cal-help-body\[hidden\]\{ display:none !important; \}/);
-  assert.match(block, /#calModal \.cal-help-btn\[aria-expanded="true"\]\{[\s\S]*?linear-gradient\(135deg,#DEFF3B 0%,#A4FF00 100%\)/);
-  assert.match(html, /const helpBtn=\$\('calHelpBtn'\), helpBody=\$\('calHelpBody'\);/);
-  assert.match(html, /helpBtn\.addEventListener\('click',e=>\{[\s\S]*?window\.__calHelpSet\(helpBtn\.getAttribute\('aria-expanded'\)!=='true'\);/);
-  assert.match(html, /window\.__calHelpSet=function\(open\)\{ helpBtn\.setAttribute\('aria-expanded', open\?'true':'false'\); sync\(\); \};/);
-  assert.match(html, /if\(window\.__calHelpSet\) window\.__calHelpSet\(false\);/);
+test('③ 달력 입력창 ? 도움말 버튼(#calHelpWrap/#calHelpBtn)은 제거됐다 — 2026-12-19 #54484', () => {
+  assert.ok(!html.includes('id="calHelpWrap"'), '#calHelpWrap 이 남아 있다');
+  assert.ok(!html.includes('id="calHelpBtn"'), '#calHelpBtn 이 남아 있다');
+  assert.ok(!html.includes('id="calHelpBody"'), '#calHelpBody 가 남아 있다');
+  assert.ok(!html.includes('__calHelpSet'), '__calHelpSet 핸들러가 남아 있다');
+  assert.ok(!block.includes('.cal-help-'), '? 도움말 전용 CSS 가 남아 있다');
+  assert.ok(!html.includes('class="cal-help-btn"'), '? 도움말 버튼 마크업이 남아 있다');
 });
 
 test('④ 제목 줄과 일괄등록 카드 사이 여백', () => {

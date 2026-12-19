@@ -628,11 +628,7 @@
       '.jg-tab.on{background:#0f172a;color:#f8fafc;box-shadow:0 12px 22px -12px rgba(15,23,42,.95),inset 0 1px 0 rgba(255,255,255,.16);}',
       '.jg-tab.on .tc{background:rgba(244,63,94,.92);color:#fff;}',
       '.jg-tab.on svg{stroke:#DEFF3B;}',
-      /* 2026-12-19 수뽕 님 — 보고서 바로 열기(엑셀 보고서 · 주간/월간 실적)는 관리자 창 안에만 보이게 복원(PC·모바일). 상단 좁은 헤더 버튼은 계속 숨김 */
-      '.jg-quick{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}',
-      '.jg-quick button{flex:1 1 150px;min-height:44px;border-radius:14px;border:1px solid rgba(30,50,80,.14);background:#f5f9fe;color:#12233a;font-family:inherit;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}',
-      '.jg-quick button.prim{background:#0f172a;color:#f8fafc;border-color:#0f172a;}',
-      '.jg-quick button:active{transform:scale(.985);}',
+      /* 2026-12-19 18:43 수뽕 님 — 보고서·실적 버튼은 상단 헤더 오른쪽으로 복원, 관리자 창 안 보고서 바로 열기 버튼(.jg-quick)은 제거 */
       '.jg-panel{margin-top:18px;}',
       '.jg-psub{margin:0 0 12px 2px;font-size:12px;font-weight:600;letter-spacing:-.15px;color:rgba(32,48,70,.58);}',
       '.jg-list{display:flex;flex-direction:column;gap:10px;}',
@@ -1772,10 +1768,7 @@
     h += '<div class="jg-tabs">' +
       '<button type="button" class="jg-tab' + (S.adminTab === 'users' ? ' on' : '') + '" data-jg-tab="users">가입 승인 요청 <span class="tc">' + pend.length + '</span></button>' +
       '<button type="button" class="jg-tab' + (S.adminTab === 'qr' ? ' on' : '') + '" data-jg-tab="qr"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + (S.adminTab === 'qr' ? '#DEFF3B' : '#46586e') + '" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>구역 QR 발급</button></div>';
-    /* 보고서 바로 열기 — 관리자 창 안에서 엑셀 보고서(일일) · 주간/월간 실적으로 바로 이동 */
-    h += '<div class="jg-quick" role="group" aria-label="보고서 바로 열기">' +
-      '<button type="button" class="prim" id="jgQuickExcel" data-jg-act="open-excel">📊 엑셀 보고서</button>' +
-      '<button type="button" id="jgQuickPerf" data-jg-act="open-perf">📈 주간/월간 실적</button></div>';
+    /* 2026-12-19 18:43 수뽕 님 — 관리자 창 안 보고서 바로 열기 버튼(.jg-quick) 제거: 엑셀·실적 버튼은 상단 헤더 오른쪽에 표시 */
 
     if (S.adminTab === 'users') {
       h += '<div class="jg-panel">';
@@ -1892,14 +1885,6 @@
             S.adminDev = null; dropKey(K_ADMINDEV); dbRemove('auth_admin/phone'); renderPanel();
             toast('관리자 폰 등록을 초기화했습니다.');
           }
-        }
-        else if (act === 'open-excel' || act === 'open-perf') {
-          var kind = act === 'open-excel' ? 'excel' : 'perf';
-          closePanel();
-          setTimeout(function () {
-            if (typeof window.jisuOpenReportEntry === 'function') window.jisuOpenReportEntry(kind);
-            else { var b = document.getElementById(kind === 'excel' ? 'xlsxDoneBtn' : 'perfBtn'); if (b) b.click(); }
-          }, 60);
         }
       });
     });
