@@ -96,7 +96,7 @@ test('① 소스 사양 — 일괄파서 개선 6곳 반영 · 모바일 1.5배 
   /* 보존 — V7 패치 */
   ['function jisuSiRemoveRule(keyOrText){', 'function batchNormDedupKey(dt, tgt, txt){', 'selfAuditV7: function(){', "v7Upgrade: '2026.12.19-si-v7',"].forEach(s => assert.ok(html.includes(s), 'V7 패치가 사라졌다: ' + s));
   /* 보존 — V6 계약·로그인 게이트 */
-  assert.match(html, /engineVersion: '2026\.12\.19-si-v6'/);
+  assert.match(html, /engineVersion: '2026\.12\.20-si-v8'/);
   assert.ok(html.indexOf('JISU_AUTH_GATE') > -1, '로그인 게이트 참조가 사라졌다');
 });
 

@@ -3,7 +3,7 @@
 //  ① jisuSelfImprove — longest-match 우선 매칭 · undoLastCorrection(직전 교정 1건 롤백) · removeRule(개별 규칙 삭제)
 //  ② verifyAndRepairChief — detectZone 미매칭 add_work 구역키를 자가학습 규칙(jisuSelfImprove.matchZone) 2차 폴백으로 보정
 //  ③ verifyAndRepairBatch — 공백·단위 표기 차이(18 TON vs 18TON) 준중복 제거 + batchQualityStats 품질 통계 누적
-//  ④ jisuQuotaShield.selfAuditV7() 3/3 PASS + 기존 V6 selfAudit() 15/15 · engineVersion '2026.12.19-si-v6' 하위 호환
+//  ④ jisuQuotaShield.selfAuditV7() 3/3 PASS + V8 selfAudit() 17/17(구 V6 15종 포함) · engineVersion '2026.12.20-si-v8'
 //  ⑤ buildChiefModuleSync — 비서실장 컨텍스트에 자기개선 현황(학습 규칙 · 일괄검증 평균 · 최근 24h 실패) 1줄 통합(읽기 전용)
 //  ⑥ 소스 사양 — V7 패치 앵커·기능 태그 반영 및 보존 규칙(로그인 게이트 · 엔진 버전 · V6 자가진단 15종)
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
@@ -202,15 +202,15 @@ test('③ verifyAndRepairBatch — 공백·단위 표기 차이 준중복 제거
 });
 
 /* ─────────────── ④ selfAuditV7 3/3 + V6 하위 호환 ─────────────── */
-test('④ selfAuditV7 3/3 PASS · V6 selfAudit 15/15 · engineVersion 2026.12.19-si-v6 하위 호환', async () => {
+test('④ selfAuditV7 3/3 PASS · V8 selfAudit 17/17(V6 15종 포함) · engineVersion 2026.12.20-si-v8', async () => {
   const { w, errors } = await load();
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield, si = w.jisuSelfImprove;
 
-  /* 기존 V6 계약 — selfAudit 15종 15/15, 엔진 버전은 si-v6 유지 */
+  /* V8 계약 — selfAudit 17종 17/17(구 V6 15종 포함), 엔진 버전은 si-v8 */
   const a6 = plain(sh.selfAudit());
-  assert.equal(a6.total, 15, 'V6 selfAudit 항목 수가 15가 아니다: ' + a6.total);
-  assert.equal(a6.passed, 15, 'V6 selfAudit 실패: ' + JSON.stringify((a6.checks || []).filter(c => !c.ok)));
+  assert.equal(a6.total, 17, 'selfAudit 항목 수가 17이 아니다: ' + a6.total);
+  assert.equal(a6.passed, 17, 'selfAudit 실패: ' + JSON.stringify((a6.checks || []).filter(c => !c.ok)));
   assert.equal(a6.failed, 0);
 
   /* selfAuditV7 3종 — 임시 규칙을 심어 두고 돌린 뒤 원래 규칙·로그가 그대로 복원돼야 한다 */
@@ -235,11 +235,11 @@ test('④ selfAuditV7 3/3 PASS · V6 selfAudit 15/15 · engineVersion 2026.12.19
 
   /* status() — V6 계약 유지 + V7 태그·기능 5종 추가 */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.19-si-v6', 'V6 engineVersion 계약이 깨졌다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.20-si-v8', 'v8 engineVersion 계약이 깨졌다: ' + st.engineVersion);
   assert.deepEqual(st.v6Features, ['chronic-first-reallocation-order', 'deadline-urgency-tier', 'ripple-affected-count', 'cross-channel-429-sync', 'batch-self-ai-recall-guard', 'self-audit-15-checks']);
   assert.equal(st.v7Upgrade, '2026.12.19-si-v7');
   assert.deepEqual(st.v7Features, ['si-longest-match-and-undo', 'batch-near-dupe-dedup', 'chief-si-zone-bridge', 'chief-module-sync-self-improve', 'batch-quality-telemetry']);
-  assert.equal(st.selfVerification.selfAudit.total, 15);
+  assert.equal(st.selfVerification.selfAudit.total, 17);
   assert.equal(st.selfVerification.selfAudit.failed, 0);
   const bad = w.__netCalls.filter(u => /firebaseio|ntfy|api\/push/.test(u));
   assert.equal(bad.length, 0, '운영 DB·푸시로 나갔다: ' + JSON.stringify(bad.slice(0, 2)));
@@ -326,7 +326,7 @@ test('⑥ V7 패치 앵커·기능 태그 반영 + 보존 규칙(로그인 게�
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   /* 보존 규칙 */
-  assert.match(html, /engineVersion: '2026\.12\.19-si-v6'/, 'V6 engineVersion 계약이 변경됐다');
+  assert.match(html, /engineVersion: '2026\.12\.20-si-v8'/, 'v8 engineVersion 계약이 변경됐다');
   assert.match(html, /selfAudit: runSelfImproveAudit,\s*\n\s*\/\* 2026-12-19 V7: 기존 selfAudit 15종\(v6\) 호환/, 'V6 selfAudit 노출이 유지되지 않았다');
   assert.ok(html.indexOf('JISU_AUTH_GATE') > -1, '로그인 게이트 참조가 사라졌다');
   assert.ok(html.indexOf('https://coarfamily-cyber.github.io/POSCO-M/JISU/') > -1 || /POSCO-M\/JISU\//.test(html), 'POSCO-M/JISU 경로 참조가 사라졌다');

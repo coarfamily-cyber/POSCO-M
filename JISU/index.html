@@ -29859,8 +29859,8 @@ paint()})();</script>
             }
           }
         }else if(act.type === 'move_work'){
-          /* 이동 목적지 구역키 자동교정 — 앱 실행기(applyWorkMove)는 newTarget 만 실행하므로
-             실제로 쓰인 칸을 고친다(외부 모델 응답은 toTarget/target 으로도 보낸다) */
+          /* 2026-12-20 초지능 v8 — 이동 목적지 구역키를 앱 실행기(applyWorkMove)가 실제로 읽는
+             act.newTarget 으로 항상 정규화하고, 같은 구역으로 이동하려는 무의미한 No-Op을 차단한다 */
           var mvField = (act.newTarget !== undefined) ? 'newTarget' : ((act.toTarget !== undefined) ? 'toTarget' : 'target');
           var mvTo = act[mvField] || '';
           if(!isValidTargetKey(mvTo)){
@@ -29868,9 +29868,15 @@ paint()})();</script>
             var mvDz = detectZone(String(mvTo)) || detectZone(String(act.text || '')) || detectZone(String(userText || ''));
             if(mvDz){
               repairs.push('이동 목적지 구역키 자동교정(' + mvTo + '->' + mvDz.key + ')');
+              mvTo = mvDz.key;
               act[mvField] = mvDz.key;
               score -= 4;
             }
+          }
+          if(isValidTargetKey(mvTo) && act.newTarget !== mvTo){
+            act.newTarget = mvTo;
+            repairs.push('이동 목적지 필드 정규화(' + mvField + '->newTarget)');
+            score -= 2;
           }
           /* 2026-12-17 자가검증 v4 — 이동 대상 작업 ID 누락·환각 시 실제 미완료 항목으로 자동 재연결 */
           if(!act.id || !openById[String(act.id)]){
@@ -29886,6 +29892,12 @@ paint()})();</script>
               score -= 10;
               return;
             }
+          }
+          var curOpen = openById[String(act.id)];
+          if(curOpen && act.newTarget && curOpen.zk === act.newTarget){
+            warnings.push('동일 구역 이동(No-Op) 감지·제외(' + act.newTarget + ')');
+            score -= 6;
+            return;
           }
         }else if(act.type === 'complete' || act.type === 'carry'){
           if(!act.id || !openById[String(act.id)]){
@@ -29960,10 +29972,13 @@ paint()})();</script>
       var repairs = [], warnings = [], score = 100;
       var curYear = kstYmd(0).slice(0, 4);
       var out = [], seen = {}, seenNorm = {}, removedDupes = 0, removedNearDupes = 0, recoveredMissing = 0;
-      /* 2026-12-19 V7: 띄어쓰기·단위 표기 차이(18 TON vs 18TON) 준중복 정규화 키 */
+      /* 2026-12-20 초지능 v8: 띄어쓰기·단위 표기 차이(18 TON/18TON · 20백/20 BAG · 1200킬로/1,200 KG) 준중복 정규화 키 */
       function batchNormDedupKey(dt, tgt, txt){
-        var n = String(txt || '').replace(/톤/g, 'ton').replace(/개/g, 'ea').replace(/롯트|로트/g, 'lot')
-          .replace(/파렛트|팔레트|파레트/g, 'plt').replace(/\s+/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+        var n = String(txt || '')
+          .replace(/톤/g, 'ton').replace(/개/g, 'ea').replace(/롯트|로트/g, 'lot')
+          .replace(/파렛트|팔레트|파레트/g, 'plt')
+          .replace(/킬로그램|킬로/g, 'kg').replace(/백|포/g, 'bag')
+          .replace(/\s+/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
         return String(dt || '') + '|' + String(tgt || '') + '|' + n;
       }
 
@@ -29989,12 +30004,21 @@ paint()})();</script>
         var tgt = String(it.target || '').trim();
         var clsFix = classifyBatchSegment(text, null, null);
         /* 27개 실제 대상 버튼(품목 서브타겟 inbound:HH · outbound:L1 …) 기준으로 교정한다.
-           어느 버튼에도 붙지 않는 줄(인사·안내·잡음)은 억지로 기본 버튼에 넣지 않고 제외한다 */
+           어느 버튼에도 붙지 않는 줄은 사용자 교정 학습 규칙(jisuSelfImprove.matchZone)을 한 번 더 조회하고, 없으면 제외한다 */
         if(!ALL_BATCH_TARGETS[tgt] || tgt === 'memo'){
-          if(!clsFix || clsFix.unmatched || !clsFix.target) return null;
-          tgt = (clsFix.target === 'memo') ? '*' : clsFix.target;
-          repairs.push('대상버튼 자동교정(' + tgt + ')');
-          score -= 3;
+          var siMatch = (window.jisuSelfImprove && typeof window.jisuSelfImprove.matchZone === 'function')
+            ? window.jisuSelfImprove.matchZone(text) : '';
+          if(clsFix && !clsFix.unmatched && clsFix.target){
+            tgt = (clsFix.target === 'memo') ? '*' : clsFix.target;
+            repairs.push('대상버튼 자동교정(' + tgt + ')');
+            score -= 3;
+          }else if(siMatch && ALL_BATCH_TARGETS[siMatch]){
+            tgt = siMatch;
+            repairs.push('자가학습 규칙 대상버튼 보정(' + tgt + ')');
+            score -= 2;
+          }else{
+            return null;
+          }
         }
         var dt = String(it.date || '').trim();
         if(!isValidYmd(dt) || Math.abs(Number(dt.slice(0, 4)) - Number(curYear)) > 1){
@@ -30171,6 +30195,11 @@ paint()})();</script>
           cleanMsg = cleanMsg.slice(0, 177) + '...';
           repairs.push('장문 발언 자동 트림'); score -= 2;
         }
+        /* 2026-12-20 초지능 v8 — 다른 구역 화자가 앞선 발언과 85% 이상 동일한 문장을 반복하는 앵무새 발언 차단 */
+        var isEcho = cleanTurns.some(function(prev){ return textOverlap(prev.text, cleanMsg) >= 0.85; });
+        if(isEcho){
+          repairs.push('유사 반복 발언 정리'); score -= 3; return;
+        }
         cleanTurns.push({ zone: zk, text: cleanMsg });
       });
       if(cleanTurns.length < 3 && !keepOwnTurns){
@@ -30213,7 +30242,7 @@ paint()})();</script>
     }
 
     /* ③-b 비서실장 질문 → 구역 캐릭터 자유 반응의 기본 턴 무결성 검증
-       (없는 구역키·빈 발언·연속 중복을 걷어내고 감사 로그에 남긴다. 반응은 turns 배열만 쓴다) */
+       (없는 구역키·빈 발언·연속 중복·마크다운 기호를 걷어내고 감사 로그에 남긴다. 반응은 turns 배열만 쓴다) */
     function verifyAndRepairReaction(turns, engine){
       var list = Array.isArray(turns) ? turns : [];
       var repairs = [], score = 100, out = [];
@@ -30223,7 +30252,10 @@ paint()})();</script>
         if(!zk) return;                                   /* 구역을 알 수 없는 발언은 버린다 */
         if(zk !== t.zone){ repairs.push('반응 구역키 교정(' + zk + ')'); score -= 4; }
         if(out.length && out[out.length - 1].zone === zk){ repairs.push('연속 중복 반응 정리'); score -= 2; return; }
-        out.push({ zone: zk, text: String(t.text).trim().slice(0, 160) });
+        var cleanTxt = String(t.text).replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        if(cleanTxt.length < 3) return;
+        if(cleanTxt !== String(t.text).trim().slice(0, 160)){ repairs.push('반응 마크다운 정제'); score -= 1; }
+        out.push({ zone: zk, text: cleanTxt });
       });
       if(out.length > 4) out = out.slice(0, 4);
       var finalScore = Math.max(60, Math.min(100, Math.round(score)));
@@ -31966,6 +31998,36 @@ paint()})();</script>
           && fixedD.verdict && fixedD.verdict.headline && Array.isArray(fixedD.verdict.actions) && fixedD.verdict.actions.length >= 1);
         add('debate-sv-repair', dOk, 'turns=' + (fixedD && fixedD.turns ? fixedD.turns.length : 0) + ' / actions=' + (fixedD && fixedD.verdict && fixedD.verdict.actions ? fixedD.verdict.actions.length : 0));
       }catch(_){ add('debate-sv-repair', false, 'error'); }
+      /* ⑯ 2026-12-20 초지능 v8 — move_work toTarget→newTarget 정규화 및 자기 구역 이동(No-Op) 차단 검증 */
+      try{
+        var mvSnap = {
+          totals: { total: 2, done: 0, working: 0, carried: 0, pending: 2, remaining: 2 },
+          zones: [
+            { key: 'outbound', label: '출고', total: 1, done: 0, working: 0, pending: 1, carried: 0, items: [{ id: 'mv1', text: 'L1 18 TON', status: '대기' }] },
+            { key: 'inbound', label: '입고', total: 1, done: 0, working: 0, pending: 1, carried: 0, items: [{ id: 'mv2', text: '사각박스 640 EA', status: '대기' }] }
+          ]
+        };
+        var mvFix = verifyAndRepairChief({
+          reply: '이동 처리합니다.',
+          actions: [
+            { type: 'move_work', id: 'mv1', toTarget: 'inbound', text: 'L1 18 TON' },
+            { type: 'move_work', id: 'mv2', newTarget: 'inbound', text: '사각박스 640 EA' }
+          ]
+        }, '출고 L1을 입고로 이동', mvSnap, 'self-audit');
+        var mvOk = !!(mvFix && Array.isArray(mvFix.actions) && mvFix.actions.length === 1 && mvFix.actions[0].newTarget === 'inbound' && mvFix.actions[0].id === 'mv1');
+        add('chief-move-noop-and-newtarget', mvOk, 'actions=' + (mvFix && mvFix.actions ? mvFix.actions.length : -1));
+      }catch(_){ add('chief-move-noop-and-newtarget', false, 'error'); }
+      /* ⑰ 2026-12-20 초지능 v8 — BAG/KG 한글·영문 단위 준중복 정리 검증 */
+      try{
+        var bgRes = verifyAndRepairBatch([
+          { date: today, target: 'inbound', kind: 'instruction', text: '입고 원료 20백' },
+          { date: today, target: 'inbound', kind: 'instruction', text: '입고 원료 20 BAG' },
+          { date: today, target: 'inbound', kind: 'instruction', text: '입고 분말 1200킬로' },
+          { date: today, target: 'inbound', kind: 'instruction', text: '입고 분말 1,200 KG' }
+        ], '입고 원료 20백\n입고 분말 1200킬로', 'self-audit');
+        var bgOk = !!(bgRes && Array.isArray(bgRes.items) && bgRes.items.length === 2 && bgRes.verification && bgRes.verification.removedNearDupes >= 2);
+        add('batch-bag-kg-near-dupe', bgOk, 'items=' + (bgRes && bgRes.items ? bgRes.items.length : -1) + ' / nearDupes=' + (bgRes && bgRes.verification ? bgRes.verification.removedNearDupes : -1));
+      }catch(_){ add('batch-bag-kg-near-dupe', false, 'error'); }
       var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
       var res = {
         at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
@@ -31974,7 +32036,8 @@ paint()})();</script>
           '미리보기 구역 교정은 키워드 규칙으로 학습해 다음 파싱에 적용(명시 구역 우선)', '같은 날짜·구역 중복은 표시·자동 정리 옵션',
           'AI·OCR 실패는 유형·모델·시간을 기록하고 로컬 파서로 무중단 폴백',
           '만성 병목 가중치 재정렬 후 인력 재배치 대상을 확정해 top3[0]과 항상 일치시킨다',
-          '3대 기능(비서실장·일괄처리·자유대화)의 429 쿨다운과 자가검증 탈락 이력을 통합 동기화한다']
+          '3대 기능(비서실장·일괄처리·자유대화)의 429 쿨다운과 자가검증 탈락 이력을 통합 동기화한다',
+          'move_work는 newTarget으로 정규화하고 동일 구역 No-Op 이동은 자동 차단한다']
       };
       try{
         /* 자가진단 결과를 저장할 때 학습 규칙(learnedZoneRules)·실패 기록(failures)은 보존한다 */
@@ -32074,13 +32137,14 @@ paint()})();</script>
           return { ch: l.channel || l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
         });
         return {
-          engineVersion: '2026.12.19-si-v6',
+          engineVersion: '2026.12.20-si-v8',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
           v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
           v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard', 'batch-learning-v2', 'batch-initials-zone', 'batch-date-range-14cap', 'batch-duplicate-cleanup', 'batch-unit-normalize', 'ai-ocr-failure-fallback'],
           v6Features: ['chronic-first-reallocation-order', 'deadline-urgency-tier', 'ripple-affected-count', 'cross-channel-429-sync', 'batch-self-ai-recall-guard', 'self-audit-15-checks'],
           v7Upgrade: '2026.12.19-si-v7',
           v7Features: ['si-longest-match-and-undo', 'batch-near-dupe-dedup', 'chief-si-zone-bridge', 'chief-module-sync-self-improve', 'batch-quality-telemetry'],
+          v8Features: ['chief-move-newtarget-and-noop-guard', 'batch-bag-kg-near-dupe-and-si-bridge', 'debate-echo-turn-and-reaction-markdown-strip', 'local-debate-v8-audit-tag', 'self-audit-17-checks'],
           llmEnabled: isLocalLlmEnabled(),
           llm: localLlmState,
           selfVerification: { totalAudits: logs.length, avgScore: avg, recentRepairs: recentRepairs, selfAudit: loadJson(SELF_IMPROVE_KEY, null) },
@@ -40961,7 +41025,7 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v8')
         : interjectOut;
     }
     /* V4 정기 순찰 — 경고가 없어도 현장 점검 대화로 채운다("터지기 직전" 같은 경고 문구를 쓰지 않는다) */
@@ -40983,14 +41047,14 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v8')
         : patrolOut;
     }
     /* 2026-12-17 초지능 v4 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 */
     if(window.jisuQuotaShield && typeof window.jisuQuotaShield.localZoneDebate === 'function'){
       var shRaw = window.jisuQuotaShield.localZoneDebate(state, triggerType, ZONE_PERSONA, longOverdueZones(state));
       return (typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v4')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v8')
         : shRaw;
     }
     var turns = [
