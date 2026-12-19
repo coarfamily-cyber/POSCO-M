@@ -105,9 +105,9 @@ test('2. 배차표 머리글·2공장 없는 표가 일반 작업 카드로 되�
     assert.deepEqual(rowsOf(r), [], '표는 일반 작업으로 되살아나지 않는다');
     assert.match(w.document.querySelector('#czBatchPreview .cz-empty').textContent, /2공장 배차 내역이 없습니다/);
 
-    // 표 + 일반 줄: 표 행은 빠지고 나머지 줄(공지)만 등록
+    // 표 + 일반 줄: 표 행은 빠지고 나머지 줄(공지)만 등록 (2026-12-19 tagRel — '공지 내일 휴무'는 내일 날짜로, 글자에서 '내일' 제거)
     r = preview(w, '상차일\t차량번호\t수량\t중량\n11/26\t12가3456\t20\t660 KG\n공지 내일 휴무');
-    assert.deepEqual(rowsOf(r).map(x => [x.target, x.kind, x.text]), [['*', 'notice', '내일 휴무']]);
+    assert.deepEqual(rowsOf(r).map(x => [x.target, x.kind, x.text]), [['*', 'notice', '휴무']]);
 
     // 진짜 2공장 표는 그대로 추출 (차종·구간·하차지 제거, 1공장 자동 제외)
     r = preview(w, `차량번호\t수량\t공장\t비고

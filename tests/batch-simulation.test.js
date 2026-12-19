@@ -298,7 +298,10 @@ test('C. 수량·톤수·배차·오전/오후', async () => {
     const s2 = saveBatch(w, `오늘\n입고 사각박스 100EA\n[공지] 내일 안전점검\n출고 12가3456 660 KG / 20 P`);
     const base = s2.cmds.filter(x => x.id !== 'demo_dispatch_1');
     assert.equal(base.find(x => x.target === 'inbound').tonText, undefined);
-    assert.equal(base.find(x => x.kind === 'notice').tonText, undefined);
+    /* 2026-12-19 tagRel — '[공지] 내일 안전점검'은 내일 날짜 일정(sch)으로 등록되고 글자에서 '내일'이 빠진다 */
+    const notice = s2.sch.concat(s2.cmds).find(x => x.kind === 'notice');
+    assert.ok(notice, '공지 항목이 저장되지 않았다');
+    assert.equal(notice.tonText, undefined);
     assert.equal(base.find(x => x.target === 'outbound').tonText, '1대 · 13.2 TON');
     assert.deepEqual(p.errors, []);
   } finally { quietWindow.stop(p.w); }
@@ -311,10 +314,11 @@ test('D. 공지/특이사항/긴급 분류·중복·XSS 글자', async () => {
   const D = koDate(D1);
   const rows = line => preview(w, `${D}\n${line}`).rows;
   try {
+    /* 2026-12-19 tagRel — 머리말 뒤 '내일'은 날짜(내일)로 읽고 글자에서는 뺀다 */
     let r = rows('[공지] 내일 안전점검 있습니다');
-    assert.deepEqual([r[0].target, r[0].kind, r[0].text], ['*', 'notice', '내일 안전점검 있습니다']);
+    assert.deepEqual([r[0].target, r[0].kind, r[0].text], ['*', 'notice', '안전점검 있습니다']);
     r = rows('공지: 내일 안전점검 있습니다');
-    assert.deepEqual([r[0].target, r[0].kind, r[0].text], ['*', 'notice', '내일 안전점검 있습니다']);
+    assert.deepEqual([r[0].target, r[0].kind, r[0].text], ['*', 'notice', '안전점검 있습니다']);
     r = rows('* 특이사항 도색 냄새 심함');
     assert.deepEqual([r[0].kind, r[0].text], ['memo', '도색 냄새 심함']);
     r = rows('특이사항: 도색 냄새 심함');
