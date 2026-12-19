@@ -66,6 +66,18 @@
         ".read": "auth != null && auth.token.role === 'admin'",
         ".write": "auth != null && auth.token.role === 'admin'"
       },
+      "temp_zone_requests": {
+        ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)",
+        "$shiftKey": {
+          "$reqId": {
+            ".write": "auth != null && (auth.token.role === 'admin' || (auth.token.approved === true && !data.exists() && newData.exists() && newData.child('status').val() === 'pending'))",
+            ".validate": "newData.hasChildren(['status', 'fromZone', 'toZone', 'workerKey', 'workerName', 'requestedBy', 'mode', 'ts']) && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('mode').val().matches(/^(cover|support)$/) && newData.child('fromZone').isString() && newData.child('toZone').isString() && newData.child('workerKey').isString() && newData.child('workerName').isString() && newData.child('requestedBy').isString() && newData.child('ts').isNumber()",
+            "$k": {
+              ".validate": "$k === 'status' || $k === 'fromZone' || $k === 'toZone' || $k === 'workerKey' || $k === 'workerName' || $k === 'requestedBy' || $k === 'requestedByName' || $k === 'mode' || $k === 'ts' || $k === 'reqId' || $k === 'decidedBy' || $k === 'decidedAt'"
+            }
+          }
+        }
+      },
       "zones": {
         ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)"
       },

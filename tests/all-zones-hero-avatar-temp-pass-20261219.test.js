@@ -114,14 +114,27 @@ async function load(opt) {
 }
 
 /* ── 1. 정적 사양 ─────────────────────────────────────────────────────────── */
-test('① 정적 — 아바타 알약(.shift-avatar-pill) · 관리자 전용 (+) · 전환 칩(#tzSwitchChip) · ZONE_LABELS 14개', () => {
+test('① 정적 — 아바타 알약(.shift-avatar-pill) · 모두에게 노출되는 (+) · 초대 요청 · 전환 칩(#tzSwitchChip) · ZONE_LABELS 14개', () => {
   const iStyle = INDEX.indexOf('<style id="inbound-hero-cat-css">');
   const css = INDEX.slice(INDEX.indexOf('>', iStyle) + 1, INDEX.indexOf('</style>', iStyle));
   ['.shift-avatar-pill', '.shift-avatar-stack', '.shift-avatar-item', '.shift-add-btn'].forEach(c => {
     assert.ok(css.includes(c), 'CSS 에 ' + c + ' 가 없다');
   });
-  assert.match(css, /body\.worker-zone-only[^{]*\.shift-add-btn,\s*html\.pastel-ui body:not\(\.is-jisu-admin\)[^{]*\.shift-add-btn\s*\{[^}]*display:\s*none !important[^}]*pointer-events:\s*none !important/s, '비관리자 + 숨김 CSS 가 없다');
-  assert.match(css, /body\.worker-zone-only[^{]*\.shift-avatar-stack,\s*html\.pastel-ui body:not\(\.is-jisu-admin\)[^{]*\.shift-avatar-stack\s*\{\s*cursor:\s*default !important/s, '읽기 전용 아바타 스택 CSS 가 없다');
+  /* 2026-12-20: 비관리자·작업자 화면에서도 (+) 를 똑같이 노출한다 — 숨김 규칙이 없어야 한다 */
+  assert.equal(/body\.worker-zone-only[^{]*\.shift-add-btn[^{]*\{[^}]*display:\s*none !important/s.test(css), false, '작업자 (+) 숨김 CSS 가 남아 있다');
+  assert.equal(/body:not\(\.is-jisu-admin\)[^{]*\.shift-add-btn[^{]*\{[^}]*display:\s*none !important/s.test(css), false, '비관리자 (+) 숨김 CSS 가 남아 있다');
+  assert.equal(/\.shift-avatar-pill\.is-empty[^{]*\{[^}]*display:\s*none !important/s.test(css), false, 'is-empty 알약 숨김 규칙이 남아 있다');
+  assert.match(css, /html\.pastel-ui body:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.shift-add-btn\s*\{[^}]*display:\s*inline-flex !important/s, '모두에게 (+) 노출하는 규칙이 없다');
+  assert.match(css, /body:not\(\.is-jisu-admin\)[^{]*\.shift-avatar-stack\s*\{\s*cursor:\s*default !important/s, '읽기 전용 아바타 스택 CSS 가 없다');
+  /* 2026-12-20: 알약과 ✕ 세로 중앙선 정렬(top:0·bottom:10px·margin auto) + ✕ 왼쪽 12px 간격(calc) */
+  assert.match(css, /\.enscape-header \.shift-avatar-pill\s*\{[^}]*top:\s*0 !important;[^}]*bottom:\s*10px !important;[^}]*right:\s*calc\(var\(--inb-bleed-x\) \+ var\(--inb-close-w\) \+ var\(--inb-pill-gap\)\) !important;[^}]*margin:\s*auto 0 !important;/s, '알약 중앙선 정렬·간격 규칙이 없다');
+  assert.match(css, /--inb-close-w:\s*32px;/);
+  assert.match(css, /--inb-pill-gap:\s*12px;/);
+  assert.match(css, /@media \(max-width: 900px\), \(pointer: coarse\)\s*\{[^}]*--inb-close-w:\s*36px;/s, '좁은 화면/터치 ✕ 36px 보정이 없다');
+  /* 2026-12-20: 히어로는 카드 모서리에 꽉 차게(헤더 블리드) · 아래 절단선 제거 */
+  assert.match(css, /--inb-bleed-x:\s*22px;[\s\S]*?--inb-bleed-y:\s*20px;[\s\S]*?--inb-cat-height:\s*138px;[\s\S]*?--inb-title-pad-left:\s*214px;/, '히어로 블리드 변수가 없다');
+  assert.match(css, /\.enscape-header \.inb-hero-btn\s*\{[^}]*left:\s*0 !important;[^}]*top:\s*0 !important;[^}]*bottom:\s*auto !important;/s, '히어로가 왼쪽·위쪽 모서리에 붙지 않는다');
+  assert.match(css, /\.enscape-header \.inb-hero-cat\s*\{[^}]*mask-image:\s*linear-gradient\(to bottom, #000 0%, #000 58%, rgba\(0, 0, 0, 0\.72\) 72%, rgba\(0, 0, 0, 0\.22\) 86%, transparent 96%\) !important;/s, '히어로 하단 페이드 마스크가 웨이브 영역으로 내려가지 않았다');
 
   /* 전환 칩 — 가이드 6절 그대로 */
   const iChip = INDEX.indexOf('<style id="temp-zone-switch-chip-css">');
@@ -151,10 +164,20 @@ test('① 정적 — 아바타 알약(.shift-avatar-pill) · 관리자 전용 (+
   assert.ok(js.includes("'data:image/(png|jpeg|jpg|webp|gif);base64'") || js.includes('data:image\\/(png|jpeg|jpg|webp|gif);base64'), '사진 data URL 안전 검증이 없다');
   assert.ok(js.includes('.shift-avatar-pill') && js.includes('.shift-add-btn') && js.includes('근무자 선택'), '아바타 알약/시트 구성 코드가 없다');
   assert.ok(js.includes('대근 교체') && js.includes('임시 추가'), '대근 교체/임시 추가 모드가 없다');
+  /* 2026-12-20 초대 요청 바텀시트 — 작업자 (+) → pending 요청만 등록 */
+  assert.ok(js.includes('대근·지원 초대 요청') && js.includes('초대 요청 보내기'), '초대 요청 바텀시트 문구가 없다');
+  assert.ok(js.includes("var K_REQS = 'jisu-temp-zone-requests-v1';"), '요청 로컬 캐시 키가 없다');
+  assert.ok(js.includes('function submitTempZoneRequest(') && js.includes('function openInviteSheet('), '초대 요청 함수가 없다');
+  assert.ok(js.includes('temp_zone_requests') && js.includes("status: 'pending'"), 'temp_zone_requests pending 등록이 없다');
 
-  /* login-gate.js — 사용자/세션 변화 알림 훅 */
+  /* login-gate.js — 사용자/세션 변화 알림 훅 + 관리자 창 대근·지원 초대 승인 */
   assert.ok(GATE.includes("new CustomEvent('jisu-auth-changed')"), 'login-gate.js 에 아바타 갱신 알림이 없다');
   assert.ok(GATE.includes('function saveUsersLocal() { writeJson(K_USERS, S.users); notifyZoneAvatars(); }'), 'saveUsersLocal 알림이 없다');
+  assert.ok(GATE.includes("var K_TZREQ = 'jisu-temp-zone-requests-v1';"), '관리자 창 요청 캐시 키가 없다');
+  assert.ok(GATE.includes('대근·지원 초대 승인'), '관리자 창 초대 승인 섹션 제목이 없다');
+  assert.ok(GATE.includes('function approveTempZoneRequest(') && GATE.includes('function rejectTempZoneRequest('), '승인/거절 함수가 없다');
+  assert.ok(GATE.includes('grant(tzPassAdapter(), ROOT, shiftKey, s, worker, req.toZone, modeArg)'), '승인이 grantTempZonePass 로 발급하지 않는다');
+  assert.ok(INDEX.includes('<script src="./login-gate.js?v=202612200030"></script>'), 'login-gate.js 캐시 버스팅이 갱신되지 않았다');
 });
 
 /* ── 2. database.rules.json ──────────────────────────────────────────────── */
@@ -171,6 +194,17 @@ test('② database.rules.json — shift_overrides · temp_zone_passes · temp_zo
   assert.deepEqual(j.temp_zone_audit, {
     '.read': "auth != null && auth.token.role === 'admin'",
     '.write': "auth != null && auth.token.role === 'admin'"
+  });
+  /* 2026-12-20: 대근·지원 초대 요청 temp_zone_requests — 승인 작업자 pending 생성 / admin 승인·관리 */
+  const tzr = j.temp_zone_requests;
+  assert.equal(tzr['.read'], "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)");
+  const cell = tzr['$shiftKey']['$reqId'];
+  assert.match(cell['.write'], /auth != null && \(auth\.token\.role === 'admin' \|\| \(auth\.token\.approved === true && !data\.exists\(\) && newData\.exists\(\) && newData\.child\('status'\)\.val\(\) === 'pending'\)\)/);
+  assert.match(cell['.validate'], /newData\.hasChildren\(\['status', 'fromZone', 'toZone', 'workerKey', 'workerName', 'requestedBy', 'mode', 'ts'\]\)/);
+  assert.match(cell['.validate'], /matches\(\/\^\(pending\|approved\|rejected\)\$\/\)/);
+  assert.match(cell['.validate'], /matches\(\/\^\(cover\|support\)\$\/\)/);
+  ['status', 'fromZone', 'toZone', 'workerKey', 'workerName', 'requestedBy', 'requestedByName', 'mode', 'ts', 'reqId', 'decidedBy', 'decidedAt'].forEach(k => {
+    assert.ok(cell['$k']['.validate'].includes("'" + k + "'"), '$k 허용 목록에 ' + k + ' 가 없다');
   });
   /* 기존 규칙 그대로 */
   assert.equal(j[".read"], "auth != null && auth.token.role === 'admin'");
@@ -324,44 +358,132 @@ test('④ 관리자 — 14개 헤더 아바타 알약 + (+) 노출 · 시트에�
   } finally { p.w.__jisuClosed = true; }
 });
 
-/* ── 5. 비관리자 차단 ────────────────────────────────────────────────────── */
-test('⑤ 비관리자(작업자 화면) — (+) 숨김·비활성 · 시트/발급 가드 차단 · 아바타 스택 읽기 전용', async () => {
+/* ── 5. 작업자 화면 — (+) 노출 · 초대 요청 pending 등록만 · 발급 가드 차단 ───── */
+test('⑤ 작업자 화면 — (+) 노출·클릭 → 대근·지원 초대 요청 바텀시트 → pending 요청만 등록(패스 발급 0)', async () => {
   const p = await load({ worker: WORKER_OUT, users: USERS, width: 412, url: 'https://jisu.test/POSCO-M/JISU/?zone=outbound', wait: 900 });
   try {
     const w = p.w, d = w.document;
     assert.equal(d.body.classList.contains('is-jisu-admin'), false, '작업자 화면에 is-jisu-admin 이 붙었다');
     assert.equal(d.documentElement.classList.contains('worker-zone-only'), true, '?zone= 작업자 화면이 아니다');
+    /* 2026-12-20: (+) 는 작업자에게도 보이고 동작한다 */
     const adds = [...d.querySelectorAll('.shift-add-btn')];
     assert.equal(adds.length, 14, '(+) 버튼이 14개가 아니다');
     adds.forEach(b => {
-      assert.equal(b.hidden, true, '비관리자 (+) 가 hidden 이 아니다');
-      assert.equal(b.disabled, true, '비관리자 (+) 가 disabled 가 아니다');
-      assert.equal(b.getAttribute('aria-hidden'), 'true');
+      assert.equal(b.hidden, false, '작업자 (+) 가 hidden 이다');
+      assert.equal(b.disabled, false, '작업자 (+) 가 disabled 이다');
+      assert.equal(b.getAttribute('aria-hidden'), 'false');
     });
-    /* CSS 규칙으로도 숨김(계산 스타일 display none) — jsdom 은 매체쿼리 일부만 계산하므로 규칙 존재도 확인 */
     const outAdd = d.querySelector('#hotspot-outbound .shift-add-btn');
-    assert.equal(w.getComputedStyle(outAdd).display, 'none', '비관리자 (+) 계산 스타일이 none 이 아니다');
-    assert.equal(w.getComputedStyle(d.querySelector('#hotspot-outbound .shift-avatar-stack')).cursor, 'default', '아바타 스택이 읽기 전용이 아니다');
-    /* 아바타 스택은 읽기 전용으로 보인다 (김출고) */
+    assert.notEqual(w.getComputedStyle(outAdd).display, 'none', '작업자 (+) 계산 스타일이 none 이다');
+    assert.equal(w.getComputedStyle(d.querySelector('#hotspot-outbound .shift-avatar-stack')).cursor, 'default', '아바타 스택이 읽기 전용 모양이 아니다');
+    /* 아바타 알약은 그대로 보인다 (김출고) */
     assert.equal(d.querySelectorAll('#hotspot-outbound .shift-avatar-item').length, 1);
 
-    /* JS 가드 — 직접 호출해도 차단 */
+    /* 발급·관리자 시트 가드는 그대로 차단 */
     assert.equal(w.isStrictAdmin(), false);
     assert.equal(w.canGrantTempPass(w.getStrictAdminSession()), false);
     let openedSheet = 0;
     w.openShiftSheetGuarded(() => { openedSheet++; });
-    assert.equal(openedSheet, 0, 'openShiftSheetGuarded 가 비관리자를 통과시켰다');
+    assert.equal(openedSheet, 0, 'openShiftSheetGuarded 가 작업자를 통과시켰다');
     w.openShiftSheet('outbound');
     assert.equal(d.querySelector('.shift-sheet'), null, 'openShiftSheet 직접 호출로 시트가 열렸다');
     assert.throws(() => w.grantTempZonePass({ ref: () => ({ update: () => Promise.resolve() }) }, 'jisu', '2026-12-19_DAY', w.getStrictAdminSession() || { role: 'worker' }, { key: 'u_out1', zone: 'outbound', status: 'approved' }, 'inbound', 'cover'), /관리자만/);
-    /* (+) 클릭 이벤트도 무반응 */
-    outAdd.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-    assert.equal(d.querySelector('.shift-sheet'), null, '(+) 클릭으로 시트가 열렸다');
-    /* 탭 가드 */
+
+    /* (+) 클릭 → 대근·지원 초대 요청 바텀시트 */
     outAdd.click();
-    assert.equal(d.querySelector('.shift-sheet'), null);
+    let sheet = d.querySelector('.shift-sheet');
+    assert.ok(sheet, '초대 요청 바텀시트가 열리지 않았다');
+    assert.equal(sheet.querySelector('.shift-sheet-title').textContent.trim(), '대근·지원 초대 요청');
+    assert.deepEqual([...sheet.querySelectorAll('.shift-mode-btn')].map(b => b.textContent.trim()), ['대근 요청', '지원 요청']);
+    const rows = [...sheet.querySelectorAll('.shift-worker-row')];
+    assert.equal(rows.length, 2, '후보(타 구역 승인 작업자) 수가 다르다: ' + rows.length);
+    assert.ok(rows.every(r => r.getAttribute('data-worker-zone') === 'pitch'), '후보가 타 구역 승인 작업자가 아니다');
+    const sendBtn = sheet.querySelector('.shift-sheet-apply');
+    assert.equal(sendBtn.disabled, true, '선택 전 초대 요청 보내기가 활성이다');
+    rows.find(r => r.getAttribute('data-worker-key') === 'u_pit1').click();
+    assert.equal(sendBtn.disabled, false);
+    sheet.querySelector('.shift-mode-btn[data-mode="support"]').click();
+    assert.equal(sheet.querySelector('.shift-mode-btn[data-mode="support"]').getAttribute('aria-pressed'), 'true');
+    sendBtn.click();
+    await sleep(300);
+    assert.equal(d.querySelector('.shift-sheet'), null, '요청 후 시트가 닫히지 않았다');
+    /* pending 요청만 등록 — 즉시 패스 발급 0 */
+    const sk = kstShiftKey();
+    const reqs = JSON.parse(w.localStorage.getItem('jisu-temp-zone-requests-v1') || '{}');
+    const bucket = reqs[sk] || {};
+    const ids = Object.keys(bucket);
+    assert.equal(ids.length, 1, 'pending 초대 요청 수가 다르다: ' + ids.length);
+    const req = bucket[ids[0]];
+    assert.equal(req.status, 'pending'); assert.equal(req.fromZone, 'pitch'); assert.equal(req.toZone, 'outbound');
+    assert.equal(req.workerKey, 'u_pit1'); assert.equal(req.workerName, '이피치'); assert.equal(req.requestedBy, 'u_out1');
+    assert.equal(req.mode, 'support'); assert.ok(typeof req.ts === 'number' && req.ts > 0);
+    assert.equal(typeof req.reqId, 'string');
+    const passCache = JSON.parse(w.localStorage.getItem('jisu-temp-zone-passes-v1') || '{}');
+    assert.equal(Object.keys(passCache[sk] || {}).length, 0, '작업자 요청으로 패스가 바로 발급됐다');
+    /* RTDB 있으면 temp_zone_requests 에도 저장된다 */
+    const remote = p.fake.getServer('jisu/temp_zone_requests/' + sk + '/' + ids[0]);
+    assert.ok(remote && remote.status === 'pending' && remote.workerKey === 'u_pit1', 'RTDB temp_zone_requests 에 pending 이 없다');
+    /* 요청 후 (+) 에 대기 표시가 붙는다 */
+    assert.equal(d.querySelector('#hotspot-outbound .shift-add-btn').classList.contains('has-req'), true, '(+) 에 대기 표시(has-req)가 없다');
+    assert.ok(d.querySelector('.shift-toast') && d.querySelector('.shift-toast').textContent.includes('관리자 승인'), '요청 등록 토스트가 없다');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }
+});
+
+/* ── 5-2. 관리자 창(#jgAdmin) — 대근·지원 초대 승인 → temp_zone_passes 발급 ───── */
+test('⑤-2 관리자 창 — 대기 초대 요청 표시 · 승인 시 grantTempZonePass 로 1교대 패스 발급 · 거절 시 rejected', async () => {
+  const sk = kstShiftKey();
+  const reqA = { status: 'pending', fromZone: 'pitch', toZone: 'outbound', workerKey: 'u_pit1', workerName: '이피치', requestedBy: 'u_out1', requestedByName: '김출고', mode: 'support', ts: Date.now() - 1000, reqId: 'reqA' };
+  const reqB = { status: 'pending', fromZone: 'pitch', toZone: 'outbound', workerKey: 'u_pit2', workerName: '박피치', requestedBy: 'u_out1', requestedByName: '김출고', mode: 'cover', ts: Date.now() - 500, reqId: 'reqB' };
+  const p = await load({ admin: true, users: USERS, width: 1440, storage: { 'jisu-temp-zone-requests-v1': { [sk]: { reqA, reqB } } }, wait: 1000 });
+  try {
+    const w = p.w, d = w.document;
+    /* 로그인 버튼 배지에 대기 가입 1건 + 초대 요청 2건 = 3 */
+    const badge = d.querySelector('#loginBtn .jg-badge');
+    assert.ok(badge && badge.textContent === '3', '로그인 버튼 배지에 초대 요청 수가 없다: ' + (badge && badge.textContent));
+    w.JISU_LOGIN.openPanel();
+    const panel = d.getElementById('jgAdmin');
+    assert.ok(panel && panel.classList.contains('on'), '관리자 창이 열리지 않았다');
+    const card = d.getElementById('jgAdminCard');
+    assert.ok(card.textContent.includes('대근·지원 초대 승인'), '관리자 창에 대근·지원 초대 승인 섹션이 없다');
+    assert.equal(card.querySelectorAll('.jg-tzreq').length, 2, '대기 초대 요청이 2건으로 보여야 한다');
+    assert.ok(card.textContent.includes('이피치') && card.textContent.includes('지원 요청'), '요청 내용이 표시되지 않는다');
+
+    /* 승인 */
+    const okBtn = card.querySelector('[data-jg-act="tz-ok"][data-jg-req="reqA"]');
+    assert.ok(okBtn, '승인 버튼이 없다');
+    okBtn.click();
+    await sleep(400);
+    const passCache = JSON.parse(w.localStorage.getItem('jisu-temp-zone-passes-v1') || '{}');
+    const pass = passCache[sk] && passCache[sk].u_pit1;
+    assert.ok(pass, '승인 후 temp_zone_passes 가 발급되지 않았다');
+    assert.equal(pass.workerKey, 'u_pit1'); assert.equal(pass.fromZone, 'pitch'); assert.equal(pass.toZone, 'outbound');
+    assert.equal(pass.mode, 'support'); assert.equal(pass.active, true); assert.equal(pass.grantedBy, '7777');
+    assert.ok(pass.expiresAt > Date.now() && pass.expiresAt === w.getShiftExpiresAt(new Date(pass.grantedAt)), '만료 시각이 교대 경계가 아니다');
+    const passRemote = p.fake.getServer('jisu/temp_zone_passes/' + sk + '/u_pit1');
+    assert.ok(passRemote && passRemote.toZone === 'outbound' && passRemote.active === true, 'RTDB temp_zone_passes 에 발급되지 않았다');
+    const reqsAfter = JSON.parse(w.localStorage.getItem('jisu-temp-zone-requests-v1') || '{}');
+    assert.equal(reqsAfter[sk].reqA.status, 'approved', '요청이 approved 로 바뀌지 않았다');
+    assert.equal(reqsAfter[sk].reqA.decidedBy, '7777');
+    assert.equal(reqsAfter[sk].reqB.status, 'pending', '다른 요청이 같이 바뀌었다');
+    assert.equal(p.fake.getServer('jisu/temp_zone_requests/' + sk + '/reqA/status'), 'approved');
+    assert.equal(card.querySelectorAll('.jg-tzreq').length, 1, '승인한 요청이 목록에서 사라지지 않았다');
+
+    /* 거절 */
+    card.querySelector('[data-jg-act="tz-no"][data-jg-req="reqB"]').click();
+    await sleep(300);
+    const reqs2 = JSON.parse(w.localStorage.getItem('jisu-temp-zone-requests-v1') || '{}');
+    assert.equal(reqs2[sk].reqB.status, 'rejected', '거절이 rejected 로 바뀌지 않았다');
+    const passCache2 = JSON.parse(w.localStorage.getItem('jisu-temp-zone-passes-v1') || '{}');
+    assert.equal(Object.keys(passCache2[sk] || {}).length, 1, '거절된 요청으로 패스가 발급됐다');
+    assert.equal(card.querySelectorAll('.jg-tzreq').length, 0, '거절 후 목록이 비지 않았다');
+    assert.ok(card.textContent.includes('대기 중인 대근·지원 초대 요청이 없습니다.'), '빈 목록 안내가 없다');
+    /* 발급된 패스가 알약(OUTBOUND)에 임시 작업자로 보인다 */
+    const outAv = [...d.querySelectorAll('#hotspot-outbound .shift-avatar-item')];
+    assert.ok(outAv.some(x => x.classList.contains('is-temp')), '임시 작업자가 알약에 반영되지 않았다');
+    assert.equal(p.errors.length, 0, p.errors.join(' | '));
+  } finally { p.w.__jisuClosed = true; }
+  await sleep(300);
 });
 
 /* ── 6. 전환 칩 ───────────────────────────────────────────────────────────── */

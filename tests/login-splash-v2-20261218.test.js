@@ -108,10 +108,10 @@ const POOL = [
 ];
 
 /* ── 1. 정적: 캐시 버스팅 · 사양 ───────────────────────────────────────────── */
-test('① index.html — login-gate.js?v=202612192330 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
+test('① index.html — login-gate.js?v=202612200030 (페이지 빌드 꼬리표·다른 에셋은 그대로)', () => {
   const tags = INDEX.match(/<script src="\.\/login-gate\.js\?v=(\d{12})"><\/script>/g) || [];
   assert.equal(tags.length, 1, 'login-gate.js 스크립트 태그가 하나가 아니다: ' + tags);
-  assert.ok(tags[0].includes('?v=202612192330'), 'login-gate.js 캐시 버스팅이 202612192250 이 아니다: ' + tags[0]);
+  assert.ok(tags[0].includes('?v=202612200030'), 'login-gate.js 캐시 버스팅이 202612192250 이 아니다: ' + tags[0]);
   assert.ok(INDEX.includes('<meta name="jisu-build" content="202612161040">'), '페이지 빌드 꼬리표가 바뀌었다(이번 배포는 login-gate.js 만 올린다)');
   assert.ok(INDEX.includes('<script src="./auth.js?v=202612161040"></script>'), 'auth.js 꼬리표가 바뀌었다');
 });
@@ -142,8 +142,8 @@ test('② login-gate.js — V2 사양(HS 로고 없음 · 안전이 최고. 18px
 });
 
 test('③ 인증·세션 로직은 그대로 — POST /api/session · adminSession · workerSession · jg-locked', () => {
-  /* 202612161040 판과 같은 줄 수 (V2 주석에서 이름을 한 번씩 더 부른 것 +1 씩만 다르다) */
-  const counts = { '/api/session': 7, 'adminSession(': 14, 'workerSession(': 8, 'jg-locked': 5, 'setAdminSession(': 5, 'clearAdminSession(': 5 };
+  /* 202612161040 판과 같은 줄 수 (V2 주석에서 이름을 한 번씩 더 부른 것 +1 · 2026-12-20 대근·지원 초대 승인 decideTempZoneRequest +1) */
+  const counts = { '/api/session': 7, 'adminSession(': 15, 'workerSession(': 8, 'jg-locked': 5, 'setAdminSession(': 5, 'clearAdminSession(': 5 };
   Object.keys(counts).forEach(pat => {
     assert.equal((GATE.split(pat).length - 1), counts[pat], pat + ' 횟수가 달라졌다 — 인증 로직이 바뀌었다');
   });

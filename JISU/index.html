@@ -24617,7 +24617,7 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202612192330"></script>
+<script src="./login-gate.js?v=202612200030"></script>
 <script>
 (function(){
   'use strict';
@@ -42535,12 +42535,28 @@ paint()})();</script>
    · 파스텔 카드 배경은 모든 구역이 --pv-bg-top:#faf7e6 → --pv-bg-bottom:#f6f4ec 그라디언트를 공유하므로
      웨이브 색(#faf7e6 → #f9f6e7)은 14개 구역 모두에 그대로 맞는다. */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] {
-  --inb-cat-height: 116px;
-  --inb-cat-left: -4px;
-  --inb-cat-bottom: -8px;
-  --inb-header-min-h: 116px;
-  --inb-title-pad-left: 176px;
-  --inb-wave-h: 32px;
+  /* 2026-12-20 수뽕 님: 히어로가 카드 왼쪽·위쪽 모서리에 꽉 차게(헤더가 카드 패딩만큼 바깥으로 블리드) · 아래 사각 절단선 제거 */
+  --inb-bleed-x: 22px;
+  --inb-bleed-y: 20px;
+  --inb-cat-height: 138px;
+  --inb-header-min-h: 124px;
+  --inb-title-pad-left: 214px;
+  --inb-wave-h: 38px;
+  --inb-close-w: 32px;
+  --inb-pill-gap: 12px;
+}
+
+/* 작업자 전용 화면(?zone=)은 카드 패딩이 14px(+safe-area) · 18px 이라 그만큼 블리드한다 */
+html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] {
+  --inb-bleed-x: 18px;
+  --inb-bleed-y: calc(14px + env(safe-area-inset-top, 0px));
+}
+
+/* 닫기 ✕ 버튼은 좁은 화면·터치 기기에서 36px (zone-close-x-css 와 같은 경계) */
+@media (max-width: 900px), (pointer: coarse) {
+  html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] {
+    --inb-close-w: 36px;
+  }
 }
 
 /* 1) 기존 주황/에메랄드 둥근 사각 아이콘 배지 완전 숨김 (전 구역 공통) */
@@ -42553,9 +42569,15 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
   position: relative !important;
   min-height: var(--inb-header-min-h) !important;
-  padding-left: var(--inb-title-pad-left) !important;
-  padding-bottom: 10px !important;
+  /* 카드 패딩만큼 바깥으로 블리드해 헤더 상자 = 카드 모서리. 타이틀·✕ 위치는 패딩으로 원래 자리 유지 */
+  margin-top: calc(-1 * var(--inb-bleed-y)) !important;
+  margin-left: calc(-1 * var(--inb-bleed-x)) !important;
+  margin-right: calc(-1 * var(--inb-bleed-x)) !important;
   margin-bottom: 4px !important;
+  padding-top: 0 !important;
+  padding-right: var(--inb-bleed-x) !important;
+  padding-bottom: 10px !important;
+  padding-left: var(--inb-title-pad-left) !important;
   align-items: center !important;
   overflow: hidden !important;
   border-radius: 20px 20px 0 0 !important;
@@ -42565,8 +42587,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 /* 3) 박스/테두리/원형 프레임 없는 투명 캐릭터 컷아웃 + 투명 클릭 버튼 */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hero-btn {
   position: absolute !important;
-  left: var(--inb-cat-left) !important;
-  bottom: var(--inb-cat-bottom) !important;
+  /* 2026-12-20: 카드 왼쪽·위쪽 모서리에 꽉 차게(블리드된 헤더 기준 0,0) · 아래는 웨이브 뒤로 넉넉히 내려 절단선이 보이지 않는다 */
+  left: 0 !important;
+  top: 0 !important;
+  bottom: auto !important;
   height: var(--inb-cat-height) !important;
   width: auto !important;
   margin: 0 !important;
@@ -42599,8 +42623,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   display: block !important;
   height: var(--inb-cat-height) !important;
   width: auto !important;
-  max-width: none !important;
+  /* 일반 갤러리 사진(사각형)도 타이틀을 침범하지 않고 하단은 웨이브·마스크로 녹아든다 */
+  max-width: calc(var(--inb-title-pad-left) - 6px) !important;
   object-fit: contain !important;
+  object-position: left bottom !important;
   border: none !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -42608,18 +42634,18 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-drag: none !important;
-  /* 웨이브 위쪽에서도 아주 부드럽게 녹아드는 보조 페이드 */
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 80%, transparent 100%) !important;
-  mask-image: linear-gradient(to bottom, #000 0%, #000 80%, transparent 100%) !important;
+  /* 하단은 웨이브(불투명 크림) 뒤에서만 페이드 — 이미지 아래 직선 절단선이 웨이브 위로 드러나지 않는다 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.72) 72%, rgba(0, 0, 0, 0.22) 86%, transparent 96%) !important;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.72) 72%, rgba(0, 0, 0, 0.22) 86%, transparent 96%) !important;
 }
 
 /* 4) 하단 크림색 곡선 웨이브 페이드 (--pv-bg-top: #faf7e6 일치 · 모든 구역 카드 공통 배경) */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hero-wave {
   position: absolute !important;
-  left: -4px !important;
-  right: -4px !important;
+  left: 0 !important;
+  right: 0 !important;
   bottom: -1px !important;
-  width: calc(100% + 8px) !important;
+  width: 100% !important;
   height: var(--inb-wave-h) !important;
   display: block !important;
   pointer-events: none !important;
@@ -42647,19 +42673,21 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   z-index: 4 !important;
 }
 
-/* 7) 구역 헤더 오른쪽 위 — 작업자 프로필 아바타 알약 + (+) 버튼 (2026-12-19)
-   · PC: ✕ 닫기 버튼(32px) 바로 왼쪽 · top 2px (제목 줄과 세로로 겹치지 않게 헤더 위쪽 띠에 배치)
+/* 7) 구역 헤더 오른쪽 — 작업자 프로필 아바타 알약 + (+) 버튼 (2026-12-19 · 2026-12-20 정렬 보정)
+   · 2026-12-20 수뽕 님: 알약과 ✕ 의 세로 중앙선을 정확히 맞추고 ✕ 왼쪽에 12px 간격을 둔다
+     (top:0 · bottom:10px + margin auto = 패딩-bottom 10px 을 보정한 헤더 내용 영역의 정중앙 = ✕ 중심선)
    · 모바일 worker-zone-only: ✕ 가 숨겨지므로 오른쪽 끝에 붙인다 */
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
   position: absolute !important;
   top: 0 !important;
-  right: 42px !important;
+  bottom: 10px !important;
+  right: calc(var(--inb-bleed-x) + var(--inb-close-w) + var(--inb-pill-gap)) !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 0 !important;
   height: 38px !important;
-  padding: 0 5px 0 7px !important;
-  margin: 0 !important;
+  padding: 0 4px 0 6px !important;
+  margin: auto 0 !important;
   border-radius: 999px !important;
   background: rgba(244, 241, 231, 0.92) !important;
   border: 1px solid rgba(255, 255, 255, 0.88) !important;
@@ -42675,12 +42703,12 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   background: rgba(244, 241, 231, 0.72) !important;
 }
 html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
-  right: 2px !important;
+  right: 4px !important;
 }
 html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-stack {
   display: inline-flex !important;
   align-items: center !important;
-  margin: 0 4px 0 0 !important;
+  margin: 0 3px 0 0 !important;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
@@ -42700,9 +42728,9 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   align-items: center !important;
   justify-content: center !important;
   flex: 0 0 auto !important;
-  width: 26px !important;
-  height: 26px !important;
-  margin: 0 0 0 -8px !important;
+  width: 24px !important;
+  height: 24px !important;
+  margin: 0 0 0 -9px !important;
   border-radius: 50% !important;
   border: 2px solid #ffffff !important;
   background: #e7e5dd !important;
@@ -42748,8 +42776,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   align-items: center !important;
   justify-content: center !important;
   flex: 0 0 auto !important;
-  width: 28px !important;
-  height: 28px !important;
+  width: 26px !important;
+  height: 26px !important;
   margin: 0 !important;
   padding: 0 0 2px !important;
   border-radius: 50% !important;
@@ -42856,20 +42884,28 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 /* 8) 모바일(<=900px) 최적화 — 412px 관리자 카드(헤더 294px)에서도 제목·히어로·아바타가 겹치지 않게 */
 @media (max-width: 900px) {
   html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] {
-    --inb-cat-height: 94px;
-    --inb-cat-left: -6px;
-    --inb-cat-bottom: -6px;
-    --inb-header-min-h: 96px;
-    --inb-title-pad-left: 142px;
-    --inb-wave-h: 28px;
+    --inb-cat-height: 108px;
+    --inb-header-min-h: 100px;
+    --inb-title-pad-left: 168px;
+    --inb-wave-h: 30px;
   }
   html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-title {
     font-size: 21px !important;
   }
   /* 관리자 모바일 팝업: 헤더가 294px 로 좁아 알약·제목이 같은 높이에 겹치지 않게 알약을 조금 작게 */
+  /* 좁은 관리자 카드(≤900px, 헤더 294px) — 제목과 겹치지 않게 ✕ 와 알약을 헤더 위쪽 띠에 나란히 정렬 */
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .enscape-close-x {
+    align-self: flex-start !important;
+    margin-top: 4px !important;
+  }
+  html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .enscape-title-group {
+    padding-top: 10px !important;
+  }
   html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
-    top: 0 !important;
-    right: 38px !important;
+    top: 7px !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    right: calc(var(--inb-bleed-x) + var(--inb-close-w) + var(--inb-pill-gap)) !important;
     height: 30px !important;
     padding: 0 4px 0 6px !important;
   }
@@ -42894,7 +42930,9 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   }
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
     top: 2px !important;
-    right: 2px !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    right: 4px !important;
     height: 36px !important;
   }
   html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-item {
@@ -42911,8 +42949,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 /* 9-0) 초소형 폰(<=360px) 관리자 팝업 — 알약을 더 작게(30px 높이 26px) 줄여 18px 제목과 겹치지 않게 */
 @media (max-width: 360px) {
   html.pastel-ui body:not(.worker-zone-only):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
-    top: 0 !important;
-    right: 36px !important;
+    top: 9px !important;
+    right: calc(var(--inb-bleed-x) + var(--inb-close-w) + var(--inb-pill-gap)) !important;
     height: 26px !important;
     padding: 0 3px 0 4px !important;
   }
@@ -42935,12 +42973,10 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 /* 9) 초소형 폰(<=360px) 제목 겹침 방지 */
 @media (max-width: 360px) {
   html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] {
-    --inb-cat-height: 82px;
-    --inb-cat-left: -6px;
-    --inb-cat-bottom: -5px;
-    --inb-header-min-h: 84px;
-    --inb-title-pad-left: 122px;
-    --inb-wave-h: 24px;
+    --inb-cat-height: 92px;
+    --inb-header-min-h: 88px;
+    --inb-title-pad-left: 146px;
+    --inb-wave-h: 26px;
   }
   html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-title {
     font-size: 18px !important;
@@ -42951,23 +42987,30 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 }
 
 
-/* 10) 관리자 전용 (+) 버튼 — 비관리자·작업자 전용 화면에서는 완전히 숨긴다 (2026-12-19 가이드 3절) */
-html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-add-btn,
-html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-add-btn {
-  display: none !important;
-  pointer-events: none !important;
+/* 10) (+) 버튼은 2026-12-20부터 관리자·작업자 모든 화면에 똑같이 노출한다
+   · 관리자: 근무자 선택 바텀시트에서 즉시 발급 / 작업자: 대근·지원 초대 요청(pending)만 등록 → 관리자 창에서 승인
+   · 아바타 스택은 비관리자에게 읽기 전용 모양(cursor default) 유지 */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-add-btn {
+  display: inline-flex !important;
+  pointer-events: auto !important;
 }
-html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill,
-html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill {
-  padding-right: 6px !important;
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-add-btn.has-req {
+  position: relative !important;
 }
-html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-stack,
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-add-btn.has-req::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 1px !important;
+  right: 1px !important;
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 50% !important;
+  background: #f97316 !important;
+  border: 1.5px solid #ffffff !important;
+  box-sizing: border-box !important;
+}
 html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-stack {
   cursor: default !important;
-}
-html.pastel-ui body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill.is-empty,
-html.pastel-ui body:not(.is-jisu-admin):not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill.is-empty {
-  display: none !important;
 }
 
 /* ── 근무자 선택 바텀시트 (관리자 전용 · body 에 fixed 로 붙는다) ─────────────── */
@@ -43183,6 +43226,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
      ══════════════════════════════════════════════════════════════════════════ */
   var ADMIN_KEY = 'jisu-admin-session-v1';
   var K_PASSES = 'jisu-temp-zone-passes-v1';
+  var K_REQS = 'jisu-temp-zone-requests-v1';
   var ROOT = String((window.JISU_DB_ROOT || 'jisu')).replace(/^\/+|\/+$/g, '');
   var AV_MAX = 3;
   var ZONE_LABELS = {
@@ -43303,18 +43347,13 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   function syncShiftAdminUI() {
     var ok = isStrictAdmin();
     try { document.body.classList.toggle('is-jisu-admin', ok); } catch (_) {}
+    /* 2026-12-20: (+) 버튼은 작업자 화면에도 항상 노출한다(관리자=즉시 발급 / 작업자=대근·지원 초대 요청) */
     var btns = document.querySelectorAll('.shift-add-btn');
     for (var i = 0; i < btns.length; i++) {
       var b = btns[i];
-      b.hidden = !ok;
-      b.disabled = !ok;
-      b.setAttribute('aria-hidden', ok ? 'false' : 'true');
-    }
-    var legacy = document.getElementById('inbShiftOpenBtn');
-    if (legacy) {
-      legacy.hidden = !ok;
-      legacy.disabled = !ok;
-      legacy.setAttribute('aria-hidden', ok ? 'false' : 'true');
+      b.hidden = false;
+      b.disabled = false;
+      b.setAttribute('aria-hidden', 'false');
     }
     return ok;
   }
@@ -43556,22 +43595,30 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     add.className = 'shift-add-btn';
     add.id = zoneKey === 'inbound' ? 'inbShiftOpenBtn' : ('shiftAddBtn-' + zoneKey);
     add.setAttribute('data-zone-shift', zoneKey);
-    add.setAttribute('aria-label', label + ' 근무자 선택 (관리자 전용)');
-    add.title = label + ' 근무자 선택 · 대근/임시 추가 (관리자)';
+    var admin = isStrictAdmin();
+    if (admin) {
+      add.setAttribute('aria-label', label + ' 근무자 선택 (관리자 전용)');
+      add.title = label + ' 근무자 선택 · 대근/임시 추가 (관리자)';
+    } else {
+      add.setAttribute('aria-label', label + ' 대근·지원 초대 요청');
+      add.title = label + ' 대근·지원 초대 요청 (관리자 승인 후 발급)';
+    }
     add.textContent = '+';
     add.addEventListener('click', function (ev) {
       ev.preventDefault();
       ev.stopPropagation();
       closeZoneAvPop();
-      openShiftSheetGuarded(function () { openShiftSheet(zoneKey); });
+      /* 2026-12-20: 관리자는 기존처럼 즉시 발급 시트, 작업자는 초대 요청(pending) 시트만 연다 */
+      if (isStrictAdmin()) openShiftSheetGuarded(function () { openShiftSheet(zoneKey); });
+      else openInviteSheet(zoneKey);
     });
+    add.classList.toggle('has-req', pendingRequestsForZone(zoneKey).length > 0);
     pill.appendChild(add);
     if (shown.length) pill.classList.remove('is-empty'); else pill.classList.add('is-empty');
-    /* 관리자 여부에 맞춰 + 버튼 표시·비활성 동기화 (비관리자는 CSS·속성 이중 차단) */
-    var admin = isStrictAdmin();
-    add.hidden = !admin;
-    add.disabled = !admin;
-    add.setAttribute('aria-hidden', admin ? 'false' : 'true');
+    /* (+) 버튼은 관리자·작업자 모두 노출한다(역할별 동작 분기는 클릭 핸들러에서) */
+    add.hidden = false;
+    add.disabled = false;
+    add.setAttribute('aria-hidden', 'false');
   }
 
   /* ── 근무자 선택 바텀시트 (관리자 전용) ────────────────────────────────── */
@@ -43751,12 +43798,279 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     sheetState.el = back;
   }
 
+  /* ── 대근·지원 초대 요청 (일반 작업자 → 관리자 승인, 2026-12-20) ─────────────────
+     · 작업자 (+) 클릭 → 초대 요청 바텀시트 → 초대 요청 보내기
+     · 즉시 패스를 발급하지 않고 temp_zone_requests/{shiftKey}/{reqId} 에 pending 요청만 등록
+       (로컬 캐시 jisu-temp-zone-requests-v1 + RTDB 있으면 저장)
+     · 승인 → temp_zone_passes 발급은 관리자 창(#jgAdmin 로그인 게이트)에서만. grantTempZonePass 가드 유지 */
+  function readReqCache() {
+    try {
+      var v = JSON.parse(localStorage.getItem(K_REQS) || '{}');
+      return v && typeof v === 'object' ? v : {};
+    } catch (_) { return {}; }
+  }
+  function writeReqCache(v) {
+    try { localStorage.setItem(K_REQS, JSON.stringify(v || {})); } catch (_) {}
+  }
+  function pendingRequestsForZone(zoneKey) {
+    var sk = shiftKeyOf(new Date());
+    var bucket = readReqCache()[sk] || {};
+    var out = [];
+    Object.keys(bucket).forEach(function (id) {
+      var r = bucket[id];
+      if (r && r.status === 'pending' && String(r.toZone || '') === String(zoneKey)) out.push(r);
+    });
+    return out;
+  }
+  function currentWorkerSession() {
+    try {
+      var api = window.JISU_LOGIN || null;
+      if (api && typeof api.workerSession === 'function') return api.workerSession();
+    } catch (_) {}
+    return null;
+  }
+  function makeReqId() {
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+  /* 초대 요청 등록 — pending 만 쓴다. 패스 발급·승인은 관리자만 */
+  function submitTempZoneRequest(toZone, worker, mode) {
+    if (!toZone) throw new Error('대상 구역이 없습니다.');
+    if (!worker || !worker.key) throw new Error('초대할 작업자를 선택하세요.');
+    if (worker.status && worker.status !== 'approved') throw new Error('승인된 작업자에게만 초대 요청을 보낼 수 있습니다.');
+    if (String(worker.zone || '') === String(toZone)) throw new Error('같은 구역 작업자입니다.');
+    if (isStrictAdmin()) throw new Error('관리자는 근무자 선택에서 바로 발급합니다.');
+    var actor = currentWorkerSession();
+    if (!actor || !actor.key) throw new Error('작업자 로그인 세션이 있어야 초대 요청을 보낼 수 있습니다.');
+    var sk = shiftKeyOf(new Date());
+    var reqId = makeReqId();
+    var req = {
+      status: 'pending',
+      fromZone: String(worker.zone || ''),
+      toZone: String(toZone),
+      workerKey: String(worker.key),
+      workerName: String(worker.name || ''),
+      requestedBy: String(actor.key),
+      requestedByName: String(actor.name || ''),
+      mode: mode === 'support' ? 'support' : 'cover',
+      ts: Date.now(),
+      reqId: reqId
+    };
+    var cache = readReqCache();
+    cache[sk] = cache[sk] || {};
+    cache[sk][reqId] = req;
+    writeReqCache(cache);
+    var remote = Promise.resolve(false);
+    var live = liveDbOrNull();
+    if (live) {
+      try {
+        remote = live.ref(ROOT + '/temp_zone_requests/' + sk + '/' + reqId).set(req).then(function () { return true; }, function () { return false; });
+      } catch (_) { remote = Promise.resolve(false); }
+    }
+    try { document.dispatchEvent(new CustomEvent('jisu-temp-zone-request-changed', { detail: { shiftKey: sk, reqId: reqId, req: req } })); } catch (_) {}
+    var out = { shiftKey: sk, reqId: reqId, req: req };
+    return remote.then(function (ok) { out.remote = ok; return out; });
+  }
+
+  var inviteState = { zone: '', mode: 'cover', selected: '', el: null };
+  function closeInviteSheet() {
+    if (inviteState.el && inviteState.el.parentNode) inviteState.el.parentNode.removeChild(inviteState.el);
+    inviteState = { zone: '', mode: 'cover', selected: '', el: null };
+  }
+  function openInviteSheet(zoneKey) {
+    if (isStrictAdmin()) { openShiftSheet(zoneKey); return; }
+    var actor = currentWorkerSession();
+    if (!actor || !actor.key) return; /* 작업자 로그인 세션이 없으면 무반응 */
+    var api = window.JISU_LOGIN || null;
+    var meU = api && api.state && api.state.users ? api.state.users[actor.key] : null;
+    if (meU && meU.status && meU.status !== 'approved') return;
+    closeInviteSheet();
+    closeShiftSheet();
+    closeZoneAvPop();
+    var label = zoneLabelOf(zoneKey);
+    var cands = shiftCandidates(zoneKey);
+    var sk = shiftKeyOf(new Date());
+    var exp = getShiftExpiresAt(new Date());
+    var expD = new Date(exp);
+    var expTxt = pad2(expD.getHours()) + ':' + pad2(expD.getMinutes());
+    inviteState = { zone: zoneKey, mode: 'cover', selected: '', el: null };
+
+    var back = document.createElement('div');
+    back.className = 'shift-sheet-backdrop';
+    back.setAttribute('data-invite-zone', zoneKey);
+    var sheet = document.createElement('div');
+    sheet.className = 'shift-sheet is-invite';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', '대근·지원 초대 요청');
+    back.appendChild(sheet);
+
+    var head = document.createElement('div');
+    head.className = 'shift-sheet-head';
+    var htxt = document.createElement('div');
+    var h = document.createElement('h3');
+    h.className = 'shift-sheet-title';
+    h.textContent = '대근·지원 초대 요청';
+    var sub = document.createElement('p');
+    sub.className = 'shift-sheet-sub';
+    sub.textContent = label + ' 구역 · 요청만 등록됩니다(관리자 승인 후 1교대 임시 권한 · ' + expTxt + ' 자동 만료)';
+    htxt.appendChild(h); htxt.appendChild(sub);
+    var hx = document.createElement('button');
+    hx.type = 'button'; hx.className = 'shift-sheet-x'; hx.setAttribute('aria-label', '닫기'); hx.textContent = '✕';
+    hx.addEventListener('click', function () { closeInviteSheet(); });
+    head.appendChild(htxt); head.appendChild(hx);
+    sheet.appendChild(head);
+
+    var modes = document.createElement('div');
+    modes.className = 'shift-sheet-modes';
+    [['cover', '대근 요청'], ['support', '지원 요청']].forEach(function (m) {
+      var mb = document.createElement('button');
+      mb.type = 'button';
+      mb.className = 'shift-mode-btn' + (m[0] === 'cover' ? ' is-active' : '');
+      mb.setAttribute('data-mode', m[0]);
+      mb.setAttribute('aria-pressed', m[0] === 'cover' ? 'true' : 'false');
+      mb.textContent = m[1];
+      mb.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        inviteState.mode = m[0];
+        var all = modes.querySelectorAll('.shift-mode-btn');
+        for (var i = 0; i < all.length; i++) {
+          var on = all[i].getAttribute('data-mode') === m[0];
+          all[i].classList.toggle('is-active', on);
+          all[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+      });
+      modes.appendChild(mb);
+    });
+    sheet.appendChild(modes);
+
+    var listWrap = document.createElement('div');
+    listWrap.className = 'shift-sheet-list';
+    if (!cands.length) {
+      var empty = document.createElement('div');
+      empty.className = 'shift-sheet-empty';
+      empty.textContent = '다른 구역에 승인된 작업자가 없습니다.';
+      listWrap.appendChild(empty);
+    }
+    cands.forEach(function (w) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'shift-worker-row';
+      row.setAttribute('data-worker-key', w.key);
+      row.setAttribute('data-worker-zone', w.zone);
+      row.setAttribute('aria-pressed', 'false');
+      var av = document.createElement('span');
+      av.className = 'shift-worker-av';
+      if (w.photo) {
+        var im = document.createElement('img');
+        im.src = w.photo; im.alt = ''; im.draggable = false;
+        av.appendChild(im);
+      } else {
+        av.textContent = (w.name || '?').trim().slice(0, 1) || '?';
+      }
+      row.appendChild(av);
+      var nm = document.createElement('span');
+      nm.className = 'shift-worker-name';
+      nm.textContent = w.name;
+      row.appendChild(nm);
+      var zn = document.createElement('span');
+      zn.className = 'shift-worker-zone';
+      zn.textContent = '원래 소속 · ' + zoneLabelOf(w.zone);
+      row.appendChild(zn);
+      row.addEventListener('click', function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        inviteState.selected = w.key;
+        var rows = listWrap.querySelectorAll('.shift-worker-row');
+        for (var i = 0; i < rows.length; i++) {
+          var on = rows[i].getAttribute('data-worker-key') === w.key;
+          rows[i].classList.toggle('is-selected', on);
+          rows[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+        applyBtn.disabled = false;
+        msg.textContent = '';
+      });
+      listWrap.appendChild(row);
+    });
+    sheet.appendChild(listWrap);
+
+    var foot = document.createElement('div');
+    foot.className = 'shift-sheet-foot';
+    var msg = document.createElement('div');
+    msg.className = 'shift-sheet-msg';
+    var closeB = document.createElement('button');
+    closeB.type = 'button'; closeB.className = 'shift-sheet-close'; closeB.textContent = '닫기';
+    closeB.addEventListener('click', function () { closeInviteSheet(); });
+    var applyBtn = document.createElement('button');
+    applyBtn.type = 'button'; applyBtn.className = 'shift-sheet-apply'; applyBtn.textContent = '초대 요청 보내기';
+    applyBtn.disabled = true;
+    applyBtn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (isStrictAdmin()) { msg.textContent = '관리자는 근무자 선택에서 바로 발급합니다.'; return; }
+      var worker = null;
+      for (var i = 0; i < cands.length; i++) if (cands[i].key === inviteState.selected) worker = cands[i];
+      if (!worker) { applyBtn.disabled = true; return; }
+      try {
+        var p = submitTempZoneRequest(zoneKey, worker, inviteState.mode);
+        Promise.resolve(p).then(function (res) {
+          var modeTxt = inviteState.mode === 'support' ? '지원 요청' : '대근 요청';
+          shiftToast('[' + res.shiftKey + '] ' + modeTxt + ' 등록 · 관리자 승인 후 발급됩니다 (' + worker.name + ' → ' + label + ')');
+          closeInviteSheet();
+          renderZoneAvatars();
+        }, function () { msg.textContent = '요청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'; });
+      } catch (err) {
+        msg.textContent = String((err && err.message) || err);
+      }
+    });
+    foot.appendChild(msg); foot.appendChild(closeB); foot.appendChild(applyBtn);
+    sheet.appendChild(foot);
+
+    back.addEventListener('click', function (ev) { if (ev.target === back) closeInviteSheet(); });
+    document.body.appendChild(back);
+    inviteState.el = back;
+  }
+
   function markLongTitles(root) {
     var title = root.querySelector('.enscape-title');
     if (!title) return;
     var t = String(title.textContent || '').trim();
     if (t.length >= 8) title.classList.add('zone-title-long'); else title.classList.remove('zone-title-long');
   }
+  /* 제목이 헤더 오른쪽의 알약과 같은 높이에서 겹치면 글자 크기를 줄여 알약 앞에 들어오게 한다 (2026-12-20) */
+  function fitZoneTitle(root) {
+    var head = root.querySelector('.enscape-header');
+    var title = root.querySelector('.enscape-title');
+    var pill = head && head.querySelector('.shift-avatar-pill');
+    if (!head || !title || !pill) return;
+    try {
+      title.style.removeProperty('font-size');
+      var pillRect = pill.getBoundingClientRect();
+      var rg = document.createRange();
+      rg.selectNodeContents(title);
+      var tb = rg.getBoundingClientRect ? rg.getBoundingClientRect() : null;
+      var textW = tb ? tb.width : 0;
+      if (!pillRect || !pillRect.width || !textW) return;
+      var vOverlap = tb.bottom > pillRect.top + 0.5 && tb.top < pillRect.bottom - 0.5;
+      if (!vOverlap) return;
+      var avail = pillRect.left - tb.left - 8;
+      if (avail <= 0) return;
+      if (textW > avail) {
+        var base = parseFloat(window.getComputedStyle(title).fontSize) || 24;
+        var fs = Math.max(12, Math.floor(base * (avail / textW) * 10) / 10);
+        title.style.setProperty('font-size', fs + 'px', 'important');
+      }
+    } catch (_) {}
+  }
+  function refitAllZoneTitles() {
+    var roots = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"]');
+    for (var i = 0; i < roots.length; i++) fitZoneTitle(roots[i]);
+  }
+  var fitTitleTimer = null;
+  function scheduleZoneTitleFit() {
+    clearTimeout(fitTitleTimer);
+    fitTitleTimer = setTimeout(function () { try { refitAllZoneTitles(); } catch (_) {} }, 100);
+  }
+  try { window.addEventListener('resize', scheduleZoneTitleFit); } catch (_) {}
+  try { if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(scheduleZoneTitleFit); } catch (_) {}
+
   function renderZoneAvatars() {
     closeZoneAvPop();
     var roots = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"]');
@@ -43777,19 +44091,35 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
         else head.appendChild(pill);
       }
       buildZoneAvPill(pill, zoneKey, zoneWorkers(zoneKey));
+      fitZoneTitle(root);
     }
   }
   function initAll() {
     initZoneHeroes();
     syncShiftAdminUI();
     renderZoneAvatars();
+    /* 구역 창이 열릴 때(is-open) 제목–알약 겹침을 다시 재어 글자 크기를 맞춘다 */
+    try {
+      document.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest('[data-toggle-zone]')) setTimeout(function () { try { refitAllZoneTitles(); } catch (_) {} }, 60);
+      }, true);
+      if (typeof MutationObserver === 'function') {
+        var mo = new MutationObserver(function () { scheduleZoneTitleFit(); });
+        var ws = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"]');
+        for (var i = 0; i < ws.length; i++) mo.observe(ws[i], { attributes: true, attributeFilter: ['class'] });
+      }
+    } catch (_) {}
   }
   document.addEventListener('jisu-auth-changed', function () {
     try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {}
   });
+  document.addEventListener('jisu-temp-zone-request-changed', function () {
+    try { renderZoneAvatars(); } catch (_) {}
+  });
   try {
     window.addEventListener('storage', function (ev) {
-      if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
+      if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES || ev.key === K_REQS)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
     });
   } catch (_) {}
   document.addEventListener('click', function (ev) {
@@ -43799,7 +44129,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     closeZoneAvPop();
   });
   document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape') { closeZoneAvPop(); closeShiftSheet(); }
+    if (ev.key === 'Escape') { closeZoneAvPop(); closeShiftSheet(); closeInviteSheet(); }
   });
 
   /* 공개 API (가이드 4절 함수 + 시트) */
@@ -43814,6 +44144,12 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   window.grantTempZonePass = grantTempZonePass;
   window.openShiftSheet = openShiftSheet;
   window.closeShiftSheet = closeShiftSheet;
+  window.openInviteSheet = openInviteSheet;
+  window.closeInviteSheet = closeInviteSheet;
+  window.submitTempZoneRequest = submitTempZoneRequest;
+  window.readTempZoneRequests = readReqCache;
+  window.pendingRequestsForZone = pendingRequestsForZone;
+  window.renderZoneAvatars = renderZoneAvatars;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();

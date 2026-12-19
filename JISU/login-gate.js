@@ -33,6 +33,9 @@
   var K_ADMINDEV = 'jisu-auth-admin-v1';
   var K_DESK = 'jisu-auth-desktop-v1';
   var K_TOAST = 'jisu-auth-toast-v1';
+  /* 2026-12-20: 작업자 (+) 초대 요청 → 관리자 창 승인(대근·지원 초대 승인) */
+  var K_TZREQ = 'jisu-temp-zone-requests-v1';
+  var K_TZPASS = 'jisu-temp-zone-passes-v1';
 
   var ROOT = String((window.JISU_DB_ROOT || 'jisu')).replace(/^\/+|\/+$/g, '');
   var SITE = (function () {
@@ -145,7 +148,8 @@
     dbDenied: false,                              /* RTDB 직접 접근이 권한 거부 → API 로 갈아탄다 */
     adminCreds: null,                             /* 관리자 비밀번호는 메모리에만 둔다(저장 안 함) */
     statusTimer: null,
-    syncAttached: false
+    syncAttached: false,
+    tzReqs: readJson(K_TZREQ, {}) || {}          /* 대근·지원 초대 요청 { shiftKey: { reqId: req } } */
   };
 
   /* ── Firebase / REST ──────────────────────────────────────────────────── */
@@ -251,6 +255,142 @@
     return Object.keys(S.users).map(function (k) { return { key: k, u: S.users[k] }; })
       .filter(function (x) { return x.u && x.u.status === 'approved'; })
       .sort(function (a, b) { return (b.u.approvedAt || b.u.at || 0) - (a.u.approvedAt || a.u.at || 0); });
+  }
+
+  /* ── 대근·지원 초대 요청 → 관리자 승인 (2026-12-20) ─────────────────────────
+     · 작업자 (+) → temp_zone_requests/{shiftKey}/{reqId} 에 pending 요청만 등록(로컬 캐시 jisu-temp-zone-requests-v1)
+     · 관리자 창(#jgAdmin)의 ‘대근·지원 초대 승인’ 목록에서 승인 → window.grantTempZonePass 로 1교대 패스 발급 + 요청 approved
+     · 거절 → rejected. 승인·발급은 관리자(role admin|dev)만. */
+  function tzShiftKey(d) {
+    var now = d || new Date();
+    var kst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+    function p2(n) { return n < 10 ? '0' + n : '' + n; }
+    function ymd(x) { return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate()); }
+    var hh = kst.getHours();
+    if (hh < 8) { var prev = new Date(kst.getTime()); prev.setDate(prev.getDate() - 1); return ymd(prev) + '_NIGHT'; }
+    if (hh < 18) return ymd(kst) + '_DAY';
+    return ymd(kst) + '_NIGHT';
+  }
+  function tzReqRead() {
+    var v = readJson(K_TZREQ, {});
+    if (v && typeof v === 'object' && !Array.isArray(v)) S.tzReqs = v;
+    return S.tzReqs || {};
+  }
+  function tzReqWrite(v) { S.tzReqs = v || {}; writeJson(K_TZREQ, S.tzReqs); }
+  function tzPendingList() {
+    var sk = tzShiftKey();
+    var all = tzReqRead();
+    var bucket = (all && all[sk]) || {};
+    return Object.keys(bucket).map(function (id) {
+      var r = bucket[id];
+      return r && r.status === 'pending' ? { id: id, shiftKey: sk, r: r } : null;
+    }).filter(Boolean).sort(function (a, b) { return (a.r.ts || 0) - (b.r.ts || 0); });
+  }
+  function tzReqRowHtml(x) {
+    var r = x.r || {};
+    var w = S.users[r.workerKey] || {};
+    var name = r.workerName || w.name || '작업자';
+    var initial = esc(String(name).slice(0, 1) || '?');
+    var ph = safePhotoUrl(w.photo) ? '<img class="ph" src="' + safePhotoUrl(w.photo) + '" alt="">' : '<div class="ph">' + initial + '</div>';
+    var modeTxt = r.mode === 'support' ? '지원 요청' : '대근 요청';
+    var meta = esc(zoneLabel(r.fromZone)) + ' → ' + esc(zoneLabel(r.toZone)) + ' · ' + modeTxt +
+      ' · 요청 ' + esc(String(r.requestedByName || r.requestedBy || '-')) + ' · ' + esc(kst(r.ts));
+    return '<div class="jg-row jg-tzreq" data-tz-req="' + esc(x.id) + '" data-tz-shift="' + esc(x.shiftKey) + '">' + ph +
+      '<div class="jg-info"><div class="jg-id">' + esc(name) + ' <span class="jg-zone">' + esc(zoneLabel(r.fromZone)) + ' → ' + esc(zoneLabel(r.toZone)) + '</span></div>' +
+      '<div class="jg-meta">' + meta + '</div></div>' +
+      '<div class="jg-btns"><button type="button" class="jg-del" data-jg-act="tz-no" data-jg-req="' + esc(x.id) + '" data-jg-shift="' + esc(x.shiftKey) + '">거절</button>' +
+      '<button type="button" class="jg-ok" data-jg-act="tz-ok" data-jg-req="' + esc(x.id) + '" data-jg-shift="' + esc(x.shiftKey) + '">승인</button></div></div>';
+  }
+  function tzPassAdapter() {
+    return {
+      ref: function () {
+        return {
+          update: function (updates) {
+            /* 이 기기 칩·알약이 바로 갱신되도록 로컬 패스 캐시에도 기록 */
+            try {
+              var cache = readJson(K_TZPASS, {}) || {};
+              var re = new RegExp('^' + ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/temp_zone_passes/([^/]+)/([^/]+)$');
+              Object.keys(updates || {}).forEach(function (path) {
+                var m = re.exec(path);
+                if (m) { cache[m[1]] = cache[m[1]] || {}; cache[m[1]][m[2]] = updates[path]; }
+              });
+              writeJson(K_TZPASS, cache);
+            } catch (_) { }
+            if (DB) {
+              try {
+                return DB.ref().update(updates).then(function () { return { ok: true }; }, function () { return { ok: false }; });
+              } catch (_) { }
+            }
+            var keys = Object.keys(updates || {});
+            return Promise.all(keys.map(function (k) {
+              var rel = k.indexOf(ROOT + '/') === 0 ? k.slice(ROOT.length + 1) : k;
+              return restPutR(rel, updates[k]);
+            })).then(function (rs) { return { ok: rs.some(function (r) { return r.ok; }) }; });
+          }
+        };
+      }
+    };
+  }
+  function decideTempZoneRequest(reqId, shiftKey, approve) {
+    var s = adminSession();
+    if (!s || (s.role !== 'admin' && s.role !== 'dev')) { toast('관리자만 대근·지원 초대를 승인할 수 있습니다.'); return; }
+    var all = tzReqRead();
+    var bucket = all && all[shiftKey] ? all[shiftKey] : {};
+    var req = bucket[reqId];
+    if (!req) { toast('초대 요청을 찾을 수 없습니다.'); return; }
+    if (req.status !== 'pending') { toast('이미 처리된 초대 요청입니다.'); renderPanel(); return; }
+    var w = S.users[req.workerKey];
+    if (approve && (!w || w.status !== 'approved')) { toast('승인된 작업자가 아니어서 초대를 승인할 수 없습니다.'); return; }
+    var next = JSON.parse(JSON.stringify(all));
+    var decidedAt = nowMs();
+    if (!approve) {
+      next[shiftKey][reqId].status = 'rejected';
+      next[shiftKey][reqId].decidedBy = s.id || 'admin';
+      next[shiftKey][reqId].decidedAt = decidedAt;
+      tzReqWrite(next);
+      dbSet('temp_zone_requests/' + shiftKey + '/' + reqId, next[shiftKey][reqId], { quiet: true });
+      toast((req.workerName || '작업자') + ' 님 대근·지원 초대 요청을 거절했습니다.');
+      renderPanel(); paintBadge();
+      return;
+    }
+    var grant = window.grantTempZonePass;
+    if (typeof grant !== 'function') { toast('임시 구역 권한 기능을 찾지 못했습니다.'); return; }
+    var worker = { key: req.workerKey, name: w.name || req.workerName || '', zone: w.zone || req.fromZone || '', status: 'approved' };
+    var modeArg = req.mode === 'support' ? 'extra' : 'cover';
+    var p;
+    try {
+      p = Promise.resolve(grant(tzPassAdapter(), ROOT, shiftKey, s, worker, req.toZone, modeArg));
+    } catch (e) {
+      toast(String((e && e.message) || e));
+      return;
+    }
+    p.then(function () {
+      next[shiftKey][reqId].status = 'approved';
+      next[shiftKey][reqId].decidedBy = s.id || 'admin';
+      next[shiftKey][reqId].decidedAt = decidedAt;
+      tzReqWrite(next);
+      dbSet('temp_zone_requests/' + shiftKey + '/' + reqId, next[shiftKey][reqId], { quiet: true });
+      try { document.dispatchEvent(new CustomEvent('jisu-temp-pass-changed', { detail: { zone: req.toZone, worker: req.workerKey, mode: modeArg === 'extra' ? 'support' : 'cover', shiftKey: shiftKey } })); } catch (_) { }
+      try { document.dispatchEvent(new CustomEvent('jisu-auth-changed')); } catch (_) { }
+      toast(worker.name + ' 님 ' + zoneLabel(req.toZone) + ' ' + (modeArg === 'extra' ? '지원' : '대근') + ' 초대를 승인했습니다.');
+      renderPanel(); paintBadge();
+    }, function () { toast('승인 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.'); });
+  }
+  function approveTempZoneRequest(reqId, shiftKey) { decideTempZoneRequest(reqId, shiftKey, true); }
+  function rejectTempZoneRequest(reqId, shiftKey) { decideTempZoneRequest(reqId, shiftKey, false); }
+  function applyTzReqs(v) {
+    if (!v || typeof v !== 'object') return;
+    var local = readJson(K_TZREQ, {}) || {};
+    var out = {};
+    Object.keys(local).forEach(function (sk) { out[sk] = local[sk]; });
+    Object.keys(v).forEach(function (sk) {
+      out[sk] = out[sk] || {};
+      Object.keys(v[sk] || {}).forEach(function (id) { out[sk][id] = v[sk][id]; });
+    });
+    S.tzReqs = out;
+    writeJson(K_TZREQ, out);
+    if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();
+    paintBadge();
   }
 
   /* ── 세션 ─────────────────────────────────────────────────────────────── */
@@ -1716,7 +1856,7 @@
     var s = adminSession();
     if (lbl) lbl.textContent = s ? '관리자' : '로그인';
     btn.title = s ? '관리자 창 열기' : '관리자 로그인 · 관리자 창';
-    var n = pendingList().length;
+    var n = pendingList().length + tzPendingList().length;
     if (S.desk && S.desk.req && S.desk.req.status === 'pending' && s && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile'))) n += 1;
     var b = btn.querySelector('.jg-badge');
     if (!b) { b = document.createElement('span'); b.className = 'jg-badge'; btn.appendChild(b); }
@@ -1759,6 +1899,7 @@
     var s = adminSession() || {};
     var pend = pendingList();
     var appr = approvedList();
+    var tzPend = tzPendingList();
     var req = S.desk && S.desk.req;
     var showReq = !!(req && req.status === 'pending' && (s.role === 'dev' || (s.role === 'admin' && s.device === 'mobile')));
     var roleLabel = 'POSCO-M · 가입 관리';
@@ -1769,7 +1910,8 @@
       '<button type="button" class="jg-x" id="jgClose" aria-label="닫기">✕</button></div></div>';
 
     h += '<div class="jg-tabs">' +
-      '<button type="button" class="jg-tab' + (S.adminTab === 'users' ? ' on' : '') + '" data-jg-tab="users">가입 승인 요청 <span class="tc">' + pend.length + '</span></button>' +
+      '<button type="button" class="jg-tab' + (S.adminTab === 'users' ? ' on' : '') + '" data-jg-tab="users">가입 승인 요청 <span class="tc">' + pend.length + '</span>' +
+      (tzPend.length ? '<span class="tc jg-tc-tz" style="background:#f97316;color:#fff" title="대근·지원 초대 승인 대기">초대 ' + tzPend.length + '</span>' : '') + '</button>' +
       '<button type="button" class="jg-tab' + (S.adminTab === 'qr' ? ' on' : '') + '" data-jg-tab="qr"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + (S.adminTab === 'qr' ? '#DEFF3B' : '#46586e') + '" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>구역 QR 발급</button></div>';
     /* 2026-12-19 18:43 수뽕 님 — 관리자 창 안 보고서 바로 열기 버튼(.jg-quick) 제거: 엑셀·실적 버튼은 상단 헤더 오른쪽에 표시 */
 
@@ -1789,6 +1931,14 @@
         pend.forEach(function (x) {
           h += rowHtml(x.key, x.u, true);
         });
+      }
+      h += '</div>';
+      /* 2026-12-20: 작업자가 (+) 로 보낸 대근·지원 초대 요청 — 승인하면 grantTempZonePass 로 1교대 패스 발급 */
+      h += '<div class="jg-gtitle">대근·지원 초대 승인 · ' + tzPend.length + '건</div><div class="jg-list jg-tzreq-list">';
+      if (!tzPend.length) {
+        h += '<div class="jg-empty">대기 중인 대근·지원 초대 요청이 없습니다.</div>';
+      } else {
+        tzPend.forEach(function (x) { h += tzReqRowHtml(x); });
       }
       h += '</div>';
       if (appr.length) {
@@ -1875,7 +2025,11 @@
       b.addEventListener('click', function () {
         var act = b.getAttribute('data-jg-act');
         var key = b.getAttribute('data-jg-key');
+        var tzReq = b.getAttribute('data-jg-req');
+        var tzShift = b.getAttribute('data-jg-shift');
         if (act === 'ok') approveUser(key);
+        else if (act === 'tz-ok') approveTempZoneRequest(tzReq, tzShift);
+        else if (act === 'tz-no') rejectTempZoneRequest(tzReq, tzShift);
         else if (act === 'del') {
           var u = S.users[key] || {};
           if (window.confirm((u.name || '') + ' 님의 사진·계정을 삭제할까요?\n삭제하면 그 사람은 바로 로그아웃됩니다.')) removeUserExec(key);
@@ -2111,7 +2265,8 @@
     var specs = [
       ['auth_users', function (v) { applyUsers(v); }, function () { onUsersDenied(); }],
       ['auth_admin', function (v) { applyAdminDev((v && v.phone) || null); }, function () { }],
-      ['auth_desktop', function (v) { applyDesk(v || null); }, function () { }]
+      ['auth_desktop', function (v) { applyDesk(v || null); }, function () { }],
+      ['temp_zone_requests', function (v) { applyTzReqs(v); }, function () { }]
     ];
     for (var i = 0; i < specs.length; i++) {
       try {
@@ -2144,6 +2299,7 @@
         });
         restGetR('auth_admin').then(function (r) { if (r.value !== null) applyAdminDev((r.value && r.value.phone) || null); });
         restGetR('auth_desktop').then(function (r) { if (r.value !== null) applyDesk(r.value); });
+        restGetR('temp_zone_requests').then(function (r) { if (r.value !== null) applyTzReqs(r.value); });
       }
       setTimeout(poll, 900);
       setInterval(poll, 8000);
@@ -2157,6 +2313,7 @@
         else if (e.key === K_ADMINDEV) applyAdminDev(readJson(K_ADMINDEV, null));
         else if (e.key === K_DESK) applyDesk(readJson(K_DESK, null));
         else if (e.key === K_PENDING) { S.pending = readJson(K_PENDING, null); }
+        else if (e.key === K_TZREQ) { applyTzReqs(readJson(K_TZREQ, {})); }
         else if (e.key === K_ADMIN) refreshAuthSurface();
       });
     } catch (_) { }
@@ -2273,6 +2430,10 @@
     removeUser: removeUserExec,
     approveDesk: approveDesk,
     rejectDesk: rejectDesk,
+    approveTempZoneRequest: approveTempZoneRequest,
+    rejectTempZoneRequest: rejectTempZoneRequest,
+    tempZonePendingList: tzPendingList,
+    tempZoneRequests: tzReqRead,
     logoutAdmin: logoutAdmin,
     logoutWorker: logoutWorker,
     onLoginButton: function () {

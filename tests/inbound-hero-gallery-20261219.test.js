@@ -109,7 +109,7 @@ test('① 가입 화면 — 카메라 제거 · 갤러리 선택 단일 버튼 �
   assert.match(bind, /if \(thumb\) thumb\.addEventListener\('click', openGallery\);/);
   assert.match(bind, /if \(albIn\) albIn\.click\(\)/);
   /* index.html 캐시 버스팅 */
-  assert.ok(INDEX.includes('<script src="./login-gate.js?v=202612192330"></script>'), 'login-gate.js?v= 캐시 버스팅이 갱신되지 않았다');
+  assert.ok(INDEX.includes('<script src="./login-gate.js?v=202612200030"></script>'), 'login-gate.js?v= 캐시 버스팅이 갱신되지 않았다');
 });
 
 const ALL_ZONES = ['production-a', 'production-b', 'production-c', 'production-d', 'production-e', 'production-f', 'production-g', 'production-h',
@@ -162,7 +162,9 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.match(top.body, /z-index:\s*3 !important/);
   /* 작업자 아바타 알약 · 관리자 전용 + 버튼(비관리자 숨김) */
   assert.match(css, /\.shift-avatar-pill\s*\{[^}]*position:\s*absolute !important/s, '.shift-avatar-pill 규칙이 없다');
-  assert.match(css, /body\.worker-zone-only[^{]*\.shift-add-btn,\s*html\.pastel-ui body:not\(\.is-jisu-admin\)[^{]*\.shift-add-btn\s*\{[^}]*display:\s*none !important[^}]*pointer-events:\s*none !important/s, '비관리자 + 버튼 숨김 규칙이 없다');
+  /* 2026-12-20: (+) 는 작업자 화면에도 똑같이 노출 · 작업자는 초대 요청(pending)만 등록(docs: tests/all-zones-hero-avatar-temp-pass-20261219) */
+  assert.equal(/body:not\(\.is-jisu-admin\)[^{]*\.shift-add-btn[^{]*\{[^}]*display:\s*none !important/s.test(css), false, '비관리자 + 숨김 규칙이 남아 있다');
+  assert.match(css, /html\.pastel-ui body:not\(#z1#z2#z3#z4#z5\):not\(#zz\)[^{]*\.enscape-header \.shift-add-btn\s*\{[^}]*display:\s*inline-flex !important/s, '모두에게 + 노출 규칙이 없다');
   assert.match(css, /body:not\(\.is-jisu-admin\)[^{]*\.shift-avatar-stack\s*\{\s*cursor:\s*default !important/, '비관리자 읽기 전용 아바타 스택 규칙이 없다');
 
   /* HTML 구조: 14개 구역 헤더 모두에 히어로 버튼 · 기본 이미지 · 파일 입력 · 웨이브, ✕ 는 마지막 자식 */
