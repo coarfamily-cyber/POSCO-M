@@ -9,6 +9,10 @@
 //   상단 헤더 오른쪽 엑셀(#xlsxDoneBtn)·실적(#perfBtn) 버튼 복원(마우스 올려야 보이던 투명 규칙도 제거),
 //   관리자 창 보고서 바로 열기(.jg-quick)는 마크업·CSS·클릭 연결 모두 제거.
 //   모바일(≤900px) 헤더 숨김 규칙과 실적 모달 PPT(#pfPptBtn)는 그대로 둔다.
+// 2026-12-19 #54531 수뽕 님 "액셀 실적버튼 반투명으로 해줘":
+//   상단 헤더 [액셀](#xlsxDoneBtn)·[실적](#perfBtn) 버튼을 진한 초록 그라데이션 → 은은한 반투명 글래스
+//   (rgba(15,23,42,.36) + rgba(255,255,255,.16) 테두리 + rgba(241,245,249,.85) 글자 + backdrop blur(8px), hover 시 .54).
+//   항상 반투명하게 보이되 투명(안 보임) 아님. 모바일 숨김·클릭·#pfPptBtn 그대로.
 // jsdom + 가짜 Firebase + 가짜 IndexedDB. 네트워크·운영 DB·푸시 서버로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -101,6 +105,16 @@ test('③ 정적 — 상단 헤더 엑셀·실적 버튼 복원(투명 숨김 �
   assert.ok(!GATE.includes('.jg-quick{display:flex'), '관리자 창 보고서 버튼 CSS 가 남아 있다');
   assert.ok(!/open-excel|open-perf/.test(GATE), '관리자 창 보고서 버튼 클릭 연결이 남아 있다');
   assert.match(HTML, /window\.jisuOpenReportEntry=function\(kind\)\{ const b=\$\(kind==='perf'\?'perfBtn':'xlsxDoneBtn'\); if\(b\)\{ b\.click\(\); return true; \} return false; \};/, 'jisuOpenReportEntry 창구가 없다');
+  /* 2026-12-19 #54531 "액셀 실적버튼 반투명으로 해줘" — 은은한 반투명 글래스(항상 보임) */
+  assert.ok(!/\.xlsx-btn\{[^}]*linear-gradient\(135deg,#15803d,#166534\)/.test(HTML), '상단 헤더 엑셀·실적 버튼에 진한 초록 그라데이션이 남아 있다');
+  assert.match(HTML, /\.xlsx-btn\{[^}]*background:rgba\(15,23,42,\.36\)/, '상단 헤더 버튼 반투명 슬레이트 배경이 없다');
+  assert.match(HTML, /\.xlsx-btn\{[^}]*border:1px solid rgba\(255,255,255,\.16\)/, '상단 헤더 버튼 반투명 테두리가 없다');
+  assert.ok(HTML.includes('box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)'), '전역 border 리셋을 피하는 반투명 1px inset 링 테두리가 없다');
+  assert.match(HTML, /\.xlsx-btn\{[^}]*color:rgba\(241,245,249,\.85\)/, '상단 헤더 버튼 소프트 화이트 글자색이 없다');
+  assert.match(HTML, /\.xlsx-btn\{[^}]*backdrop-filter:blur\(8px\)/, '상단 헤더 버튼 blur 글래스가 없다');
+  assert.ok(HTML.includes('> header .hdr-tools .xlsx-btn:is(#xlsxDoneBtn,#perfBtn):hover') && HTML.includes('border:1px solid rgba(255,255,255,.16) !important') && HTML.includes('background:rgba(15,23,42,.54) !important'), 'hover 시 조금 더 선명해지는 반투명 규칙(반투명 테두리 포함)이 없다');
+  assert.ok(!HTML.includes('linear-gradient(135deg,#4f46e5,#4338ca) !important'), '실적 버튼 남색 hover 그라데이션이 남아 있다');
+  assert.ok(HTML.includes('html:not(.kiosk) body:not(.worker-zone-only) .hdr-tools .xlsx-btn{display:none !important;}'), '모바일 숨김 규칙은 그대로여야 한다');
 });
 
 test('③ jsdom — 상단 헤더 엑셀·실적 버튼이 보이고 내부 열기 로직도 그대로 동작하며, 관리자 창에는 보고서 버튼이 없고 실적 모달 PPT 버튼은 보인다', async () => {
@@ -115,6 +129,12 @@ test('③ jsdom — 상단 헤더 엑셀·실적 버튼이 보이고 내부 열�
     assert.notEqual(disp(hp), 'none', '상단 실적 버튼이 숨겨져 있다: ' + disp(hp));
     assert.ok(!/transparent|rgba\(0, 0, 0, 0\)/.test(w.getComputedStyle(hx).color), '상단 엑셀 버튼 글자가 투명(숨김)이다: ' + w.getComputedStyle(hx).color);
     assert.ok(!/transparent|rgba\(0, 0, 0, 0\)/.test(w.getComputedStyle(hp).color), '상단 실적 버튼 글자가 투명(숨김)이다: ' + w.getComputedStyle(hp).color);
+    /* 2026-12-19 #54531 반투명 글래스 — 항상 반투명하게 보이되 완전 투명은 아니다 */
+    for (const [nm, el] of [['엑셀', hx], ['실적', hp]]) {
+      const cs = w.getComputedStyle(el);
+      assert.ok(!/transparent|rgba\(0, 0, 0, 0\)/.test(cs.backgroundColor || ''), nm + ' 버튼 배경이 완전 투명이다: ' + cs.backgroundColor);
+      assert.ok(/rgba\(15,\s*23,\s*42,\s*0?\.36\)/.test(cs.backgroundColor || ''), nm + ' 버튼 반투명 배경이 아니다: ' + cs.backgroundColor);
+    }
     /* 실적 모달 내부 PPT 버튼: 복원(보임) */
     const ppt = w.document.getElementById('pfPptBtn');
     assert.ok(ppt, 'PPT 버튼이 없다');
