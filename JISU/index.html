@@ -14607,9 +14607,9 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     }
     /* render() 을 카드 그리기(renderCards)와 나머지(지도 동선·잔량·구역 상태·사이드바)로 나눈다.
        카드 클릭은 카드만 먼저 그리고(다음 프레임에 파란불) 나머지는 한 프레임 뒤로 미룬다 — 2026-12-03 ⚡ */
-    function update(id,fn,opts){const all=load();const it=all.find(x=>x.id===id);if(!it)return;fn(it);save(all);
-      if(opts&&opts.deferRest){ renderCards(); flushModal(); deferRest(); return; }
-      render();if(modalKey)fillModal(modalKey);}
+    function update(id,fn,opts){const all=load();const it=all.find(x=>x.id===id);if(!it)return false;fn(it);const ok=save(all);
+      if(opts&&opts.deferRest){ renderCards(); flushModal(); deferRest(); return ok; }
+      render();if(modalKey)fillModal(modalKey);return ok;}
     function flushModal(){ try{ if(modalKey) fillModal(modalKey); }catch(_){} }
     /* 무거운 부가 갱신(drawMoves·jisuCarryRefresh·jisuStateRefresh·사이드바 목록)을 한 프레임 뒤로.
        카드의 파란불은 이미 그려졌으므로 화면은 첫 프레임에 바뀌고, 지도·구역 버튼 색만 1프레임 늦게 따라온다.
@@ -14663,9 +14663,12 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     function toggleCmdComplete(id,cardEl){
       const liveInp=cardEl?cardEl.querySelector('[data-cmd-progress="'+id+'"]'):null;
       const liveNum=liveInp?window.jisuParseInputNum(liveInp.value):null;
-      const fn=it=>applyCmdComplete(it,liveNum);
+      /* 스텝6 이펙트 송신(2026-12-20) — 작업완료(미완료→완료)로 저장 성공한 직후에만 구역 이벤트를 보낸다 */
+      let step6Done=false, step6Target='';
+      const fn=it=>{ const was=!!it.completed; applyCmdComplete(it,liveNum); if(!was&&it.completed){ step6Done=true; step6Target=it.target||''; } };
       try{ const cur=load().find(x=>x.id===id); if(cur&&cardEl) paintCmdCard(cardEl,applyCmdComplete(Object.assign({},cur),liveNum)); }catch(_){}
-      update(id,fn,{deferRest:true});
+      const ok=update(id,fn,{deferRest:true});
+      if(step6Done&&ok!==false){ try{ if(typeof window.emitStep6MobileFxForTarget==='function') window.emitStep6MobileFxForTarget(step6Target); }catch(_){} }
     }
     function onClick(e){const t=e.target.closest?e.target.closest('[data-cmd-del],[data-cmd-complete],[data-cmd-working],[data-cmd-progress],.work-ctrl'):null;
       if(!t){const tap=inboundCardTap(e);if(tap){e.stopPropagation();toggleCmdComplete(tap.id,tap.card);}return;}
@@ -20087,8 +20090,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     function okConfirmOne(id){
       const all=load(CKEY); okForm=null; okMsg=null;
+      const was=(all.find(r=>r.id===id)||{}).completed;
       if(!carryDoneOne(id,all)){ refresh(); return 0; }
-      save(CKEY, all);                                     /* 저장은 한 번 — RTDB 조건부 쓰기도 1회 */
+      const saved=save(CKEY, all);                         /* 저장은 한 번 — RTDB 조건부 쓰기도 1회 */
+      try{ const x=all.find(r=>r.id===id); if(saved!==false&&x&&!was&&x.completed&&typeof window.emitStep6MobileFxForTarget==='function') window.emitStep6MobileFxForTarget(x.target||''); }catch(_){}
       redraw(); refresh(); return 1;
     }
     function okConfirmAll(){
@@ -20096,11 +20101,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       let ok=true;
       try{ ok=window.confirm('이월 진행 중 '+pend.length+'건을 모두 확인(작업완료) 처리해 이월 목록에서 정리할까요?\n\n삭제가 아니라 작업완료 처리이며 그날 실적·엑셀에는 그대로 남습니다.'); }catch(_){ ok=true; }
       if(!ok) return 0;
-      const all=load(CKEY); let n=0;
-      pend.forEach(x=>{ if(carryDoneOne(x.id,all)) n++; });
+      const all=load(CKEY); let n=0; const newly=[];
+      pend.forEach(x=>{ const was=!!(all.find(r=>r.id===x.id)||{}).completed; if(carryDoneOne(x.id,all)){ n++; if(!was){ const y=all.find(r=>r.id===x.id); if(y) newly.push(y.target||''); } } });
       if(!n) return 0;
       okForm=null; okMsg=null;
-      save(CKEY, all);                                     /* 한 번에 저장 — 다건이어도 쓰기는 1회 */
+      const saved=save(CKEY, all);                         /* 한 번에 저장 — 다건이어도 쓰기는 1회 */
+      if(saved!==false){ newly.forEach(t=>{ try{ if(typeof window.emitStep6MobileFxForTarget==='function') window.emitStep6MobileFxForTarget(t); }catch(_){} }); }
       redraw(); refresh(); return n;
     }
     const openCarry=()=>load(CKEY).filter(x=>!x.closed&&x.carryCount&&x.kind!=='notice'&&(x.review!=='pending'||(x.completed&&!x.short)));
@@ -22354,25 +22360,25 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function saveLogSafe(lg){ try{ localStorage.setItem(LOG,JSON.stringify(lg.slice(-5000))); }catch(_){} }
     function currentUserSafe(){ try{ return localStorage.getItem('jisu-user')||''; }catch(_){ return ''; } }
     /* 설비 버튼: 대기 → 작업중 → 작업완료 → 대기. 완료로 넘어갈 때만 기록을 남기고, 완료를 되돌리면 그 기록도 지운다 */
-    function tapEq(k,e){ const d=load(), x=d.u[k]||(d.u[k]={}), sb=subsOf(x), cur=sb[e]||{};
+    function tapEq(k,e){ const d=load(), x=d.u[k]||(d.u[k]={}), sb=subsOf(x), cur=sb[e]||{}; let __step6JustDone=false;
       if(!cur.s){ sb[e]={s:'work',ts:now(),day:today()}; }
-      else if(cur.s==='work'){ const td=now(), ts=cur.ts||''; sb[e]={s:'done',ts,td,day:today(),doneAt:Date.now()};
+      else if(cur.s==='work'){ const td=now(), ts=cur.ts||''; sb[e]={s:'done',ts,td,day:today(),doneAt:Date.now()}; __step6JustDone=true;
         const lg=loadLog(); lg.push({day:today(),unit:k,equip:e,round:d.round||1,ts,td,by:currentUserSafe()}); saveLogSafe(lg); }
       else { sb[e]={s:''};
         const lg=loadLog(); for(let i=lg.length-1;i>=0;i--){ const y=lg[i]; if(y&&y.unit===k&&y.equip===e&&(y.round||1)===(d.round||1)){ lg.splice(i,1); break; } }
         saveLogSafe(lg); }
-      sync(x); save(d); draw(); if(window.jisuCmdRender) window.jisuCmdRender(); }
+      sync(x); save(d); draw(); if(__step6JustDone){ try{ if(typeof window.emitStep6MobileFx==='function') window.emitStep6MobileFx('env'); }catch(_){} } if(window.jisuCmdRender) window.jisuCmdRender(); }
     /* 메인통로 하위 2호기·3호기 버튼: 설비 버튼과 똑같이 대기 → 작업중(초록) → 작업완료(파랑) → 대기로 돈다.
        완료로 넘어갈 때만 jisu-env-log-v1 에 {day, unit:'메인통로', equip:'2호기'|'3호기', round, ts, td, by} 로 남기고,
        완료를 되돌리면 이번 회차의 그 기록도 지운다(설비와 같은 규칙). */
-    function tapAisleSub(k){ const d=load(), a=d.a||(d.a={s:''}), sb=aisleSubs(a), cur=sb[k]||{};
+    function tapAisleSub(k){ const d=load(), a=d.a||(d.a={s:''}), sb=aisleSubs(a), cur=sb[k]||{}; let __step6JustDone=false;
       if(!cur.s){ sb[k]={s:'work',ts:now(),day:today()}; }
-      else if(cur.s==='work'){ const td=now(), ts=cur.ts||''; sb[k]={s:'done',ts,td,day:today(),doneAt:Date.now()};
+      else if(cur.s==='work'){ const td=now(), ts=cur.ts||''; sb[k]={s:'done',ts,td,day:today(),doneAt:Date.now()}; __step6JustDone=true;
         const lg=loadLog(); lg.push({day:today(),unit:AISLE,equip:k,round:d.round||1,ts,td,by:currentUserSafe()}); saveLogSafe(lg); }
       else { sb[k]={s:''};
         const lg=loadLog(); for(let i=lg.length-1;i>=0;i--){ const y=lg[i]; if(y&&y.unit===AISLE&&y.equip===k&&(y.round||1)===(d.round||1)){ lg.splice(i,1); break; } }
         saveLogSafe(lg); }
-      syncAisle(a); save(d); draw(); if(window.jisuCmdRender) window.jisuCmdRender(); }
+      syncAisle(a); save(d); draw(); if(__step6JustDone){ try{ if(typeof window.emitStep6MobileFx==='function') window.emitStep6MobileFx('env'); }catch(_){} } if(window.jisuCmdRender) window.jisuCmdRender(); }
     /* [11-23] 사이드바 HOME '⚠ 환경 청소 알림' 각 줄 [확인] — 그 호기의 ack 만 오늘 날짜로 남긴다(cur.ack[호기]='YYYY-MM-DD').
        저장은 이 모듈의 load()/save() 그대로라 localStorage 와 Firebase RTDB(jisu/state/jisu-env-v1)에 함께 올라가고,
        청소 기록(jisu-env-log-v1)·회차(round)·설비 상태·엑셀 실적은 하나도 건드리지 않는다.
@@ -22435,7 +22441,7 @@ async function downloadCompleted(snapshot){
 async function action(kind){if(busy)return;try{save();const all=records(),row=all[active]||{},ts=workStamp();
 /* 2026-12-10 H-5 — 빈 피치를 작업완료로 저장하지 않는다(입고의 hasValidRows 와 같은 가드) */
 if(kind==='complete'&&row.workState!=='done'&&!hasContent()){try{window.jisuDailyReport&&window.jisuDailyReport.notify('피치 내용을 먼저 입력해 주세요. 빈 상태로는 작업완료할 수 없습니다.');}catch(_){ }return;}
-if(kind==='complete'){if(row.workState==='done'){row.workState='idle';delete row.completedAt;delete row.completionId;delete row.startedAt;delete row.beforeStart;row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));return;}busy=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),done={...row,workState:'done',completedAt:ts};delete done.beforeStart;Object.assign(row,done);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));updateWork();let snapshot=null;try{snapshot=await makeSnapshot(done,id,active);await window.jisuPitchArchive.put(snapshot);const fresh=records(),cur=fresh[active]||{};cur.completionId=id;fresh[active]=cur;localStorage.setItem(KEY,JSON.stringify(fresh));}catch(e){console.error('피치 완료 기록 보관 실패',e);}if(snapshot){try{await downloadCompleted(snapshot);}catch(e){console.error('피치 완료 엑셀 실패',e);}}return;}row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));}catch(e){console.error(e)}finally{busy=false;updateWork()}}
+if(kind==='complete'){if(row.workState==='done'){row.workState='idle';delete row.completedAt;delete row.completionId;delete row.startedAt;delete row.beforeStart;row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));return;}busy=true;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),done={...row,workState:'done',completedAt:ts};delete done.beforeStart;Object.assign(row,done);all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));try{if(typeof window.emitStep6MobileFx==='function')window.emitStep6MobileFx('pitch');}catch(_){}updateWork();let snapshot=null;try{snapshot=await makeSnapshot(done,id,active);await window.jisuPitchArchive.put(snapshot);const fresh=records(),cur=fresh[active]||{};cur.completionId=id;fresh[active]=cur;localStorage.setItem(KEY,JSON.stringify(fresh));}catch(e){console.error('피치 완료 기록 보관 실패',e);}if(snapshot){try{await downloadCompleted(snapshot);}catch(e){console.error('피치 완료 엑셀 실패',e);}}return;}row.savedAt=ts;row.savedAtMs=Date.now();all[active]=row;localStorage.setItem(KEY,JSON.stringify(all));}catch(e){console.error(e)}finally{busy=false;updateWork()}}
 document.getElementById('pitchSaveBtn').addEventListener('click',()=>action('save'));document.getElementById('pitchCompleteBtn').addEventListener('click',()=>action('complete'));
 document.getElementById('pitchDownloadAgain').addEventListener('click',async()=>{try{const row=records()[active]||{};const entries=await window.jisuPitchArchive.all(),snap=entries.find(p=>p.id===row.completionId);
   if(snap){await downloadCompleted(snap);return;}
@@ -23369,8 +23375,10 @@ paint()})();</script>
     rec.workState = "done";
     rec.completedAt = kstTime();
     all[activeDay] = rec;
-    saveAllRecords(all);
+    const savedInbound = saveAllRecords(all);
     updateWorkflowUI();
+    /* 스텝6 이펙트 송신(2026-12-20) — 모바일 현장 작업자 입고완료 저장 성공 직후 */
+    try { if (savedInbound !== false && typeof window.emitStep6MobileFx === 'function') window.emitStep6MobileFx('recv'); } catch (_) {}
 
     if (isMobInbound()) {
       if (saveStatusEl) saveStatusEl.textContent = `입고완료 저장됨! (${rec.completedAt}) · 다시 누르면 취소`;
@@ -45984,6 +45992,450 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     },
     alphaRightFraction: alphaRightFraction
   };
+})();
+</script>
+
+<script id="step6-fx-sync-js">
+/* ══ 스텝6 작업완료 이펙트(셀 화염) 실시간 동기화 — 2026-12-20 ══════════════════════
+   사양: `Jisu Step6 Fx Sync Guide 20261220` + 수뽕 님 조건 "지도가 1안일때만 효과적용 해줘"
+   · 송신(emitStep6MobileFx): 모바일 현장 작업자 화면(worker-zone-only 또는 모바일 뷰포트/UA)의
+     작업완료 저장 성공 직후에만 `jisu/fx_events` 에 { zoneId, type:'cel', src:'mobile', ts } 를 푸시한다.
+     try-catch 논블로킹 — 이펙트 전송 실패가 작업완료 저장 흐름을 차단하지 않는다.
+   · 수신(bindStep6FxListener): 관리자 PC 전용. 지도 1안일 때만 재생하고 2안('2')에서는 이벤트가 와도
+     캔버스·쉐이크 없이 조용히 스킵한다. ev.src==='mobile' && ev.type==='cel' 엄격 필터,
+     limitToLast(1) · 8초 신선도 · seenIds(최대 120) · document.hidden/reduced-motion 스킵 ·
+     구역별 1500ms 쿨다운 · 단일 쉐이크 락(__step6ShakeActive).
+   · 구역 ID(가이드 2절): ship, recv, pack2, pitch, wh, env, prodA~prodH, pack3
+       (앱 구역 키 outbound→ship · inbound→recv · packaging→pack2 · packaging-d→pack3 ·
+        warehouse→wh · environment→env · production-a~h→prodA~prodH) */
+(function(){
+  'use strict';
+
+  var FX_ZONE_APP_TO_ID = {
+    outbound: 'ship', inbound: 'recv', packaging: 'pack2', 'packaging-d': 'pack3',
+    pitch: 'pitch', warehouse: 'wh', environment: 'env',
+    'production-a': 'prodA', 'production-b': 'prodB', 'production-c': 'prodC', 'production-d': 'prodD',
+    'production-e': 'prodE', 'production-f': 'prodF', 'production-g': 'prodG', 'production-h': 'prodH'
+  };
+  var FX_ZONE_ID_TO_APP = {
+    ship: 'outbound', recv: 'inbound', pack2: 'packaging', pack3: 'packaging-d',
+    pitch: 'pitch', wh: 'warehouse', env: 'environment',
+    prodA: 'production-a', prodB: 'production-b', prodC: 'production-c', prodD: 'production-d',
+    prodE: 'production-e', prodF: 'production-f', prodG: 'production-g', prodH: 'production-h'
+  };
+  var FX_ZONE_IDS = ['ship','recv','pack2','pitch','wh','env','prodA','prodB','prodC','prodD','prodE','prodF','prodG','prodH','pack3'];
+  /* #mapStage 안의 실제 구역 버튼(지도 1안·2안 공통 DOM). wh(창고)는 클릭 버튼이 아니라 건물 라벨(data-bldg="W")이다. */
+  var FX_ZONE_SELECTORS = {
+    ship: '[data-toggle-zone="outbound"]',
+    recv: '[data-toggle-zone="inbound"]',
+    pack2: '[data-toggle-zone="packaging"]',
+    pack3: '[data-toggle-zone="packaging-d"]',
+    pitch: '[data-toggle-zone="pitch"]',
+    env: '[data-toggle-zone="environment"]',
+    wh: '[data-toggle-zone="warehouse"], [data-bldg="W"]',
+    prodA: '[data-toggle-zone="production-a"]',
+    prodB: '[data-toggle-zone="production-b"]',
+    prodC: '[data-toggle-zone="production-c"]',
+    prodD: '[data-toggle-zone="production-d"]',
+    prodE: '[data-toggle-zone="production-e"]',
+    prodF: '[data-toggle-zone="production-f"]',
+    prodG: '[data-toggle-zone="production-g"]',
+    prodH: '[data-toggle-zone="production-h"]'
+  };
+
+  function normalizeFxZone(z){
+    var s = String(z == null ? '' : z).trim();
+    if (s.indexOf(':') >= 0) s = s.split(':')[0];
+    if (Object.prototype.hasOwnProperty.call(FX_ZONE_APP_TO_ID, s)) return FX_ZONE_APP_TO_ID[s];
+    if (FX_ZONE_IDS.indexOf(s) >= 0) return s;
+    if (s === 'W' || s === 'w') return 'wh';
+    return '';
+  }
+
+  function getZoneButtonEl(zoneId){
+    try {
+      var zid = normalizeFxZone(zoneId);
+      if (!zid) return null;
+      var stage = document.getElementById('mapStage');
+      if (!stage) return null;
+      var sel = FX_ZONE_SELECTORS[zid];
+      return sel ? stage.querySelector(sel) : null;
+    } catch (_) { return null; }
+  }
+
+  /* 지도 1안(마법공학·기본) 판정 — window.jisuMapStyle 이 있으면 그 값, 없으면 localStorage */
+  function isMapStyle1(){
+    try {
+      if (window.jisuMapStyle && typeof window.jisuMapStyle.get === 'function') {
+        return window.jisuMapStyle.get() === '1';
+      }
+      return localStorage.getItem('jisu-map-style') !== '2';
+    } catch (_) { return true; }
+  }
+  function isWorkerOnlyView(){
+    try {
+      if (document.body && document.body.classList && document.body.classList.contains('worker-zone-only')) return true;
+      if (document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('worker-zone-only')) return true;
+    } catch (_) {}
+    return false;
+  }
+  /* 수신/재생 가드: 지도 1안 + 작업자 전용 화면 아님(관리자 지도에서만) */
+  function canPlayStep6Fx(){
+    if (isWorkerOnlyView()) return false;
+    if (!isMapStyle1()) return false;
+    return true;
+  }
+
+  /* ── 송신: 모바일 현장 작업자 저장 성공 직후(가이드 3절) ────────────────────────── */
+  function isMobileWorkerContext(){
+    if (document.body && document.body.classList && document.body.classList.contains('worker-zone-only')) return true;
+    try { if (document.documentElement && document.documentElement.classList.contains('worker-zone-only')) return true; } catch (_) {}
+    var uaMobile = /Android|iPhone|iPad|iPod|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    return uaMobile || (typeof window.innerWidth === 'number' && window.innerWidth <= 900);
+  }
+
+  function emitStep6MobileFx(zoneId){
+    try {
+      if (!isMobileWorkerContext()) return false;
+      var zid = normalizeFxZone(zoneId);
+      if (!zid) return false;
+      if (!window.firebase || typeof window.firebase.database !== 'function') return false;
+      var db = window.firebase.database();
+      if (!db || typeof db.ref !== 'function') return false;
+      var ts = Date.now();
+      try { if (window.firebase.database.ServerValue && window.firebase.database.ServerValue.TIMESTAMP != null) ts = window.firebase.database.ServerValue.TIMESTAMP; } catch (_) {}
+      var p = db.ref('jisu/fx_events').push({ zoneId: zid, type: 'cel', src: 'mobile', ts: ts });
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+      return true;
+    } catch (_) {
+      return false;   /* 이펙트 전송 실패는 작업완료 저장 흐름을 차단하지 않음 */
+    }
+  }
+  /* 앱 구역 키/작업지시 target → 가이드 구역 ID 로 바꿔 송신 */
+  function emitStep6MobileFxForTarget(target){
+    try {
+      var zid = normalizeFxZone(target);
+      if (!zid) return false;
+      return emitStep6MobileFx(zid);
+    } catch (_) { return false; }
+  }
+
+  /* ── 수신: 관리자 PC(가이드 4절) ──────────────────────────────────────────────── */
+  function bindStep6FxListener(getZoneButtonElFn){
+    if (!window.firebase || typeof window.firebase.database !== 'function') return function () {};
+    var ref;
+    try { ref = window.firebase.database().ref('jisu/fx_events').limitToLast(1); }
+    catch (_) { return function () {}; }
+
+    var seenIds = new Set();
+    var lastZoneFxAt = new Map();
+    var MAX_AGE_MS = 8000;
+    var ZONE_COOLDOWN_MS = 1500;
+    var reducedMotionQuery = (typeof window.matchMedia === 'function')
+      ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    var onChildAdded = function (snap) {
+      try {
+        var id = snap && snap.key;
+        if (!id || seenIds.has(id)) return;
+        seenIds.add(id);
+        if (seenIds.size > 120) seenIds.delete(seenIds.values().next().value);
+
+        /* 수뽕 님 조건(2026-12-20): 지도 1안·관리자 화면에서만 재생. 2안/작업자 화면은 조용히 스킵 */
+        if (!canPlayStep6Fx()) return;
+
+        var ev = (snap && typeof snap.val === 'function') ? snap.val() : null;
+        if (!ev || ev.src !== 'mobile' || ev.type !== 'cel') return;
+        if (typeof ev.zoneId !== 'string' || !ev.zoneId || ev.zoneId.length > 32) return;
+        if (typeof ev.ts !== 'number') return;
+
+        var now = Date.now();
+        if (Math.abs(now - ev.ts) > MAX_AGE_MS) return;
+        if (document.hidden) return;
+        if (reducedMotionQuery && reducedMotionQuery.matches) return;
+
+        var zid = normalizeFxZone(ev.zoneId);
+        if (!zid) return;
+
+        /* 동일 구역 연속 터짐 방지 (1500ms 쿨다운) */
+        var prevAt = lastZoneFxAt.get(zid) || 0;
+        if (now - prevAt < ZONE_COOLDOWN_MS) return;
+        lastZoneFxAt.set(zid, now);
+
+        var targetEl = (typeof getZoneButtonElFn === 'function') ? getZoneButtonElFn(zid) : getZoneButtonEl(zid);
+        if (!targetEl) return;
+        triggerStep6BlastVfx(targetEl, 'cel');
+      } catch (_) {}
+    };
+
+    ref.on('child_added', onChildAdded);
+    return function () { try { ref.off('child_added', onChildAdded); } catch (_) {} };
+  }
+
+  var __step6ShakeActive = false;
+  try {
+    Object.defineProperty(window, '__step6ShakeActive', {
+      get: function () { return __step6ShakeActive; },
+      set: function (v) { __step6ShakeActive = !!v; },
+      configurable: true
+    });
+  } catch (_) {}
+
+  /* 12282.jpg 스텝6 셀 셰이딩 폭발 (0~2.6s, 지면 균열 없음, 영구 잔상 없음, 클릭 흔적·토스트 없음) */
+  function triggerStep6BlastVfx(targetEl, theme) {
+    if (!targetEl) return false;
+    /* 수뽕 님 조건: 지도 1안·관리자 화면에서만 재생 (2안이거나 작업자 화면이면 아무것도 만들지 않는다) */
+    if (!canPlayStep6Fx()) return false;
+    theme = theme || 'cel';
+    targetEl.blur();
+
+    var P = {
+      cel: { fO:'#ff4e00', fM:'#ffce2b', fC:'#fffee6', sD:'#221d1b', sM:'#3d3531', dL:'#c7bba3', dS:'#8f836c' }
+    }[theme] || { fO:'#ff4e00', fM:'#ffce2b', fC:'#fffee6', sD:'#221d1b', sM:'#3d3531', dL:'#c7bba3', dS:'#8f836c' };
+
+    /* 가이드의 stage=targetEl.offsetParent 는 이 대시보드에서 .hotspot-wrapper(translate(-50%,-50%) 중앙 정렬)가 잡혀
+       쉐이크가 래퍼의 중앙 정렬까지 덮어쓰고 캔버스가 버튼 상자에 갇힌다. 지도 안 버튼이면 지도(#mapStage)를
+       무대로 잡는다 — 가이드 의도(전체 지도 단일 쉐이크 · 지도 위 캔버스) 그대로. */
+    var stage = (targetEl.closest && targetEl.closest('#mapStage')) || targetEl.offsetParent || document.body;
+    var origTr = stage.style.transform;
+    var rect = targetEl.getBoundingClientRect();
+    var sRect = stage === document.body ? { left: 0, top: 0 } : stage.getBoundingClientRect();
+    var pad = 200, W = rect.width + pad * 2, H = rect.height + pad * 2;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    var cv = document.createElement('canvas');
+    cv.width = W * dpr; cv.height = H * dpr;
+    Object.assign(cv.style, {
+      position: stage === document.body ? 'fixed' : 'absolute',
+      left: (rect.left - sRect.left - pad) + 'px',
+      top: (rect.top - sRect.top - pad) + 'px',
+      width: W + 'px', height: H + 'px',
+      pointerEvents: 'none', zIndex: 9999
+    });
+    stage.appendChild(cv);
+    var ctx = cv.getContext && cv.getContext('2d');
+    if (!ctx) { try { cv.remove(); } catch (_) {} return false; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var fcv = document.createElement('canvas');
+    fcv.width = cv.width; fcv.height = cv.height;
+    var fctx = fcv.getContext && fcv.getContext('2d');
+    if (!fctx) { try { cv.remove(); } catch (_) {} return false; }
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var cx = W / 2, cy = H / 2, bh = rect.height, TOTAL_MS = 2600;
+    var rand = function (a, b) { return a + Math.random() * (b - a); };
+    var eOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+    var eOut4 = function (t) { return 1 - Math.pow(1 - t, 4); };
+    var clamp = function (v, a, b) { return (v < a ? a : v > b ? b : v); };
+
+    /* 단일 쉐이크 락: 다른 구역이 동시 폭발해도 흔들림이 중첩되지 않음 */
+    var ownsShake = !__step6ShakeActive && stage !== document.body;
+    if (ownsShake) __step6ShakeActive = true;
+
+    try { if (typeof targetEl.animate === 'function') {
+      targetEl.animate(
+        [{ transform: 'scale(1.12,.76)' }, { transform: 'scale(.95,1.08)' }, { transform: 'scale(1,1)' }],
+        { duration: 380 }
+      );
+    } } catch (_) {}
+
+    var ribs = [-2.55, -2.15, -1.7, -1.25, -0.82, -0.4, -2.85].map(function (a) { return {
+      ang: a, reach: rand(78, 114), curl: rand(-0.9, 0.9), w: rand(30, 42)
+    }; });
+    /* ~38% 축소된 컴팩트 베이지 먼지링 (퍼프 12~19px) */
+    var dust = Array.from({ length: 20 }, function (_, i) { return {
+      th: (i / 20) * Math.PI * 2, r: rand(12, 19)
+    }; });
+    var t0 = performance.now();
+
+    (function loop(now) {
+      var age = now - t0, p = age / TOTAL_MS;
+      ctx.clearRect(0, 0, W, H);
+
+      if (ownsShake) {
+        if (age < 400) {
+          var k = Math.pow(1 - age / 400, 2) * 7.2;
+          stage.style.transform = 'translate3d(' + (Math.sin(age * 0.095) * k).toFixed(1) + 'px,' + (Math.cos(age * 0.115) * k).toFixed(1) + 'px,0)';
+        } else {
+          stage.style.transform = origTr;
+          __step6ShakeActive = false;
+        }
+      }
+
+      /* 1. 컴팩트 베이지 먼지링 (34 + eOut4(p) * 88) */
+      var df = clamp(1 - Math.pow(p, 1.3), 0, 1);
+      var rx = 34 + eOut4(p) * 88, ry = rx * 0.31;
+      dust.forEach(function (d) {
+        var isFront = Math.sin(d.th) >= 0;
+        ctx.save();
+        ctx.translate(cx + Math.cos(d.th) * rx, cy + bh * 0.34 + Math.sin(d.th) * ry);
+        ctx.scale(1.5, isFront ? 0.62 : 0.56);
+        ctx.globalAlpha = df * (isFront ? 0.68 : 0.86);
+        ctx.fillStyle = P.dS; ctx.beginPath(); ctx.arc(0, 0, d.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = P.dL; ctx.beginPath(); ctx.arc(-d.r * 0.1, -d.r * 0.2, d.r * 0.78, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      /* 2. 차콜 연기 덩어리 */
+      var sa = p < 0.2 ? p * 5 : Math.pow(clamp(1 - (p - 0.2) / 0.8, 0, 1), 1.25);
+      [-1, 0, 1].forEach(function (s, idx) {
+        ctx.save();
+        ctx.translate(cx + s * 32 * eOut(p), cy - 42 - eOut(p) * (74 + idx * 18));
+        ctx.globalAlpha = sa * 0.92;
+        ctx.fillStyle = P.sD; ctx.beginPath(); ctx.arc(0, 0, 30 + idx * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = P.sM; ctx.beginPath(); ctx.arc(-7, -7, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      /* 3. 구멍 뚫린 3톤 컬링 화염 + 중앙 버튼 가독성 destination-out 투과 창 */
+      if (age < 1700) {
+        var fp = age / 1700, ext = eOut4(clamp(fp * 2.1, 0, 1));
+        fctx.clearRect(0, 0, W, H);
+        [[P.fO, 1.08], [P.fM, 0.72], [P.fC, 0.42]].forEach(function (pair) {
+          var c = pair[0], ws = pair[1];
+          fctx.fillStyle = c;
+          ribs.forEach(function (r) {
+            var dx = Math.cos(r.ang), dy = Math.sin(r.ang), nx = -dy, ny = dx, l = r.reach * ext;
+            var p1x = cx + dx * l * 0.56 + nx * r.curl * l * 0.24;
+            var p1y = cy + dy * l * 0.56 + ny * r.curl * l * 0.24;
+            var p2x = cx + dx * l + nx * r.curl * l * 0.5;
+            var p2y = cy + dy * l + ny * r.curl * l * 0.5;
+            fctx.beginPath();
+            fctx.moveTo(cx + nx * r.w * ws * 0.45, cy + ny * r.w * ws * 0.45);
+            fctx.quadraticCurveTo(p1x + nx * r.w * ws * 0.7, p1y + ny * r.w * ws * 0.7, p2x, p2y);
+            fctx.quadraticCurveTo(p1x - nx * r.w * ws * 0.4, p1y - ny * r.w * ws * 0.4, cx - nx * r.w * ws * 0.45, cy - ny * r.w * ws * 0.45);
+            fctx.closePath();
+            fctx.fill();
+          });
+        });
+
+        fctx.globalCompositeOperation = 'destination-out';
+        ribs.forEach(function (r) {
+          var dx = Math.cos(r.ang), dy = Math.sin(r.ang), l = r.reach * ext * 0.58;
+          fctx.beginPath(); fctx.arc(cx + dx * l, cy + dy * l, r.w * (0.2 + fp * 0.46), 0, Math.PI * 2); fctx.fill();
+        });
+
+        /* 피크 순간에도 중앙 버튼 라벨(입고 0/2, 출고 0/14 등)이 은은하게 보이도록 투과 창 적용 */
+        var pgR = Math.max(rect.width * 0.72, 42);
+        var pg = fctx.createRadialGradient(cx, cy, bh * 0.18, cx, cy, pgR);
+        pg.addColorStop(0, 'rgba(0,0,0,0.62)');
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        fctx.fillStyle = pg;
+        fctx.beginPath(); fctx.arc(cx, cy, pgR, 0, Math.PI * 2); fctx.fill();
+        fctx.globalCompositeOperation = 'source-over';
+
+        ctx.save();
+        ctx.globalAlpha = (fp < 0.55 ? 1 : 1 - (fp - 0.55) / 0.45) * 0.84;
+        ctx.drawImage(fcv, 0, 0, W, H);
+        ctx.restore();
+      }
+
+      if (age < TOTAL_MS) requestAnimationFrame(loop);
+      else {
+        if (ownsShake) { stage.style.transform = origTr; __step6ShakeActive = false; }
+        cv.remove();
+      }
+    })(t0);
+    return true;
+  }
+
+  /* ── 바인딩: Firebase RTDB 초기화·인증 로그인 완료 뒤 1회만 (중복 바인딩 금지) ────────── */
+  var __step6FxBound = false;
+  var __step6FxUnsub = null;
+  var __step6FxBindCount = 0;
+
+  function __step6FxBindNow(){
+    if (__step6FxBound) return true;
+    if (isWorkerOnlyView()) return false;              /* 작업자 화면은 송신만 한다 */
+    try {
+      var off = bindStep6FxListener(getZoneButtonEl);
+      if (typeof off !== 'function') return false;
+      __step6FxUnsub = off;
+      __step6FxBound = true;
+      __step6FxBindCount++;
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function ensureStep6FxListener(){
+    try {
+      if (__step6FxBound) return true;
+      if (isWorkerOnlyView()) return false;
+      if (!window.firebase || typeof window.firebase.database !== 'function') return false;
+      if (!window.firebase.apps || !window.firebase.apps.length) return false;   /* RTDB 초기화 전 */
+      if (typeof window.firebase.auth === 'function') {
+        var a = null, u = null;
+        try { a = window.firebase.auth(); } catch (_) { a = null; }
+        try { u = a && a.currentUser; } catch (_) { u = null; }
+        if (!u) return false;                          /* 인증 로그인 완료 전 */
+      }
+      return __step6FxBindNow();
+    } catch (_) { return false; }
+  }
+
+  function initStep6FxBinding(){
+    if (isWorkerOnlyView()) return;
+    if (ensureStep6FxListener()) return;
+
+    /* 인증 로그인 완료(또는 재로그인) 때마다 확인 — 이미 바인딩됐으면 그대로 둔다 */
+    try {
+      if (window.firebase && typeof window.firebase.auth === 'function') {
+        var auth = window.firebase.auth();
+        if (auth && typeof auth.onAuthStateChanged === 'function') {
+          auth.onAuthStateChanged(function (u) {
+            if (u) { setTimeout(function () { try { ensureStep6FxListener(); } catch (_) {} }, 0); }
+            else if (__step6FxBound) {
+              /* 로그아웃: 구독을 떼고 다시 로그인하면 새로 1회 붙인다 */
+              try { if (__step6FxUnsub) __step6FxUnsub(); } catch (_) {}
+              __step6FxUnsub = null; __step6FxBound = false;
+            }
+          });
+        }
+      }
+    } catch (_) {}
+    try {
+      document.addEventListener('jisu-auth-changed', function () {
+        setTimeout(function () { try { ensureStep6FxListener(); } catch (_) {} }, 0);
+      });
+    } catch (_) {}
+
+    var tries = 0;
+    var timer = setInterval(function () {
+      if (__step6FxBound || ++tries > 60) { try { clearInterval(timer); } catch (_) {} return; }
+      try { ensureStep6FxListener(); } catch (_) {}
+    }, 500);
+    setTimeout(function () { try { ensureStep6FxListener(); } catch (_) {} }, 0);
+  }
+
+  window.getZoneButtonEl = getZoneButtonEl;
+  window.isMobileWorkerContext = isMobileWorkerContext;
+  window.emitStep6MobileFx = emitStep6MobileFx;
+  window.emitStep6MobileFxForTarget = emitStep6MobileFxForTarget;
+  window.bindStep6FxListener = bindStep6FxListener;
+  window.triggerStep6BlastVfx = triggerStep6BlastVfx;
+  window.jisuStep6Fx = {
+    ZONE_IDS: FX_ZONE_IDS.slice(),
+    APP_TO_ID: FX_ZONE_APP_TO_ID,
+    ID_TO_APP: FX_ZONE_ID_TO_APP,
+    ZONE_SELECTORS: FX_ZONE_SELECTORS,
+    normalizeZone: normalizeFxZone,
+    getZoneButtonEl: getZoneButtonEl,
+    isMapStyle1: isMapStyle1,
+    isWorkerOnlyView: isWorkerOnlyView,
+    canPlay: canPlayStep6Fx,
+    isMobileWorkerContext: isMobileWorkerContext,
+    emit: emitStep6MobileFx,
+    emitForTarget: emitStep6MobileFxForTarget,
+    bind: bindStep6FxListener,
+    trigger: triggerStep6BlastVfx,
+    ensureBound: ensureStep6FxListener,
+    status: function () {
+      return { bound: __step6FxBound, bindCount: __step6FxBindCount, hasUnsub: typeof __step6FxUnsub === 'function', shakeActive: __step6ShakeActive, mapStyle: isMapStyle1() ? '1' : '2', workerOnly: isWorkerOnlyView() };
+    }
+  };
+
+  initStep6FxBinding();
 })();
 </script>
 
