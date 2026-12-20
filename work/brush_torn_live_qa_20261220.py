@@ -91,10 +91,14 @@ INFO_JS = r"""() => {
   const card = document.querySelector('#hotspot-inbound > .expand-card');
   const filterEl = document.querySelector('#inbDeckleEdge');
   const dm = filterEl ? filterEl.querySelector('feDisplacementMap') : null;
+  const bandEl = document.querySelector('#inbDeckleBand');
+  const bandScales = bandEl ? [...bandEl.querySelectorAll('feDisplacementMap')].map(x => x.getAttribute('scale')) : [];
+  const bandBlur = bandEl && bandEl.querySelector('feGaussianBlur') ? bandEl.querySelector('feGaussianBlur').getAttribute('stdDeviation') : null;
   return {
     night, zones,
     waveStops: stops('inbHeroWaveGrad'), bandStops: stops('inbHeroBandGrad'),
     deckleScale: dm ? dm.getAttribute('scale') : null,
+    bandScales, bandBlur,
     cardBg: card ? getComputedStyle(card).backgroundImage.slice(0, 220) : null,
     bandClassCount: document.querySelectorAll('.inb-torn-wave-band').length,
     fillClassCount: document.querySelectorAll('.inb-torn-wave-fill').length,
@@ -174,11 +178,11 @@ async def main():
         bad_wash = [z for z, v in zs.items() if want_img not in (v['washBg'] or '') or 'url(' not in (v['washBg'] or '')]
         check(tag + ' 14개 구역 붓터치 wash 가 실제 WebP(%s)를 cover 로 참조' % want_img, not bad_wash, bad_wash[:5])
         bad_wave = [z for z, v in zs.items() if v['viewBox'] != '0 0 480 80' or v['fillD'] != WAVE_PATH or v['pathCount'] != 2
-                    or 'inbDeckleEdge' not in (v['fillFilter'] or '') or 'inbDeckleEdge' not in (v['bandFilter'] or '')
+                    or 'inbDeckleEdge' not in (v['fillFilter'] or '') or 'inbDeckleBand' not in (v['bandFilter'] or '')
                     or 'inbHeroBandGrad' not in (v['bandFill'] or '') or v['waveLeft'] != '-6px']
         check(tag + ' 14개 구역 큰 S자 물결(480×80·경로 불변) + 밴드 1개(총 path 2개) + fill·band 데클 필터 + 좌우 -6px', not bad_wave, {k: zs[k] for k in bad_wave[:2]})
-        check(tag + ' 데클 필터 scale 4.3 · 밴드 14개 · 기존 rim 0개', info['deckleScale'] == '4.3' and info['bandClassCount'] == 14 and info['fillClassCount'] == 14 and info['rimCount'] == 0,
-              {'scale': info['deckleScale'], 'band': info['bandClassCount'], 'fill': info['fillClassCount'], 'rim': info['rimCount']})
+        check(tag + ' 데클 3단 변위(5.4/3.2/1.5) + 밴드 전용 블러 0.16 · 밴드 14개 · 기존 rim 0개', info['deckleScale'] == '5.4' and info['bandScales'] == ['5.4', '3.2', '1.5'] and info['bandBlur'] == '0.16' and info['bandClassCount'] == 14 and info['fillClassCount'] == 14 and info['rimCount'] == 0,
+              {'scale': info['deckleScale'], 'bandScales': info['bandScales'], 'blur': info['bandBlur'], 'band': info['bandClassCount'], 'fill': info['fillClassCount'], 'rim': info['rimCount']})
         return zs
 
     async with async_playwright() as p:
@@ -206,13 +210,13 @@ async def main():
             if theme == 'day':
                 bst = [s['c'] for s in info['bandStops']]
                 wst = [s['c'] for s in info['waveStops']]
-                check('B-day 밴드 그라디언트 stop #ffffff→#f7f3ea · 본문 채움 크림 #faf7e6/#f9f6e7',
-                      bst == ['rgb(255, 255, 255)', 'rgb(247, 243, 234)'] and wst == ['rgb(250, 247, 230)', 'rgb(250, 247, 230)', 'rgb(249, 246, 231)'], {'band': bst, 'wave': wst})
+                check('B-day 밴드 그라디언트 stop #ffffff→#f8f4ea · 본문 채움 크림 #faf7e6/#f9f6e7',
+                      bst == ['rgb(255, 255, 255)', 'rgb(248, 244, 234)'] and wst == ['rgb(250, 247, 230)', 'rgb(250, 247, 230)', 'rgb(249, 246, 231)'], {'band': bst, 'wave': wst})
             else:
                 bst = [s['c'] for s in info['bandStops']]
                 wst = [s['c'] for s in info['waveStops']]
-                check('B-night 밴드 밝은 회백색 #e2e8f0→#cbd5e1 · 본문 OLED 딥 블랙 #07090d→#06070a · 카드 #06070a',
-                      bst == ['rgb(226, 232, 240)', 'rgb(203, 213, 225)'] and wst == ['rgb(7, 9, 13)', 'rgb(7, 9, 13)', 'rgb(6, 7, 10)'] and 'rgb(6, 7, 10)' in (info['cardBg'] or ''),
+                check('B-night 밴드 밝은 회백색 #f1f5f9→#cfd8e3 · 본문 OLED 딥 블랙 #07090d→#06070a · 카드 #06070a',
+                      bst == ['rgb(241, 245, 249)', 'rgb(207, 216, 227)'] and wst == ['rgb(7, 9, 13)', 'rgb(7, 9, 13)', 'rgb(6, 7, 10)'] and 'rgb(6, 7, 10)' in (info['cardBg'] or ''),
                       {'band': bst, 'wave': wst, 'card': info['cardBg']})
             await open_zone(pg, 'inbound', 750)
             shot = os.path.join(OUT, 'posco-m-%s-brush-torn-pc-20261220.png' % theme)
@@ -233,7 +237,7 @@ async def main():
             await open_zone(pg, 'outbound', 700)
             o = await pg.evaluate("""() => { const w=document.querySelector('#hotspot-outbound'); const h=w.querySelector('.enscape-header'); const b=w.querySelector('.inb-torn-wave-band'); const ws=w.querySelector('.inb-hdr-brush-wash'); return {wash:getComputedStyle(ws).backgroundImage.slice(0,120), band:!!b, bandFilter:getComputedStyle(b).filter}; }""")
             want = 'inbound-hdr-brush-%s.webp' % theme
-            check('B-%s OUTBOUND 헤더도 같은 WebP 붓터치·밴드' % theme, want in o['wash'] and o['band'] and 'inbDeckleEdge' in o['bandFilter'], o)
+            check('B-%s OUTBOUND 헤더도 같은 WebP 붓터치·밴드' % theme, want in o['wash'] and o['band'] and 'inbDeckleBand' in o['bandFilter'], o)
             await pg.evaluate("() => window.setInboundTheme('auto')")
             await ctx.close()
 
