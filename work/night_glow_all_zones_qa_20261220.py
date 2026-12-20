@@ -191,6 +191,16 @@ NIGHT_JS = r"""(zone) => {
     rimFilter: (() => { const r = root.querySelector('.inb-hero-wave .inb-torn-wave-rim'); return r ? cs(r).filter : null; })(),
     rimStroke: (() => { const r = root.querySelector('.inb-hero-wave .inb-torn-wave-rim'); return r ? cs(r).stroke : null; })(),
     rimOpacity: (() => { const r = root.querySelector('.inb-hero-wave .inb-torn-wave-rim'); return r ? cs(r).opacity : null; })(),
+    brushCount: root.querySelectorAll(':scope > .expand-card > .enscape-header > .inb-hdr-brush-wrap').length,
+    brushPos: (() => { const b = root.querySelector('.inb-hero-wave') && root.querySelector('.inb-hdr-brush-wrap'); return b ? cs(b).position : null; })(),
+    brushZ: (() => { const b = root.querySelector('.inb-hdr-brush-wrap'); return b ? cs(b).zIndex : null; })(),
+    brushWashBg: (() => { const b = root.querySelector('.inb-hdr-brush-wash'); return b ? cs(b).backgroundImage : null; })(),
+    brushBlend: (() => { const b = root.querySelector('.inb-hdr-brush-svg'); return b ? cs(b).mixBlendMode : null; })(),
+    brushOpacity: (() => { const b = root.querySelector('.inb-hdr-brush-svg'); return b ? cs(b).opacity : null; })(),
+    brushSvgFilter: (() => { const r = root.querySelector('.inb-hdr-brush-svg rect'); return r ? cs(r).filter : null; })(),
+    brushRect: (() => { const b = root.querySelector('.inb-hdr-brush-wrap'); if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })(),
+    headerRect: (() => { const h = root.querySelector('.enscape-header'); if (!h) return null; const r = h.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })(),
+    brushInBody: root.querySelectorAll('.inb-hdr-brush-wrap').length - root.querySelectorAll('.enscape-header .inb-hdr-brush-wrap').length,
     stops,
     stopComputed: stops.map(s => { const c = parse(s); return c ? lum(c) : null; }),
     titleColor: cs(title).color, titleLum: lum(parse(cs(title).color)),
@@ -429,6 +439,11 @@ async def main():
                     check('A-0b 주간 데클 엣지 — 필터 url(#inbDeckleEdge) 적용 · 림 stroke rgba(255,255,255,0.85) · 웨이브 상자 좌우 -4px 확장 · 큰 S자 path 불변',
                           'inbDeckleEdge' in (dk['ff'] or '') and 'inbDeckleEdge' in (dk['rf'] or '') and dk['rs'] == 'rgba(255, 255, 255, 0.85)' and dk['ro'] == '0.9' and dk['left'] == '-4px'
                           and dk['path'] == 'M0,38 C55,54 110,63 175,64.5 C220,54 305,11 380,11 C415,11 455,22 480,34 L480,80 L0,80 Z', dk)
+                    bd = await pg.evaluate("() => { const root=document.getElementById('hotspot-inbound'); const h=root.querySelector('.enscape-header'); const w=root.querySelector('.inb-hdr-brush-wrap'); const ws=root.querySelector('.inb-hdr-brush-wash'); const sv=root.querySelector('.inb-hdr-brush-svg'); const rc=root.querySelector('.inb-hdr-brush-svg rect'); const hr=h.getBoundingClientRect(), wr=w.getBoundingClientRect(); return { wraps: document.querySelectorAll('.inb-hdr-brush-wrap').length, inHeader: document.querySelectorAll('.enscape-header .inb-hdr-brush-wrap').length, wash: getComputedStyle(ws).backgroundImage, blend: getComputedStyle(sv).mixBlendMode, op: getComputedStyle(sv).opacity, filter: rc?getComputedStyle(rc).filter:null, z: getComputedStyle(w).zIndex, pos: getComputedStyle(w).position, sameRect: Math.abs(hr.x-wr.x)<1&&Math.abs(hr.width-wr.width)<1&&Math.abs(hr.bottom-wr.bottom)<1, bodyLeak: root.querySelectorAll('.cmd-item .inb-hdr-brush-wrap, .inbound-log .inb-hdr-brush-wrap, .pitch-log .inb-hdr-brush-wrap, .env-units .inb-hdr-brush-wrap').length }; }")
+                    check('A-0c 주간 헤더 붓터치 — 14개 래퍼 · 크림/피치 wash(rgb 250,242,225 · 248,229,207) · multiply 0.52 · filter inbBrushGrain · z0 헤더 일치·본문 누수 0',
+                          bd['wraps'] == 14 and bd['inHeader'] == 14 and 'rgb(250, 242, 225)' in (bd['wash'] or '') and 'rgb(248, 229, 207)' in (bd['wash'] or '')
+                          and bd['blend'] == 'multiply' and bd['op'] == '0.52' and 'inbBrushGrain' in (bd['filter'] or '') and bd['z'] == '0' and bd['pos'] == 'absolute'
+                          and bd['sameRect'] and bd['bodyLeak'] == 0, bd)
                 snaps[tag] = {}
                 for z in MAIN_ZONES:
                     await open_zone(pg, z, 650)
@@ -467,6 +482,13 @@ async def main():
         await pg.route(re.compile(r'^https?://'), make_route(False))
         await pg.add_init_script(init_js('admin', 'day'))
         await pg.goto(ORIGIN, wait_until='load'); await pg.wait_for_timeout(3300); await kill_pwa(pg)
+        # 주간(day) 데클 엣지 증적 — setInboundTheme('day') 후 INBOUND 캡처
+        await pg.evaluate("() => window.setInboundTheme('day')"); await pg.wait_for_timeout(350)
+        await open_zone(pg, 'inbound', 680)
+        day_shot = os.path.join(OUT, 'posco-m-day-deckle-inbound-pc-20261220.png')
+        await pg.screenshot(path=day_shot)
+        check('B-0a 주간 PC INBOUND 데클 엣지 증적 저장', os.path.getsize(day_shot) > 20000, day_shot)
+        await close_zone(pg)
         # day → night 전환
         await pg.evaluate("() => window.setInboundTheme('night')")
         await pg.wait_for_timeout(500)
@@ -490,6 +512,11 @@ async def main():
             ok_frame = (m.get('open') and m.get('night') and 'rgb(22, 29, 43)' in (m.get('headerBg') or '') and 'rgb(16, 21, 32)' in (m.get('headerBg') or '')
                         and 'rgba(12, 15, 21, 0.98)' in (m.get('cardBg') or '') and 'rgb(7, 9, 13)' in (m.get('cardBg') or '')
                         and m.get('cardColor') == 'rgb(241, 245, 249)')
+            ok_brush = (m.get('brushCount') == 1 and m.get('brushZ') == '0' and m.get('brushPos') == 'absolute'
+                        and 'rgb(11, 13, 18)' in (m.get('brushWashBg') or '') and 'rgb(23, 28, 38)' in (m.get('brushWashBg') or '')
+                        and m.get('brushBlend') == 'screen' and m.get('brushOpacity') == '0.32'
+                        and 'inbBrushGrain' in (m.get('brushSvgFilter') or '') and m.get('brushInBody') == 0
+                        and m.get('brushRect') == m.get('headerRect'))
             ok_text = (m.get('titleLum', 0) > 0.8 and m.get('titleColor') == 'rgb(248, 250, 252)')
             # theme cards present & dark radial
             themes = m.get('themes') or []
@@ -544,12 +571,13 @@ async def main():
             scan = await pg.evaluate(CONTRAST_JS, z)
             ok_scan = scan.get('issues') == [] and scan.get('checked', 0) >= 5
             # one combined check per zone
-            ok = ok_wave and ok_frame and ok_text and ok_themes and ok_theme6 and ok_ctrl and ok_memo and ok_photo and zspec and ok_scan
+            ok = ok_wave and ok_frame and ok_brush and ok_text and ok_themes and ok_theme6 and ok_ctrl and ok_memo and ok_photo and zspec and ok_scan
             zone_summary.append({'zone': z, 'ok': ok, 'checked': scan.get('checked'), 'issues': scan.get('issues'), 'dim': scan.get('dimCount'),
-                                 'themes': seen, 'wave': ok_wave, 'frame': ok_frame, 'text': ok_text, 'themesOk': ok_themes and ok_theme6,
+                                 'themes': seen, 'wave': ok_wave, 'frame': ok_frame, 'brush': ok_brush, 'text': ok_text, 'themesOk': ok_themes and ok_theme6,
                                  'ctrl': ok_ctrl, 'memo': ok_memo, 'photo': ok_photo, 'zspec': zspec, 'zdetail': zdetail})
-            check(pre + ' 야간 다크 글로우 — 프레임·헤더·큰 S자 웨이브(다크 차콜 stop)·타이틀·6색 카드·버튼·특이사항·대비 스캔 0건',
-                  ok, {'wave': ok_wave, 'frame': ok_frame, 'text': ok_text, 'themes': ok_themes and ok_theme6, 'ctrl': ok_ctrl, 'memo': ok_memo, 'photo': ok_photo, 'zspec': zspec,
+            check(pre + ' 야간 다크 글로우 — 프레임·헤더 붓터치(차콜 wash·screen 0.32)·큰 S자 웨이브(다크 차콜 stop·데클)·타이틀·6색 카드·버튼·특이사항·대비 스캔 0건',
+                  ok, {'wave': ok_wave, 'frame': ok_frame, 'brush': ok_brush, 'brushWash': (m.get('brushWashBg') or '')[:180], 'brushBlend': m.get('brushBlend'), 'brushOpacity': m.get('brushOpacity'),
+                       'brushRect': m.get('brushRect'), 'headerRect': m.get('headerRect'), 'text': ok_text, 'themes': ok_themes and ok_theme6, 'ctrl': ok_ctrl, 'memo': ok_memo, 'photo': ok_photo, 'zspec': zspec,
                        'issues': scan.get('issues'), 'checked': scan.get('checked'), 'dim': scan.get('dimCount'), 'zdetail': zdetail} if not ok else {'checked': scan.get('checked'), 'dim': scan.get('dimCount')})
             if z == 'outbound':
                 shot = os.path.join(OUT, 'posco-m-night-glow-outbound-pc-20261220.png')
@@ -582,6 +610,10 @@ async def main():
         await pg.goto(ORIGIN + '?zone=inbound', wait_until='load'); await pg.wait_for_timeout(3300); await kill_pwa(pg)
         pre_auto = await pg.evaluate("() => ({ night: document.documentElement.classList.contains('ib-night-glow'), kst: window.jisuInboundNightGlow.isNightKst(), pref: localStorage.getItem('jisu-inbound-theme-pref'), wzo: document.body.classList.contains('worker-zone-only') })")
         check('C-0 모바일 작업자 로드 직후 — auto 상태가 KST 시각과 일치 · body.worker-zone-only', pre_auto['night'] == pre_auto['kst'] and pre_auto['wzo'], pre_auto)
+        await pg.evaluate("() => window.setInboundTheme('day')"); await pg.wait_for_timeout(400)
+        day_shot_m = os.path.join(OUT, 'posco-m-day-deckle-inbound-mobile-20261220.png')
+        await pg.screenshot(path=day_shot_m)
+        check('C-0b 주간 모바일 INBOUND 데클 엣지 증적 저장', os.path.getsize(day_shot_m) > 20000, day_shot_m)
         await pg.evaluate("() => window.setInboundTheme('night')")
         await pg.wait_for_timeout(500)
         m = await pg.evaluate(NIGHT_JS, 'inbound')
@@ -592,6 +624,9 @@ async def main():
                 and m.get('stops') == ['rgb(12, 15, 21)', 'rgb(12, 15, 21)', 'rgb(10, 13, 19)']
                 and m.get('waveH') == '52px' and m.get('waveViewBox') == '0 0 480 80'
                 and 'inbDeckleEdge' in (m.get('fillFilter') or '') and m.get('rimStroke') == 'rgba(148, 163, 184, 0.28)'
+                and m.get('brushCount') == 1 and m.get('brushBlend') == 'screen' and m.get('brushOpacity') == '0.32'
+                and 'rgb(11, 13, 18)' in (m.get('brushWashBg') or '') and 'inbBrushGrain' in (m.get('brushSvgFilter') or '')
+                and m.get('brushRect') == m.get('headerRect')
                 and m.get('inbInput', {}).get('bg') == 'rgba(10, 14, 22, 0.82)' and m.get('inbInput', {}).get('color') == 'rgb(248, 250, 252)'
                 and m.get('inbSaveBtn', {}).get('color') == 'rgb(253, 230, 138)'
                 and m.get('inbCompleteBtn', {}).get('bg') == 'rgba(24, 30, 44, 0.78)' and m.get('inbCompleteBtn', {}).get('color') == 'rgb(241, 245, 249)'
