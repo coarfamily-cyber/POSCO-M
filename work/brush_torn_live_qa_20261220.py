@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""POSCO-M 헤더 실제 유화 붓터치 WebP + 선명한 한지 찢김 단면 밴드 — 격리 Chromium 라이브 QA (2026-12-20)
+"""POSCO-M 헤더 실제 유화 붓터치 WebP + 강화 한지 찢김(deckle) + 모달 폴라로이드 액자/라운드 클리핑/컷아웃 보존 — 격리 Chromium 라이브 QA (2026-12-20)
 
   · LIVE: https://coarfamily-cyber.github.io/POSCO-M/JISU/ 만 허용, 그 외 모든 외부 요청 차단(운영 DB 쓰기 0 · /api/push 0 · ntfy 0)
   · 저장소 파일 제공(fake) 없음 — 실제 GitHub Pages 응답만 사용한다.
@@ -8,16 +8,20 @@
    B. PC 1440×900 관리자 · day/night 전환
       · 14개 구역 헤더 붓터치 wash background-image 에 day/night WebP 각각 포함 · 크림/피치(주간) 그라데이션 폴백 유지
       · 큰 S자 물결 viewBox 480×80 · 채움 path 14개 불변 · 찢김 단면 밴드 14개(fill url(#inbHeroBandGrad))
-      · 데클 필터 #inbDeckleEdge(scale 4.3) 가 fill·band 모두 적용 · 웨이브 좌우 -6px
-      · 밴드 그라데이션 stop: 주간 rgb(255,255,255)/rgb(247,243,234) · 야간 rgb(226,232,240)/rgb(203,213,225)
+      · 데클 필터 #inbDeckleEdge 3단 변위(9.2/5.0/2.2) · 밴드 전용 블러 0.16 · 영역 -4%/-40%/108%/180% · 웨이브 좌우 -10px(헤더+20px)
+      · 밴드 drop-shadow 0 1.5px 2.4px(주간 0.34 / 야간 0.65) · 밴드 두께 불규칙 5.5~14.5 viewBox 단위(path 14개 동일)
+      · 밴드 그라데이션 stop: 주간 rgb(255,255,255)/rgb(248,244,234) · 야간 rgb(241,245,249)/rgb(207,216,227)
       · 야간 본문 채움 stop rgb(7,9,13)/rgb(6,7,10) · 헤더 붓터치 night WebP · 카드 OLED #06070a
-   C. 모바일 412×915 작업자 ?zone=inbound · day/night — 동일 확인 + 대비
-   D. 스크린샷 4장 (downloads/posco-m-day-brush-torn-mobile-20261220.png 등) + 픽셀 확인(야간 밴드 밝음 > 본문 어두움)
+      · 폴라로이드(PITCH 불투명 사각 사진): .inb-hero-btn.is-polaroid-hero · rotate(-3deg) · 주간 #fffdf8 / 야간 #eceae3 · img 74px cover · mask none
+        · 모달 카드 border-radius 26px · overflow-x hidden · overflow-y auto · isolation isolate · 제목·알약·✕ 겹침 0
+      · 투명 컷아웃(INBOUND 기본 강아지 · OUTBOUND 커스텀 투명 PNG): .is-cutout · 폴라로이드 0 · transform none · 배경 투명
+   C. 모바일 412×915 작업자 ?zone=inbound · day/night — 동일 확인 + 대비 + INBOUND 컷아웃 보존 + 스크린샷
+   D. 모바일 412×915 · 360×800 관리자 팝업 PITCH — 폴라로이드 78px/66px · 제목·알약·✕ 겹침 0 · 모달 라운드 26px
    E. pageerror 0 · 콘솔 error 0(차단 외부 제외) · 운영 DB 쓰기/실제 푸시 0
 """
-import asyncio, json, os, re, sys, datetime, io
+import asyncio, base64, io, json, os, re, sys, datetime
 from playwright.async_api import async_playwright
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ORIGIN = 'https://coarfamily-cyber.github.io/POSCO-M/JISU/'
 OUT = '/workspace/downloads'
@@ -30,6 +34,34 @@ ZONES = ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environmen
          'production-a', 'production-b', 'production-c', 'production-d',
          'production-e', 'production-f', 'production-g', 'production-h']
 WAVE_PATH = 'M0,38 C55,54 110,63 175,64.5 C220,54 305,11 380,11 C415,11 455,22 480,34 L480,80 L0,80 Z'
+BAND_TAIL = 'L480,40.2 C474.7,39.5 '
+ROT_3DEG = 'matrix(0.99863, -0.052336, 0.052336, 0.99863, 0, 0)'
+
+
+def make_photo_data_url():
+    """불투명 사각 사진(갤러리 선택 사진 모사) — JPEG · 320×240."""
+    im = Image.new('RGB', (320, 240), (226, 196, 170))
+    d = ImageDraw.Draw(im)
+    for y in range(240):
+        d.line([(0, y), (320, y)], fill=(int(200 + y * 0.2), int(150 + y * 0.3), int(120 + y * 0.25)))
+    d.ellipse([90, 40, 230, 180], fill=(120, 90, 140))
+    d.rectangle([30, 170, 290, 220], fill=(250, 235, 210))
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=82)
+    return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+def make_cutout_data_url():
+    """투명 컷아웃 사진(모서리 알파 0) — PNG RGBA · 240×180."""
+    im = Image.new('RGBA', (240, 180), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.ellipse([60, 20, 180, 160], fill=(90, 170, 120, 255))
+    d.rectangle([100, 100, 140, 170], fill=(60, 120, 90, 255))
+    buf = io.BytesIO(); im.save(buf, 'PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+PHOTO_DATA = make_photo_data_url()
+CUTOUT_DATA = make_cutout_data_url()
 
 
 def build_seed():
@@ -37,6 +69,8 @@ def build_seed():
         {'id': 'qa-1', 'target': 'inbound', 'kind': 'instruction', 'text': '구형화포장?', 'at': '00:00', 'day': TODAY},
         {'id': 'qa-2', 'target': 'inbound', 'kind': 'instruction', 'text': 'SH 36 TON', 'at': '00:00', 'day': TODAY},
         {'id': 'qa-n', 'target': 'inbound', 'kind': 'notice', 'text': '안전모·보호구 착용 필수', 'at': '08:00', 'day': TODAY},
+        {'id': 'qa-p1', 'target': 'pitch', 'kind': 'instruction', 'text': 'SH 36 TON', 'at': '00:00', 'day': TODAY},
+        {'id': 'qa-p2', 'target': 'pitch', 'kind': 'instruction', 'text': '구형화포장?', 'at': '00:00', 'day': TODAY},
     ]
     memos = [{'id': 'm1', 'target': 'inbound:09:00', 'tag': 'issue', 'text': '점검 필요 사항 테스트', 'at': '09:05', 'by': '김지수', 'day': TODAY, 'ack': False}]
     inb = {TODAY: {'shiftKey': TODAY + '-am', 'rows': [
@@ -53,6 +87,9 @@ def init_js(kind, pref='day'):
         s = "localStorage.setItem('jisu-admin-session-v1',JSON.stringify({role:'dev',id:'7777',sid:'qa-brush',device:'desktop',at:1}));"
     else:
         s = "localStorage.setItem('jisu-worker-session-v1',JSON.stringify({key:'u_inb1',name:'최입고',zone:'inbound',at:3000,loggedAt:Date.now()}));"
+    # 히어로 사진 시드 — PITCH: 불투명 사각 사진(폴라로이드) · OUTBOUND: 투명 컷아웃 PNG(자동 감지 = 컷아웃) · INBOUND: 기본 강아지(컷아웃)
+    s += "localStorage.setItem('jisu-zone-hero-photo-v1:pitch'," + json.dumps(PHOTO_DATA) + ");"
+    s += "localStorage.setItem('jisu-zone-hero-photo-v1:outbound'," + json.dumps(CUTOUT_DATA) + ");"
     return ("try{var d=new Date(Date.now()+9*3600000);sessionStorage.setItem('jisu-auto-excel-asked',"
             "d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')"
             "+(d.getUTCHours()>=18?'-pm':'-am'));localStorage.setItem('jisu-inbound-theme-pref','" + pref + "');"
@@ -73,6 +110,10 @@ INFO_JS = r"""() => {
     const fill = wv && wv.querySelector('.inb-torn-wave-fill');
     const band = wv && wv.querySelector('.inb-torn-wave-band');
     const paths = wv ? [...wv.querySelectorAll(':scope > path')] : [];
+    const btn = hdr ? hdr.querySelector('.inb-hero-btn') : null;
+    const img = btn ? btn.querySelector('.inb-hero-cat') : null;
+    const bcs = btn ? getComputedStyle(btn) : null;
+    const ics = img ? getComputedStyle(img) : null;
     zones[z] = {
       wrap: hdr ? hdr.querySelectorAll(':scope > .inb-hdr-brush-wrap').length : 0,
       washBg: wash ? getComputedStyle(wash).backgroundImage.slice(0, 260) : null,
@@ -85,24 +126,89 @@ INFO_JS = r"""() => {
       bandFilter: band ? getComputedStyle(band).filter : null,
       waveLeft: wv ? getComputedStyle(wv).left : null,
       waveH: wv ? getComputedStyle(wv).height : null,
+      waveW: wv ? Math.round(wv.getBoundingClientRect().width) : null,
+      hdrW: hdr ? Math.round(hdr.getBoundingClientRect().width) : null,
+      btnCls: btn ? btn.className : null,
+      heroKind: btn ? btn.getAttribute('data-hero-kind') : null,
+      btnTransform: bcs ? bcs.transform : null,
+      btnBg: bcs ? bcs.backgroundColor : null,
+      btnRadius: bcs ? bcs.borderRadius : null,
+      btnW: btn ? Math.round(btn.getBoundingClientRect().width) : null,
+      imgH: ics ? ics.height : null,
+      imgFit: ics ? ics.objectFit : null,
+      imgMask: ics ? ics.maskImage.slice(0, 30) : null,
     };
   });
   const stops = id => [...document.querySelectorAll('#' + id + ' stop')].map(s => ({ c: getComputedStyle(s).stopColor, o: getComputedStyle(s).stopOpacity }));
   const card = document.querySelector('#hotspot-inbound > .expand-card');
   const filterEl = document.querySelector('#inbDeckleEdge');
   const dm = filterEl ? filterEl.querySelector('feDisplacementMap') : null;
+  const filterRegion = filterEl ? [filterEl.getAttribute('x'), filterEl.getAttribute('y'), filterEl.getAttribute('width'), filterEl.getAttribute('height')] : null;
   const bandEl = document.querySelector('#inbDeckleBand');
   const bandScales = bandEl ? [...bandEl.querySelectorAll('feDisplacementMap')].map(x => x.getAttribute('scale')) : [];
   const bandBlur = bandEl && bandEl.querySelector('feGaussianBlur') ? bandEl.querySelector('feGaussianBlur').getAttribute('stdDeviation') : null;
+  const bandRegion = bandEl ? [bandEl.getAttribute('x'), bandEl.getAttribute('y'), bandEl.getAttribute('width'), bandEl.getAttribute('height')] : null;
   return {
     night, zones,
     waveStops: stops('inbHeroWaveGrad'), bandStops: stops('inbHeroBandGrad'),
     deckleScale: dm ? dm.getAttribute('scale') : null,
-    bandScales, bandBlur,
+    filterRegion, bandScales, bandBlur, bandRegion,
     cardBg: card ? getComputedStyle(card).backgroundImage.slice(0, 220) : null,
     bandClassCount: document.querySelectorAll('.inb-torn-wave-band').length,
     fillClassCount: document.querySelectorAll('.inb-torn-wave-fill').length,
     rimCount: document.querySelectorAll('.inb-torn-wave-rim').length,
+    polaroidCount: document.querySelectorAll('.inb-hero-btn.is-polaroid-hero').length,
+    cutoutCount: document.querySelectorAll('.inb-hero-btn.is-cutout').length,
+  };
+}"""
+
+POLAROID_JS = r"""() => {
+  const w = document.querySelector('.hotspot-wrapper.is-open');
+  if (!w) return null;
+  const c = w.querySelector(':scope > .expand-card');
+  const b = w.querySelector('.inb-hero-btn');
+  const img = b && b.querySelector('.inb-hero-cat');
+  const t = w.querySelector('.enscape-title');
+  const pill = w.querySelector('.shift-avatar-pill');
+  const cx = w.querySelector('.enscape-close-x');
+  const bcs = b ? getComputedStyle(b) : null;
+  const ccs = c ? getComputedStyle(c) : null;
+  const br = b ? b.getBoundingClientRect() : null;
+  const tr = t ? t.getBoundingClientRect() : null;
+  const pr = pill ? pill.getBoundingClientRect() : null;
+  const cr = cx ? cx.getBoundingClientRect() : null;
+  const cardR = c ? c.getBoundingClientRect() : null;
+  const inter = (a, x) => !!(a && x) && !(a.right < x.left || x.right < a.left || a.bottom < x.top || x.bottom < a.top);
+  const topAt = r => {
+    if (!r) return null;
+    const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    if (!el) return null;
+    if (el.closest('.enscape-title')) return 'title';
+    if (el.closest('.shift-avatar-pill')) return 'pill';
+    if (el.closest('.enscape-close-x')) return 'close';
+    return el.tagName + '.' + String(el.className || '');
+  };
+  return {
+    zone: w.id.replace('hotspot-', ''),
+    card: cardR ? {
+      radius: ccs.borderRadius, ox: ccs.overflowX, oy: ccs.overflowY, iso: ccs.isolation,
+      rect: [Math.round(cardR.x), Math.round(cardR.y), Math.round(cardR.width), Math.round(cardR.height)]
+    } : null,
+    cls: b ? b.className : null,
+    kind: b ? b.getAttribute('data-hero-kind') : null,
+    transform: bcs ? bcs.transform : null,
+    bg: bcs ? bcs.backgroundColor : null,
+    radius: bcs ? bcs.borderRadius : null,
+    w: br ? Math.round(br.width) : null,
+    h: br ? Math.round(br.height) : null,
+    rect: br ? [Math.round(br.x), Math.round(br.y), Math.round(br.width), Math.round(br.height)] : null,
+    insideCard: !!(br && cardR) && br.left >= cardR.left - 1 && br.top >= cardR.top - 1 && br.right <= cardR.right + 1 && br.bottom <= cardR.bottom + 1,
+    imgH: img ? getComputedStyle(img).height : null,
+    imgFit: img ? getComputedStyle(img).objectFit : null,
+    imgMask: img ? getComputedStyle(img).maskImage.slice(0, 30) : null,
+    overlapTitle: inter(br, tr), overlapPill: inter(br, pr), overlapClose: inter(br, cr),
+    titleTop: topAt(tr), pillTop: topAt(pr), closeTop: topAt(cr),
+    titleRect: tr ? [Math.round(tr.x), Math.round(tr.y), Math.round(tr.width), Math.round(tr.height)] : null,
   };
 }"""
 
@@ -179,11 +285,46 @@ async def main():
         check(tag + ' 14개 구역 붓터치 wash 가 실제 WebP(%s)를 cover 로 참조' % want_img, not bad_wash, bad_wash[:5])
         bad_wave = [z for z, v in zs.items() if v['viewBox'] != '0 0 480 80' or v['fillD'] != WAVE_PATH or v['pathCount'] != 2
                     or 'inbDeckleEdge' not in (v['fillFilter'] or '') or 'inbDeckleBand' not in (v['bandFilter'] or '')
-                    or 'inbHeroBandGrad' not in (v['bandFill'] or '') or v['waveLeft'] != '-6px']
-        check(tag + ' 14개 구역 큰 S자 물결(480×80·경로 불변) + 밴드 1개(총 path 2개) + fill·band 데클 필터 + 좌우 -6px', not bad_wave, {k: zs[k] for k in bad_wave[:2]})
-        check(tag + ' 데클 3단 변위(5.4/3.2/1.5) + 밴드 전용 블러 0.16 · 밴드 14개 · 기존 rim 0개', info['deckleScale'] == '5.4' and info['bandScales'] == ['5.4', '3.2', '1.5'] and info['bandBlur'] == '0.16' and info['bandClassCount'] == 14 and info['fillClassCount'] == 14 and info['rimCount'] == 0,
-              {'scale': info['deckleScale'], 'bandScales': info['bandScales'], 'blur': info['bandBlur'], 'band': info['bandClassCount'], 'fill': info['fillClassCount'], 'rim': info['rimCount']})
+                    or 'inbHeroBandGrad' not in (v['bandFill'] or '') or v['waveLeft'] != '-10px'
+                    or not (v['bandD'] or '').startswith(WAVE_PATH[:70]) or BAND_TAIL not in (v['bandD'] or '')
+                    or v['waveW'] != (v['hdrW'] + 20)]
+        check(tag + ' 14개 구역 큰 S자 물결(480×80·경로 불변) + 강화 밴드(총 path 2개) + fill·band 데클 필터 + 좌우 -10px(헤더+20px)', not bad_wave, {k: zs[k] for k in bad_wave[:2]})
+        bad_shadow = [z for z, v in zs.items() if 'drop-shadow' not in (v['bandFilter'] or '') or '1.5px' not in (v['bandFilter'] or '') or '2.4px' not in (v['bandFilter'] or '')
+                      or (('0.65' if theme == 'night' else '0.34') not in (v['bandFilter'] or ''))]
+        check(tag + ' 밴드 drop-shadow(0 1.5px 2.4px %s)' % ('야간 0.65' if theme == 'night' else '주간 0.34'), not bad_shadow, {k: (zs[k]['bandFilter'] or '')[:140] for k in bad_shadow[:2]})
+        check(tag + ' 데클 3단 변위(9.2/5.0/2.2) + 영역 -4%/-40%/108%/180% + 밴드 전용 블러 0.16 · 밴드 14개 · 기존 rim 0개',
+              info['deckleScale'] == '9.2' and info['bandScales'] == ['9.2', '5.0', '2.2'] and info['bandBlur'] == '0.16'
+              and info['filterRegion'] == ['-4%', '-40%', '108%', '180%'] and info['bandRegion'] == ['-4%', '-40%', '108%', '180%']
+              and info['bandClassCount'] == 14 and info['fillClassCount'] == 14 and info['rimCount'] == 0,
+              {'scale': info['deckleScale'], 'bandScales': info['bandScales'], 'blur': info['bandBlur'], 'region': info['filterRegion'], 'bandRegion': info['bandRegion']})
+        # 폴라로이드 자동 분류 — PITCH(불투명 사각 사진)=폴라로이드 1개 · 나머지 13개(기본 강아지 + OUTBOUND 커스텀 투명 PNG)=컷아웃
+        zs_ = zs
+        pol_ok = ('is-polaroid-hero' in (zs_['pitch']['btnCls'] or '') and zs_['pitch']['heroKind'] == 'photo' and zs_['pitch']['btnTransform'] == ROT_3DEG
+                  and zs_['pitch']['btnBg'] == ('rgb(236, 234, 227)' if theme == 'night' else 'rgb(255, 253, 248)') and zs_['pitch']['btnRadius'] == '6px'
+                  and zs_['pitch']['imgFit'] == 'cover' and zs_['pitch']['imgMask'] == 'none')
+        cut_bad = [z for z, v in zs_.items() if z != 'pitch' and ('is-cutout' not in (v['btnCls'] or '') or 'is-polaroid-hero' in (v['btnCls'] or '')
+                                                                    or v['heroKind'] != 'cutout' or v['btnTransform'] != 'none' or v['btnBg'] != 'rgba(0, 0, 0, 0)')]
+        check(tag + ' 폴라로이드 자동 분류 — PITCH 불투명 사진=is-polaroid-hero(회전 -3deg·%s·img cover·mask none)' % ('야간 #eceae3' if theme == 'night' else '주간 #fffdf8'),
+              pol_ok, {k: zs_['pitch'][k] for k in ('btnCls', 'heroKind', 'btnTransform', 'btnBg', 'btnRadius', 'imgFit', 'imgMask')})
+        check(tag + ' 나머지 13개 구역(INBOUND 기본 강아지 · OUTBOUND 커스텀 투명 PNG 포함)=is-cutout(폴라로이드 0·변형 없음) · 폴라로이드 수 1',
+              not cut_bad and info['polaroidCount'] == 1 and info['cutoutCount'] == 13, {'bad': cut_bad[:4], 'polaroid': info['polaroidCount'], 'cutout': info['cutoutCount']})
+        check(tag + ' INBOUND 컷아웃 보존 — transform none · 배경 투명 · 하단 페이드 마스크 유지 · img contain',
+              zs_['inbound']['btnTransform'] == 'none' and zs_['inbound']['btnBg'] == 'rgba(0, 0, 0, 0)' and (zs_['inbound']['imgMask'] or 'none') != 'none' and zs_['inbound']['imgFit'] == 'contain',
+              {k: zs_['inbound'][k] for k in ('btnCls', 'btnTransform', 'btnBg', 'imgH', 'imgFit', 'imgMask')})
         return zs
+
+    def expect_polaroid(pl, theme, tag, want_w, want_img_h):
+        ok = bool(pl) and 'is-polaroid-hero' in (pl['cls'] or '') and pl['transform'] == ROT_3DEG and pl['radius'] == '6px' \
+            and pl['bg'] == ('rgb(236, 234, 227)' if theme == 'night' else 'rgb(255, 253, 248)') \
+            and pl['w'] == want_w and pl['imgH'] == want_img_h and pl['imgFit'] == 'cover' and pl['imgMask'] == 'none'
+        check(tag + ' PITCH 폴라로이드 — rotate(-3deg) · %s · %dpx 폭 · img %s cover · radius 6px' % ('야간 #eceae3' if theme == 'night' else '주간 #fffdf8', want_w, want_img_h), ok, pl)
+        card = (pl or {}).get('card') or {}
+        check(tag + ' 모달 카드 클리핑 — border-radius 26px · overflow-x hidden · overflow-y auto · isolation isolate',
+              card.get('radius') == '26px' and card.get('ox') == 'hidden' and card.get('oy') == 'auto' and card.get('iso') == 'isolate', card)
+        check(tag + ' 폴라로이드가 모달 라운드 안쪽 · 제목·아바타 알약·✕ 와 겹침 0 (elementFromPoint=title/pill/close)',
+              bool(pl) and pl['insideCard'] and not pl['overlapTitle'] and not pl['overlapPill'] and not pl['overlapClose']
+              and pl['titleTop'] == 'title' and pl['pillTop'] == 'pill' and pl['closeTop'] == 'close',
+              {k: (pl or {}).get(k) for k in ('insideCard', 'overlapTitle', 'overlapPill', 'overlapClose', 'titleTop', 'pillTop', 'closeTop', 'rect', 'titleRect')})
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(args=['--no-sandbox'])
@@ -219,12 +360,11 @@ async def main():
                       bst == ['rgb(241, 245, 249)', 'rgb(207, 216, 227)'] and wst == ['rgb(7, 9, 13)', 'rgb(7, 9, 13)', 'rgb(6, 7, 10)'] and 'rgb(6, 7, 10)' in (info['cardBg'] or ''),
                       {'band': bst, 'wave': wst, 'card': info['cardBg']})
             await open_zone(pg, 'inbound', 750)
-            shot = os.path.join(OUT, 'posco-m-%s-brush-torn-pc-20261220.png' % theme)
+            shot = os.path.join(OUT, 'posco-m-more-torn-%s-pc-20261220.png' % theme)
             await pg.screenshot(path=shot)
             check('B-%s PC INBOUND 스크린샷 저장' % theme, os.path.getsize(shot) > 20000, shot)
             im = Image.open(shot).convert('RGB')
             geo = await pg.evaluate("""() => { const r=document.querySelector('#hotspot-inbound > .expand-card').getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }""")
-            # 헤더 아래 본문(카드 상단 1/4) 평균 밝기 : 주간 밝음 / 야간 어두움
             body = (max(0, geo[0] + 20), max(0, geo[1] + 150), min(1440, geo[0] + geo[2] - 20), min(900, geo[1] + 320))
             med = pct_lum(im, body, 0.5)
             p10 = pct_lum(im, body, 0.10)
@@ -232,12 +372,25 @@ async def main():
                 check('B-day PC 본문 중앙값 밝기 > 190 (밝은 종이 본문)', med > 190, {'median': med, 'p10': p10, 'box': body})
             else:
                 check('B-night PC 본문 바탕 p10 < 28 · 중앙값 < 70 (OLED 매트 블랙 바탕, 카드·배너 포함 영역)', p10 < 28 and med < 70, {'median': med, 'p10': p10, 'box': body})
-            # 다른 구역(OUTBOUND) 도 같은 붓터치·밴드가 보이는지 열어 확인
+            pl_in = await pg.evaluate(POLAROID_JS)
+            check('B-%s PC INBOUND 모달 — 컷아웃 히어로(폴라로이드 아님·변형 없음) + 모달 카드 26px 클리핑' % theme,
+                  bool(pl_in) and 'is-cutout' in (pl_in['cls'] or '') and 'is-polaroid-hero' not in (pl_in['cls'] or '') and pl_in['transform'] == 'none'
+                  and (pl_in['card'] or {}).get('radius') == '26px' and (pl_in['card'] or {}).get('ox') == 'hidden',
+                  {'cls': (pl_in or {}).get('cls'), 'transform': (pl_in or {}).get('transform'), 'card': (pl_in or {}).get('card')})
             await close_zone(pg)
             await open_zone(pg, 'outbound', 700)
-            o = await pg.evaluate("""() => { const w=document.querySelector('#hotspot-outbound'); const h=w.querySelector('.enscape-header'); const b=w.querySelector('.inb-torn-wave-band'); const ws=w.querySelector('.inb-hdr-brush-wash'); return {wash:getComputedStyle(ws).backgroundImage.slice(0,120), band:!!b, bandFilter:getComputedStyle(b).filter}; }""")
+            o = await pg.evaluate("""() => { const w=document.querySelector('#hotspot-outbound'); const h=w.querySelector('.enscape-header'); const b=w.querySelector('.inb-torn-wave-band'); const ws=w.querySelector('.inb-hdr-brush-wash'); const p=w.querySelector('.inb-hero-btn'); return {wash:getComputedStyle(ws).backgroundImage.slice(0,120), band:!!b, bandFilter:getComputedStyle(b).filter, cls:p.className, transform:getComputedStyle(p).transform}; }""")
             want = 'inbound-hdr-brush-%s.webp' % theme
-            check('B-%s OUTBOUND 헤더도 같은 WebP 붓터치·밴드' % theme, want in o['wash'] and o['band'] and 'inbDeckleBand' in o['bandFilter'], o)
+            check('B-%s OUTBOUND 헤더도 같은 WebP 붓터치·밴드 · 커스텀 투명 PNG 는 컷아웃(폴라로이드 아님)' % theme,
+                  want in o['wash'] and o['band'] and 'inbDeckleBand' in o['bandFilter'] and 'is-cutout' in o['cls'] and 'is-polaroid-hero' not in o['cls'] and o['transform'] == 'none', o)
+            await close_zone(pg)
+            await open_zone(pg, 'pitch', 750)
+            pl = await pg.evaluate(POLAROID_JS)
+            expect_polaroid(pl, theme, 'B-%s PC' % theme, 92, '74px')
+            shot2 = os.path.join(OUT, 'posco-m-polaroid-pitch-%s-pc-20261220.png' % theme)
+            await pg.screenshot(path=shot2)
+            check('B-%s PC PITCH 폴라로이드 스크린샷 저장' % theme, os.path.getsize(shot2) > 20000, shot2)
+            await close_zone(pg)
             await pg.evaluate("() => window.setInboundTheme('auto')")
             await ctx.close()
 
@@ -253,13 +406,12 @@ async def main():
             expect_common(info, theme, 'C-%s 모바일' % theme)
             vis = await pg.evaluate("""() => { const w=document.querySelector('#hotspot-inbound .inb-hero-wave'); const h=document.querySelector('#hotspot-inbound .enscape-header'); const wr=w.getBoundingClientRect(), hr=h.getBoundingClientRect(); const ws=document.querySelector('#hotspot-inbound .inb-hdr-brush-wash'); const bgi=getComputedStyle(ws).backgroundImage; return {wzo:document.body.classList.contains('worker-zone-only'), waveH:getComputedStyle(w).height, waveW:Math.round(wr.width), hdrW:Math.round(hr.width), washOk:bgi.includes('inbound-hdr-brush-')}; }""")
             check('C-%s 모바일 412 풀스크린 · 웨이브 52px · 헤더 폭 일치 · 붓터치 WebP' % theme,
-                  vis['wzo'] and vis['waveH'] == '52px' and vis['hdrW'] == 412 and vis['washOk'], vis)
-            shot = os.path.join(OUT, 'posco-m-%s-brush-torn-mobile-20261220.png' % theme)
+                  vis['wzo'] and vis['waveH'] == '52px' and vis['hdrW'] == 412 and vis['waveW'] == 432 and vis['washOk'], vis)
+            shot = os.path.join(OUT, 'posco-m-more-torn-%s-mobile-20261220.png' % theme)
             await pg.screenshot(path=shot)
             check('C-%s 모바일 INBOUND 스크린샷 저장' % theme, os.path.getsize(shot) > 20000, shot)
             im = Image.open(shot).convert('RGB')
             hr = await pg.evaluate("""() => { const r=document.querySelector('#hotspot-inbound .enscape-header').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }""")
-            # 헤더 상단 붓터치 영역 밝기(2x 스케일) — 강아지 사진이 있는 왼쪽을 피해 오른쪽 절반만 샘플
             hx, hy, hw, hh = [int(v * 2) for v in hr]
             head_l = avg_lum(im, (hx + int(hw * 0.45), max(0, hy + 8), hx + hw - 120, max(40, hy + 56)))
             body_box = (40, max(0, hy + hh + 80), 780, min(im.size[1], hy + hh + 300))
@@ -271,6 +423,36 @@ async def main():
                 check('C-night 모바일 헤더는 어두운 차콜 유화(<110)·본문 바탕은 더 깊은 딥 블랙(p25<30, 본문<헤더)', head_l < 110 and body_p25 < 30 and body_p25 < head_l, {'head': head_l, 'bodyP25': body_p25, 'bodyMed': body_med})
             await pg.evaluate("() => window.setInboundTheme('auto')")
             await ctx.close()
+
+        # D. 모바일 412×915 관리자 팝업 PITCH — 폴라로이드
+        ctx = await browser.new_context(viewport={'width': 412, 'height': 915}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        pg = await ctx.new_page(); wire(pg, 'm412-admin')
+        await pg.route(re.compile(r'^https?://'), make_route())
+        await pg.add_init_script(init_js('admin', 'day'))
+        await pg.goto(ORIGIN, wait_until='load'); await pg.wait_for_timeout(3200); await kill_pwa(pg)
+        await pg.evaluate("() => window.setInboundTheme('day')"); await pg.wait_for_timeout(400)
+        await open_zone(pg, 'pitch', 800)
+        pl = await pg.evaluate(POLAROID_JS)
+        expect_polaroid(pl, 'day', 'D-day 모바일 412', 78, '58px')
+        shot = os.path.join(OUT, 'posco-m-polaroid-pitch-day-mobile-20261220.png')
+        await pg.screenshot(path=shot)
+        check('D-day 모바일 412 PITCH 폴라로이드 스크린샷 저장', os.path.getsize(shot) > 20000, shot)
+        await ctx.close()
+
+        # D-2. 360×800 관리자 팝업 PITCH — 초소형 모바일 축소(66px)
+        ctx = await browser.new_context(viewport={'width': 360, 'height': 800}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        pg = await ctx.new_page(); wire(pg, 'm360-admin')
+        await pg.route(re.compile(r'^https?://'), make_route())
+        await pg.add_init_script(init_js('admin', 'day'))
+        await pg.goto(ORIGIN, wait_until='load'); await pg.wait_for_timeout(3200); await kill_pwa(pg)
+        await pg.evaluate("() => window.setInboundTheme('day')"); await pg.wait_for_timeout(400)
+        await open_zone(pg, 'pitch', 800)
+        pl = await pg.evaluate(POLAROID_JS)
+        expect_polaroid(pl, 'day', 'D-360', 66, '48px')
+        shot = os.path.join(OUT, 'posco-m-polaroid-pitch-day-360-20261220.png')
+        await pg.screenshot(path=shot)
+        check('D-360 360×800 PITCH 폴라로이드 스크린샷 저장', os.path.getsize(shot) > 20000, shot)
+        await ctx.close()
 
         await browser.close()
 

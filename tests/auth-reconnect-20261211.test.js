@@ -51,7 +51,7 @@ test('A-3 로그인 토큰은 login-gate 가 그대로 만든다 — 화면·로
     '게이트 기본값(꺼짐)이 바뀌면 화면 동작이 달라진다');
 });
 
-test('A-4 인라인 스크립트 문법 — 재연결·자율토론·즉석표차트·창 닫기 X·자가검증 초지능·지도 1안/2안 전환·창고 3D 브리지·구역 사진 메타 색인·INBOUND 히어로 갤러리·임시 구역 전환 칩·야간 다크 글로우를 포함해 81블록이 모두 정상이다', () => {
+test('A-4 인라인 스크립트 문법 — 재연결·자율토론·즉석표차트·창 닫기 X·자가검증 초지능·지도 1안/2안 전환·창고 3D 브리지·구역 사진 메타 색인·INBOUND 히어로 갤러리·임시 구역 전환 칩·야간 다크 글로우·폴라로이드 자동 감지를 포함해 82블록이 모두 정상이다', () => {
   const vm = require('node:vm');
   const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   let m, n = 0, errors = [];
@@ -62,7 +62,7 @@ test('A-4 인라인 스크립트 문법 — 재연결·자율토론·즉석표�
     try { new vm.Script(m[2], { filename: 'inline-' + n + '.js' }); }
     catch (e) { errors.push(n + ': ' + e.message); }
   }
-  assert.equal(n, 81, '인라인 블록 수가 달라졌다');   /* 2026-12-14: 창고 3D 브리지 블록 +1 · 2026-12-17: 77블록 · 2026-12-19: 구역 사진 메타 색인(jisuPhotoMeta) 블록 +1 = 78블록 · 2026-12-19: INBOUND 히어로 갤러리(inbound-hero-gallery-js) 블록 +1 = 79블록 · 2026-12-19: 1교대 임시 구역 전환 칩(temp-zone-switch-chip-js) 블록 +1 = 80블록 · 2026-12-20: 전 구역 야간 다크 글로우(inbound-night-glow-js) 블록 +1 = 81블록 */
+  assert.equal(n, 82, '인라인 블록 수가 달라졌다');   /* 2026-12-14: 창고 3D 브리지 블록 +1 · 2026-12-17: 77블록 · 2026-12-19: 구역 사진 메타 색인(jisuPhotoMeta) 블록 +1 = 78블록 · 2026-12-19: INBOUND 히어로 갤러리(inbound-hero-gallery-js) 블록 +1 = 79블록 · 2026-12-19: 1교대 임시 구역 전환 칩(temp-zone-switch-chip-js) 블록 +1 = 80블록 · 2026-12-20: 전 구역 야간 다크 글로우(inbound-night-glow-js) 블록 +1 = 81블록 · 2026-12-20: 폴라로이드 자동 감지(jisu-polaroid-autodetect-js) 블록 +1 = 82블록 */
   assert.deepEqual(errors, [], '인라인 문법 오류: ' + errors.join(' / '));
 });
 

@@ -173,10 +173,14 @@ test('③ 자동 전환 JS — KST 18:00~05:59:59 · 60초 주기 · visibilityc
   assert.ok(js.includes("pref === 'night' ? true : (pref === 'day' ? false : isNightKst())"), 'pref 우선순위(day/night/auto)가 다르다');
   assert.ok(js.includes("root.classList.toggle('ib-night-glow', night)"), 'html.ib-night-glow 토글이 없다');
   assert.ok(js.includes('applyTheme();'), '로드 즉시 적용이 없다');
-  /* 무영향 경계: sw.js · login-gate.js · 스크립트 밖에 야간 토큰이 새지 않는다 */
+  /* 무영향 경계: sw.js · login-gate.js · 야간 CSS/JS 와 폴라로이드 야간 규칙 CSS 밖에 야간 토큰이 새지 않는다 */
   assert.equal(SW.includes('ib-night-glow'), false, 'sw.js 가 야간 테마를 건드린다');
   assert.equal(GATE.includes('ib-night-glow'), false, 'login-gate.js 가 야간 테마를 건드린다');
-  assert.equal((INDEX.match(/ib-night-glow/g) || []).length, js.split('ib-night-glow').length - 1 + INDEX.slice(INDEX.indexOf('<style id="inbound-night-glow-css">'), INDEX.indexOf('</style>', INDEX.indexOf('<style id="inbound-night-glow-css">'))).split('ib-night-glow').length - 1, 'ib-night-glow 클래스가 야간 CSS/JS 밖에도 있다');
+  const nightCssBlock = INDEX.slice(INDEX.indexOf('<style id="inbound-night-glow-css">'), INDEX.indexOf('</style>', INDEX.indexOf('<style id="inbound-night-glow-css">')));
+  const polCssStart = INDEX.indexOf('<style id="jisu-modal-polaroid-clip-css">');
+  const polCssBlock = polCssStart >= 0 ? INDEX.slice(polCssStart, INDEX.indexOf('</style>', polCssStart)) : '';
+  const outsideNight = INDEX.replace(js, '').replace(nightCssBlock, '').replace(polCssBlock, '');
+  assert.equal(/ib-night-glow/.test(outsideNight), false, 'ib-night-glow 클래스가 야간 CSS/JS(및 폴라로이드 야간 규칙 CSS) 밖에도 있다');
 });
 
 /* ── ④ 동작 — setInboundTheme('night' | 'day' | 'auto') · 저장/복원 ───────── */
