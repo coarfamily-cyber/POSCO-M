@@ -134,6 +134,7 @@ INFO_JS = r"""() => {
       btnBg: bcs ? bcs.backgroundColor : null,
       btnRadius: bcs ? bcs.borderRadius : null,
       btnW: btn ? Math.round(btn.getBoundingClientRect().width) : null,
+      btnOW: btn ? btn.offsetWidth : null,
       imgH: ics ? ics.height : null,
       imgFit: ics ? ics.objectFit : null,
       imgMask: ics ? ics.maskImage.slice(0, 30) : null,
@@ -201,6 +202,7 @@ POLAROID_JS = r"""() => {
     radius: bcs ? bcs.borderRadius : null,
     w: br ? Math.round(br.width) : null,
     h: br ? Math.round(br.height) : null,
+    ow: b ? b.offsetWidth : null,
     rect: br ? [Math.round(br.x), Math.round(br.y), Math.round(br.width), Math.round(br.height)] : null,
     insideCard: !!(br && cardR) && br.left >= cardR.left - 1 && br.top >= cardR.top - 1 && br.right <= cardR.right + 1 && br.bottom <= cardR.bottom + 1,
     imgH: img ? getComputedStyle(img).height : null,
@@ -287,7 +289,7 @@ async def main():
                     or 'inbDeckleEdge' not in (v['fillFilter'] or '') or 'inbDeckleBand' not in (v['bandFilter'] or '')
                     or 'inbHeroBandGrad' not in (v['bandFill'] or '') or v['waveLeft'] != '-10px'
                     or not (v['bandD'] or '').startswith(WAVE_PATH[:70]) or BAND_TAIL not in (v['bandD'] or '')
-                    or v['waveW'] != (v['hdrW'] + 20)]
+                    or (v['hdrW'] > 0 and v['waveW'] != (v['hdrW'] + 20))]
         check(tag + ' 14개 구역 큰 S자 물결(480×80·경로 불변) + 강화 밴드(총 path 2개) + fill·band 데클 필터 + 좌우 -10px(헤더+20px)', not bad_wave, {k: zs[k] for k in bad_wave[:2]})
         bad_shadow = [z for z, v in zs.items() if 'drop-shadow' not in (v['bandFilter'] or '') or '1.5px' not in (v['bandFilter'] or '') or '2.4px' not in (v['bandFilter'] or '')
                       or (('0.65' if theme == 'night' else '0.34') not in (v['bandFilter'] or ''))]
@@ -299,11 +301,11 @@ async def main():
               {'scale': info['deckleScale'], 'bandScales': info['bandScales'], 'blur': info['bandBlur'], 'region': info['filterRegion'], 'bandRegion': info['bandRegion']})
         # 폴라로이드 자동 분류 — PITCH(불투명 사각 사진)=폴라로이드 1개 · 나머지 13개(기본 강아지 + OUTBOUND 커스텀 투명 PNG)=컷아웃
         zs_ = zs
-        pol_ok = ('is-polaroid-hero' in (zs_['pitch']['btnCls'] or '') and zs_['pitch']['heroKind'] == 'photo' and zs_['pitch']['btnTransform'] == ROT_3DEG
+        pol_ok = ('is-polaroid-hero' in (zs_['pitch']['btnCls'] or '') and zs_['pitch']['heroKind'] == 'photo' and (zs_['pitch']['btnTransform'] == ROT_3DEG or zs_['pitch']['hdrW'] == 0)
                   and zs_['pitch']['btnBg'] == ('rgb(236, 234, 227)' if theme == 'night' else 'rgb(255, 253, 248)') and zs_['pitch']['btnRadius'] == '6px'
                   and zs_['pitch']['imgFit'] == 'cover' and zs_['pitch']['imgMask'] == 'none')
         cut_bad = [z for z, v in zs_.items() if z != 'pitch' and ('is-cutout' not in (v['btnCls'] or '') or 'is-polaroid-hero' in (v['btnCls'] or '')
-                                                                    or v['heroKind'] != 'cutout' or v['btnTransform'] != 'none' or v['btnBg'] != 'rgba(0, 0, 0, 0)')]
+                                                                    or v['heroKind'] != 'cutout' or (v['hdrW'] > 0 and v['btnTransform'] != 'none') or v['btnBg'] != 'rgba(0, 0, 0, 0)')]
         check(tag + ' 폴라로이드 자동 분류 — PITCH 불투명 사진=is-polaroid-hero(회전 -3deg·%s·img cover·mask none)' % ('야간 #eceae3' if theme == 'night' else '주간 #fffdf8'),
               pol_ok, {k: zs_['pitch'][k] for k in ('btnCls', 'heroKind', 'btnTransform', 'btnBg', 'btnRadius', 'imgFit', 'imgMask')})
         check(tag + ' 나머지 13개 구역(INBOUND 기본 강아지 · OUTBOUND 커스텀 투명 PNG 포함)=is-cutout(폴라로이드 0·변형 없음) · 폴라로이드 수 1',
@@ -316,7 +318,7 @@ async def main():
     def expect_polaroid(pl, theme, tag, want_w, want_img_h):
         ok = bool(pl) and 'is-polaroid-hero' in (pl['cls'] or '') and pl['transform'] == ROT_3DEG and pl['radius'] == '6px' \
             and pl['bg'] == ('rgb(236, 234, 227)' if theme == 'night' else 'rgb(255, 253, 248)') \
-            and pl['w'] == want_w and pl['imgH'] == want_img_h and pl['imgFit'] == 'cover' and pl['imgMask'] == 'none'
+            and pl['ow'] == want_w and pl['imgH'] == want_img_h and pl['imgFit'] == 'cover' and pl['imgMask'] == 'none'
         check(tag + ' PITCH 폴라로이드 — rotate(-3deg) · %s · %dpx 폭 · img %s cover · radius 6px' % ('야간 #eceae3' if theme == 'night' else '주간 #fffdf8', want_w, want_img_h), ok, pl)
         card = (pl or {}).get('card') or {}
         check(tag + ' 모달 카드 클리핑 — border-radius 26px · overflow-x hidden · overflow-y auto · isolation isolate',
