@@ -1,7 +1,7 @@
 // 실행: NODE_PATH=/workspace/repos/POSCO-M/node_modules node --test tests/night-glow-all-zones-20261220.test.js
 // 2026-12-20 POSCO-M — 전 구역(14개) 야간 다크 글로우 테마 적용 (KST 18:00 ~ 05:59:59 자동 ON / 06:00 ~ 17:59:59 자동 OFF)
 //   ① 큰 S자 물결 <path viewBox="0 0 480 80">·경로 14개 불변, #inbHeroWaveGrad stop 색만 CSS 변수
-//      var(--ib-wave-c1 / --ib-wave-c2, 주간 크림 #faf7e6 / #f9f6e7) 로 연결, 야간(html.ib-night-glow) 다크 차콜 #0c0f15 / #0a0d13
+//      var(--ib-wave-c1 / --ib-wave-c2, 주간 크림 #faf7e6 / #f9f6e7) 로 연결, 야간(html.ib-night-glow) OLED 딥 블랙 #07090d / #06070a
 //   ② <style id="inbound-night-glow-css"> — 모든 규칙 html.pastel-ui.ib-night-glow 하위 격리(주간 0px 변경)
 //      14개 구역 공통 .hotspot-wrapper[id^="hotspot-"] (헤더·카드·타이틀·아바타 알약·cmd 카드 6색·작업완료/작업중·
 //      특이사항·INBOUND 표/입력/저장/합계/임시저장·입고완료·ENVIRONMENT 호기/설비·PITCH 일지/입력/버튼)
@@ -126,13 +126,13 @@ test('① 정적 — #inbound-night-glow-css 1개 · 모든 규칙 html.pastel-u
     });
   });
   /* 토큰 · 웨이브 변수 */
-  assert.match(css, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*#0c0f15;[^}]*--ib-wave-c2:\s*#0a0d13;/s, '야간 웨이브 변수(다크 차콜)가 없다');
-  assert.match(css, /--pv-bg-top:\s*#0c0f15;/);
-  assert.match(css, /--pv-bg-bottom:\s*#07090d;/);
+  assert.match(css, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*#07090d;[^}]*--ib-wave-c2:\s*#06070a;/s, '야간 웨이브 변수(OLED 딥 블랙)가 없다');
+  assert.match(css, /--pv-bg-top:\s*#07090d;/);
+  assert.match(css, /--pv-bg-bottom:\s*#06070a;/);
   assert.match(css, /--pv-text:\s*#f1f5f9;/);
   /* 헤더 다크 그라디언트 · 카드 OLED 배경 */
   assert.match(css, /\.enscape-header\s*\{[^}]*background:\s*linear-gradient\(180deg,\s*#161d2b 0%,\s*#101520 100%\) !important;/s, '야간 헤더 다크 그라디언트가 없다');
-  assert.match(css, /\.expand-card\s*\{[^}]*background:\s*radial-gradient\(circle at 18% 0%,\s*rgba\(45, 62, 92, 0\.22\) 0%,\s*rgba\(12, 15, 21, 0\.98\) 46%,\s*#07090d 100%\) !important;/s, '야간 카드 OLED 배경이 없다');
+  assert.match(css, /\.expand-card\s*\{[^}]*background:\s*radial-gradient\(circle at 18% 0%,\s*rgba\(45, 62, 92, 0\.20\) 0%,\s*rgba\(10, 12, 17, 0\.99\) 46%,\s*#06070a 100%\) !important;/s, '야간 카드 OLED 배경이 없다');
   /* 필수 대상 셀렉터 커버리지 */
   ['.enscape-title', '.jg-wname', '.enscape-close-x', '.shift-avatar-pill', '.shift-avatar-item', '.shift-add-btn',
     '.cmd-in-card-h', '.ob-photo-sq-btn', '.ob-stack-card', '.maint-done-btn',
