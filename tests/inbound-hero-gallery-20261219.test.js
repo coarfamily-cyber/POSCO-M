@@ -201,6 +201,14 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.equal((INDEX.match(/class="inb-hero-cat"/g) || []).length, 14, '히어로 이미지가 14개가 아니다');
   assert.equal((INDEX.match(/class="inb-hero-btn"/g) || []).length, 14, '히어로 버튼이 14개가 아니다');
   assert.equal((INDEX.match(/class="inb-hero-wave"/g) || []).length, 14, '히어로 웨이브가 14개가 아니다');
+  /* 2026-12-20 큰 S자 물결(레퍼런스 12168): viewBox 480×80 · 14개 구역 공통 큰 S 곡선 · PC 60px/≤900 52px/≤360 46px */
+  assert.equal((INDEX.match(/class="inb-hero-wave" viewBox="0 0 480 80"/g) || []).length, 14, '큰 물결 viewBox(0 0 480 80)가 14개가 아니다');
+  assert.match(wave.body, /height:\s*var\(--inb-wave-h\) !important/, '웨이브 높이가 --inb-wave-h 가 아니다');
+  assert.match(css, /--inb-wave-h:\s*60px;/, 'PC 큰 물결 높이(--inb-wave-h: 60px)가 없다');
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*?--inb-wave-h:\s*52px;/, '모바일 큰 물결 높이(--inb-wave-h: 52px)가 없다');
+  assert.match(css, /@media \(max-width: 360px\)[\s\S]*?--inb-wave-h:\s*46px;/, '초소형 폰 큰 물결 높이(--inb-wave-h: 46px)가 없다');
+  assert.equal((INDEX.match(/M0,38 C55,54 110,63 175,64\.5 C220,54 305,11 380,11 C415,11 455,22 480,34 L480,80 L0,80 Z/g) || []).length, 14, '큰 S자 물결 곡선 path 가 14개 구역에 통일되지 않았다');
+  assert.equal(/0 0 480 42|M0,18 C90,4 165,36 270,22/.test(INDEX), false, '예전 납작한 물결(viewBox 480 42)이 남아 있다');
   assert.equal(/class="inb-hero-file"[^>]*capture/.test(INDEX), false, '히어로 파일 입력에 capture 가 있다');
   /* 파스텔 카드 배경 공유 확인 — 웨이브 색상이 모든 구역 카드에 맞는다 */
   assert.ok(/html\.pastel-ui\s*\{[^}]*--pv-bg-top:\s*#faf7e6;/.test(INDEX), '--pv-bg-top #faf7e6 토큰이 없다');
