@@ -238,9 +238,13 @@ test('④ 교정 학습 저장·다음 파싱 자동 반영(명시 구역 우선
   st = JSON.parse(w.localStorage.getItem('jisu-self-improve-v1') || '{}');
   assert.equal(st.learnedZoneRules.length, 200, '규칙 상한 200이 아니다: ' + st.learnedZoneRules.length);
   assert.ok(st.learnedZoneRules.some(r => r.key === '마지막키워드'), '최신 규칙이 상한 정리에서 빠졌다');
-  /* 초기화 버튼 */
+  /* 2026-12-20 학습 규칙 관리 모달 — 배지 클릭은 목록을 열고, 모달의 [전체 초기화]로 비운다 */
   const badge = doc.getElementById('czBatchLearnBadge');
   badge.click();
+  const learnModal = doc.getElementById('czLearnModal');
+  assert.ok(learnModal && !learnModal.hidden, '배지 클릭 시 학습 규칙 관리 모달이 열려야 한다');
+  assert.ok(doc.querySelectorAll('#czLearnList .cz-learn-item').length >= 1, '모달에 학습 규칙 목록이 없다');
+  doc.getElementById('czLearnResetAll').click();
   st = JSON.parse(w.localStorage.getItem('jisu-self-improve-v1') || '{}');
   assert.equal((st.learnedZoneRules || []).length, 0, '초기화 후에도 규칙이 남았다');
   rows = flat(preview(w, '마지막키워드 5 EA'));
