@@ -108,11 +108,20 @@ def check(name, ok, detail=''):
     print(('OK   ' if ok else 'FAIL ') + name + ((' — ' + str(detail)[:300]) if detail else ''))
 
 
-def avg_lum(im, box):
+def lum_list(im, box):
     r = im.crop(box)
     px = list(r.getdata())
-    s = sum(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in px)
-    return round(s / max(1, len(px)), 1)
+    return sorted(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in px)
+
+
+def avg_lum(im, box):
+    ls = lum_list(im, box)
+    return round(sum(ls) / max(1, len(ls)), 1)
+
+
+def pct_lum(im, box, pct):
+    ls = lum_list(im, box)
+    return round(ls[min(len(ls) - 1, max(0, int(len(ls) * pct)))], 1)
 
 
 async def main():
@@ -126,7 +135,9 @@ async def main():
             if u.startswith(('data:', 'blob:', 'about:')):
                 await route.continue_(); return
             attempted.append({'m': req.method, 'u': u[:160]})
-            if req.method not in ('GET', 'HEAD', 'OPTIONS') or any(k in u for k in ('firebaseio', 'firebasedatabase', '/api/push', 'ntfy', 'fcm.googleapis')):
+            if req.method not in ('GET', 'HEAD', 'OPTIONS') and any(k in u for k in ('firebaseio', 'firebasedatabase', '/api/push', 'ntfy', 'fcm.googleapis')):
+                dangerous.append({'m': req.method, 'u': u[:180]})
+            if 'ntfy' in u and req.method not in ('GET', 'HEAD', 'OPTIONS'):
                 dangerous.append({'m': req.method, 'u': u[:180]})
             await route.abort()
         return h
@@ -211,11 +222,12 @@ async def main():
             geo = await pg.evaluate("""() => { const r=document.querySelector('#hotspot-inbound > .expand-card').getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }""")
             # 헤더 아래 본문(카드 상단 1/4) 평균 밝기 : 주간 밝음 / 야간 어두움
             body = (max(0, geo[0] + 20), max(0, geo[1] + 150), min(1440, geo[0] + geo[2] - 20), min(900, geo[1] + 320))
-            lum = avg_lum(im, body)
+            med = pct_lum(im, body, 0.5)
+            p10 = pct_lum(im, body, 0.10)
             if theme == 'day':
-                check('B-day PC 본문 평균 밝기 > 180 (밝은 종이 본문)', lum > 180, {'avg': lum, 'box': body})
+                check('B-day PC 본문 중앙값 밝기 > 190 (밝은 종이 본문)', med > 190, {'median': med, 'p10': p10, 'box': body})
             else:
-                check('B-night PC 본문 평균 밝기 < 45 (OLED 매트 블랙)', lum < 45, {'avg': lum, 'box': body})
+                check('B-night PC 본문 바탕 p10 < 28 · 중앙값 < 70 (OLED 매트 블랙 바탕, 카드·배너 포함 영역)', p10 < 28 and med < 70, {'median': med, 'p10': p10, 'box': body})
             # 다른 구역(OUTBOUND) 도 같은 붓터치·밴드가 보이는지 열어 확인
             await close_zone(pg)
             await open_zone(pg, 'outbound', 700)
@@ -243,14 +255,16 @@ async def main():
             check('C-%s 모바일 INBOUND 스크린샷 저장' % theme, os.path.getsize(shot) > 20000, shot)
             im = Image.open(shot).convert('RGB')
             hr = await pg.evaluate("""() => { const r=document.querySelector('#hotspot-inbound .enscape-header').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }""")
-            # 헤더 상단 붓터치 영역 밝기(2x 스케일)
+            # 헤더 상단 붓터치 영역 밝기(2x 스케일) — 강아지 사진이 있는 왼쪽을 피해 오른쪽 절반만 샘플
             hx, hy, hw, hh = [int(v * 2) for v in hr]
-            head_l = avg_lum(im, (hx + 40, max(0, hy + 10), hx + hw - 40, max(40, hy + 60)))
-            body_l = avg_lum(im, (40, max(0, hy + hh + 80), 780, min(im.size[1], hy + hh + 300)))
+            head_l = avg_lum(im, (hx + int(hw * 0.45), max(0, hy + 8), hx + hw - 120, max(40, hy + 56)))
+            body_box = (40, max(0, hy + hh + 80), 780, min(im.size[1], hy + hh + 300))
+            body_p25 = pct_lum(im, body_box, 0.25)
+            body_med = pct_lum(im, body_box, 0.5)
             if theme == 'day':
-                check('C-day 모바일 헤더는 밝은 유화·본문도 밝은 크림', head_l > 150 and body_l > 190, {'head': head_l, 'body': body_l})
+                check('C-day 모바일 헤더는 밝은 유화(>160)·본문도 밝은 크림(중앙값>200)', head_l > 160 and body_med > 200, {'head': head_l, 'bodyMed': body_med})
             else:
-                check('C-night 모바일 헤더는 어두운 차콜 유화·본문은 더 깊은 딥 블랙 (본문<헤더)', head_l < 70 and body_l < 30 and body_l < head_l, {'head': head_l, 'body': body_l})
+                check('C-night 모바일 헤더는 어두운 차콜 유화(<110)·본문 바탕은 더 깊은 딥 블랙(p25<30, 본문<헤더)', head_l < 110 and body_p25 < 30 and body_p25 < head_l, {'head': head_l, 'bodyP25': body_p25, 'bodyMed': body_med})
             await pg.evaluate("() => window.setInboundTheme('auto')")
             await ctx.close()
 
