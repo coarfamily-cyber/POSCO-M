@@ -164,7 +164,8 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.match(wave.body, /pointer-events:\s*none !important/);
   assert.match(wave.body, /z-index:\s*2 !important/);
   /* 물결은 불투명 크림(#faf7e6)에 가깝게 — 헤더 베이지와의 S자 물결 경계가 살아나고 히어로 하단을 뒤로 덮는다 */
-  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad" x1="0" y1="0" x2="0" y2="1">\s*<stop offset="0%" stop-color="#faf7e6" stop-opacity="0\.94" \/>\s*<stop offset="26%" stop-color="#faf7e6" stop-opacity="1" \/>\s*<stop offset="100%" stop-color="#f9f6e7" stop-opacity="1" \/>\s*<\/linearGradient>/, '불투명 크림 웨이브 그라디언트가 없다');
+  /* 2026-12-20 야간 다크 글로우: stop 색만 CSS 변수(var(--ib-wave-c1 / c2, 크림 fallback))로 연결 — 주간 크림·야간 다크 차콜, opacity 유지 */
+  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad" x1="0" y1="0" x2="0" y2="1">\s*<stop offset="0%" style="stop-color: var\(--ib-wave-c1, #faf7e6\);" stop-opacity="0\.94" \/>\s*<stop offset="26%" style="stop-color: var\(--ib-wave-c1, #faf7e6\);" stop-opacity="1" \/>\s*<stop offset="100%" style="stop-color: var\(--ib-wave-c2, #f9f6e7\);" stop-opacity="1" \/>\s*<\/linearGradient>/, '불투명 크림 웨이브 그라디언트가 없다');
   const top = rules.find(r => /\.enscape-title-group,\s*html\.pastel-ui body.*\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-close-x$/.test(r.sel));
   assert.ok(top, '타이틀·닫기 버튼 z-index 규칙이 없다');
   assert.match(top.body, /z-index:\s*3 !important/);

@@ -161,7 +161,7 @@ test('① 정적 — 아바타 알약(.shift-avatar-pill) · 모두에게 노출
   assert.ok(heroPermJs.includes('window.canEditZoneHero = canEditZoneHero;') && heroPermJs.includes("window.addEventListener('resize'"), '히어로 권한 공개·resize 재적용이 없다');
   /* 2026-12-20 2차: 헤더 상단 따뜻한 베이지·라떼 그라디언트 + 불투명 크림 웨이브(14개 구역 공통) */
   assert.match(css, /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header\s*\{[^}]*background:\s*linear-gradient\(180deg, #f3ebd3 0%, #f6f0dc 100%\) !important;/s, '헤더 베이지·라떼 그라디언트가 없다');
-  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad"[^>]*>\s*<stop offset="0%" stop-color="#faf7e6" stop-opacity="0\.94" \/>\s*<stop offset="26%" stop-color="#faf7e6" stop-opacity="1" \/>/, '불투명 크림 웨이브 그라디언트가 없다');
+  assert.match(INDEX, /<linearGradient id="inbHeroWaveGrad"[^>]*>\s*<stop offset="0%" style="stop-color: var\(--ib-wave-c1, #faf7e6\);" stop-opacity="0\.94" \/>\s*<stop offset="26%" style="stop-color: var\(--ib-wave-c1, #faf7e6\);" stop-opacity="1" \/>/, '불투명 크림 웨이브 그라디언트가 없다');
   assert.match(css, /--inb-close-w:\s*32px;/);
   assert.match(css, /--inb-pill-gap:\s*12px;/);
   assert.match(css, /@media \(max-width: 900px\), \(pointer: coarse\)\s*\{[^}]*--inb-close-w:\s*36px;/s, '좁은 화면/터치 ✕ 36px 보정이 없다');
