@@ -42637,6 +42637,11 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   --inb-wave-h: 60px;
   --inb-close-w: 32px;
   --inb-pill-gap: 12px;
+  /* 2026-12-20 수뽕 님: 제목·알약이 히어로 실제 오른쪽 끝에서 14px 뒤에 자동으로 시작한다(전 구역·PC·모바일 공통).
+     --inb-hero-end-x 는 #jisu-hero-auto-gap-js 가 실제 표시 히어로(컷아웃 알파 경계·폴라로이드 회전 외곽)의 오른쪽 끝(px)으로
+     덮어쓴다. JS 전·측정 불가 시에는 기존 고정 시작선(--inb-title-pad-left)과 같은 자리로 폴백한다. */
+  --inb-hero-gap: 14px;
+  --inb-hero-end-x: calc(var(--inb-title-pad-left) - var(--inb-hero-gap));
 }
 
 /* 작업자 전용 화면(?zone=)은 카드 패딩이 14px(+safe-area) · 18px 이라 그만큼 블리드한다 */
@@ -42673,7 +42678,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   padding-top: 0 !important;
   padding-right: var(--inb-bleed-x) !important;
   padding-bottom: 10px !important;
-  padding-left: var(--inb-title-pad-left) !important;
+  /* 제목 시작선 = 히어로 실제 오른쪽 끝(--inb-hero-end-x) + 14px — 좁은 컷아웃·폴라로이드에서도 간격이 벌어지지 않는다 */
+  padding-left: calc(var(--inb-hero-end-x) + var(--inb-hero-gap)) !important;
   align-items: center !important;
   overflow: hidden !important;
   border-radius: 20px 20px 0 0 !important;
@@ -45131,7 +45137,9 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var t = String(title.textContent || '').trim();
     if (t.length >= 8) title.classList.add('zone-title-long'); else title.classList.remove('zone-title-long');
   }
-  /* 제목이 헤더 오른쪽의 알약과 같은 높이에서 겹치면 글자 크기를 줄여 알약 앞에 들어오게 한다 (2026-12-20) */
+  /* 제목이 헤더 오른쪽의 알약·✕ 와 같은 높이에서 겹치면 글자 크기를 줄여 앞에 들어오게 한다 (2026-12-20)
+     · 2026-12-20 자동 간격: 제목 시작선이 히어로 오른쪽 끝을 따라 움직이고, ≤900 관리자 팝업에서는 알약이 제목 아래(2행)라
+       세로로 겹치지 않는다 — 그래도 우측 ✕(닫기)와 가로로 겹치면 ✕ 왼쪽 8px 앞에 들어오게 함께 줄인다 */
   function fitZoneTitle(root) {
     var head = root.querySelector('.enscape-header');
     var title = root.querySelector('.enscape-title');
@@ -45139,19 +45147,34 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (!head || !title || !pill) return;
     try {
       title.style.removeProperty('font-size');
-      var pillRect = pill.getBoundingClientRect();
       var rg = document.createRange();
       rg.selectNodeContents(title);
       var tb = rg.getBoundingClientRect ? rg.getBoundingClientRect() : null;
       var textW = tb ? tb.width : 0;
-      if (!pillRect || !pillRect.width || !textW) return;
-      var vOverlap = tb.bottom > pillRect.top + 0.5 && tb.top < pillRect.bottom - 0.5;
-      if (!vOverlap) return;
-      var avail = pillRect.left - tb.left - 8;
-      if (avail <= 0) return;
-      if (textW > avail) {
+      if (!tb || !textW) return;
+      var factor = 1;
+      var pillRect = pill.getBoundingClientRect();
+      if (pillRect && pillRect.width) {
+        var vOverlap = tb.bottom > pillRect.top + 0.5 && tb.top < pillRect.bottom - 0.5;
+        if (vOverlap) {
+          var avail = pillRect.left - tb.left - 8;
+          if (avail > 0 && textW > avail) factor = Math.min(factor, avail / textW);
+        }
+      }
+      var closeX = head.querySelector('.enscape-close-x');
+      if (closeX) {
+        var cb = closeX.getBoundingClientRect();
+        if (cb && cb.width) {
+          var vx = tb.bottom > cb.top + 0.5 && tb.top < cb.bottom - 0.5;
+          if (vx) {
+            var availX = cb.left - tb.left - 8;
+            if (availX > 0 && textW > availX) factor = Math.min(factor, availX / textW);
+          }
+        }
+      }
+      if (factor < 1) {
         var base = parseFloat(window.getComputedStyle(title).fontSize) || 24;
-        var fs = Math.max(12, Math.floor(base * (avail / textW) * 10) / 10);
+        var fs = Math.max(12, Math.floor(base * factor * 10) / 10);
         title.style.setProperty('font-size', fs + 'px', 'important');
       }
     } catch (_) {}
@@ -45261,6 +45284,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   window.renderZoneAvatars = renderZoneAvatars;
   window.canEditZoneHero = canEditZoneHero;
   window.refreshAllHeroPermissions = refreshAllHeroPermissions;
+  window.jisuRefitZoneTitles = refitAllZoneTitles;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
@@ -45663,6 +45687,188 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   else scanAll();
   /* 시험·점검용 훅 */
   window.jisuHeroKind = { detect: detect, scanAll: scanAll };
+})();
+</script>
+
+<script id="jisu-hero-auto-gap-js">
+(function () {
+  'use strict';
+  /* 구역 히어로 자동 간격 (2026-12-20 · 수뽕 님 "첫 번째 이미지 간격처럼 … 너무 띄워져 있어"):
+     · 히어로 실제로 보이는 오른쪽 끝(px, 헤더 왼쪽 기준)을 재어 헤더의 --inb-hero-end-x 로 넣는다.
+       → CSS `padding-left: calc(var(--inb-hero-end-x) + var(--inb-hero-gap))` 가 제목(.enscape-title-group)과
+         모바일 관리자 팝업의 알약(2행 1열)을 이미지 오른쪽 끝 + 14px 에서 시작시킨다.
+       → PC 알약(✕ 왼쪽) · 모바일 작업자 알약(제목 줄 오른쪽 right:16px)은 absolute 라 그대로 유지된다.
+     · 투명 컷아웃(.is-cutout)은 캔버스로 알파 채널을 읽어 실제 불투명 픽셀의 최대 X(알파 >= 24)까지 계산한다
+       — 이미지 파일의 투명 오른쪽 여백 때문에 제목이 떨어지지 않는다. 판독 불가(CORS 등)면 이미지 상자 오른쪽 끝.
+     · 불투명 사각 사진 폴라로이드(.is-polaroid-hero / [data-hero-kind="photo"])는 흰 테두리 + rotate(-3deg)
+       회전 외곽까지 포함한 getBoundingClientRect().right 를 쓴다.
+     · 이미지 load · src/클래스 변경(MutationObserver) · 크기 변화(ResizeObserver·resize) 때마다 다시 잰다.
+     · 측정 전·요소가 보이지 않을 때는 CSS 기본값(calc(--inb-title-pad-left - 14px)) = 기존 시작선 그대로. */
+  var ALPHA_MIN = 24;
+  var SCAN_MAX = 512;
+  var REFIT_DELAY = 80;
+
+  function alphaRightFraction(img) {
+    try {
+      var src = img.currentSrc || img.getAttribute('src') || '';
+      if (!src || !img.complete || !img.naturalWidth || !img.naturalHeight) return null;
+      if (img.__jisuAlphaGapSrc === src && typeof img.__jisuAlphaGapFrac === 'number') return img.__jisuAlphaGapFrac;
+      var nw = img.naturalWidth, nh = img.naturalHeight;
+      var sw = nw, sh = nh, sc = Math.min(1, SCAN_MAX / Math.max(nw, nh));
+      if (sc < 1) { sw = Math.max(1, Math.round(nw * sc)); sh = Math.max(1, Math.round(nh * sc)); }
+      var cv = document.createElement('canvas');
+      cv.width = sw; cv.height = sh;
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      if (!cx) return null;
+      cx.clearRect(0, 0, sw, sh);
+      cx.drawImage(img, 0, 0, sw, sh);
+      var data;
+      try { data = cx.getImageData(0, 0, sw, sh).data; } catch (_) { return null; }
+      if (!data || data.length < sw * sh * 4) return null;
+      var maxX = -1;
+      for (var x = sw - 1; x >= 0 && maxX < 0; x--) {
+        for (var y = 0; y < sh; y++) {
+          if (data[(y * sw + x) * 4 + 3] >= ALPHA_MIN) { maxX = x; break; }
+        }
+      }
+      var frac = maxX < 0 ? 1 : (maxX + 1) / sw;
+      if (frac < 0.05) frac = 1; /* 사실상 빈 이미지 → 이미지 상자 기준 */
+      img.__jisuAlphaGapSrc = src;
+      img.__jisuAlphaGapFrac = frac;
+      return frac;
+    } catch (_) { return null; }
+  }
+
+  function isPolaroidHero(btn) {
+    return !!(btn && (btn.classList.contains('is-polaroid-hero') || btn.getAttribute('data-hero-kind') === 'photo'));
+  }
+
+  function heroEndX(head) {
+    var btn = head.querySelector('.inb-hero-btn');
+    var img = head.querySelector('.inb-hero-cat');
+    if (!btn || !img) return null;
+    var hr = head.getBoundingClientRect();
+    if (!hr || !hr.width) return null;
+    var right = null;
+    if (isPolaroidHero(btn)) {
+      var br = btn.getBoundingClientRect();
+      if (br && br.width) right = br.right;
+    } else {
+      var ir = img.getBoundingClientRect();
+      if (ir && ir.width) {
+        var frac = alphaRightFraction(img);
+        if (frac == null) frac = 1;
+        right = ir.left + ir.width * frac;
+      }
+    }
+    if (right == null) return null;
+    var x = right - hr.left;
+    if (!(x > 0) || !isFinite(x)) return null;
+    return Math.round(x * 10) / 10;
+  }
+
+  var refitTimer = null;
+  function scheduleRefit() {
+    if (refitTimer) return;
+    refitTimer = setTimeout(function () {
+      refitTimer = null;
+      try { if (typeof window.jisuRefitZoneTitles === 'function') window.jisuRefitZoneTitles(); } catch (_) {}
+    }, REFIT_DELAY);
+  }
+
+  function updateHead(head, force) {
+    try {
+      var x = heroEndX(head);
+      if (x == null) return false;
+      var val = x + 'px';
+      if (force) head.style.removeProperty('--inb-hero-end-x');
+      if (head.style.getPropertyValue('--inb-hero-end-x').trim() === val) return false;
+      head.style.setProperty('--inb-hero-end-x', val);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function watchHead(head) {
+    if (!head || head.__jisuHeroGapWatch) return;
+    head.__jisuHeroGapWatch = true;
+    var btn = head.querySelector('.inb-hero-btn');
+    var img = head.querySelector('.inb-hero-cat');
+    var root = head.closest ? head.closest('.hotspot-wrapper') : null;
+    if (!btn || !img) return;
+    var pending = false;
+    function run() {
+      if (pending) return;
+      pending = true;
+      var go = function () {
+        pending = false;
+        try { if (updateHead(head)) scheduleRefit(); } catch (_) {}
+      };
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(go);
+      else setTimeout(go, 0);
+    }
+    img.addEventListener('load', function () {
+      try { updateHead(head, true); scheduleRefit(); } catch (_) {}
+      run();
+    });
+    img.addEventListener('error', run);
+    try {
+      if (typeof MutationObserver === 'function') {
+        var mo = new MutationObserver(run);
+        mo.observe(img, { attributes: true, attributeFilter: ['src', 'class', 'data-hero-kind'] });
+        mo.observe(btn, { attributes: true, attributeFilter: ['class', 'data-hero-kind'] });
+        if (root) mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+        head.__jisuHeroGapMO = mo;
+      }
+    } catch (_) {}
+    try {
+      if (typeof ResizeObserver === 'function') {
+        var ro = new ResizeObserver(run);
+        ro.observe(head);
+        ro.observe(img);
+        ro.observe(btn);
+        head.__jisuHeroGapRO = ro;
+      }
+    } catch (_) {}
+    if (updateHead(head)) scheduleRefit();
+  }
+
+  function scanAll() {
+    var heads = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"] .enscape-header');
+    for (var i = 0; i < heads.length; i++) watchHead(heads[i]);
+  }
+  var resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      var heads = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"] .enscape-header');
+      var changed = false;
+      for (var i = 0; i < heads.length; i++) { try { if (updateHead(heads[i], true)) changed = true; } catch (_) {} }
+      if (changed) scheduleRefit();
+    }, 120);
+  }
+  try {
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+  } catch (_) {}
+  try { if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(onResize); } catch (_) {}
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scanAll);
+  else scanAll();
+  /* 시험·점검용 훅 */
+  window.jisuHeroGap = {
+    scanAll: scanAll,
+    recompute: function () {
+      var heads = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"] .enscape-header');
+      var out = [];
+      for (var i = 0; i < heads.length; i++) { updateHead(heads[i], true); out.push(heads[i].style.getPropertyValue('--inb-hero-end-x')); }
+      return out;
+    },
+    endX: function (zone) {
+      var h = document.querySelector('#hotspot-' + zone + ' .enscape-header');
+      return h ? heroEndX(h) : null;
+    },
+    alphaRightFraction: alphaRightFraction
+  };
 })();
 </script>
 

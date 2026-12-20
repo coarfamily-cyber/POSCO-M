@@ -144,7 +144,10 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   const header = rules.find(r => /\.hotspot-wrapper\[id\^="hotspot-"\] \.enscape-header$/.test(r.sel) && r.body.includes('padding-left'));
   assert.ok(header, '공통 헤더 규칙이 없다');
   assert.match(header.body, /overflow:\s*hidden !important/);
-  assert.match(header.body, /padding-left:\s*var\(--inb-title-pad-left\) !important/);
+  /* 2026-12-20 자동 간격: 제목 시작선 = 히어로 실제 오른쪽 끝(--inb-hero-end-x) + 14px (JS 전에는 --inb-title-pad-left 로 폴백) */
+  assert.match(header.body, /padding-left:\s*calc\(var\(--inb-hero-end-x\) \+ var\(--inb-hero-gap\)\) !important/);
+  assert.match(css, /--inb-hero-gap:\s*14px;/);
+  assert.match(css, /--inb-hero-end-x:\s*calc\(var\(--inb-title-pad-left\) - var\(--inb-hero-gap\)\);/);
   /* 2026-12-20 2차(수뽕 님): 물결 위 헤더는 본문(#faf7e6)보다 한 톤 따뜻한 베이지·라떼 그라디언트 — 14개 구역 공통 */
   assert.match(header.body, /background:\s*linear-gradient\(180deg, #f3ebd3 0%, #f6f0dc 100%\) !important/, '헤더 상단 따뜻한 베이지·라떼 그라디언트가 없다');
   const btn = rules.find(r => /\.inb-hero-btn$/.test(r.sel));
