@@ -97,14 +97,15 @@ test('BUG-01 오늘 날짜 같은 내용을 두 번 일괄 저장하면 두 번�
     const r1 = w.jisuBatchApi.applyText(input, 'outbound');
     assert.equal(r1.addedCount, 1, '1회차 등록: ' + JSON.stringify(r1));
     assert.equal(cmds(w).filter(x => x.day === today && x.id !== 'demo_dispatch_1').length, 1, '1회차 금일작업: ' + JSON.stringify(cmds(w)));
-    const r2 = w.jisuBatchApi.applyText(input, 'outbound');
+    const r2 = w.jisuBatchApi.applyText(input, 'outbound', { allowRepeat: true }); /* 3초 내 동일 페이로드 가드(2026-12-20)는 건너뛰고 내용 중복 판정을 본다 */
     assert.equal(r2.addedCount, 0, '2회차가 또 등록됐다: ' + JSON.stringify(r2));
     assert.equal(r2.dupCount, 1, '2회차 중복 건너뜀 수: ' + JSON.stringify(r2));
     assert.equal(cmds(w).filter(x => x.day === today && !x.closed && x.id !== 'demo_dispatch_1').length, 1, '금일작업이 2건이 됐다: ' + JSON.stringify(cmds(w)));
-    /* 미래 날짜(아직 적용 전 예약) 중복 차단은 예전 그대로다 */
-    const fut = '2026-12-20 | 출고 RAS-2 20톤';
+    /* 미래 날짜(아직 적용 전 예약) 중복 차단은 예전 그대로다 — 2026-12-20 으로 고정하면 당일(2026-12-20)과 겹쳐 오늘 중복 판정을 타므로 +5일 동적 날짜 */
+    const futDay = new Date(Date.parse(today + 'T00:00:00Z') + 5 * 86400000).toISOString().slice(0, 10);
+    const fut = futDay + ' | 출고 RAS-2 20톤';
     assert.equal(w.jisuBatchApi.applyText(fut, 'outbound').addedCount, 1);
-    const f2 = w.jisuBatchApi.applyText(fut, 'outbound');
+    const f2 = w.jisuBatchApi.applyText(fut, 'outbound', { allowRepeat: true });
     assert.deepEqual([f2.addedCount, f2.dupCount], [0, 1], '미래 날짜 중복: ' + JSON.stringify(f2));
     /* 같은 붙여넣기 안의 반복작업은 그대로 모두 등록된다(합치지 않는다) */
     const rep = w.jisuBatchApi.applyText(today + ' | 입고 포장 2 LOT\n' + today + ' | 입고 포장 2 LOT', 'inbound');

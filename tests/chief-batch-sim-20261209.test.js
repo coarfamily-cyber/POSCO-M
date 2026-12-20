@@ -310,7 +310,7 @@ test('⑨ 오늘 날짜 일괄 저장은 등록 알림을 보내고(2건까지�
   assert.match(sentTxt, /테이프/, '알림 본문에 등록 내용이 없다: ' + sentTxt);
   assert.match(sentTxt, /장갑/, '알림 본문에 등록 내용이 없다: ' + sentTxt);
   /* 같은 내용 다시 저장 — 오늘 미마감 항목과 중복이라 새로 등록하지 않는다 (BUG-01) */
-  const res2 = plain(w.jisuBatchApi.applyText('금일 소모품 입고내역\n테이프 200\n장갑 300개', 'inbound', { skipPastConfirm: true }));
+  const res2 = plain(w.jisuBatchApi.applyText('금일 소모품 입고내역\n테이프 200\n장갑 300개', 'inbound', { skipPastConfirm: true, allowRepeat: true })); /* 3초 동일 페이로드 가드(2026-12-20)를 건너뛰고 내용 중복을 본다 */
   assert.equal(res2.ok, true);
   assert.equal(res2.addedCount, 0, '같은 내용이 또 등록됐다: ' + JSON.stringify(res2));
   assert.equal(res2.dupCount, 2, '중복으로 세지 않았다: ' + JSON.stringify(res2));

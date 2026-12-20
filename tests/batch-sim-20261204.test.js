@@ -217,7 +217,7 @@ test('5. 체크 해제·구역 변경이 저장에 반영 · 재저장 중복 �
     doc.getElementById('czBatchSaveBtn').click();
     sch = read(w, 'jisu-schedule-v1');
     assert.equal(sch.filter(x => x.target === 'inbound' && x.text === '사각박스 640 EA').length, 1, '이미 예약된 항목은 한 번만');
-    assert.match(doc.getElementById('czMsg').textContent, /이미 예약된 1건/);
+    assert.match(doc.getElementById('czMsg').textContent, /일괄 저장 2건이 달력에 등록되었습니다! \(중복 1건 건너뜀\)/);
 
     assert.deepEqual(p.errors, []);
   } finally { quietWindow.stop(p.w); }

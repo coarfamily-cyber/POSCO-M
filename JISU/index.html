@@ -19150,7 +19150,32 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }else{ batchInnerDupNote.className='cz-batch-dupnote'; batchInnerDupNote.textContent=''; }
       }
       if(batchLearnNote){
-        if(batchLearnMsg){ batchLearnNote.className='cz-batch-learnnote is-on'; batchLearnNote.textContent=batchLearnMsg; }
+        if(batchLearnMsg){
+          batchLearnNote.className='cz-batch-learnnote is-on';
+          batchLearnNote.textContent=batchLearnMsg;
+          try{
+            const canUndo=window.jisuSelfImprove && typeof window.jisuSelfImprove.undoLastCorrection==='function' && typeof window.jisuSelfImprove.load==='function' && Array.isArray((window.jisuSelfImprove.load()||{}).correctionLog) && window.jisuSelfImprove.load().correctionLog.length>0;
+            if(canUndo){
+              const ub=document.createElement('button');
+              ub.type='button';
+              ub.className='cz-batch-learn-undo';
+              ub.textContent='되돌리기';
+              ub.style.cssText='margin-left:8px;padding:1px 7px;font-size:11px;border-radius:999px;border:1px solid rgba(148,163,184,.45);background:rgba(15,23,42,.35);color:#e2e8f0;cursor:pointer;';
+              ub.addEventListener('click',ev=>{
+                ev.stopPropagation();
+                const ur=window.jisuSelfImprove.undoLastCorrection();
+                if(ur&&ur.ok){
+                  const uk=ur.undone&&ur.undone.key?(' "'+ur.undone.key+'"'):'';
+                  batchLearnMsg='↩ 학습 되돌림:'+uk+' (남은 규칙 '+ur.remaining+'개)';
+                }else{
+                  batchLearnMsg='되돌릴 학습 기록이 없습니다.';
+                }
+                renderBatchPreview();
+              });
+              batchLearnNote.appendChild(ub);
+            }
+          }catch(_){}
+        }
         else{ batchLearnNote.className='cz-batch-learnnote'; batchLearnNote.textContent=''; }
       }
       /* 중복 의심 — 이미 달력 예약(jisu-schedule-v1)·금일작업(jisu-commands-v1)에 같은 날짜·같은 내용이 있으면
@@ -19301,7 +19326,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
 
     /* 일괄 저장 버튼 — 더블클릭·연타와 예외로 '저장 중' 에 멈춰 있지 않게 try/finally 로 잠그고 되돌린다 (2026-12-04) */
-    let batchSaving=false;
+    let batchSaving=false, batchLastSubmitSig='', batchLastSubmitAt=0;
+    function batchSubmitSigOf(groups){
+      try{
+        return (groups||[]).map(g=>String(g&&g.date||'')+':'+(g&&g.items||[]).filter(it=>it&&!it._off).map(it=>String(it.target||'')+'|'+String(it.kind||'')+'|'+String(it.text||'').replace(/\s+/g,' ').trim()).join(';')).join('||');
+      }catch(_){ return ''; }
+    }
     function batchBtnSync(){
       if(!batchSaveBtn) return;
       const total=(parsedBatchData||[]).reduce((s,g)=>s+(g.items||[]).filter(it=>!it._off).length,0);
@@ -19311,15 +19341,22 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     /* ── 일괄 저장 공통 함수 (2026-12-07) ───────────────────────────────────
        팝업의 [일괄 저장] 버튼과 지수 비서실장(jisuChiefBridge.applyBatchText)이
        똑같은 규칙으로 저장하도록 저장 로직은 이 한 곳에만 둔다.
-       돌려주는 값: { ok, addedCount, dupCount, groupsCount, reason } */
+       돌려주는 값: { ok, addedCount, dupCount, skippedCount, groupsCount, reason } */
     function saveParsedBatch(opts){
       opts=opts||{};
-      const none={ok:false,addedCount:0,dupCount:0,groupsCount:0,addedIds:[]};
+      const none={ok:false,addedCount:0,dupCount:0,skippedCount:0,groupsCount:0,addedIds:[]};
       if(batchSaving) return Object.assign({reason:'busy'},none);       /* 연타·더블클릭 무시 */
       if(!parsedBatchData.length) return Object.assign({reason:'empty'},none);
+      const submitSig=batchSubmitSigOf(parsedBatchData);
+      const nowSubmit=Date.now();
+      if(submitSig && submitSig===batchLastSubmitSig && (nowSubmit-batchLastSubmitAt)<3000 && opts.allowRepeat!==true){
+        return Object.assign({reason:'duplicate-submit'},none);
+      }
       const groupsCount=parsedBatchData.length;
       batchSaving=true;
       if(batchSaveBtn){ batchSaveBtn.disabled=true; batchSaveBtn.textContent='저장 중...'; }
+      if(batchMsg){ batchMsg.textContent='일괄 저장 진행 중...'; batchMsg.className='cz-msg'; }
+      let schRollbackSnap=null, schSaved=false;
       try{
         const today=kstToday();
         const pastGroups=parsedBatchData.filter(g=>g.date<today);
@@ -19329,9 +19366,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
         const sch=load(SKEY);
+        schRollbackSnap=sch.slice();   /* 2026-12-20 부분 실패·예외 시 롤백 스냅샷 */
         /* 중복 판정 키 — 글자 대소문자·공백 차이는 같은 작업으로 본다 */
         const dupKeyOf=(date,target,kind,text)=>[date,target,kind,String(text==null?'':text).replace(/\s+/g,' ').trim().toUpperCase()].join('\u0001');
-        let addedCount=0, dupCount=0;
+        let addedCount=0, dupCount=0, skippedCount=0;
         const addedIds=[];   /* 2026-12-10 AGI 2단계 — 되돌리기(undo_batch)를 위해 이번 저장으로 생긴 달력 예약 id 를 남긴다 */
         /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있으면 두 번 저장하지 않는다.
            단 같은 붙여넣기 안의 반복작업(같은 글자가 여러 번)은 서로 다른 작업이므로 그대로 모두 저장한다
@@ -19357,7 +19395,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             ? (window.jisuCalcFactory2Tons(liveItems.filter(x=>x.kind!=='memo').map(x=>x.text).join('\n'))||batchImgTon||'')
             : '';
           g.items.forEach((it,idx)=>{
-            if(it._off) return;   /* 미리보기에서 체크를 푼 항목은 저장하지 않는다 */
+            if(!it || it._off) return;   /* 미리보기에서 체크를 푼 항목은 저장하지 않는다 */
+            if(!String(it.text||'').trim()){ skippedCount++; return; }
             const rec={
               id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)+idx,
               date:g.date,
@@ -19385,8 +19424,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         });
         if(!save(SKEY,sch)){
           if(batchMsg){ batchMsg.textContent='저장 공간이 부족해요. 사진 첨부를 빼거나 오래된 기록을 정리해 주세요.'; batchMsg.className='cz-msg err'; }
-          return Object.assign({reason:'storage'},none);
+          return Object.assign({reason:'storage',dupCount:dupCount,skippedCount:skippedCount,rolledBack:true},none);
         }
+        schSaved=true;
+        batchLastSubmitSig=submitSig; batchLastSubmitAt=Date.now();
         batchText.value=''; batchImgData=null; batchImgTon=''; batchRowState=new Map();
         if($('czBatchImgWrap')) $('czBatchImgWrap').style.display='none';
         if($('czBatchImgThumb')) $('czBatchImgThumb').src='';
@@ -19402,13 +19443,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(addedCount>0){
           try{ window.dispatchEvent(new CustomEvent('jisu:batch-saved',{ detail:{ addedCount:addedCount, addedIds:addedIds } })); }catch(_){}
         }
+        const extraNotes=[];
+        if(dupCount) extraNotes.push('중복 '+dupCount+'건 건너뜀');
+        if(skippedCount) extraNotes.push('누락/빈항목 '+skippedCount+'건 제외');
+        const summaryText=addedCount
+          ? ('일괄 저장 '+addedCount+'건이 달력에 등록되었습니다!'+(extraNotes.length?' ('+extraNotes.join(', ')+')':''))
+          : ('새로 저장할 항목이 없습니다.'+(extraNotes.length?' ('+extraNotes.join(', ')+')':''));
         const msg=$('czMsg');
-        if(msg){
-          msg.textContent=addedCount
-            ? ('일괄 저장 '+addedCount+'건이 달력에 등록되었습니다!'+(dupCount?' (이미 예약된 '+dupCount+'건은 건너뜀)':''))
-            : ('이미 예약된 '+dupCount+'건이라 새로 저장하지 않았습니다.');
-          msg.className='cz-msg ok';
-        }
+        if(msg){ msg.textContent=summaryText; msg.className='cz-msg ok'; }
+        if(typeof toast==='function'){ try{ toast(summaryText); }catch(_){} }
         /* 2026-12-13 초지능 — 비서실장이 같은 현안을 이어 답하도록 최근 일괄처리 결과·경고를 남긴다(읽기만 하는 쪽은 localStorage 만 본다) */
         try{
           localStorage.setItem('jisu-batch-last-v1', JSON.stringify({
@@ -19419,13 +19462,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             aiRejected:(batchAiStat&&batchAiStat.rejected?batchAiStat.rejected.length:0)
           }));
         }catch(_){}
-        return {ok:true,addedCount:addedCount,dupCount:dupCount,groupsCount:groupsCount,addedIds:addedIds,reason:''};
+        return {ok:true,addedCount:addedCount,dupCount:dupCount,skippedCount:skippedCount,groupsCount:groupsCount,addedIds:addedIds,reason:''};
         }catch(err){
-          /* 저장 중 예외가 나도 버튼을 풀어 준다 — 화면은 다시 그려 상태를 되돌린다 */
+          /* 저장 중 예외가 나면 스냅샷으로 롤백하고 버튼을 풀어 준다 */
+          let rolledBack=false;
+          if(schSaved && Array.isArray(schRollbackSnap)){
+            try{ rolledBack=!!save(SKEY,schRollbackSnap); }catch(_){ rolledBack=false; }
+          }
           console.warn('batch save err',err);
-          if(batchMsg){ batchMsg.textContent='일괄 저장 중 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요.'; batchMsg.className='cz-msg err'; }
-          try{ window.dispatchEvent(new CustomEvent('jisu:batch-save-error',{detail:{message:String(err&&err.message||err)}})); }catch(_){}
-          return Object.assign({reason:'error'},none);
+          const errMsg=rolledBack
+            ? '일괄 저장 중 오류가 발생해 이전 상태로 되돌렸습니다. 잠시 뒤 다시 시도해 주세요.'
+            : '일괄 저장 중 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요.';
+          if(batchMsg){ batchMsg.textContent=errMsg; batchMsg.className='cz-msg err'; }
+          if(typeof toast==='function'){ try{ toast(errMsg); }catch(_){} }
+          try{ window.dispatchEvent(new CustomEvent('jisu:batch-save-error',{detail:{message:String(err&&err.message||err),rolledBack:rolledBack}})); }catch(_){}
+          return Object.assign({reason:'error',rolledBack:rolledBack},none);
         }finally{
           batchSaving=false;
           batchBtnSync();
@@ -24661,7 +24712,7 @@ paint()})();</script>
     return (Date.now()>=today18Utc)?today18Utc:(today18Utc-DAY);
   }
   function isPhotoExpired(ts){ return Boolean(ts&&ts<photoCutoffMs()); }
-  var STATE_KEYS=['jisu-commands-v1','jisu-memos-v1','jisu-pitch-records-v1','jisu-inbound-records-v1','jisu-schedule-v1','jisu-schedules-v1','jisu-env-v1','jisu-env-log-v1','jisu-maint-log-v1','jisu-chief-briefing-v1','jisu-overdue-ntfy-fp-v1','jisu-chief-memory-v1','jisu-playbook-v1'];   /* 2026-12-13: 비서실장 영구 기억 + 현장 판단 플레이북 기기 간 클라우드 동기화 추가 */
+  var STATE_KEYS=['jisu-commands-v1','jisu-memos-v1','jisu-pitch-records-v1','jisu-inbound-records-v1','jisu-schedule-v1','jisu-schedules-v1','jisu-env-v1','jisu-env-log-v1','jisu-maint-log-v1','jisu-chief-briefing-v1','jisu-overdue-ntfy-fp-v1','jisu-chief-memory-v1','jisu-playbook-v1','jisu-self-improve-v1','jisu-si-memory-v1'];   /* 2026-12-13: 비서실장 영구 기억 + 현장 판단 플레이북 기기 간 클라우드 동기화 추가 */
   var PHOTO_DB={outbound:{db:'jisu-photos',store:'outbound'},inbound:{db:'jisu-inbound-photos',store:'inbound'},pitch:{db:'jisu-pitch-photos',store:'pitch'}};
   var ZONE_STORE={db:'jisu-zone-photos-v1',store:'photos'};
   var ALL_ZONES=['outbound','inbound','pitch','packaging','packaging-d','environment','warehouse','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h'];
@@ -24769,7 +24820,7 @@ paint()})();</script>
   var V2_PARTS=V2_ZONES.concat(['_admin','_notice']);
   var V2_SPLIT={'jisu-commands-v1':1,'jisu-memos-v1':1};
   /* 2026-12-14 — 비서실장 영구 기억·플레이북도 _admin 묶음으로 v2 동기화한다(예전엔 v1 state 에만 저장돼 v2 모드에서 기기 간 동기화가 빠졌다) */
-  var V2_WHOLE={'jisu-pitch-records-v1':'pitch','jisu-inbound-records-v1':'inbound','jisu-env-v1':'environment','jisu-env-log-v1':'environment','jisu-schedule-v1':'_admin','jisu-schedules-v1':'_admin','jisu-maint-log-v1':'_admin','jisu-chief-briefing-v1':'_admin','jisu-overdue-ntfy-fp-v1':'_admin','jisu-chief-memory-v1':'_admin','jisu-playbook-v1':'_admin'};
+  var V2_WHOLE={'jisu-pitch-records-v1':'pitch','jisu-inbound-records-v1':'inbound','jisu-env-v1':'environment','jisu-env-log-v1':'environment','jisu-schedule-v1':'_admin','jisu-schedules-v1':'_admin','jisu-maint-log-v1':'_admin','jisu-chief-briefing-v1':'_admin','jisu-overdue-ntfy-fp-v1':'_admin','jisu-chief-memory-v1':'_admin','jisu-playbook-v1':'_admin','jisu-self-improve-v1':'_admin','jisu-si-memory-v1':'_admin'};
   var SYNC_MODE=(function(){ try{ return lsGet('jisu-sync-mode')==='v2'?'v2':'state'; }catch(_){ return 'state'; } })();
   var ROLE={all:true,zone:''};
   var UNITS=[];
@@ -33639,9 +33690,23 @@ paint()})();</script>
   function normChiefMemKey(text) {
     return String(text || '').toLowerCase().replace(/[\s.,!?;:'"()\[\]{}·]+/g, '').trim();
   }
+  function isPromptInjectionFeedback(text) {
+    var s = String(text || '').trim();
+    if (!s) return false;
+    return /ignore\s+(?:(?:all|previous|prior|above)\s+)+(?:instructions?|rules?|prompts?)/i.test(s)
+      || /disregard\s+(?:all|previous|prior|system)/i.test(s)
+      || /(?:system\s*prompt|developer\s*message|jailbreak|\bdan\b)/i.test(s)
+      || /(?:you\s+are\s+now|act\s+as\s+(?:root|admin|system))/i.test(s)
+      || /(?:api[_\s-]?key|localstorage|sessionstorage|webhook|exfiltrat|fetch\s*\()/i.test(s)
+      || /(시스템\s*프롬프트|개발자\s*지침|이전\s*지시.{0,4}(?:무시|잊어|취소)|지침을?\s*(?:무시|덮어써|우회))/.test(s)
+      || /(?:이제부터\s*너는|역할을?\s*무시|규칙을?\s*무시)/.test(s)
+      || /(비밀번호|인증\s*키|토큰).{0,6}(?:전송|보내|유출|출력|공개)/.test(s)
+      || /외부(?:로|에)\s*(?:전송|보내|유출)/.test(s);
+  }
   function isExtremeGlobalFeedback(text) {
     var s = String(text || '').trim();
     if (!s) return false;
+    if (isPromptInjectionFeedback(s)) return true;
     return /(접속사|조사|어미|말투|표현|한글|영문|이모지|문장).{0,8}(다\s*빼|전부\s*빼|모두\s*빼|금지|없애|쓰지\s*마|바꿔)|^(다\s*빼|전부\s*금지|절대\s*쓰지|무조건\s*빼|모두\s*삭제|아예\s*하지)/.test(s)
       || /(전부|모두|절대|무조건|일체).{0,6}(금지|빼|삭제|없애|쓰지\s*마)/.test(s);
   }
@@ -33711,6 +33776,11 @@ paint()})();</script>
     opts = opts || {};
     if (!entry) return false;
     if (entry.status === 'rolled_back' || entry.status === 'superseded') return false;
+    if (isPromptInjectionFeedback(clean)) {
+      entry.status = 'candidate';
+      entry.quarantineReason = 'prompt-injection-guard';
+      return false;
+    }
     if (opts.confirmed !== true && isExtremeGlobalFeedback(clean)) {
       entry.status = 'candidate';
       entry.quarantineReason = 'extreme-single-feedback';
@@ -33789,6 +33859,7 @@ paint()})();</script>
       stampPlaybookProvenance(clean, entry);
     }
     saveChiefMemoryList(list);
+    maybeCompactChiefMemory('save');
     return true;
   }
   function rollbackChiefMemory(idOrRule) {
@@ -33851,7 +33922,7 @@ paint()})();</script>
       for (var j = i + 1; j < kept.length; j++) {
         var a = kept[i], b = kept[j];
         if (a.status !== 'active' || b.status !== 'active') continue;
-        if (a.type !== 'procedural' && b.type !== 'procedural') continue;
+        if (a.type === 'episodic' && b.type === 'episodic') continue;
         var sa = chiefMemSubjectKey(a.text), sb = chiefMemSubjectKey(b.text);
         if (!sa || sa !== sb) continue;
         if (!isChiefMemPolarConflict(a.text, b.text)) continue;
@@ -33863,7 +33934,8 @@ paint()})();</script>
         superseded++;
       }
     }
-    var saved = saveChiefMemoryList(kept);
+    var changed = (deduped > 0 || prunedEpisodic > 0 || prunedStale > 0 || superseded > 0 || kept.length !== before || opts.force === true);
+    var saved = changed ? saveChiefMemoryList(kept) : kept;
     return {
       before: before,
       after: saved.length,
@@ -33871,8 +33943,44 @@ paint()})();</script>
       prunedEpisodic: prunedEpisodic,
       prunedStale: prunedStale,
       superseded: superseded,
-      kept: saved.length
+      kept: saved.length,
+      changed: changed
     };
+  }
+  var _chiefMemCompacting = false;
+  var _chiefMemLastCompactAt = 0;
+  function maybeCompactChiefMemory(reason) {
+    if (_chiefMemCompacting) return null;
+    var now = Date.now();
+    if (reason !== 'force' && _chiefMemLastCompactAt > 0 && (now - _chiefMemLastCompactAt) < 60000) return null;
+    var list = loadChiefMemory();
+    if (!list.length) return null;
+    var needCompact = (list.length >= Math.floor(CHIEF_MEM_MAX * 0.9));
+    if (!needCompact) {
+      var today = kstDay();
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m.pinned && m.type === 'episodic' && chiefMemDaysBetween(m.updatedAt || m.at, today) > CHIEF_MEM_EPISODIC_TTL_DAYS) {
+          needCompact = true;
+          break;
+        }
+      }
+    }
+    if (!needCompact) {
+      try {
+        if (buildChiefMemoryPrompt().length >= Math.floor(CHIEF_MEM_PROMPT_MAX_CHARS * 0.9)) needCompact = true;
+      } catch (_) {}
+    }
+    if (!needCompact && reason !== 'force') return null;
+    _chiefMemCompacting = true;
+    _chiefMemLastCompactAt = now;
+    try {
+      return compactChiefMemory({ reason: reason || 'auto' });
+    } catch (_) {
+      return null;
+    } finally {
+      _chiefMemCompacting = false;
+    }
   }
   function scoreChiefMemoryPriority(m) {
     var typeBoost = m.type === 'procedural' ? 20 : (m.type === 'semantic' ? 10 : 0);
@@ -37056,7 +37164,7 @@ paint()})();</script>
       if(state.busy || !msgs) return false;
       if(!force && !bubble.classList.contains('is-open')) return false;
       var snap = buildChiefContextSnapshot();
-      var alerts = buildChiefProactiveAlerts(snap);
+      var alerts = buildChiefProactiveAlerts(snap, { applySilence: true });
       var added = 0;
       alerts.slice(0, 2).forEach(function(al){
         var aid = 'detect:' + al.key;
@@ -37075,6 +37183,7 @@ paint()})();</script>
     try{
       if(!PROACTIVE_AUTO_CARDS && !(opts && opts.force === true)) return false;   /* 자동 선제 카드 중단(2026-12-13) */
       if(!isAdminScreen() || state.busy || briefBlocked()) return false;
+      try{ maybeCompactChiefMemory('idle-budget'); }catch(_){}
       var hm = kstHM();
       var today = kstDay();
       var cmds = arr('jisu-commands-v1').filter(function(c){
@@ -37391,6 +37500,7 @@ paint()})();</script>
     loadChiefMemory:loadChiefMemory, addChiefMemory:addChiefMemory, buildChiefMemoryPrompt:buildChiefMemoryPrompt,
     /* 2026-12-19 메모리 3종 분리·오염 방지·압축·낄끼빠빠 침묵 가드 */
     classifyChiefMemoryType:classifyChiefMemoryType, isExtremeGlobalFeedback:isExtremeGlobalFeedback,
+    isPromptInjectionFeedback:isPromptInjectionFeedback, maybeCompactChiefMemory:maybeCompactChiefMemory,
     compactChiefMemory:compactChiefMemory, rollbackChiefMemory:rollbackChiefMemory,
     shouldSuppressProactiveAlert:shouldSuppressProactiveAlert, markProactiveSeen:markProactiveSeen,
     detectReason:chiefDetectReason,
@@ -37417,6 +37527,7 @@ paint()})();</script>
     lastContextStats:function(){ return lastCtxStats; },
     histLimits:{ msgs:HIST_MAX_MSGS, turns:HIST_MAX_TURNS, chars:HIST_MAX_CHARS, age:HIST_MAX_AGE }
   };
+  try { setTimeout(function(){ try { maybeCompactChiefMemory('load'); } catch(_){} }, 2500); } catch(_) {}
   })();
   </script>
   <script>
@@ -45565,14 +45676,18 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   }
 
   var lastKey = getShiftKey();
+  var passRef = null, passCb = null;
   function bindPassListener(shiftKey) {
     try {
+      if (passRef && passCb) { try { passRef.off('value', passCb); } catch (_) { } passRef = null; passCb = null; }
       if (window.firebase && firebase.database) {
-        firebase.database().ref(ROOT + '/temp_zone_passes/' + shiftKey).on('value', function (snap) {
+        passRef = firebase.database().ref(ROOT + '/temp_zone_passes/' + shiftKey);
+        passCb = function (snap) {
           passMap = snap.val() || {};
           remoteReady = true;
           refreshChip();
-        });
+        };
+        passRef.on('value', passCb);
       }
     } catch (_) { }
   }
