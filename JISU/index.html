@@ -31592,8 +31592,35 @@ paint()})();</script>
       }).filter(Boolean);
 
       var curDate = kstYmd(0);
+      var curDates = [curDate];
       var matrixItems = tryParseMatrixBatch(rawLines, curDate.slice(0, 4));
       if(matrixItems) return matrixItems;
+
+      /* 2026-12-20: 기간 범위 헤더 전개(12/21~12/23, 12/29~1/2 연말 해넘김, 12월 21일~23일 · 최대 14일 상한) */
+      function parseBatchDateRange(lineStr){
+        var s = String(lineStr || '').replace(/^[◆❖•\s]+/, '').trim();
+        var m = s.match(/(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*(?:[-./]|월\s*)(\d{1,2})\s*일?(?:\s*\([일월화수목금토]\))?\s*[~～\-–]\s*(?:(?:(\d{4})\s*[-./년]\s*)?(\d{1,2})\s*(?:[-./]|월\s*))?(\d{1,2})\s*일?(?:\s*\([일월화수목금토]\))?/);
+        if(!m) return null;
+        var baseYr = Number(curDate.slice(0, 4));
+        var y1 = m[1] ? Number(m[1]) : baseYr;
+        var mo1 = Number(m[2]), d1 = Number(m[3]);
+        var mo2 = m[5] ? Number(m[5]) : mo1;
+        var d2 = Number(m[6]);
+        var y2 = m[4] ? Number(m[4]) : (mo2 < mo1 ? y1 + 1 : y1);
+        var p2 = function(n){ return (n < 10 ? '0' : '') + n; };
+        var s1 = y1 + '-' + p2(mo1) + '-' + p2(d1);
+        var s2 = y2 + '-' + p2(mo2) + '-' + p2(d2);
+        if(!isValidYmd(s1) || !isValidYmd(s2)) return null;
+        var t1 = Date.UTC(y1, mo1 - 1, d1), t2 = Date.UTC(y2, mo2 - 1, d2);
+        if(t2 < t1) return null;
+        var days = [], cur = t1;
+        while(cur <= t2 && days.length < 14){
+          var dt = new Date(cur);
+          days.push(dt.getUTCFullYear() + '-' + p2(dt.getUTCMonth() + 1) + '-' + p2(dt.getUTCDate()));
+          cur += 86400000;
+        }
+        return days.length >= 2 ? { dates: days, matched: m[0] } : null;
+      }
 
       var out = [], seen = new Set();
       var sectionCtx = null, pendingHold = false, pitchBlock = null, skip1Plant = false;
@@ -31625,8 +31652,10 @@ paint()})();</script>
         }
         if(isBatchBoilerplate(rawLine)) continue;
 
-        /* 섹션 헤더 (❖삼성 SDI, ■ 포장3동, 【출고】) */
-        if(/^[❖■□▶▷【\[]/.test(rawLine) && rawLine.length <= 24 && !/\d+\s*(톤|ton|kg|ea|set|lot)/i.test(rawLine)){
+        /* 섹션 헤더 (❖삼성 SDI, ■ 포장3동, 【출고】) — [공지]·[긴급]·[출고] 뒤에 본문이 붙은 작업 줄은 절대 헤더로 삼키지 않는다 (2026-12-20) */
+        var isPureBracketHdr = /^[【\[][^\]】]{1,20}[\]】]\s*$/.test(rawLine);
+        var isSymbolHdr = /^[❖■□▶▷]/.test(rawLine) && rawLine.length <= 24 && !/\d+\s*(톤|ton|kg|ea|set|lot|plt|bag)/i.test(rawLine);
+        if(isPureBracketHdr || isSymbolHdr){
           flushPitch(); skip1Plant = false; pendingHold = false;
           var secCls = classifyBatchSegment(rawLine, defTarget, null);
           sectionCtx = (secCls && !secCls.unmatched && secCls.conf >= 90) ? secCls.target : null;
@@ -31668,11 +31697,20 @@ paint()})();</script>
         if(/(입고|출고|작업|물량)\s*(없음|없을\s*예정|무)|^없음$|^해당\s*없음$/.test(rawLine)) continue;
         if(/^(일자|날짜|구분)\t/.test(rawLine)) continue;
 
-        var detectedDate = parseKoreanDate(rawLine.replace(/^[◆❖•]\s*/, ''), null);
-        if(detectedDate){
-          curDate = detectedDate;
-          var strippedDate = rawLine.replace(/^[◆❖•]\s*/, '').replace(/(\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}일?|\d{1,2}\s*[./월]\s*\d{1,2}일?|\([일월화수목금토]\)|오늘|내일|모레|글피|금일|명일|다음\s*주\s*[일월화수목금토]요일)/g, '').trim();
-          if(strippedDate.length < 2) continue;
+        var detectedRange = parseBatchDateRange(rawLine);
+        if(detectedRange){
+          curDates = detectedRange.dates;
+          curDate = curDates[0];
+          var strippedRange = rawLine.replace(/^[◆❖•]\s*/, '').replace(detectedRange.matched, '').trim();
+          if(strippedRange.length < 2) continue;
+        }else{
+          var detectedDate = parseKoreanDate(rawLine.replace(/^[◆❖•]\s*/, ''), null);
+          if(detectedDate){
+            curDate = detectedDate;
+            curDates = [detectedDate];
+            var strippedDate = rawLine.replace(/^[◆❖•]\s*/, '').replace(/(\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}일?|\d{1,2}\s*[./월]\s*\d{1,2}일?|\([일월화수목금토]\)|오늘|내일|모레|글피|금일|명일|다음\s*주\s*[일월화수목금토]요일)/g, '').trim();
+            if(strippedDate.length < 2) continue;
+          }
         }
 
         var subParts = [];
@@ -31681,38 +31719,43 @@ paint()})();</script>
           if(/^0+(?:\.0+)?$/.test(cols[cols.length - 1])) continue;
           subParts = [cols.join(' ')];
         }else{
+          /* 2026-12-20: 천 단위 쉼표(1,200kg · 18,000 EA) 내부는 절대 분리하지 않는다 */
           subParts = rawLine
-            .split(/\s*;\s*(?=[가-힣A-Za-z0-9])|\s+\/\s+(?=[가-힣A-Za-z0-9])|(?<!\d)\/(?!\d)(?=[가-힣A-Za-z])|,\s*(?:그리고\s*)?|(?<=[가-힣0-9A-Za-z])(?:이랑|랑)\s+(?=(?:오전|오후|입고|출고|생산|포장|피치|환경|전체|특이))|(?<=(?:교정|점검|작업|상차|배차|등록|처리|확인))하고\s+/)
+            .split(/\s*;\s*(?=[가-힣A-Za-z0-9])|\s+\/\s+(?=[가-힣A-Za-z0-9])|(?<!\d)\/(?!\d)(?=[가-힣A-Za-z])|(?<!\d),\s*(?:그리고\s*)?|,(?!\d{3}(?!\d))\s*(?:그리고\s*)?|(?<=[가-힣0-9A-Za-z])(?:이랑|랑)\s+(?=(?:오전|오후|입고|출고|생산|포장|피치|환경|전체|특이))|(?<=(?:교정|점검|작업|상차|배차|등록|처리|확인))하고\s+/)
             .map(function(x){ return x.trim(); })
             .filter(function(x){ return x.length >= 2; });
         }
 
         subParts.forEach(function(ln){
           if(/(입고|출고|작업|물량)\s*(없음|없을\s*예정)/.test(ln)) return;
-          var itemDate = parseKoreanDate(ln.replace(/^[◆❖•]\s*/, ''), curDate);
+          var explicitItemDate = parseKoreanDate(ln.replace(/^[◆❖•]\s*/, ''), null);
+          var targetDates = explicitItemDate ? [explicitItemDate] : (curDates.length ? curDates : [curDate]);
           var clean = ln
             .replace(/^(?:[•\-*▪▫◆]+|\d+[.)])\s*/, '')
             .replace(/^(?:오늘|내일|모레|글피|금일|명일|\d{1,2}\s*[./월]\s*\d{1,2}일?)\s+/, '')
             .replace(/\s*(?:잡아주고|올려줘|등록해줘|등록해|해줘|부탁해)\.?$/, '')
-            .replace(/(\d+(?:[.,]\d+)?)\s*(?:톤|ton)/gi, '$1 TON')
-            .replace(/(\d+(?:[.,]\d+)?)\s*t(?![A-Za-z가-힣])/gi, '$1 TON')
-            .replace(/(\d+(?:[.,]\d+)?)\s*kg/gi, '$1 KG')
-            .replace(/(\d+(?:[.,]\d+)?)\s*ea/gi, '$1 EA')
-            .replace(/(\d+(?:[.,]\d+)?)\s*set/gi, '$1 SET')
-            .replace(/(\d+(?:[.,]\d+)?)\s*개(?![가-힣])/g, '$1 EA')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:톤|ton)/gi, '$1 TON')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*t(?![A-Za-z가-힣])/gi, '$1 TON')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*kg/gi, '$1 KG')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*ea/gi, '$1 EA')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*set/gi, '$1 SET')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:롯트|로트|lot)/gi, '$1 LOT')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:백|bag)(?![가-힣A-Za-z])/gi, '$1 BAG')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:plt|파렛트|팔레트)(?![가-힣A-Za-z])/gi, '$1 PLT')
+            .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*개(?![가-힣])/g, '$1 EA')
             .replace(/\s{2,}/g, ' ')
             .trim();
 
-          /* 파렛트 288 EA = 1대 자동 환산 */
-          clean = clean.replace(/(파렛트|팔레트)\s*(\d+)\s*EA/gi, function(m, pw, numStr){
-            var n = Number(numStr);
+          /* 파렛트 288 EA = 1대 자동 환산 (천 단위 쉼표 포함 지원) */
+          clean = clean.replace(/(파렛트|팔레트)\s*([\d,]+)\s*EA/gi, function(m, pw, numStr){
+            var n = Number(String(numStr).replace(/,/g, ''));
             return (n > 0 && n % 288 === 0) ? (pw + ' ' + (n / 288) + '대') : m;
           });
 
           if(!clean || clean.length < 2) return;
 
           var tonText = '';
-          var tonM = clean.match(/(\d+(?:\.\d+)?)\s*TON/i);
+          var tonM = clean.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*TON/i);
           if(tonM){
             tonText = tonM[1] + ' TON';
           }else if(rawLine.indexOf('\t') !== -1){
@@ -31728,10 +31771,12 @@ paint()})();</script>
           var cls = classifyBatchSegment(clean, defTarget, sectionCtx);
           if(!cls || cls.unmatched || !cls.target) return;
 
-          var dupKey = itemDate + '|' + cls.target + '|' + clean.toLowerCase();
-          if(seen.has(dupKey)) return;
-          seen.add(dupKey);
-          out.push({ date: itemDate, kind: cls.kind, target: cls.target, text: clean, urgent: urg, tonText: tonText });
+          targetDates.forEach(function(itemDate){
+            var dupKey = itemDate + '|' + cls.target + '|' + clean.toLowerCase();
+            if(seen.has(dupKey)) return;
+            seen.add(dupKey);
+            out.push({ date: itemDate, kind: cls.kind, target: cls.target, text: clean, urgent: urg, tonText: tonText });
+          });
         });
       }
       flushPitch();
