@@ -114,6 +114,34 @@
     }catch(_){}
   })();
   </script>
+  <script>/* 4조 2교대 소속 조 공용 태그 (2026-12-21) — 로그인한 작업자의 소속 조(1조~4조)를
+     작업 등록(by)·완료(doneBy)·이월 기록에 자동으로 남긴다. 관리자 세션 등 crew 가 없으면 기존 이름만 쓴다. */
+  (function(){
+    function normCrew(v){ var s=String(v==null?'':v).trim().replace(/\s+/g,''); return /^[1-4]조$/.test(s)?s:''; }
+    function readWorker(){ try{ return JSON.parse(localStorage.getItem('jisu-worker-session-v1')||'null'); }catch(_){ return null; } }
+    function readUsers(){ try{ var v=JSON.parse(localStorage.getItem('jisu-auth-users-v1')||'{}'); return v&&typeof v==='object'?v:{}; }catch(_){ return {}; } }
+    window.jisuNormCrew=normCrew;
+    window.jisuAuthorCrew=function(){
+      var w=readWorker(); if(!w||!w.key) return '';
+      var u=readUsers()[w.key];
+      return normCrew((u&&u.crew)||w.crew||'');
+    };
+    window.jisuAuthorBy=function(){
+      var nm=''; try{ nm=String(localStorage.getItem('jisu-user')||'').trim(); }catch(_){ nm=''; }
+      if(!nm) return '';
+      var c=window.jisuAuthorCrew();
+      if(!c) return nm;
+      if(/[1-4]\s*조/.test(nm)) return nm;
+      return nm+' '+c;
+    };
+    window.jisuTagAuthorCrew=function(rec){
+      if(!rec||typeof rec!=='object') return rec;
+      var c=window.jisuAuthorCrew();
+      if(c&&!rec.crew) rec.crew=c;
+      return rec;
+    };
+  })();
+  </script>
   <script>/* 숫자 읽기 공용: 천 단위 쉼표("18,000 KG", "1,200 EA")를 18·1.2로 잘못 읽지 않게 한다.
      2026-12-10 L-1 — 단위·글자가 붙은 입력("12,5 TON", "3대")에서 NaN 이 나지 않게 단위·공백을 먼저 뗀다. */
   window.jisuParseNum = function (raw) {
@@ -12193,6 +12221,14 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         </span>
       </div>
 
+      <style id="shift-crew-badge-css">
+        .shift-crew-badge{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);font-size:11.5px;font-weight:800;letter-spacing:-.15px;color:#e2e8f0;}
+        .shift-crew-badge b{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:#DEFF3B;color:#0f172a;font-size:10.5px;font-weight:900;}
+        .shift-crew-badge[data-shift="night"] b{background:#a5b4fc;color:#1e1b4b;}
+        .shift-crew-badge span{opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      </style>
+      <div id="shiftCrewBadge" class="shift-crew-badge" role="status" aria-live="polite" title="4조 2교대 현재 근무조"></div>
+
       <!-- 사이드바 유틸 버튼 (이월 / Code / 키오스크) -->
       <div class="side-tools-row" id="sideToolsRow">
         
@@ -14708,7 +14744,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     function applyCmdComplete(it,liveNum){
       if(liveNum!==null&&!isNaN(liveNum))it.done=liveNum;
       if(it.completed){it.completed=false;it.completedAt=null;if(it.short){delete it.short;if(it.review==='pending'&&!it.carryFrom)delete it.review;}if('doneBefore' in it){it.done=it.doneBefore;delete it.doneBefore;}}
-      else{const g=isMoveWork(it)?goalOf(it.text):null;it.completed=true;it.working=false;it.completedAt=nowStr();it.doneBefore=(it.done==null?null:it.done);if(g){const goal=Number(g.n);const cur=Number(it.done);if(it.done!=null&&it.done!==''&&!isNaN(cur)&&cur<goal){it.short=true;it.review='pending';}else{it.done=(it.done==null||it.done===''||isNaN(cur))?goal:cur;}}}
+      else{const g=isMoveWork(it)?goalOf(it.text):null;it.completed=true;it.working=false;it.completedAt=nowStr();it.doneBefore=(it.done==null?null:it.done);if(g){const goal=Number(g.n);const cur=Number(it.done);if(it.done!=null&&it.done!==''&&!isNaN(cur)&&cur<goal){it.short=true;it.review='pending';}else{it.done=(it.done==null||it.done===''||isNaN(cur))?goal:cur;}}const _ab=(window.jisuAuthorBy?window.jisuAuthorBy():'');const _ac=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');if(_ab)it.doneBy=_ab;if(_ac&&!it.crew)it.crew=_ac;}
       return it;
     }
     /* 누른 카드의 작업완료 pill·카드 상태를 그 자리에서 바로 바꾼다 (저장·재렌더를 기다리지 않는다) */
@@ -14757,6 +14793,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
             found=true;
             var g=isMoveWork(it)?goalOf(it.text):null;
             it.completed=true; it.working=false; it.completedAt=nowStr(); it.doneBefore=(it.done==null?null:it.done);
+            var _ab=(window.jisuAuthorBy?window.jisuAuthorBy():''); var _ac=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
+            if(_ab) it.doneBy=_ab; if(_ac&&!it.crew) it.crew=_ac;
             if(g){
               var goal=Number(g.n), cur=Number(it.done);
               if(it.done!=null&&it.done!==''&&!isNaN(cur)&&cur<goal){ it.short=true; it.review='pending'; }
@@ -15116,7 +15154,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       const rec = { id:Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6), target:target || '*', kind:kindV, text:norm, at:nowStr(), day:window.jisuKstYmd(new Date()) };
       if(img){ rec.img = img; const autoTon = v && window.jisuCalcFactory2Tons ? window.jisuCalcFactory2Tons(v) : ''; if(autoTon) rec.tonText = autoTon; }
       if(urg) rec.urgent = true;
-      try{ const u = localStorage.getItem('jisu-user'); if(u && u.trim()) rec.by = u.trim(); }catch(_){}
+      try{ const u = (window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||'').trim()); if(u) rec.by = u; }catch(_){}
+      try{ const uc = (window.jisuAuthorCrew?window.jisuAuthorCrew():''); if(uc) rec.crew = uc; }catch(_){}
       if(opt.from && opt.to && opt.from !== opt.to){ rec.from = opt.from; rec.to = opt.to; }
       const _amPm = (window.jisuAmPmSplitText ? window.jisuAmPmSplitText(norm, kindV) : [norm]);
       if(_amPm.length > 1){
@@ -17009,7 +17048,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(s.to) rec.to=s.to;
         if(closed) rec.closed=true;
         if(i===0){ if(s.img) rec.img=s.img; if(s.tonText) rec.tonText=s.tonText; }
-        if(s.urgent) rec.urgent=true; if(s.by) rec.by=s.by;
+        if(s.urgent) rec.urgent=true; if(s.by) rec.by=s.by; if(s.crew) rec.crew=s.crew;
         cmds.push(rec);
       });
       return parts.length;
@@ -17023,6 +17062,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(closed) rec.closed=true;
       if(s.urgent) rec.urgent=true;
       if(s.by) rec.by=s.by;
+      if(s.crew) rec.crew=s.crew;
       if(s.img) rec.img=s.img;
       memos.push(rec); save(MKEY,memos);
       return 1;
@@ -17376,11 +17416,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(base.tonText) r.tonText=base.tonText;
         if(base.urgent) r.urgent=true;
         if(base.by) r.by=base.by;
+        if(base.crew) r.crew=base.crew;
         sch.push(r);
       });
     }
     function saveNew(){ const msg=$('czMsg'); msg.textContent=''; msg.className='cz-msg'; const v=$('czText').value; if(!v.trim()&&!pendingCzImg){ $('czText').focus(); return; }
-      let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
+      let u=''; try{u=(window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||''));}catch(e){}
+      const uc=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
       const disp=v.trim()?parseDispatchRows(v,picked):null;
       if(disp){
         if(!disp.items.length){ msg.textContent='2공장 배차 내역이 없습니다.'+(disp.skipped1?' (1공장 '+disp.skipped1+'건 제외됨)':''); msg.className='cz-msg err'; return; }
@@ -17388,7 +17430,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const valid=disp.items.filter(x=>x.date>=today);
         if(!valid.length){ msg.textContent='지난 날짜('+(disp.items[0].date)+')는 예약할 수 없습니다.'; msg.className='cz-msg err'; return; }
         const sch=load(SKEY);
-        valid.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:x.date,target:x.target,kind:x.kind,text:x.text,created:nowStr(),tonText:x.tonText,by:u},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
+        valid.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:x.date,target:x.target,kind:x.kind,text:x.text,created:nowStr(),tonText:x.tonText,by:u,crew:uc},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
         if(!save(SKEY,sch)){ msg.textContent='저장 공간이 부족해요. 오래된 사진/기록을 정리한 뒤 다시 시도해 주세요.'; msg.className='cz-msg err'; return; }
         $('czText').value=''; pendingCzImg=null; if($('czImgWrap'))$('czImgWrap').style.display='none'; if($('czImgThumb'))$('czImgThumb').src='';
         msg.textContent='2공장 출고 '+valid.length+'건 저장 완료!'+(disp.skipped1?' (1공장 '+disp.skipped1+'건 제외)':''); msg.className='cz-msg ok';
@@ -17398,7 +17440,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const rawText=v.trim()||'출고 첨부 이미지';
       const lines=rawText.split(/\n/).map(parseLine).filter(Boolean), bad=lines.filter(x=>x.err);
       if(bad.length){ msg.textContent=bad.map(b=>b.err).join(' / '); msg.className='cz-msg err'; return; }
-      const sch=load(SKEY); lines.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:picked,target:x.target,kind:x.kind,text:x.text,created:nowStr(),urgent:x.urgent,by:u},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
+      const sch=load(SKEY); lines.forEach((x,i)=>{ pushSch(sch,{id:Date.now().toString(36)+i,date:picked,target:x.target,kind:x.kind,text:x.text,created:nowStr(),urgent:x.urgent,by:u,crew:uc},i===0?pendingCzImg:null); });   /* 사진은 첫 카드에만 (2026-12-01) */
       if(!save(SKEY,sch)){ msg.textContent='저장 공간이 부족해요. 사진 크기를 줄이거나 오래된 기록을 정리해 주세요.'; msg.className='cz-msg err'; return; }
       $('czText').value=''; pendingCzImg=null; if($('czImgWrap'))$('czImgWrap').style.display='none'; if($('czImgThumb'))$('czImgThumb').src='';
       msg.textContent=lines.length+'건 저장 · '+lines.map(x=>(NAMES[x.target]||x.target)+(x.kind==='notice'?' 공지':'')).join(', '); msg.className='cz-msg ok'; apply(null,{immediateToday:true, notify:true}); drawZoom(); draw(); }
@@ -19862,7 +19904,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           /* 남은 지난 날짜 항목이 0건(모두 체크 해제)이면 확인창 없이 저장한다 (2026-12-01) */
           if(pastCnt>0 && !confirm('지난 날짜('+pastCnt+'건)가 포함되어 있습니다. 마감 기록으로 저장할까요?')) return Object.assign({reason:'cancelled'},none);
         }
-        let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(e){}
+        let u=''; try{u=(window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||''));}catch(e){}
+        const uc=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
         const sch=load(SKEY);
         schRollbackSnap=sch.slice();   /* 2026-12-20 부분 실패·예외 시 롤백 스냅샷 */
         /* 중복 판정 키 — 글자 대소문자·공백 차이는 같은 작업으로 본다 */
@@ -19913,6 +19956,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(it.kind!=='memo' && it.kind!=='notice' && ton) rec.tonText=ton;
             if(it.urgent) rec.urgent=true;
             if(u) rec.by=u;
+            if(uc) rec.crew=uc;
             if(isDup(rec)){ dupCount++; return; }
             if(imgCard) imgPlaced=true;   /* 중복으로 빠진 카드에 사진을 쓰지 않는다 (2026-12-01) */
             sch.push(rec);
@@ -20333,7 +20377,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       });
     }
     function send(b){ const inp=b.querySelector('.memo-input'), v=inp.value.trim(); if(!v){ inp.focus(); return; } const k=b.dataset.memoFor;
-      const all=load(); const rec={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),target:k,tag:'issue',text:v,at:nowStr(),day:kstTodayMemo()}; const u=me(); if(u) rec.by=u; all.push(rec);
+      const all=load(); const rec={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),target:k,tag:'issue',text:v,at:nowStr(),day:kstTodayMemo()}; const u=(window.jisuAuthorBy?window.jisuAuthorBy():me()); if(u) rec.by=u; const uc=(window.jisuAuthorCrew?window.jisuAuthorCrew():''); if(uc) rec.crew=uc; all.push(rec);
       /* 저장 실패 시 입력을 지우지 않는다. 저장 용량 부족·브라우저 차단에서도 사용자가 재시도할 수 있게 한다. */
       if(!save(all)){ inp.placeholder='저장 실패: 입력을 유지했어요. 용량을 확인해 다시 눌러 주세요.'; inp.setAttribute('aria-invalid','true'); inp.focus(); return; }
       inp.removeAttribute('aria-invalid'); inp.placeholder='Start writing... (특이사항 적기)'; inp.value=''; render(); if(window.jisuCmdRender) window.jisuCmdRender(); if(window.jisuStateRefresh) window.jisuStateRefresh();
@@ -20473,13 +20517,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         if(dup){
           /* 이미 만든 이월 카드에 사진이 빠져 있으면 원본에서 찾아 지금 채운다 (2026-11-30) */
           if(!dup.img){ const im=carryImgOf(x); if(im){ dup.img=im; changed=true; } }
+          if(!dup.crew && x.crew){ dup.crew=x.crew; changed=true; }
           x.closed=true; x.carried=true; x.carriedTo=cid; x.carriedQty=rem; x.carriedDay=today; x.working=false; if(x.review==='pending') x.review='superseded'; return;
         }
         const rec={id:cid,originId:originId,target:x.target,kind:'instruction',text:rem!=null?withGoal(x.text,rem):x.text,at:atOf(today),day:today,
           carryFrom:x.id,carryCount:(x.carryCount||0)+1,origGoal:x.origGoal!=null?x.origGoal:g,origDay:x.origDay||d,prevDone:done,prevGoal:g,review:'ok'};
         const inheritImg=carryImgOf(x); if(inheritImg) rec.img=inheritImg;   /* 이월 카드도 사진을 그대로 가진다 */
         if(x.tonText) rec.tonText=x.tonText;
-        if(x.by) rec.by=x.by; if(x.urgent) rec.urgent=true; if(x.from&&x.to){ rec.from=x.from; rec.to=x.to; }
+        if(x.by) rec.by=x.by; if(x.crew) rec.crew=x.crew; if(x.urgent) rec.urgent=true; if(x.from&&x.to){ rec.from=x.from; rec.to=x.to; }
         add.push(rec);
         x.closed=true; x.carried=true; x.carriedTo=rec.id; x.carriedQty=rem; x.carriedDay=today; x.working=false; if(x.review==='pending') x.review='superseded';
       });
@@ -20493,20 +20538,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
 
     function act(id,type,val){
       const all=load(CKEY), x=all.find(r=>r.id===id); if(!x) return '';
-      const by=me(), at=nowStr(); let note='';
+      const by=(window.jisuAuthorBy?window.jisuAuthorBy():me()), at=nowStr(); let note='';
+      const actorCrew=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
       if(type==='ok'){ x.review='ok'; note='계속 진행'; }
       else if(type==='qty'){ const n=window.jisuParseInputNum(val); if(n==null||!(n>0)) return '수량을 숫자로 적어주세요'; const old=goalN(x.text); x.text=withGoal(x.text,n); x.review='ok'; note='수량 '+(old!=null?fmt(old)+' → ':'')+fmt(n); }
       else if(type==='move'){ if(!val||val<=kstToday()) return '내일 이후 날짜를 골라주세요';
         const sch=load(SKEY), s={id:Date.now().toString(36)+'m',date:val,target:x.target,kind:'instruction',text:x.text,created:at,carryFrom:x.id,carryCount:x.carryCount||1,origGoal:x.origGoal!=null?x.origGoal:goalN(x.text),origDay:x.origDay||dayOf(x)};
         const movedImg=carryImgOf(x); if(movedImg) s.img=movedImg; if(x.tonText) s.tonText=x.tonText;   /* 옮긴 날짜에 사진도 따라간다 */
-        if(x.by) s.by=x.by; if(x.urgent) s.urgent=true; sch.push(s); save(SKEY,sch);
+        if(x.by) s.by=x.by; if(x.crew) s.crew=x.crew; if(x.urgent) s.urgent=true; sch.push(s); save(SKEY,sch);
         x.closed=true; x.review='moved'; x.movedTo=val; x.working=false; note=mdOf(val)+'로 변경'; }
       else if(type==='end'){ const r=String(val||'').trim(); if(!r) return '종료 사유를 적어주세요'; x.closed=true; x.ended=true; x.endReason=r; x.working=false; x.review='ended'; note='종료: '+r; }
       else if(type==='carry'){ const g=goalN(x.text), done=Number(x.done)||0, rem=g!=null?g-done:null; if(!(rem>0)) return '남은 양이 없어요';
         const today=kstToday(), cid='c_'+x.id+'_'+today; if(all.some(function(r){return r&&r.id===cid;})) return '';   /* 여러 기기가 동시에 눌러도 한 번만 */
         const rec={id:cid,target:x.target,kind:'instruction',text:withGoal(x.text,rem),at:at,day:today,carryFrom:x.id,carryCount:(x.carryCount||0)+1,origGoal:x.origGoal!=null?x.origGoal:g,origDay:x.origDay||dayOf(x),prevDone:done,prevGoal:g,review:'ok',reviewBy:by,reviewAt:at,reviewNote:'잔량 이월로 등록'};
         const carryImg=carryImgOf(x); if(carryImg) rec.img=carryImg; if(x.tonText) rec.tonText=x.tonText;   /* 잔량 이월 카드도 사진·톤수를 그대로 가진다 */
-        if(x.by) rec.by=x.by; if(x.urgent) rec.urgent=true; all.push(rec); x.review='carried'; x.carried=true; x.carriedTo=rec.id; x.carriedQty=rem; x.carriedDay=today; note=fmt(rem)+' 잔량 이월'; }
+        if(x.by) rec.by=x.by; rec.crew=(x.crew||actorCrew||''); if(!rec.crew) delete rec.crew; if(x.urgent) rec.urgent=true; all.push(rec); x.review='carried'; x.carried=true; x.carriedTo=rec.id; x.carriedQty=rem; x.carriedDay=today; note=fmt(rem)+' 잔량 이월'; }
       else if(type==='accept'){ x.review='accepted'; note='부족한 채로 종료'; }
       x.reviewBy=by; x.reviewAt=at; x.reviewNote=note; save(CKEY,all); return null;
     }
@@ -20571,7 +20617,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function carryDoneOne(id, all){
       const x=(all||load(CKEY)).find(r=>r.id===id);
       if(!x||x.closed||x.kind==='notice') return false;
-      const by=me();
+      const by=(window.jisuAuthorBy?window.jisuAuthorBy():me());
+      const actorCrew=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
       if(!x.completed){
         if(typeof window.jisuApplyComplete==='function') window.jisuApplyComplete(x,null);   /* 완료 처리 규칙 — 단건 [작업완료] 와 동일 */
         else{ x.completed=true; x.working=false; x.completedAt=x.completedAt||nowStr(); }
@@ -20580,6 +20627,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       x.review='ok';                                       /* 확인은 판단을 마친 것 — 판단 필요로 다시 올리지 않는다 */
       x.reviewNote='이월 확인 완료'; x.reviewBy=by; x.reviewAt=nowStr();
       if(by&&!x.doneBy) x.doneBy=by;
+      if(actorCrew&&!x.crew) x.crew=actorCrew;
       x.working=false; x.closed=true;                      /* 이월 목록·배지에서 내린다(기록은 실적·엑셀 유지) */
       return true;
     }
@@ -20839,14 +20887,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const items=activeItems(k);
       if(!items.length) return {ok:false,n:0};
       const td=todayIso(), at=nowStamp(), now=hhmm();
-      let by=''; try{ by=localStorage.getItem('jisu-user')||''; }catch(e){}
+      let by=''; try{ by=(window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||'')); }catch(e){}
+      const actorCrew=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
       const ids={cmd:{},sch:{},memo:{}}; items.forEach(i=>{ ids[i.src][i.id]=1; });
       let n=0, log=[];
       /* a) 금일작업·공지 — 작업지시는 완료 처리(일일 엑셀 '금일 작업완료'에 그대로 잡힘), 공지는 정비완료 표시 */
       const cmds=arr('jisu-commands-v1'); let ch1=false;
       cmds.forEach(x=>{ if(!x||!ids.cmd[String(x.id)]) return;
         if(x.kind==='notice'){ x.maintDone=at; if(by) x.maintDoneBy=by; ch1=true; n++; return; }
-        x.completed=true; x.working=false; x.completedAt=at; if(by) x.doneBy=by; ch1=true; n++;
+        x.completed=true; x.working=false; x.completedAt=at; if(by) x.doneBy=by; if(actorCrew&&!x.crew) x.crew=actorCrew; ch1=true; n++;
       });
       /* b) 08시 적용 전인 예약 스케줄 — 지금 정비를 마쳤으므로 금일작업으로 바로 등록해 완료 처리한다
          (일일 엑셀에 '작업완료' 1건으로 잡히고, 08시 자동 적용에서도 중복 등록되지 않는다) */
@@ -20857,7 +20906,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             const rid='s'+s.id;
             if(!cmds.some(c=>c&&c.id===rid)){
               const rec={id:rid,target:s.target,kind:'instruction',text:s.text,at:at,day:td,sched:td,origDay:td,completed:true,working:false,completedAt:at,maintDone:at};
-              if(s.by) rec.by=s.by;
+              if(s.by) rec.by=s.by; if(s.crew) rec.crew=s.crew;
               cmds.push(rec); ch1=true;
             }
             s.applied=true; s.appliedAt=at;
@@ -21564,7 +21613,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       return out;
     }
     function crewOf(x){
-      const s=String((x&&(x.by||x.doneBy||x.completedBy||x.crew||x.worker))||'');
+      const explicit=String((x&&x.crew)||'').match(/([1-4])\s*조/);
+      if(explicit) return explicit[1]+'조';
+      const s=String((x&&(x.by||x.doneBy||x.completedBy||x.worker))||'');
       const m=s.match(/([1-4])\s*조/);
       return m?m[1]+'조':'미지정';
     }
@@ -25098,12 +25149,14 @@ paint()})();</script>
       const tonVal=(m.querySelector('#qdTon').value||'').trim();
       const today=window.jisuKstYmd(new Date());
       const nowStr=()=>{ const q=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value])); return q.month+'. '+q.day+'. '+(q.hour==='24'?'00':q.hour)+':'+q.minute; };
-      let u=''; try{u=localStorage.getItem('jisu-user')||'';}catch(_){}
+      let u=''; try{u=(window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||''));}catch(_){}
+      const uc=(window.jisuAuthorCrew?window.jisuAuthorCrew():'');
       if(!dateVal || dateVal<=today){
         let all=[]; try{all=JSON.parse(localStorage.getItem('jisu-commands-v1')||'[]');}catch(_){}
         const rec={id:Date.now().toString(36),target:zone,kind:'instruction',text:'첨부 이미지',img:qImg,at:nowStr(),day:today};
         if(tonVal) rec.tonText=tonVal;
         if(u) rec.by=u;
+        if(uc) rec.crew=uc;
         all.push(rec);
         try{localStorage.setItem('jisu-commands-v1',JSON.stringify(all));}catch(_){}
         if(window.jisuCmdRender) window.jisuCmdRender();
@@ -25114,6 +25167,7 @@ paint()})();</script>
         const rec={id:Date.now().toString(36),date:dateVal,target:zone,kind:'instruction',text:'첨부 이미지',img:qImg,created:nowStr()};
         if(tonVal) rec.tonText=tonVal;
         if(u) rec.by=u;
+        if(uc) rec.crew=uc;
         sch.push(rec);
         try{localStorage.setItem('jisu-schedule-v1',JSON.stringify(sch));}catch(_){}
         if(window.jisuApplySchedules) window.jisuApplySchedules();
@@ -35713,6 +35767,7 @@ paint()})();</script>
         target:(f.target || cur.target), kind:(cur.kind || 'instruction'), text:String(f.text || cur.text || ''), created:nowStr(), createdDay:kstDay() };
       if(f.urgent === true) rec.urgent = true; else if(cur.urgent && f.urgent !== false) rec.urgent = true;
       if(cur.by) rec.by = cur.by;
+      if(cur.crew) rec.crew = cur.crew;
       try{ if(!api2 || typeof api2.push !== 'function' || !api2.push(rec)) return false; }catch(_){ return false; }
       var rest = chiefCmdList().filter(function(x){ return !x || String(x.id) !== String(ref.id); });
       if(!chiefCmdSave(rest)) return false;
@@ -35828,7 +35883,8 @@ paint()})();</script>
     if(!text) return false;
     var m = { id:Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5), target:target, text:text, at:nowStr(), day:kstDay() };
     if(a.urgent) m.urgent = true;
-    try{ var u = localStorage.getItem('jisu-user'); if(u && u.trim()) m.by = u.trim(); }catch(_){}
+    try{ var u = (window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||'').trim()); if(u) m.by = u; }catch(_){}
+    try{ var uc = (window.jisuAuthorCrew?window.jisuAuthorCrew():''); if(uc) m.crew = uc; }catch(_){}
     all.push(m);
     try{ localStorage.setItem('jisu-memos-v1', JSON.stringify(all)); }catch(_){ return false; }
     /* 저장만 하고 끝내면 같은 탭 화면은 새로고침 전까지 그대로다 — 특이사항·카드·상태를 바로 다시 그린다
@@ -41967,7 +42023,8 @@ paint()})();</script>
           if(!Array.isArray(all)) all = [];
           var nowStr = new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
           var rec = { id: 'md_' + Date.now(), target: tgt, tag: 'issue', text: '[비서실장 결론] ' + txt, at: nowStr, day: kstDayKey() };
-          try{ var u = localStorage.getItem('jisu-user'); if(u) rec.by = u; }catch(_){}
+          try{ var u = (window.jisuAuthorBy?window.jisuAuthorBy():(localStorage.getItem('jisu-user')||'')); if(u) rec.by = u; }catch(_){}
+          try{ var uc = (window.jisuAuthorCrew?window.jisuAuthorCrew():''); if(uc) rec.crew = uc; }catch(_){}
           all.push(rec);
           localStorage.setItem('jisu-memos-v1', JSON.stringify(all));
           try{ if(typeof window.jisuMemoRender === 'function') window.jisuMemoRender(); }catch(_){}
@@ -44990,6 +45047,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     function workingInZone(w) {
       if (!w || !w.key) return false;
       var u = users[w.key];
+      if (u && String(u.zone || '') === zoneKey && !shiftWorkerOnDuty(u, now)) return false; /* 4조 2교대: 휴무·반대 교대 조는 근무자 아님 */
       if (u && u.status === 'approved' && String(u.zone || '') === zoneKey) return true;
       var p = passes && passes[w.key];
       if (p && p.active === true && Number(p.expiresAt || 0) > now && String(p.toZone || '') === zoneKey) return true;
@@ -45226,6 +45284,210 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (hh < 18) return ymdOf(kst) + '_DAY';
     return ymdOf(kst) + '_NIGHT';
   }
+  /* ── 4조 2교대 (주주야야휴휴 · 08:00/18:00) 편성 엔진 (2026-12-21) ──────────
+     · 각 조(1조~4조)는 6일 주기 [주, 주, 야, 야, 휴, 휴] 로 순환한다.
+     · 교대일(shiftDate)과 교대(shift)는 KST 기준 — 08:00~17:59 주간, 18:00~익일 07:59 야간.
+       00:00~07:59 는 전날을 shiftDate 로 계산해 밤 근무가 한 교대로 이어진다.
+     · 설정은 localStorage(jisu-shift-config-v1)와 RTDB(/jisu/shift_config)에 동기화하되,
+       RTDB 규칙이 아직 배포되지 않았거나 오프라인이어도 로컬 값으로 무중단 동작한다. */
+  var SHIFT_CONFIG_KEY = 'jisu-shift-config-v1';
+  var SHIFT_CREWS = ['1조', '2조', '3조', '4조'];
+  var SHIFT_STATE_LABELS = ['주1', '주2', '야1', '야2', '휴1', '휴2'];
+  var DEFAULT_SHIFT_CONFIG = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
+  function shiftNormCrew(v) {
+    var s = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+    return /^[1-4]조$/.test(s) ? s : '';
+  }
+  function shiftPad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function shiftKstParts(nowDate) {
+    var d = nowDate instanceof Date ? nowDate : (nowDate != null ? new Date(nowDate) : new Date());
+    if (!isFinite(d.getTime())) d = new Date();
+    var kst = new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000);
+    return { y: kst.getFullYear(), m: kst.getMonth() + 1, d: kst.getDate(), hh: kst.getHours(), mm: kst.getMinutes() };
+  }
+  function shiftYmd(y, m, d) { return y + '-' + shiftPad2(m) + '-' + shiftPad2(d); }
+  function shiftIsYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+  function shiftParseYmd(s) {
+    var p = String(s || '').split('-');
+    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function shiftDayDiff(a, b) { return Math.round((shiftParseYmd(a) - shiftParseYmd(b)) / 86400000); }
+  function shiftDateAdd(ymd, n) {
+    var t = shiftParseYmd(ymd) + Number(n || 0) * 86400000;
+    var d = new Date(t);
+    return shiftYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  function shiftContext(nowDate) {
+    var p = shiftKstParts(nowDate);
+    var today = shiftYmd(p.y, p.m, p.d);
+    if (p.hh < 8) return { shiftDate: shiftDateAdd(today, -1), shift: 'night', today: today, hhmm: shiftPad2(p.hh) + ':' + shiftPad2(p.mm) };
+    if (p.hh < 18) return { shiftDate: today, shift: 'day', today: today, hhmm: shiftPad2(p.hh) + ':' + shiftPad2(p.mm) };
+    return { shiftDate: today, shift: 'night', today: today, hhmm: shiftPad2(p.hh) + ':' + shiftPad2(p.mm) };
+  }
+  function shiftNormalizeConfig(c) {
+    var raw = c && typeof c === 'object' ? c : {};
+    var pat = String(raw.pattern || DEFAULT_SHIFT_CONFIG.pattern).replace(/\s+/g, '');
+    if (!/^[주야휴]{2,}$/.test(pat)) pat = DEFAULT_SHIFT_CONFIG.pattern;
+    var anchor = shiftIsYmd(raw.anchorDate) ? String(raw.anchorDate) : DEFAULT_SHIFT_CONFIG.anchorDate;
+    var offsets = {};
+    SHIFT_CREWS.forEach(function (cr) {
+      var v = raw.offsets && raw.offsets[cr] != null ? Number(raw.offsets[cr]) : DEFAULT_SHIFT_CONFIG.offsets[cr];
+      if (!isFinite(v)) v = 0;
+      v = Math.round(v);
+      offsets[cr] = ((v % pat.length) + pat.length) % pat.length;
+    });
+    return { pattern: pat, anchorDate: anchor, offsets: offsets };
+  }
+  function shiftLoadConfig() {
+    try {
+      var raw = localStorage.getItem(SHIFT_CONFIG_KEY);
+      if (raw) { var v = JSON.parse(raw); if (v && typeof v === 'object') return shiftNormalizeConfig(v); }
+    } catch (_) {}
+    return shiftNormalizeConfig(DEFAULT_SHIFT_CONFIG);
+  }
+  function shiftStateAt(config, crew, shiftDate) {
+    var cfg = shiftNormalizeConfig(config);
+    var cr = shiftNormCrew(crew);
+    var pat = cfg.pattern.split('');
+    var off = cr ? (cfg.offsets[cr] || 0) : 0;
+    var delta = shiftDayDiff(shiftDate || shiftContext().shiftDate, cfg.anchorDate);
+    var idx = ((delta + off) % pat.length + pat.length) % pat.length;
+    var ch = pat[idx];
+    var n = 0;
+    for (var i = 0; i <= idx; i++) if (pat[i] === ch) n++;
+    return { code: ch, label: ch + n, idx: idx };
+  }
+  function shiftCrewStatus(crew, nowDate) {
+    var cr = shiftNormCrew(crew);
+    var ctx = shiftContext(nowDate || new Date());
+    if (!cr) return { crew: '', assigned: false, working: true, label: '미지정', code: '', shift: ctx.shift, shiftDate: ctx.shiftDate, today: ctx.today };
+    var st = shiftStateAt(shiftLoadConfig(), cr, ctx.shiftDate);
+    var working = ctx.shift === 'day' ? st.code === '주' : st.code === '야';
+    return { crew: cr, assigned: true, working: working, label: st.label, code: st.code, shift: ctx.shift, shiftDate: ctx.shiftDate, today: ctx.today };
+  }
+  /* 아직 조가 지정되지 않은 기존 작업자(''·미지정)는 항상 근무 표시(호환) — 조가 있으면 현재 교대와 일치할 때만 */
+  function shiftWorkerOnDuty(u, nowDate) {
+    if (!u || typeof u !== 'object') return true;
+    var cr = shiftNormCrew(u.crew);
+    if (!cr) return true;
+    return shiftCrewStatus(cr, nowDate || new Date()).working;
+  }
+  function shiftWorkingCrews(nowDate) {
+    var out = [];
+    SHIFT_CREWS.forEach(function (cr) { if (shiftCrewStatus(cr, nowDate || new Date()).working) out.push(cr); });
+    return out;
+  }
+  function shiftDispatchChange(cfg, remote) {
+    try { document.dispatchEvent(new CustomEvent('jisu-shift-config-changed', { detail: { config: cfg, remote: !!remote } })); } catch (_) {}
+  }
+  /* 이미 초기화된 Firebase 앱이 있을 때만 RTDB 핸들을 쓴다(여기서 새로 initializeApp 하지 않는다) */
+  function shiftDbIfReady() {
+    try {
+      if (!window.firebase || typeof window.firebase.database !== 'function') return null;
+      if (!window.firebase.apps || !window.firebase.apps.length) return null;
+      return window.firebase.database();
+    } catch (_) { return null; }
+  }
+  function shiftSaveConfig(cfg, opts) {
+    var norm = shiftNormalizeConfig(cfg);
+    try { localStorage.setItem(SHIFT_CONFIG_KEY, JSON.stringify(norm)); } catch (_) {}
+    shiftDispatchChange(norm, false);
+    /* 운영 RTDB(/jisu/shift_config)로 동기화 — 실패(규칙 미배포·오프라인)해도 로컬 값으로 계속 동작 */
+    if (!(opts && opts.localOnly)) {
+      try {
+        var db = shiftDbIfReady();
+        if (db) { var p = db.ref(ROOT + '/shift_config').set(norm); if (p && p.catch) p.catch(function () {}); }
+      } catch (_) {}
+    }
+    return norm;
+  }
+  function shiftStateIndexOfLabel(pat, label) {
+    var chars = String(pat || DEFAULT_SHIFT_CONFIG.pattern).split('');
+    var seen = {};
+    for (var i = 0; i < chars.length; i++) {
+      seen[chars[i]] = (seen[chars[i]] || 0) + 1;
+      if (chars[i] + seen[chars[i]] === String(label || '').trim()) return i;
+    }
+    return -1;
+  }
+  /* 관리자 설정: 오늘(교대일) 기준 1조~4조의 현재 상태(주1~휴2)를 받아 anchorDate·offsets 즉시 재계산 */
+  function shiftSaveFromTodayStates(states, nowDate, opts) {
+    var ctx = shiftContext(nowDate || new Date());
+    var cur = shiftLoadConfig();
+    var pat = cur.pattern;
+    var offsets = {};
+    SHIFT_CREWS.forEach(function (cr) {
+      var want = states && (states[cr] != null ? states[cr] : states[shiftNormCrew(cr)]);
+      var idx = shiftStateIndexOfLabel(pat, want);
+      offsets[cr] = idx >= 0 ? idx : (cur.offsets[cr] || 0);
+    });
+    var next = shiftNormalizeConfig({ pattern: pat, anchorDate: ctx.shiftDate, offsets: offsets });
+    return shiftSaveConfig(next, opts);
+  }
+  function shiftNextDays(n, nowDate) {
+    var ctx = shiftContext(nowDate || new Date());
+    var cfg = shiftLoadConfig();
+    var out = [];
+    var days = Math.max(1, Math.min(31, Number(n) || 6));
+    for (var i = 0; i < days; i++) {
+      var d = shiftDateAdd(ctx.shiftDate, i);
+      var row = { date: d, states: {} };
+      SHIFT_CREWS.forEach(function (cr) {
+        var st = shiftStateAt(cfg, cr, d);
+        row.states[cr] = { label: st.label, code: st.code, day: st.code === '주', night: st.code === '야', off: st.code === '휴' };
+      });
+      out.push(row);
+    }
+    return out;
+  }
+  /* RTDB 에서 받은 설정을 로컬에 반영 */
+  function shiftConfigAuthoritative(c) {
+    var norm = shiftNormalizeConfig(c);
+    try { localStorage.setItem(SHIFT_CONFIG_KEY, JSON.stringify(norm)); } catch (_) {}
+    shiftDispatchChange(norm, true);
+    return norm;
+  }
+  var shiftSyncBound = false;
+  function shiftInitSync() {
+    if (shiftSyncBound) return;
+    try {
+      var db = shiftDbIfReady();
+      if (!db) return;
+      shiftSyncBound = true;
+      db.ref(ROOT + '/shift_config').on('value', function (snap) {
+        try {
+          if (typeof document === 'undefined' || !document || typeof document.getElementById !== 'function') return;
+          var v = snap && snap.val ? snap.val() : null;
+          if (v && typeof v === 'object') shiftConfigAuthoritative(v);
+        } catch (_) {}
+      }, function () {});
+    } catch (_) {}
+  }
+  /* 대시보드 사이드바의 현재 근무조 배지 — 08:00/18:00 교대 전환 때 아바타·히어로와 함께 갱신된다 */
+  function renderShiftCrewBadge(nowDate) {
+    var el = document.getElementById('shiftCrewBadge');
+    if (!el) return;
+    var ctx = shiftContext(nowDate || new Date());
+    var cfg = shiftLoadConfig();
+    var working = [];
+    var states = SHIFT_CREWS.map(function (cr) {
+      var st = shiftStateAt(cfg, cr, ctx.shiftDate);
+      if ((ctx.shift === 'day' && st.code === '주') || (ctx.shift === 'night' && st.code === '야')) working.push(cr);
+      return cr + ' ' + st.label;
+    });
+    while (el.firstChild) el.removeChild(el.firstChild);
+    var b = document.createElement('b');
+    b.textContent = ctx.shift === 'day' ? '주간' : '야간';
+    el.appendChild(b);
+    var sp = document.createElement('span');
+    sp.textContent = '근무 ' + (working.length ? working.join('·') : '없음');
+    el.appendChild(sp);
+    el.setAttribute('data-shift', ctx.shift);
+    el.setAttribute('data-shift-date', ctx.shiftDate);
+    el.setAttribute('data-crews', working.join(','));
+    el.title = ctx.shiftDate + ' ' + (ctx.shift === 'day' ? '주간(08:00~18:00)' : '야간(18:00~08:00)') + ' · ' + states.join(' · ');
+  }
+
   /* 1교대 임시 구역 패스를 포함한 구역 접근 판정 */
   function canAccessZone(user, zoneId, tempPassMap, nowMs) {
     var now = typeof nowMs === 'number' ? nowMs : Date.now();
@@ -45397,7 +45659,9 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       var u = users[k];
       if (!u || u.status !== 'approved') return;
       if (String(u.zone || '') !== zoneKey) return;
-      list.push({ key: k, name: String(u.name || ''), photo: avSafePhoto(u.photo), at: Number(u.approvedAt || u.at) || 0, me: false, temp: false });
+      /* 4조 2교대: 소속 조가 현재 교대(주↔주간 / 야↔야간)와 맞지 않으면(휴무·반대 교대) 표시하지 않는다 */
+      if (!shiftWorkerOnDuty(u)) return;
+      list.push({ key: k, name: String(u.name || ''), photo: avSafePhoto(u.photo), at: Number(u.approvedAt || u.at) || 0, me: false, temp: false, crew: shiftNormCrew(u.crew) });
     });
     list.sort(function (a, b) { return b.at - a.at; });
     /* 이번 교대 임시 구역 패스로 들어온 작업자 */
@@ -45408,7 +45672,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       if (!u || u.status !== 'approved') return;
       if (String(u.zone || '') === zoneKey) return; /* 원래 소속이면 위에서 이미 표시 */
       if (list.some(function (x) { return x.key === wk; })) return;
-      list.push({ key: wk, name: String(u.name || ''), photo: avSafePhoto(u.photo), at: Number(p.grantedAt) || 0, me: false, temp: true, mode: p.mode || 'cover', fromZone: p.fromZone || u.zone || '' });
+      /* 관리자가 발급한 유효한 임시 패스(대근·지원)는 소속 조와 무관하게 기존처럼 표시한다 */
+      list.push({ key: wk, name: String(u.name || ''), photo: avSafePhoto(u.photo), at: Number(p.grantedAt) || 0, me: false, temp: true, mode: p.mode || 'cover', fromZone: p.fromZone || u.zone || '', crew: shiftNormCrew(u.crew) });
     });
     var w = null;
     try { w = api && typeof api.workerSession === 'function' ? api.workerSession() : null; } catch (_) { w = null; }
@@ -45418,10 +45683,10 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       for (var i = 0; i < list.length; i++) if (list[i].key === w.key) meIdx = i;
       if (meIdx >= 0) {
         var mv = list.splice(meIdx, 1)[0]; mv.me = true; list.unshift(mv);
-      } else if (meUser && meUser.status === 'approved') {
+      } else if (meUser && meUser.status === 'approved' && shiftWorkerOnDuty(meUser)) {
         var mePhoto = avSafePhoto(meUser.photo);
         if (String(meUser.zone || '') === zoneKey || mePhoto) {
-          list.unshift({ key: w.key, name: String(meUser.name || w.name || ''), photo: mePhoto, at: Number(meUser.approvedAt || meUser.at) || 0, me: true, temp: false });
+          list.unshift({ key: w.key, name: String(meUser.name || w.name || ''), photo: mePhoto, at: Number(meUser.approvedAt || meUser.at) || 0, me: true, temp: false, crew: shiftNormCrew(meUser.crew) });
         }
       }
     }
@@ -45467,6 +45732,12 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       nm.className = 'zone-av-pop-name';
       nm.textContent = w.name || '이름 없음';
       row.appendChild(nm);
+      if (w.crew) {
+        var cc = document.createElement('span');
+        cc.className = 'zone-av-pop-me zone-av-pop-crew';
+        cc.textContent = w.crew;
+        row.appendChild(cc);
+      }
       if (w.temp) {
         var tc = document.createElement('span');
         tc.className = 'zone-av-pop-me zone-av-pop-temp';
@@ -46062,6 +46333,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     refreshAllHeroPermissions();
     syncShiftAdminUI();
     renderZoneAvatars();
+    try { shiftInitSync(); renderShiftCrewBadge(); } catch (_) {}
     /* 구역 창이 열릴 때(is-open) 제목–알약 겹침을 다시 재어 글자 크기를 맞춘다 */
     try {
       document.addEventListener('click', function (ev) {
@@ -46077,6 +46349,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         try {
           var k = shiftKeyOf(new Date());
           if (k !== lastShiftSeen) { lastShiftSeen = k; renderZoneAvatars(); }
+          try { renderShiftCrewBadge(); } catch (_) {}
         } catch (_) {}
       }, 60000);
       if (typeof MutationObserver === 'function') {
@@ -46092,9 +46365,13 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   document.addEventListener('jisu-temp-zone-request-changed', function () {
     try { renderZoneAvatars(); } catch (_) {}
   });
+  document.addEventListener('jisu-shift-config-changed', function () {
+    try { renderZoneAvatars(); syncAllZoneHeroPhotos(); renderShiftCrewBadge(); } catch (_) {}
+  });
   try {
     window.addEventListener('storage', function (ev) {
       if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES || ev.key === K_REQS)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
+      if (ev && (ev.key === SHIFT_CONFIG_KEY || ev.key === K_WORKER || ev.key === K_USERS)) { try { renderZoneAvatars(); renderShiftCrewBadge(); } catch (_) {} }
       if (ev && (ev.key === K_ADMIN || ev.key === K_WORKER || ev.key === K_USERS)) { try { refreshAllHeroPermissions(); } catch (_) {} }
     });
   } catch (_) {}
@@ -46136,11 +46413,31 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   window.readTempZoneRequests = readReqCache;
   window.pendingRequestsForZone = pendingRequestsForZone;
   window.renderZoneAvatars = renderZoneAvatars;
+  window.jisuZoneWorkers = zoneWorkers;
   window.jisuZoneHero = {
     rep: zoneHeroRepWorker,
     resolve: resolveZoneHeroPhoto,
     sync: syncAllZoneHeroPhotos
   };
+  window.JISU_SHIFT = {
+    DEFAULT_CONFIG: DEFAULT_SHIFT_CONFIG,
+    CREWS: SHIFT_CREWS,
+    STATE_LABELS: SHIFT_STATE_LABELS,
+    KEY: SHIFT_CONFIG_KEY,
+    context: shiftContext,
+    getConfig: shiftLoadConfig,
+    normalizeConfig: shiftNormalizeConfig,
+    stateAt: shiftStateAt,
+    crewStatus: shiftCrewStatus,
+    workerOnDuty: shiftWorkerOnDuty,
+    workingCrews: shiftWorkingCrews,
+    saveConfig: shiftSaveConfig,
+    saveFromTodayStates: shiftSaveFromTodayStates,
+    nextDays: shiftNextDays,
+    refreshBadge: renderShiftCrewBadge,
+    initSync: shiftInitSync
+  };
+  window.shiftNormCrew = shiftNormCrew;
   window.canEditZoneHero = canEditZoneHero;
   window.refreshAllHeroPermissions = refreshAllHeroPermissions;
   window.jisuRefitZoneTitles = refitAllZoneTitles;

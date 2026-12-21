@@ -36,6 +36,8 @@
   /* 2026-12-20: 작업자 (+) 초대 요청 → 관리자 창 승인(대근·지원 초대 승인) */
   var K_TZREQ = 'jisu-temp-zone-requests-v1';
   var K_TZPASS = 'jisu-temp-zone-passes-v1';
+  /* 2026-12-21: 4조 2교대(주주야야휴휴) 작업자 소속 조 */
+  var CREW_OPTS = ['1조', '2조', '3조', '4조'];
 
   var ROOT = String((window.JISU_DB_ROOT || 'jisu')).replace(/^\/+|\/+$/g, '');
   var SITE = (function () {
@@ -126,6 +128,10 @@
       return 'u_' + Math.abs(h).toString(36);
     }
   }
+  function normCrew(v) {
+    var s = String(v == null ? '' : v).trim().replace(/\s+/g, '');
+    return /^[1-4]조$/.test(s) ? s : '';
+  }
 
   /* ── 상태 ─────────────────────────────────────────────────────────────── */
   var S = {
@@ -135,9 +141,11 @@
     pending: readJson(K_PENDING, null),
     gateMode: '',                                 /* admin | worker | enroll | pending | askdesk | rejected */
     gateMsg: '',
-    adminTab: 'users',                            /* users | qr */
+    adminTab: 'users',                            /* users | qr | shift */
     qrZone: 'outbound',
     enrollPhoto: '',
+    enrollCrew: '',                               /* 4조 2교대 가입 신청 시 선택한 소속 조 */
+    shiftDraft: null,                             /* 관리자 교대 편성 탭의 임시 선택(1조~4조 → 주1~휴2) */
     lastFocus: null,
     remote: { users: false, admin: false, desk: false },
     deskWait: null,                               /* 데스크탑 승인 대기 중인 요청 id */
@@ -753,6 +761,22 @@
       '.jg-step.done{background:rgba(15,23,42,.09);color:#1e3a5f;}',
       '.jg-step.now{background:#0f172a;color:#f8fafc;border-color:#0f172a;box-shadow:0 8px 16px -8px rgba(15,23,42,.8);}',
       '.jg-zone{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(59,130,246,.14);color:#1d4ed8;border:1px solid rgba(59,130,246,.28);}',
+      '.jg-sel{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,#64748b 50%),linear-gradient(135deg,#64748b 50%,transparent 50%);background-position:calc(100% - 22px) 25px,calc(100% - 16px) 25px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:46px;cursor:pointer;}',
+      '.jg-crew-sel{height:28px;border-radius:999px;border:1px solid rgba(30,50,80,.18);background:#fff;color:#1e293b;font-size:11.5px;font-weight:800;font-family:inherit;padding:0 8px;cursor:pointer;}',
+      '.jg-shift-details{margin-top:16px;padding:12px 14px;border-radius:22px;background:linear-gradient(180deg,#fdfeff,#f6faff);border:1px solid rgba(30,50,80,.09);box-shadow:inset 0 1px 0 #fff;}',
+      '.jg-shift-details > summary{cursor:pointer;font-size:12.5px;font-weight:900;letter-spacing:-.2px;color:#0b1526;outline:none;}',
+      '.jg-shift-details[open] > summary{margin-bottom:10px;}',
+      '.jg-shift-head{margin:2px 2px 12px;padding:13px 15px;border-radius:18px;background:linear-gradient(160deg,rgba(222,255,59,.22),rgba(163,197,0,.08));border:1px solid rgba(163,197,0,.34);}',
+      '.jg-shift-head .t{font-size:14px;font-weight:900;letter-spacing:-.3px;color:#1f2a08;}',
+      '.jg-shift-head .d{margin-top:5px;font-size:11.5px;font-weight:600;line-height:1.55;color:#3d4a10;}',
+      '.jg-shift-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px;background:linear-gradient(180deg,#fdfeff,#f6faff);border:1px solid rgba(30,50,80,.09);}',
+      '.jg-shift-row + .jg-shift-row{margin-top:8px;}',
+      '.jg-shift-crew{flex:0 0 44px;font-size:14px;font-weight:900;color:#0b1526;}',
+      '.jg-shift-opts{display:flex;flex-wrap:wrap;gap:6px;flex:1;}',
+      '.jg-shift-opt{min-width:52px;height:36px;padding:0 10px;border-radius:999px;border:1px solid rgba(30,50,80,.14);background:#fff;color:#334155;font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;}',
+      '.jg-shift-opt.on{background:#0f172a;border-color:#0f172a;color:#DEFF3B;box-shadow:0 10px 18px -12px rgba(15,23,42,.9);}',
+      '.jg-shift-save{width:100%;height:46px;margin-top:12px;border-radius:999px;border:0;background:linear-gradient(160deg,#10a878,#0b7f5b);color:#fff;font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;box-shadow:0 12px 22px -12px rgba(11,127,91,.95);}',
+      '.jg-shift-prev{margin-top:14px;padding:12px 14px;border-radius:18px;background:#f8fbff;border:1px solid rgba(30,50,80,.09);font-size:11.5px;font-weight:700;color:#334155;line-height:1.7;white-space:pre-wrap;}',
       /* 관리자 창 */
       '#jgAdmin{position:fixed;inset:0;z-index:2147483200;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#0f172a;background:radial-gradient(120% 92% at 50% 46%,rgba(3,9,18,.46) 0%,rgba(3,9,18,.66) 62%,rgba(2,6,12,.82) 100%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}',
       '#jgAdmin.on{display:flex;}',
@@ -863,6 +887,7 @@
       '.jg-bs{color:rgba(226,232,240,.66);}',
       '.jg-lb{color:#e2e8f0;}',
       '.jg-inp{border:1px solid rgba(255,255,255,.26);background:rgba(15,23,42,.34);color:#f8fafc;box-shadow:inset 0 1px 2px rgba(2,8,20,.34);}',
+      '.jg-inp.jg-sel{background-image:linear-gradient(45deg,transparent 50%,rgba(226,232,240,.88) 50%),linear-gradient(135deg,rgba(226,232,240,.88) 50%,transparent 50%);background-position:calc(100% - 22px) 25px,calc(100% - 16px) 25px;background-size:6px 6px,6px 6px;background-repeat:no-repeat;cursor:pointer;}',
       '.jg-inp::placeholder{color:rgba(226,232,240,.48);}',
       '.jg-inp:focus{border-color:rgba(147,197,253,.75);box-shadow:0 0 0 4px rgba(37,99,235,.28),inset 0 1px 2px rgba(2,8,20,.34);}',
       '.jg-eye{color:rgba(226,232,240,.66);}',
@@ -1101,6 +1126,10 @@
         '<div class="jg-sub">구역 QR로 접속했습니다.<br>이름과 본인 사진을 등록해 주세요.</div></div>' +
         '<div class="jg-field"><label class="jg-lb" for="jgEnrollName">이름 (아이디)</label>' +
         '<input class="jg-inp" id="jgEnrollName" type="text" placeholder="이름을 입력하세요 (예: 홍길동)" autocomplete="off" maxlength="20"></div>' +
+        '<div class="jg-field"><label class="jg-lb" for="jgEnrollCrew">소속 조</label>' +
+        '<select class="jg-inp jg-sel" id="jgEnrollCrew"><option value="">조 선택 (미지정)</option>' +
+        CREW_OPTS.map(function (c) { return '<option value="' + c + '"' + (S.enrollCrew === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
+        '</select><div class="jg-hint">4조 2교대(주주야야휴휴 · 08/18시) 근무조입니다. 승인 후 관리자가 바꿀 수 있습니다.</div></div>' +
         '<div class="jg-field"><label class="jg-lb">사진 등록</label>' +
         '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (S.enrollPhoto ? '<img src="' + S.enrollPhoto + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
         '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (S.enrollPhoto ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
@@ -1123,7 +1152,7 @@
         '<div class="jg-waitp">가입 요청이 접수되었습니다.<br>관리자가 확인하면 바로 로그인됩니다.</div>' +
         '<div class="jg-req">' + (safePhotoUrl(p.photo) ? '<img src="' + safePhotoUrl(p.photo) + '" alt="">' : '<div class="ph" style="width:46px;height:46px;border-radius:13px;background:#e7eef8;display:flex;align-items:center;justify-content:center;font-weight:900;color:#93a3b8">' + esc((p.name || '?').slice(0, 1)) + '</div>') +
         '<div style="flex:1;min-width:0"><div class="id">' + esc(p.name || '') + '</div>' +
-        '<div class="meta">' + esc(zoneLabel(p.zone)) + ' 구역 · ' + esc(kst(p.at)) + ' 신청</div></div>' +
+        '<div class="meta">' + esc(zoneLabel(p.zone)) + ' 구역' + (normCrew(p.crew) ? ' · ' + esc(normCrew(p.crew)) : '') + ' · ' + esc(kst(p.at)) + ' 신청</div></div>' +
         '<span class="jg-zone">' + esc(zoneLabel(p.zone)) + '</span></div>' +
         '<div class="jg-steps"><div class="jg-step done">요청 접수</div><div class="jg-step now">관리자 확인</div><div class="jg-step">승인 완료</div></div>' +
         '<div class="jg-err" id="jgErr"></div>' +
@@ -1414,8 +1443,13 @@
   function bindEnroll() {
     var name = $('jgEnrollName'), go = $('jgEnrollGo'), err = $('jgErr');
     var albBtn = $('jgAlb'), albIn = $('jgAlbInput'), thumb = $('jgUpThumb');
+    var crewSel = $('jgEnrollCrew');
     if (name) name.value = S.enrollName || '';
     if (name) name.addEventListener('input', function () { S.enrollName = name.value; });
+    if (crewSel) {
+      crewSel.value = normCrew(S.enrollCrew);
+      crewSel.addEventListener('change', function () { S.enrollCrew = normCrew(crewSel.value); });
+    }
     function openGallery() { if (albIn) albIn.click(); }
     if (albBtn) albBtn.addEventListener('click', openGallery);
     if (thumb) thumb.addEventListener('click', openGallery);
@@ -1433,7 +1467,7 @@
     var re = $('jgUpRe');
     if (re) re.addEventListener('click', function () { S.enrollPhoto = ''; renderGate(); });
     if (go) go.addEventListener('click', function () {
-      var r = submitEnroll((name && name.value) || '', S.enrollPhoto);
+      var r = submitEnroll((name && name.value) || '', S.enrollPhoto, S.enrollCrew);
       if (r && r.error && err) err.textContent = r.error;
     });
     if (name) name.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); if (go) go.click(); } });
@@ -1622,13 +1656,13 @@
     }
     if (!u) return { error: '등록된 이름이 없습니다. 구역 QR로 가입해 주세요.' };
     if (u.status === 'pending') {
-      S.pending = { key: key, name: u.name, zone: u.zone, photo: u.photo || '', at: u.at || nowMs() };
+      S.pending = { key: key, name: u.name, zone: u.zone, crew: normCrew(u.crew), photo: u.photo || '', at: u.at || nowMs() };
       writeJson(K_PENDING, S.pending);
       S.gateMode = 'pending'; S.gateMsg = ''; renderGate();
       return { ok: true, pending: true };
     }
     if (u.status !== 'approved') return { error: '관리자 승인 후 사용할 수 있습니다.' };
-    setWorkerSession({ key: key, name: u.name, zone: u.zone, at: u.at || nowMs(), loggedAt: nowMs() });
+    setWorkerSession({ key: key, name: u.name, zone: u.zone, crew: normCrew(u.crew), at: u.at || nowMs(), loggedAt: nowMs() });
     try { localStorage.setItem('jisu-user', u.name); } catch (_) { }
     hideGate(); S.gateMode = '';
     refreshAuthSurface();
@@ -1637,11 +1671,12 @@
     return { ok: true };
   }
 
-  function submitEnroll(name, photo) {
+  function submitEnroll(name, photo, crew) {
     var nm = String(name || '').trim();
     if (!nm) return draggingError('이름을 입력하세요.');
     if (nm.length < 2 || nm.length > 20) return draggingError('이름은 2~20자로 입력하세요.');
     if (!photo) return draggingError('본인 사진을 등록해 주세요.');
+    var cr = normCrew(crew != null ? crew : S.enrollCrew);
     photo = safePhotoUrl(photo);
     if (!photo) return draggingError('사진 형식을 읽지 못했습니다. 다른 사진으로 다시 해 주세요.');
     var zone = (currentZone() && currentZone().k) || S.enrollZone || '';
@@ -1650,15 +1685,16 @@
     var old = S.users[key];
     if (old && old.status === 'approved') return draggingError('이미 승인된 이름입니다. 로그인해 주세요.');
     if (old && old.status === 'pending') return draggingError('이미 승인 요청 중입니다. 관리자 승인을 기다려 주세요.');
-    var u = { name: nm, zone: zone, photo: photo, status: 'pending', at: nowMs(), device: deviceId() };
+    var u = { name: nm, zone: zone, crew: cr, photo: photo, status: 'pending', at: nowMs(), device: deviceId() };
     /* RTDB 직접 쓰기가 권한 거부(규칙 잠금)면 서버 API(worker_enroll)로 신청한다 — 화면 흐름은 같다 */
     var w = saveUser(key, u, { quiet: true });
     if (w && w.then) w.then(function (r) {
       if (r && !r.ok && dbDeniedStatus(r.status)) enrollViaApi(key, u);
     });
-    S.pending = { key: key, name: nm, zone: zone, photo: photo, at: u.at };
+    S.pending = { key: key, name: nm, zone: zone, crew: cr, photo: photo, at: u.at };
     writeJson(K_PENDING, S.pending);
     S.enrollPhoto = '';
+    S.enrollCrew = '';
     openGateway('pending');
     return { ok: true };
   }
@@ -1883,6 +1919,7 @@
     }
     hideGate();
     S.adminTab = S.adminTab || 'users';
+    S.shiftDraft = null;
     renderPanel();
     var el = $('jgAdmin'); if (el) el.classList.add('on');
     document.documentElement.classList.add('jg-locked');
@@ -1890,6 +1927,7 @@
   function closePanel() {
     var el = $('jgAdmin'); if (el) el.classList.remove('on');
     document.documentElement.classList.remove('jg-locked');
+    S.shiftDraft = null;
     if (!adminSession() && !S.gateMode) showLoginForContext();
   }
 
@@ -1948,6 +1986,7 @@
       }
       h += '<div class="jg-afoot"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#23344a" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6z"/><path d="M9 12.2l2.2 2.2L15.5 10" stroke-linecap="round"/></svg>' +
         '<span>승인하면 <b>삭제 전까지 영구 로그인</b>이 유지됩니다 · 삭제하면 즉시 로그인이 차단됩니다.</span></div>';
+      h += shiftPanelHtml();
       if (s.role === 'dev') {
         h += '<div class="jg-afoot" style="border-top:0;padding-top:6px"><button type="button" class="jg-out" data-jg-act="reset-phone">관리자 폰 등록 초기화</button>' +
           '<span style="font-size:11px">' + (S.adminDev && S.adminDev.deviceId ? '등록된 관리자 폰: ' + esc(String(S.adminDev.deviceId).slice(0, 10)) + '…' : '등록된 관리자 폰 없음') + '</span></div>';
@@ -1985,14 +2024,72 @@
     if (S.adminTab === 'qr') drawPanelQr();
   }
 
+  /* 4조 2교대 편성 설정 — #jgAdmin (가입 승인 탭 안의 접이식 설정 블록) */
+  function shiftPanelHtml() {
+    var SH = window.JISU_SHIFT || null;
+    if (!SH || typeof SH.getConfig !== 'function' || typeof SH.saveFromTodayStates !== 'function') {
+      return '<div class="jg-shift-details"><div class="jg-empty">4조 2교대 편성 엔진을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.</div></div>';
+    }
+    var shCtx = SH.context(new Date());
+    var shCfg = SH.getConfig();
+    var curStates = {};
+    SH.CREWS.forEach(function (cr) { curStates[cr] = SH.stateAt(shCfg, cr, shCtx.shiftDate).label; });
+    if (!S.shiftDraft) S.shiftDraft = Object.assign({}, curStates);
+    var draftStates = Object.assign({}, curStates, S.shiftDraft || {});
+    var shiftTxt = shCtx.shift === 'day' ? '주간 (08:00~18:00)' : '야간 (18:00~08:00)';
+    var h = '<details class="jg-shift-details" open><summary>4조 2교대 편성 · 오늘 기준 ' + esc(shCtx.shiftDate) + ' ' + esc(shiftTxt) + '</summary>' +
+      '<div class="jg-shift-head"><div class="t">각 조가 오늘(교대일) 현재 어떤 상태인지 고르고 저장하세요</div>' +
+      '<div class="d">6일 주기 주주야야휴휴(주·주·야·야·휴·휴)로 순환하며, 저장하면 기준일과 조별 시작 위치가 즉시 다시 계산되어 아바타·히어로·근무조 배지에 반영됩니다.</div></div>';
+    SH.CREWS.forEach(function (cr) {
+      h += '<div class="jg-shift-row" data-crew="' + esc(cr) + '"><div class="jg-shift-crew">' + esc(cr) + '</div><div class="jg-shift-opts">';
+      SH.STATE_LABELS.forEach(function (lbl) {
+        var on = draftStates[cr] === lbl;
+        h += '<button type="button" class="jg-shift-opt' + (on ? ' on' : '') + '" data-jg-shift-opt="1" data-jg-shift-crew="' + esc(cr) + '" data-jg-shift-state="' + esc(lbl) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(lbl) + '</button>';
+      });
+      h += '</div></div>';
+    });
+    h += '<button type="button" class="jg-shift-save" data-jg-act="shift-save">저장하고 바로 적용</button>';
+    h += '<div class="jg-shift-prev">저장된 기준일 ' + esc(shCfg.anchorDate) + ' · ' + SH.CREWS.map(function (cr) { return cr + ' ' + shCfg.offsets[cr]; }).join(' / ') + '  (0=주1 · 1=주2 · 2=야1 · 3=야2 · 4=휴1 · 5=휴2)<br>' +
+      SH.nextDays(6).map(function (r) { return esc(r.date) + '  ' + SH.CREWS.map(function (cr) { return cr + ' ' + r.states[cr].label; }).join(' · '); }).join('\n') + '</div></details>';
+    return h;
+  }
+  function setUserCrew(key, crew) {
+    var u = S.users[key];
+    if (!u) return;
+    var next = normCrew(crew);
+    if (normCrew(u.crew) === next) return;
+    u.crew = next;
+    saveUser(key, u);
+    var w = workerSession();
+    if (w && w.key === key) { w.crew = next; setWorkerSession(w); }
+    renderPanel();
+    paintBadge();
+    toast((u.name || '') + ' 님 소속 조를 ' + (next || '미지정') + '으로 변경했습니다.');
+    return u;
+  }
+  function saveShiftFromPanel() {
+    var SH = window.JISU_SHIFT;
+    if (!SH || typeof SH.saveFromTodayStates !== 'function') { toast('4조 2교대 편성 엔진을 찾지 못했습니다.'); return null; }
+    var draft = S.shiftDraft || {};
+    var cfg = SH.saveFromTodayStates(draft);
+    S.shiftDraft = null;
+    renderPanel();
+    try { document.dispatchEvent(new CustomEvent('jisu-auth-changed')); } catch (_) { }
+    toast('4조 2교대 편성을 저장했습니다. 아바타·히어로·근무조 배지에 바로 반영됩니다.');
+    return cfg;
+  }
   function rowHtml(key, u, isPending) {
     var initial = esc(String(u.name || '?').slice(0, 1));
     var ph = safePhotoUrl(u.photo) ? '<img class="ph" src="' + safePhotoUrl(u.photo) + '" alt="">' : '<div class="ph">' + initial + '</div>';
     var meta = isPending
       ? 'QR 접속 · ' + esc(kst(u.at)) + ' · 사진 1장'
       : '승인 ' + esc(kst(u.approvedAt || u.at)) + ' · ' + esc(kst(u.at)) + ' 신청';
+    var crewCur = normCrew(u.crew);
+    var crewSel = '<select class="jg-crew-sel" data-jg-crew="' + esc(key) + '" aria-label="' + esc(String(u.name || '') + ' 소속 조') + '">' +
+      '<option value=""' + (crewCur === '' ? ' selected' : '') + '>미지정</option>' +
+      CREW_OPTS.map(function (c) { return '<option value="' + c + '"' + (crewCur === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
     return '<div class="jg-row">' + ph +
-      '<div class="jg-info"><div class="jg-id">' + esc(u.name || '') + ' <span class="jg-zone">' + esc(zoneLabel(u.zone)) + '</span></div>' +
+      '<div class="jg-info"><div class="jg-id">' + esc(u.name || '') + ' <span class="jg-zone">' + esc(zoneLabel(u.zone)) + '</span> ' + crewSel + '</div>' +
       '<div class="jg-meta">' + meta + '</div></div>' +
       '<div class="jg-btns"><button type="button" class="jg-del" data-jg-act="del" data-jg-key="' + esc(key) + '">삭제</button>' +
       (isPending ? '<button type="button" class="jg-ok" data-jg-act="ok" data-jg-key="' + esc(key) + '">승인</button>' : '') +
@@ -2018,6 +2115,26 @@
     card.querySelectorAll('[data-jg-tab]').forEach(function (b) {
       b.addEventListener('click', function () { S.adminTab = b.getAttribute('data-jg-tab'); renderPanel(); });
     });
+    card.querySelectorAll('[data-jg-crew]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        setUserCrew(sel.getAttribute('data-jg-crew'), sel.value);
+      });
+    });
+    card.querySelectorAll('[data-jg-shift-opt]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var cr = b.getAttribute('data-jg-shift-crew');
+        var st = b.getAttribute('data-jg-shift-state');
+        if (!S.shiftDraft) S.shiftDraft = {};
+        S.shiftDraft[cr] = st;
+        var row = b.closest ? b.closest('.jg-shift-row') : null;
+        if (row) row.querySelectorAll('.jg-shift-opt').forEach(function (x) {
+          var on = x === b;
+          x.classList.toggle('on', on);
+          x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+    });
     card.querySelectorAll('[data-jg-zone]').forEach(function (b) {
       b.addEventListener('click', function () { S.qrZone = b.getAttribute('data-jg-zone'); renderPanel(); });
     });
@@ -2028,6 +2145,7 @@
         var tzReq = b.getAttribute('data-jg-req');
         var tzShift = b.getAttribute('data-jg-shift');
         if (act === 'ok') approveUser(key);
+        else if (act === 'shift-save') saveShiftFromPanel();
         else if (act === 'tz-ok') approveTempZoneRequest(tzReq, tzShift);
         else if (act === 'tz-no') rejectTempZoneRequest(tzReq, tzShift);
         else if (act === 'del') {
@@ -2189,6 +2307,10 @@
         paintWorkerCard();
         openGateway('worker', '관리자에 의해 삭제되었습니다. 다시 가입하거나 관리자에게 문의하세요.');
         toast('관리자에 의해 로그아웃되었습니다.');
+      } else if (normCrew(w.crew) !== normCrew(me.crew)) {
+        w.crew = normCrew(me.crew);
+        setWorkerSession(w);
+        notifyZoneAvatars();
       }
     }
   }
@@ -2432,6 +2554,9 @@
     rejectDesk: rejectDesk,
     approveTempZoneRequest: approveTempZoneRequest,
     rejectTempZoneRequest: rejectTempZoneRequest,
+    setUserCrew: setUserCrew,
+    saveShiftFromPanel: saveShiftFromPanel,
+    crewOptions: CREW_OPTS,
     tempZonePendingList: tzPendingList,
     tempZoneRequests: tzReqRead,
     logoutAdmin: logoutAdmin,
