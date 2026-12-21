@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>POSCO-M 관리자 KPI · 카카오 알림톡 연동 대시보드</title>
-  <!-- 2026-12-21 — POSCO-M JISU 관리자 KPI · 카카오 알림톡(Dry-Run) 페이지
+  <title>POSCO-M JISU 관리자 KPI 대시보드</title>
+  <!-- 2026-12-22 — POSCO-M JISU 관리자 KPI 대시보드(무료)
        · 외부 CDN(Tailwind/Chart.js) 의존 없이 자체 CSS·Canvas 로 동작한다(격리 QA·오프라인에서도 깨지지 않음).
        · 관리자 Firebase 세션(firebase.auth)이 있으면 jisu/state/jisu-commands-v1 · jisu/kpi_daily ·
-         jisu/kakao_config · jisu/notify_logs · jisu/audit_logs 를 실시간으로 읽어 표시한다.
-       · 세션이 없거나 오프라인/격리면 시뮬레이션(Dry-Run) 데이터로 깨끗하게 폴백한다. 쓰기·실발송 없음. -->
+         jisu/audit_logs · jisu/shift_config 를 실시간으로 읽어 표시한다.
+       · 세션이 없거나 오프라인/격리면 미리보기(시뮬레이션) 데이터로 깨끗하게 폴백한다. 쓰기 없음. -->
   <style>
     :root[data-theme="dark"] {
       --kpi-bg: #0b1120;
@@ -19,8 +19,6 @@
       --kpi-muted: #94a3b8;
       --kpi-accent: #38bdf8;
       --kpi-accent-soft: rgba(56, 189, 248, 0.14);
-      --kpi-kakao: #fee500;
-      --kpi-kakao-text: #191600;
       --kpi-ok: #10b981;
       --kpi-warn: #f59e0b;
       --kpi-err: #ef4444;
@@ -34,8 +32,6 @@
       --kpi-muted: #475569;
       --kpi-accent: #0369a1;
       --kpi-accent-soft: rgba(3, 105, 161, 0.1);
-      --kpi-kakao: #fee500;
-      --kpi-kakao-text: #191600;
       --kpi-ok: #059669;
       --kpi-warn: #d97706;
       --kpi-err: #dc2626;
@@ -96,7 +92,6 @@
     }
     .kpi-btn:hover { filter: brightness(1.08); }
     .kpi-btn.primary { background: var(--kpi-accent); border-color: var(--kpi-accent); color: #fff; font-weight: 700; }
-    .kpi-btn.kakao { background: var(--kpi-kakao); border-color: var(--kpi-kakao); color: var(--kpi-kakao-text); font-weight: 800; }
     .kpi-tabs {
       max-width: 1280px; margin: 0 auto; padding: 0 16px; display: flex; gap: 22px;
       overflow-x: auto; font-size: 13px;
@@ -169,24 +164,6 @@
     .kpi-heat-cell:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--kpi-accent); position: relative; z-index: 2; }
     .kpi-heat-cell.empty { background: var(--kpi-surface-2); color: var(--kpi-muted); cursor: default; }
     .kpi-detail { margin-top: 10px; border-radius: 10px; padding: 10px 12px; font-size: 12px; }
-    .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .kpi-grid-tpl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .kpi-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--kpi-muted); padding: 2px 0; }
-    .kpi-kv b { color: var(--kpi-text); }
-    .kpi-group-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--kpi-surface-2); border: 1px solid var(--kpi-border); margin-bottom: 6px; }
-    .kpi-test-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: end; }
-    .kpi-tpl-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .kpi-tpl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-    .kpi-sev { display: inline-flex; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; }
-    .kpi-sev.P0 { background: rgba(239, 68, 68, 0.18); color: var(--kpi-err); }
-    .kpi-sev.P1 { background: rgba(245, 158, 11, 0.18); color: var(--kpi-warn); }
-    .kpi-sev.P2, .kpi-sev.INFO { background: rgba(56, 189, 248, 0.16); color: var(--kpi-accent); }
-    .kpi-tpl-body { border-radius: 10px; padding: 10px 12px; font-size: 11.5px; white-space: pre-line; font-weight: 500; background: rgba(254, 229, 0, 0.12); border: 1px solid rgba(254, 229, 0, 0.34); }
-    .kpi-tpl-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--kpi-muted); }
-    .kpi-subtabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-    .kpi-pill { padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer; border: 1px solid var(--kpi-border); background: var(--kpi-surface-2); color: var(--kpi-text); }
-    .kpi-pill.on { background: var(--kpi-accent-soft); color: var(--kpi-accent); border-color: transparent; }
-    .kpi-badge-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
     .kpi-modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
     .kpi-modal.open { display: flex; }
     .kpi-modal-card { width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -194,8 +171,6 @@
     .kpi-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .kpi-modal-head h3 { margin: 0; font-size: 14px; font-weight: 800; }
     .kpi-modal-close { background: none; border: 0; color: var(--kpi-muted); font-size: 16px; cursor: pointer; padding: 4px 8px; }
-    .kpi-preview-kakao { border-radius: 12px; padding: 12px; font-size: 12px; white-space: pre-line; background: #fee500; color: #191600; font-weight: 500; }
-    .kpi-pre { border-radius: 10px; padding: 10px; font-size: 11px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; background: var(--kpi-surface-2); border: 1px solid var(--kpi-border); margin: 0; }
     #toast-container { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
     .kpi-toast { background: var(--kpi-surface); border: 1px solid var(--kpi-border); border-radius: 10px; padding: 10px 12px; font-size: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); animation: slideIn 0.2s ease-out; }
     @keyframes slideIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
@@ -203,8 +178,6 @@
     @media (max-width: 1100px) {
       .kpi-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .kpi-row-charts, .kpi-row-heat { grid-template-columns: 1fr; }
-      .kpi-grid-3 { grid-template-columns: 1fr; }
-      .kpi-test-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 720px) {
       .kpi-brand p { display: none; }
@@ -212,10 +185,8 @@
       .kpi-header-in { padding: 10px 12px; }
       main { padding: 12px; }
       .kpi-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .kpi-grid-tpl { grid-template-columns: 1fr; }
       .kpi-stat .value { font-size: 19px; }
       .kpi-chart-wrap { height: 230px; }
-      .kpi-test-grid { grid-template-columns: 1fr; }
       .kpi-clock-box .closeout { display: none; }
       .kpi-tabs { gap: 16px; font-size: 12px; }
     }
@@ -234,8 +205,8 @@
         <span class="kpi-inbound-tag">INBOUND</span>
         <div>
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <h1>POSCO-M JISU 관리자 KPI · 카카오 연동</h1>
-            <span id="dryrun-badge" class="kpi-badge warn"><span class="dot"></span>Dry-Run · 시뮬레이션</span>
+            <h1>POSCO-M JISU 관리자 KPI 대시보드</h1>
+            <span id="kpi-live-badge" class="kpi-badge warn"><span class="dot"></span>미리보기 데이터</span>
           </div>
           <p>B2B 엔터프라이즈 운영 관제 · 4조 2교대 (KST 08:00/18:00 자동 마감 · 07:50 일별 롤업)</p>
         </div>
@@ -255,8 +226,7 @@
     </div>
     <div class="kpi-tabs" role="tablist" aria-label="KPI 관리자 탭">
       <button type="button" data-tab="kpi" class="kpi-tab active" role="tab">📊 KPI 대시보드</button>
-      <button type="button" data-tab="kakao" class="kpi-tab" role="tab">💬 카카오 알림톡 · 에스컬레이션</button>
-      <button type="button" data-tab="logs" class="kpi-tab" role="tab">🗂️ 발송 · 감사 로그</button>
+      <button type="button" data-tab="logs" class="kpi-tab" role="tab">🗂️ 감사 로그</button>
     </div>
   </header>
 
@@ -264,9 +234,9 @@
     <div id="kpi-data-notice" class="kpi-notice sim no-print">
       <div class="kpi-notice-left">
         <span id="kpi-mode-badge" class="badge">미리보기 모드</span>
-        <span id="kpi-mode-text">이 화면은 로컬 시뮬레이션(Dry-Run) 데이터로 동작합니다. 관리자 Firebase 세션으로 열면 실제 데이터가 자동 연결됩니다.</span>
+        <span id="kpi-mode-text">이 화면은 로컬 미리보기(시뮬레이션) 데이터로 동작합니다. 관리자 Firebase 세션으로 열면 실제 데이터가 자동 연결됩니다.</span>
       </div>
-      <span class="kpi-mono kpi-muted">jisu/state/jisu-commands-v1 · jisu/kpi_daily · jisu/notify_logs · jisu/audit_logs · jisu/kakao_config</span>
+      <span class="kpi-mono kpi-muted">jisu/state/jisu-commands-v1 · jisu/kpi_daily · jisu/audit_logs</span>
     </div>
 
     <!-- =================================================================== -->
@@ -294,7 +264,6 @@
         </div>
         <div class="kpi-toolbar-actions">
           <button id="btn-adjust-kpi" type="button" class="kpi-btn">✏️ 수동 조정 기록</button>
-          <button id="btn-kakao-summary" type="button" class="kpi-btn kakao">알림톡 요약 미리보기</button>
           <button id="btn-export-csv" type="button" class="kpi-btn">📥 CSV/엑셀</button>
           <button id="btn-print-pdf" type="button" class="kpi-btn primary">🖨️ PDF 인쇄</button>
         </div>
@@ -375,141 +344,17 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: KAKAO ALIMTALK & ESCALATION                                  -->
-    <!-- =================================================================== -->
-    <section id="tab-kakao" class="hidden" role="tabpanel">
-      <div class="kpi-grid-3">
-        <div class="kpi-card kpi-card-pad" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <h2 style="margin:0;font-size:13.5px;font-weight:800;">비즈메시지 어댑터 설정</h2>
-            <span id="provider-status" class="kpi-badge warn">Dry-Run 안전모드</span>
-          </div>
-          <div class="kpi-field">
-            <label for="cfg-provider">발송 공급자 (환경변수 전환)</label>
-            <select id="cfg-provider" class="kpi-select" style="width:100%;">
-              <option value="dry-run">Dry-Run 샌드박스 (API 키 미설정·기본)</option>
-              <option value="solapi">솔라피 Solapi (v4 HMAC-SHA256)</option>
-              <option value="nhncloud">NHN Cloud (Alimtalk v2.3)</option>
-              <option value="aligo">알리고 Aligo (akv10)</option>
-            </select>
-          </div>
-          <div class="kpi-surface2" style="border-radius:10px;padding:10px;font-size:11.5px;color:var(--kpi-muted);">
-            <div class="kpi-kv"><span>타임아웃</span><b class="kpi-mono">6,000 ms</b></div>
-            <div class="kpi-kv"><span>지수 백오프 재시도</span><b class="kpi-mono">최대 2회 (400→800ms)</b></div>
-            <div class="kpi-kv"><span>SMS/LMS 폴백 훅</span><b style="color:var(--kpi-ok);">활성</b></div>
-            <div class="kpi-kv"><span>유료 발송 차단</span><b>KAKAO_DRY_RUN≠false · 키 없음 → Dry-Run</b></div>
-          </div>
-        </div>
-
-        <div class="kpi-card kpi-card-pad" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <h2 style="margin:0;font-size:13.5px;font-weight:800;">방해금지 시간 (Quiet Hours)</h2>
-            <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;">
-              <input id="cfg-quiet-enabled" type="checkbox" checked /> <span>사용</span>
-            </label>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div class="kpi-field">
-              <label for="cfg-quiet-start">시작 (KST)</label>
-              <input id="cfg-quiet-start" type="time" value="22:00" class="kpi-input" />
-            </div>
-            <div class="kpi-field">
-              <label for="cfg-quiet-end">종료 (KST)</label>
-              <input id="cfg-quiet-end" type="time" value="07:00" class="kpi-input" />
-            </div>
-          </div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:9px 10px;border-radius:10px;background:var(--kpi-surface-2);border:1px solid var(--kpi-border);cursor:pointer;">
-            <input id="cfg-quiet-bypass" type="checkbox" checked />
-            <span>P0 시스템·보안 장애 경보는 방해금지 우회 발송</span>
-          </label>
-        </div>
-
-        <div class="kpi-card kpi-card-pad">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-            <h2 style="margin:0;font-size:13.5px;font-weight:800;">수신자 그룹 매핑</h2>
-            <span class="kpi-muted" style="font-size:11px;">RBAC · 마스킹 저장</span>
-          </div>
-          <div id="recipient-groups" style="font-size:12px;"></div>
-        </div>
-      </div>
-
-      <div class="kpi-card kpi-card-pad">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-          <div>
-            <h2 style="margin:0;font-size:13.5px;font-weight:800;">⚡ 즉시 Dry-Run 테스트 발송</h2>
-            <p class="kpi-muted" style="margin:3px 0 0;font-size:11px;">실행하면 공급자 API 없이 샌드박스 결과를 만들고, 연결 시 <span class="kpi-mono">jisu/notify_logs</span>에 마스킹 로그를 적재합니다.</p>
-          </div>
-          <span class="kpi-mono kpi-muted" style="font-size:11px;">POST /api/kakao-notify (dryRun=true)</span>
-        </div>
-        <div class="kpi-test-grid">
-          <div class="kpi-field">
-            <label for="test-trigger">트리거 / 템플릿</label>
-            <select id="test-trigger" class="kpi-select" style="width:100%;"></select>
-          </div>
-          <div class="kpi-field">
-            <label for="test-zone">대상 구역</label>
-            <select id="test-zone" class="kpi-select" style="width:100%;"></select>
-          </div>
-          <div class="kpi-field">
-            <label for="test-group">수신 그룹</label>
-            <select id="test-group" class="kpi-select" style="width:100%;">
-              <option value="관리자">관리자 (2명)</option>
-              <option value="조장" selected>조장 (4명)</option>
-              <option value="당직">당직 (2명)</option>
-            </select>
-          </div>
-          <div class="kpi-field">
-            <label for="test-scenario">시뮬레이션 시나리오</label>
-            <select id="test-scenario" class="kpi-select" style="width:100%;">
-              <option value="ok">정상 발송 (DRY_RUN_OK)</option>
-              <option value="fallback">1차 실패 → SMS 폴백</option>
-              <option value="fail">발송 실패 (재발송 테스트용)</option>
-            </select>
-          </div>
-          <button id="btn-run-dryrun" type="button" class="kpi-btn kakao" style="min-height:36px;">테스트 발송 실행</button>
-        </div>
-      </div>
-
-      <div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-          <h2 style="margin:0;font-size:13.5px;font-weight:800;">카카오 알림톡 심사 통과용 변수형 템플릿 (5종)</h2>
-          <button id="btn-copy-all-tpl" type="button" class="kpi-btn">📋 전체 JSON 복사</button>
-        </div>
-        <div id="templates-grid" class="kpi-grid-tpl"></div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- TAB 3: NOTIFY & AUDIT LOGS                                          -->
+    <!-- TAB 2: AUDIT LOGS                                                   -->
     <!-- =================================================================== -->
     <section id="tab-logs" class="hidden" role="tabpanel">
       <div class="kpi-card kpi-card-pad">
-        <div class="kpi-subtabs">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" data-log-sub="notify" class="kpi-pill on">발송 로그 (jisu/notify_logs)</button>
-            <button type="button" data-log-sub="audit" class="kpi-pill">감사 로그 (jisu/audit_logs)</button>
-          </div>
-          <div id="notify-filter-bar" style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
-            <button type="button" data-status="ALL" class="status-pill kpi-pill on">전체</button>
-            <button type="button" data-status="OK" class="status-pill kpi-pill">성공/Dry-Run</button>
-            <button type="button" data-status="FALLBACK_SMS" class="status-pill kpi-pill">SMS폴백</button>
-            <button type="button" data-status="BLOCKED" class="status-pill kpi-pill">쿨다운/차단</button>
-            <button type="button" data-status="FAILED" class="status-pill kpi-pill">실패</button>
+        <div class="kpi-card-head">
+          <div>
+            <h2>감사 로그 (jisu/audit_logs)</h2>
+            <p>KPI 수동 조정 등 관리자 작업 기록</p>
           </div>
         </div>
-
-        <div id="notify-log-panel" class="kpi-scroll-x">
-          <table class="kpi-table">
-            <thead>
-              <tr>
-                <th>시각 (KST)</th><th>템플릿</th><th>구역</th><th>수신자(마스킹)</th><th>어댑터</th><th>상태</th><th class="right">도달(ms)</th><th class="right">조치</th>
-              </tr>
-            </thead>
-            <tbody id="notify-logs-tbody"></tbody>
-          </table>
-        </div>
-
-        <div id="audit-log-panel" class="kpi-scroll-x hidden">
+        <div class="kpi-scroll-x">
           <table class="kpi-table">
             <thead>
               <tr><th>시각 (KST)</th><th>작업</th><th>수행자</th><th>변경 전</th><th>변경 후 / 사유</th></tr>
@@ -520,22 +365,6 @@
       </div>
     </section>
   </main>
-
-  <!-- Modal: Kakao Summary Payload Preview -->
-  <div id="modal-payload" class="kpi-modal" role="dialog" aria-modal="true" aria-label="카카오 알림톡 KPI 요약 페이로드 미리보기">
-    <div class="kpi-card kpi-modal-card">
-      <div class="kpi-modal-head">
-        <h3>카카오 알림톡 KPI 요약 페이로드 미리보기</h3>
-        <button id="close-payload-modal" type="button" class="kpi-modal-close" aria-label="닫기">✕</button>
-      </div>
-      <div class="kpi-preview-kakao" id="payload-visual-preview"></div>
-      <pre class="kpi-pre" id="payload-json-preview"></pre>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button id="btn-copy-payload" type="button" class="kpi-btn kakao">JSON 복사</button>
-        <button id="btn-send-payload-test" type="button" class="kpi-btn primary">Dry-Run 즉시 발송</button>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal: Manual KPI Adjustment -->
   <div id="modal-adjust" class="kpi-modal" role="dialog" aria-modal="true" aria-label="KPI 수동 조정">
@@ -574,8 +403,6 @@
     /* =====================================================================
      * 1. STATE & CONSTANTS
      * ===================================================================== */
-    const DASHBOARD_URL = 'https://coarfamily-cyber.github.io/POSCO-M/JISU/';
-    const KAKAO_API_URL = 'https://posco-m.vercel.app/api/kakao-notify';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyA8b5Am0NOyZlN3hzlYWFcJN-8J4qkrICc",
       authDomain: "posco-m-jisu.firebaseapp.com",
@@ -612,68 +439,18 @@
     ];
     const TIME_SLOTS = ['08-10시', '10-12시', '12-14시', '14-16시', '16-18시', '18-22시', '22-04시', '04-08시'];
 
-    /* 심사 통과용 템플릿 5종 — lib/jisu-notify-core.js ALIMTALK_TEMPLATES 와 같은 본문/변수 */
-    const TEMPLATES = [
-      {
-        key: 'JISU_SLA_DELAY', code: 'JISU_SLA_DELAY_001', title: 'SLA 지연 임계치 초과', severity: 'P1', enabled: true, cooldownMin: 15,
-        vars: ['#{zoneName}', '#{shiftName}', '#{taskId}', '#{elapsedMin}', '#{slaLimitMin}', '#{deltaMin}', '#{dashboardUrl}'],
-        body: '[POSCO-M JISU] SLA 지연 경보\n\n#{zoneName} 구역의 작업이 목표 SLA를 초과했습니다.\n- 교대: #{shiftName}\n- 작업ID: #{taskId}\n- 경과시간: #{elapsedMin}분 (기준 #{slaLimitMin}분 / +#{deltaMin}분 초과)\n\n즉시 현장 확인 및 인력 재배치를 진행해 주세요.',
-        sample: '[POSCO-M JISU] SLA 지연 경보\n\n출고 구역의 작업이 목표 SLA를 초과했습니다.\n- 교대: 1조\n- 작업ID: TSK-204\n- 경과시간: 44분 (기준 30분 / +14분 초과)\n\n즉시 현장 확인 및 인력 재배치를 진행해 주세요.'
-      },
-      {
-        key: 'JISU_SHIFT_HANDOVER', code: 'JISU_SHIFT_HND_001', title: '교대 인계 미완료 (08:00/18:00 직전)', severity: 'P1', enabled: true, cooldownMin: 30,
-        vars: ['#{closingTimeKst}', '#{fromShift}', '#{toShift}', '#{pendingCount}', '#{delayedCount}', '#{dashboardUrl}'],
-        body: '[POSCO-M JISU] 교대 마감 인계 미완료\n\n#{closingTimeKst} 자동 마감 전 미완료 인계 건이 남아 있습니다.\n- 인계: #{fromShift} → #{toShift}\n- 미완료 작업: #{pendingCount}건 (지연 #{delayedCount}건)\n\n마감 전 인계 체크리스트를 확정해 주세요.',
-        sample: '[POSCO-M JISU] 교대 마감 인계 미완료\n\n18:00 자동 마감 전 미완료 인계 건이 남아 있습니다.\n- 인계: 1조 → 2조\n- 미완료 작업: 3건 (지연 1건)\n\n마감 전 인계 체크리스트를 확정해 주세요.'
-      },
-      {
-        key: 'JISU_TEMP_PASS', code: 'JISU_TMP_PASS_001', title: '임시지원권(Temp Zone Pass) 발급·만료', severity: 'P2', enabled: true, cooldownMin: 10,
-        vars: ['#{eventLabel}', '#{passId}', '#{zoneName}', '#{workerName}', '#{validUntilKst}', '#{approverName}', '#{dashboardUrl}'],
-        body: '[POSCO-M JISU] 임시지원권 #{eventLabel}\n\n임시지원권 상태가 변경되었습니다.\n- 권한ID: #{passId}\n- 지원구역: #{zoneName}\n- 지원자: #{workerName}\n- 유효기간: #{validUntilKst}\n- 승인자: #{approverName}',
-        sample: '[POSCO-M JISU] 임시지원권 발급\n\n임시지원권 상태가 변경되었습니다.\n- 권한ID: TMP-088\n- 지원구역: 포장\n- 지원자: 김현장\n- 유효기간: 2026-12-21 22:00\n- 승인자: 박관리'
-      },
-      {
-        key: 'JISU_SYS_ALERT', code: 'JISU_SYS_ALRT_001', title: '시스템·보안 장애 경보 (P0 우회)', severity: 'P0', enabled: true, cooldownMin: 5,
-        vars: ['#{alertCode}', '#{component}', '#{severity}', '#{summary}', '#{detectedAtKst}', '#{dashboardUrl}'],
-        body: '[POSCO-M JISU] 긴급 시스템·보안 경보\n\n시스템 이상 징후가 감지되었습니다.\n- 코드: #{alertCode} (#{severity})\n- 대상: #{component}\n- 내용: #{summary}\n- 감지시각: #{detectedAtKst}\n\n관리자 콘솔에서 즉시 조치해 주세요.',
-        sample: '[POSCO-M JISU] 긴급 시스템·보안 경보\n\n시스템 이상 징후가 감지되었습니다.\n- 코드: AUTH_403_SPIKE (P0)\n- 대상: api/kakao-notify\n- 내용: 비인가 호출 5분 내 12회 감지\n- 감지시각: 2026-12-21 20:02\n\n관리자 콘솔에서 즉시 조치해 주세요.'
-      },
-      {
-        key: 'JISU_KPI_SUMMARY', code: 'JISU_KPI_SUM_001', title: '일일/주간 KPI 요약 발송', severity: 'INFO', enabled: true, cooldownMin: 60,
-        vars: ['#{periodLabel}', '#{totalProcessed}', '#{slaRate}', '#{avgCycleMin}', '#{deltaPct}', '#{topBottleneckZone}', '#{dashboardUrl}'],
-        body: '[POSCO-M JISU] #{periodLabel} KPI 요약\n\n- 총 처리량: #{totalProcessed}건 (전기간 대비 #{deltaPct})\n- SLA 준수율: #{slaRate}%\n- 평균 완료시간: #{avgCycleMin}분\n- 최우선 병목구역: #{topBottleneckZone}\n\n상세 리포트는 관리자 대시보드에서 확인하세요.',
-        sample: '[POSCO-M JISU] 2026-12-21 일간 KPI 요약\n\n- 총 처리량: 197건 (+6.4%)\n- SLA 준수율: 90.5%\n- 평균 완료시간: 26.4분\n- 최우선 병목구역: C구역 · 출하대기\n\n상세 리포트는 관리자 대시보드에서 확인하세요.'
-      },
-    ];
-
     const state = {
       theme: 'dark',
       tab: 'kpi',
-      logSub: 'notify',
-      notifyFilter: 'ALL',
       period: '7d',
       shift: 'ALL',
       zone: 'ALL',
       rankingSort: 'score',
-      provider: 'dry-run',
-      cooldownMap: {},
       zoneSlaLimit: {},
-      recipientGroups: [
-        { name: '관리자', count: 2, phones: ['010-****-1042', '010-****-8821'], active: true },
-        { name: '조장', count: 4, phones: ['010-****-3310', '010-****-4902', '010-****-7715', '010-****-9201'], active: true },
-        { name: '당직', count: 2, phones: ['010-****-5520', '010-****-6184'], active: true },
-      ],
-      notifyLogs: [
-        { id: 'log_101', ts: Date.now() - 48 * 60000, templateKey: 'JISU_KPI_SUMMARY', templateCode: 'JISU_KPI_SUM_001', zone: 'ALL', recipientMasked: '010-****-1042', group: '관리자', provider: 'solapi', status: 'SENT', latencyMs: 148, attempts: 1 },
-        { id: 'log_102', ts: Date.now() - 34 * 60000, templateKey: 'JISU_SLA_DELAY', templateCode: 'JISU_SLA_DELAY_001', zone: 'C구역', recipientMasked: '010-****-3310', group: '조장', provider: 'solapi', status: 'FALLBACK_SMS', latencyMs: 924, attempts: 3 },
-        { id: 'log_103', ts: Date.now() - 27 * 60000, templateKey: 'JISU_SLA_DELAY', templateCode: 'JISU_SLA_DELAY_001', zone: 'C구역', recipientMasked: '010-****-4902', group: '조장', provider: 'solapi', status: 'BLOCKED_COOLDOWN', latencyMs: 12, attempts: 0 },
-        { id: 'log_104', ts: Date.now() - 18 * 60000, templateKey: 'JISU_TEMP_PASS', templateCode: 'JISU_TMP_PASS_001', zone: 'F구역', recipientMasked: '010-****-5520', group: '당직', provider: 'dry-run', status: 'DRY_RUN_OK', latencyMs: 42, attempts: 1 },
-        { id: 'log_105', ts: Date.now() - 9 * 60000, templateKey: 'JISU_SHIFT_HANDOVER', templateCode: 'JISU_SHIFT_HND_001', zone: 'D구역', recipientMasked: '010-****-7715', group: '조장', provider: 'nhncloud', status: 'FAILED', latencyMs: 6012, attempts: 3 },
-      ],
       auditLogs: [
         { ts: Date.now() - 120 * 60000, action: 'KPI_ROLLUP', actor: 'system-cron', before: '-', after: '2026-12-21 일별 집계 197건 / SLA 90.5%' },
-        { ts: Date.now() - 62 * 60000, action: 'TEMPLATE_UPDATE', actor: 'admin@posco-m', before: '쿨다운 10분', after: 'JISU_SLA_DELAY_001 쿨다운 15분 조정' },
-        { ts: Date.now() - 21 * 60000, action: 'QUIET_HOURS_CHANGE', actor: 'admin@posco-m', before: '23:00~06:00', after: '22:00~07:00 (P0 우회 유지)' },
+        { ts: Date.now() - 58 * 60000, action: 'SLA_LIMIT_ADJUST', actor: 'admin@posco-m', before: 'C구역: 30분', after: 'C구역: 35분 (크레인 정기점검에 따른 한시적 SLA 보정)' },
+        { ts: Date.now() - 24 * 60000, action: 'SLA_LIMIT_ADJUST', actor: 'admin@posco-m', before: 'E구역: 30분', after: 'E구역: 40분 (설비보전 인력 부족 보정)' },
       ],
     };
 
@@ -685,7 +462,7 @@
       idToken: '',
       firebaseUser: null,
       liveData: {
-        commands: [], kpiDaily: {}, kakaoConfig: {}, notifyLogs: [], auditLogs: [], tempPasses: {}, shiftConfig: null,
+        commands: [], kpiDaily: {}, auditLogs: [], tempPasses: {}, shiftConfig: null,
         lastUpdate: 0,
       },
       listeners: [],
@@ -829,7 +606,6 @@
       const v = Number(state.zoneSlaLimit[zoneId]);
       return isFinite(v) && v > 0 ? v : 30;
     }
-    function activeNotifyLogs() { return KPI.mode === 'live' ? KPI.liveData.notifyLogs : state.notifyLogs; }
     function activeAuditLogs() { return KPI.mode === 'live' ? KPI.liveData.auditLogs : state.auditLogs; }
 
     /* =====================================================================
@@ -1001,25 +777,6 @@
         }
       });
       bind('kpi_daily', 31, (val) => { KPI.liveData.kpiDaily = (val && typeof val === 'object') ? val : {}; });
-      bind('kakao_config', 0, (val) => {
-        KPI.liveData.kakaoConfig = (val && typeof val === 'object') ? val : {};
-        applyLiveKakaoConfig(KPI.liveData.kakaoConfig);
-      });
-      bind('notify_logs', 200, (val) => {
-        const arr = [];
-        if (val && typeof val === 'object') {
-          Object.keys(val).forEach((k) => {
-            const l = val[k]; if (!l || typeof l !== 'object') return;
-            arr.push({
-              id: k, ts: Number(l.ts) || 0, templateKey: l.templateKey || '', templateCode: l.templateCode || '',
-              zone: l.zone || 'ALL', recipientMasked: l.recipientMasked || '***', group: l.recipientGroup || l.group || '',
-              provider: l.provider || '', status: l.status || '', latencyMs: Number(l.latencyMs) || 0, attempts: Number(l.attempts) || 0
-            });
-          });
-        }
-        arr.sort((a, b) => b.ts - a.ts);
-        KPI.liveData.notifyLogs = arr;
-      });
       bind('audit_logs', 100, (val) => {
         const arr = [];
         if (val && typeof val === 'object') {
@@ -1045,35 +802,6 @@
 
       refreshFilterOptions();
       renderAll();
-    }
-
-    function applyLiveKakaoConfig(cfg) {
-      if (!cfg || typeof cfg !== 'object') return;
-      if (cfg.provider) {
-        state.provider = cfg.provider === 'dry-run' ? 'dry-run' : cfg.provider;
-        const sel = $('cfg-provider');
-        if (sel && Array.from(sel.options).some((o) => o.value === state.provider)) sel.value = state.provider;
-      }
-      if (cfg.quietHours && typeof cfg.quietHours === 'object') {
-        const q = cfg.quietHours;
-        if ($('cfg-quiet-enabled')) $('cfg-quiet-enabled').checked = q.enabled !== false;
-        if (q.start && $('cfg-quiet-start')) $('cfg-quiet-start').value = q.start;
-        if (q.end && $('cfg-quiet-end')) $('cfg-quiet-end').value = q.end;
-        if ($('cfg-quiet-bypass')) $('cfg-quiet-bypass').checked = q.bypassForEmergency !== false;
-      }
-      if (Array.isArray(cfg.recipientGroups)) {
-        state.recipientGroups = cfg.recipientGroups.map((g) => {
-          const phones = Array.isArray(g.phones) ? g.phones.map((p) => maskPhoneLocal(p)) : [];
-          return { name: String(g.name || '그룹'), count: Number(g.count) || phones.length, phones, active: g.active !== false };
-        });
-      }
-    }
-    function maskPhoneLocal(p) {
-      const d = String(p || '').replace(/\D/g, '');
-      if (d.length === 11) return d.slice(0, 3) + '-****-' + d.slice(7);
-      if (d.length === 10) return d.slice(0, 3) + '-***-' + d.slice(6);
-      if (d.length >= 7) return d.slice(0, 3) + '****' + d.slice(-2);
-      return '***';
     }
 
     /* =====================================================================
@@ -1106,11 +834,10 @@
       const slaRate = Number((100 - delayRate).toFixed(1));
       const tempRate = totalVol ? Number((tempWeighted / totalVol).toFixed(1)) : 0;
 
-      const logs = state.notifyLogs;
-      const attemptedLogs = logs.filter((l) => ['SENT', 'DRY_RUN_OK', 'FALLBACK_SMS', 'FAILED'].includes(l.status));
-      const okLogs = attemptedLogs.filter((l) => l.status !== 'FAILED');
-      const notifySuccessRate = attemptedLogs.length ? Number(((okLogs.length / attemptedLogs.length) * 100).toFixed(1)) : 100;
-      const avgLatency = okLogs.length ? Math.round(okLogs.reduce((a, b) => a + (b.latencyMs || 0), 0) / okLogs.length) : 0;
+      const completedCount = Math.round(totalVol * 0.91);
+      const remainingCount = Math.max(0, totalVol - completedCount);
+      const completedRate = totalVol ? Number(((completedCount / totalVol) * 100).toFixed(1)) : 0;
+      const delayedCount = Math.round((totalVol * delayRate) / 100);
 
       const deltaVol = state.period === 'today' ? '+5.8%' : (state.period === '7d' ? '+6.4%' : '+9.1%');
       const deltaCycle = state.period === 'today' ? '-1.4분' : (state.period === '7d' ? '-2.1분' : '-3.0분');
@@ -1139,12 +866,11 @@
       });
 
       return {
-        live: false, periodDays, totalVol, avgCycleMin, slaRate, delayRate, tempRate,
-        notifySuccessRate, avgLatency, zoneStats, deltaVol, deltaCycle, deltaSla,
+        live: false, periodDays, totalVol, completedCount, remainingCount, completedRate, delayedCount,
+        avgCycleMin, slaRate, delayRate, tempRate, zoneStats, deltaVol, deltaCycle, deltaSla,
         trendLabels: labels.map(String), trendVol: volSeries, trendSla: slaSeries,
         shiftLabels: SHIFTS.map((s) => s.id), shiftData, heat,
         heatZones: selectedZones.map((z) => ({ id: z.id, name: z.name })),
-        notifyLogCount: logs.length,
       };
     }
 
@@ -1228,12 +954,10 @@
       });
       const tempRate = cur.total ? Number(((passCount / cur.total) * 100).toFixed(1)) : 0;
 
-      /* 알림 통계 */
-      const logs = KPI.liveData.notifyLogs || [];
-      const attemptedLogs = logs.filter((l) => ['SENT', 'DRY_RUN_OK', 'FALLBACK_SMS', 'FAILED'].includes(l.status));
-      const okLogs = attemptedLogs.filter((l) => l.status !== 'FAILED');
-      const notifySuccessRate = attemptedLogs.length ? Number(((okLogs.length / attemptedLogs.length) * 100).toFixed(1)) : 100;
-      const avgLatency = okLogs.length ? Math.round(okLogs.reduce((a, b) => a + (Number(b.latencyMs) || 0), 0) / okLogs.length) : 0;
+      const completedCount = cur.completed;
+      const remainingCount = Math.max(0, cur.total - completedCount);
+      const completedRate = cur.total ? Number(((completedCount / cur.total) * 100).toFixed(1)) : 0;
+      const delayedCount = cur.delayed;
 
       /* 추이: kpi_daily 롤업 우선, 없으면 금일작업에서 계산 */
       const byDate = {};
@@ -1283,12 +1007,11 @@
       });
 
       return {
-        live: true, periodDays, totalVol: cur.total, avgCycleMin: cur.avgCycleMin,
-        slaRate: Number((100 - cur.delayRate).toFixed(1)), delayRate: cur.delayRate, tempRate,
-        notifySuccessRate, avgLatency, zoneStats,
+        live: true, periodDays, totalVol: cur.total, completedCount, remainingCount, completedRate, delayedCount,
+        avgCycleMin: cur.avgCycleMin,
+        slaRate: Number((100 - cur.delayRate).toFixed(1)), delayRate: cur.delayRate, tempRate, zoneStats,
         deltaVol: deltaVolStr, deltaCycle: deltaCycleStr, deltaSla: deltaSlaStr,
         trendLabels, trendVol, trendSla, shiftLabels, shiftData, heat, heatZones,
-        notifyLogCount: logs.length,
       };
     }
 
@@ -1303,19 +1026,19 @@
       const n = $('kpi-data-notice');
       const badge = $('kpi-mode-badge');
       const text = $('kpi-mode-text');
-      const hdr = $('dryrun-badge');
+      const hdr = $('kpi-live-badge');
       if (!n || !badge || !text) return;
       if (KPI.mode === 'live') {
         n.classList.remove('sim'); n.classList.add('live');
         badge.textContent = '실데이터 연결';
         const cnt = (KPI.liveData.commands || []).filter((x) => x && x.id !== 'demo_dispatch_1' && x.kind !== 'notice').length;
-        text.textContent = 'Firebase 관리자 세션으로 실시간 연결됨 · 금일작업 ' + cnt + '건 · kpi_daily ' + Object.keys(KPI.liveData.kpiDaily || {}).length + '일치 · 발송 로그 ' + (KPI.liveData.notifyLogs || []).length + '건';
-        if (hdr) { hdr.className = 'kpi-badge ok'; hdr.innerHTML = '<span class="dot"></span>Dry-Run · 안전모드'; }
+        text.textContent = 'Firebase 관리자 세션으로 실시간 연결됨 · 금일작업 ' + cnt + '건 · kpi_daily ' + Object.keys(KPI.liveData.kpiDaily || {}).length + '일치 · 감사 로그 ' + (KPI.liveData.auditLogs || []).length + '건';
+        if (hdr) { hdr.className = 'kpi-badge ok'; hdr.innerHTML = '<span class="dot"></span>실데이터 연결'; }
       } else {
         n.classList.add('sim'); n.classList.remove('live');
         badge.textContent = '미리보기 모드 · 시뮬레이션';
-        text.textContent = '관리자 Firebase 세션이 없거나 오프라인(' + KPI.reason + ')이라 로컬 시뮬레이션(Dry-Run) 데이터로 표시합니다. 관리자 로그인 후 이 창을 열면 실제 데이터가 자동 연결됩니다.';
-        if (hdr) { hdr.className = 'kpi-badge warn'; hdr.innerHTML = '<span class="dot"></span>Dry-Run · 시뮬레이션'; }
+        text.textContent = '관리자 Firebase 세션이 없거나 오프라인(' + KPI.reason + ')이라 로컬 미리보기 데이터로 표시합니다. 관리자 로그인 후 이 창을 열면 실제 데이터가 자동 연결됩니다.';
+        if (hdr) { hdr.className = 'kpi-badge warn'; hdr.innerHTML = '<span class="dot"></span>미리보기 데이터'; }
       }
     }
 
@@ -1338,11 +1061,11 @@
     function renderKpiCards(m) {
       const cards = [
         { label: '총 처리량', value: m.totalVol.toLocaleString() + '건', delta: m.deltaVol, good: typeof m.deltaVol === 'string' ? !m.deltaVol.startsWith('-') : m.deltaVol >= 0, sub: '전기간 대비' },
-        { label: '평균 완료시간', value: m.avgCycleMin + '분', delta: m.deltaCycle, good: typeof m.deltaCycle === 'string' ? !m.deltaCycle.startsWith('+') : true, sub: 'Cycle Time' },
+        { label: '완료 작업', value: m.completedCount.toLocaleString() + '건', delta: m.completedRate + '%', good: m.completedRate >= 80, sub: '잔여 ' + m.remainingCount + '건' },
         { label: 'SLA 준수율', value: m.slaRate + '%', delta: m.deltaSla, good: typeof m.deltaSla === 'string' ? !m.deltaSla.startsWith('-') : true, sub: '지연률 ' + m.delayRate + '%' },
+        { label: '평균 완료시간', value: m.avgCycleMin + '분', delta: m.deltaCycle, good: typeof m.deltaCycle === 'string' ? !m.deltaCycle.startsWith('+') : true, sub: 'Cycle Time' },
+        { label: '지연 작업', value: m.delayedCount.toLocaleString() + '건', delta: m.delayRate + '%', good: m.delayRate < 10, sub: '이월·부족 포함' },
         { label: '임시지원권 활용률', value: m.tempRate + '%', delta: m.live ? '기간 내 발급' : '+1.1%p', good: true, sub: 'Temp Zone Pass' },
-        { label: '알림톡 발송 성공률', value: m.notifySuccessRate + '%', delta: '총 ' + m.notifyLogCount + '건', good: m.notifySuccessRate >= 80, sub: '폴백 포함' },
-        { label: '평균 도달 시간', value: m.avgLatency + 'ms', delta: '실시간 로그', good: m.avgLatency < 1500, sub: 'notify_logs 기준' },
       ];
       $('kpi-cards-grid').innerHTML = cards.map((c) => (
         '<div class="kpi-card kpi-stat">' +
@@ -1531,7 +1254,7 @@
             return;
           }
           const advice = d >= 16
-            ? '🚨 임계치 초과: 임시지원권(Temp Zone Pass) 즉시 발급 및 조장 알림톡 에스컬레이션 권장'
+            ? '🚨 임계치 초과: 임시지원권(Temp Zone Pass) 즉시 발급 및 인력 재배치 권장'
             : (d >= 9 ? '⚠️ 주의 구간: 작업 재배치 및 진행률 모니터링 권장' : '✅ 정상 범위: 표준 인력 유지');
           $('heatmap-detail').innerHTML =
             '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">' +
@@ -1564,147 +1287,7 @@
       )).join('');
     }
 
-    function renderRecipientGroups() {
-      const box = $('recipient-groups');
-      if (!box) return;
-      box.innerHTML = state.recipientGroups.map((g, idx) => (
-        '<div class="kpi-group-row">' +
-          '<div><span style="font-weight:700;">' + esc(g.name) + '</span> <span class="kpi-muted">(' + g.count + '명)</span>' +
-          '<div class="kpi-mono kpi-muted" style="font-size:10px;">' + esc(g.phones.slice(0, 2).join(', ')) + (g.phones.length > 2 ? ' 외' : '') + '</div></div>' +
-          '<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" data-group-idx="' + idx + '" class="group-toggle" ' + (g.active ? 'checked' : '') + ' /><span style="font-size:11px;">' + (g.active ? '활성' : '중지') + '</span></label>' +
-        '</div>'
-      )).join('');
-      box.querySelectorAll('.group-toggle').forEach((chk) => {
-        chk.addEventListener('change', (e) => {
-          const idx = Number(e.target.dataset.groupIdx);
-          state.recipientGroups[idx].active = e.target.checked;
-          renderRecipientGroups();
-          showToast(state.recipientGroups[idx].name + ' 그룹 알림이 ' + (e.target.checked ? '활성화' : '중지') + '되었습니다.');
-        });
-      });
-    }
-
-    function renderProviderBadge() {
-      const badge = $('provider-status');
-      if (!badge) return;
-      if (state.provider === 'dry-run') {
-        badge.className = 'kpi-badge warn'; badge.textContent = 'Dry-Run 안전모드';
-      } else {
-        badge.className = 'kpi-badge ok'; badge.textContent = String(state.provider).toUpperCase() + ' (Dry-Run 고정)';
-      }
-    }
-
-    function renderTemplates() {
-      const grid = $('templates-grid');
-      if (!grid) return;
-      grid.innerHTML = TEMPLATES.map((t, i) => (
-        '<div class="kpi-card kpi-tpl-card">' +
-          '<div class="kpi-tpl-head">' +
-            '<div><div style="display:flex;align-items:center;gap:6px;">' +
-              '<span class="kpi-sev ' + esc(t.severity) + '">' + esc(t.severity) + '</span>' +
-              '<h3 style="margin:0;font-size:12.5px;font-weight:800;">' + esc(t.title) + '</h3></div>' +
-              '<div class="kpi-mono kpi-muted" style="font-size:11px;margin-top:3px;">키: ' + esc(t.key) + '</div></div>' +
-            '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;"><input type="checkbox" class="tpl-enable-chk" data-idx="' + i + '" ' + (t.enabled ? 'checked' : '') + ' /><span>' + (t.enabled ? 'ON' : 'OFF') + '</span></label>' +
-          '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;">' +
-            '<div class="kpi-field"><label>심사 템플릿 코드</label><input type="text" class="tpl-code-input kpi-input kpi-mono" data-idx="' + i + '" value="' + esc(t.code) + '" /></div>' +
-            '<div class="kpi-field"><label>쿨다운: <span class="kpi-mono" id="cd-val-' + i + '">' + t.cooldownMin + '분</span></label>' +
-              '<input type="range" min="1" max="120" value="' + t.cooldownMin + '" class="tpl-cd-range" data-idx="' + i + '" style="width:100%;" /></div>' +
-          '</div>' +
-          '<div class="kpi-tpl-body">' + esc(t.sample) + '</div>' +
-          '<div class="kpi-tpl-meta"><span class="kpi-mono">변수: ' + esc(t.vars.join(' ')) + '</span>' +
-          '<button type="button" class="tpl-copy-btn kpi-btn" data-idx="' + i + '" style="padding:3px 8px;font-size:10px;">JSON 복사</button></div>' +
-        '</div>'
-      )).join('');
-
-      grid.querySelectorAll('.tpl-enable-chk').forEach((el) => {
-        el.addEventListener('change', (e) => {
-          const i = Number(e.target.dataset.idx);
-          TEMPLATES[i].enabled = e.target.checked;
-          addAudit('TEMPLATE_TOGGLE', TEMPLATES[i].code + ': ' + (!e.target.checked ? 'ON' : 'OFF'), TEMPLATES[i].code + ': ' + (e.target.checked ? 'ON' : 'OFF'));
-          renderTemplates();
-        });
-      });
-      grid.querySelectorAll('.tpl-code-input').forEach((el) => {
-        el.addEventListener('change', (e) => {
-          const i = Number(e.target.dataset.idx);
-          const before = TEMPLATES[i].code;
-          TEMPLATES[i].code = e.target.value.trim() || before;
-          addAudit('TEMPLATE_CODE_UPDATE', before, TEMPLATES[i].code);
-          showToast('템플릿 코드가 변경되어 감사 로그에 기록되었습니다.', 'ok');
-        });
-      });
-      grid.querySelectorAll('.tpl-cd-range').forEach((el) => {
-        el.addEventListener('input', (e) => {
-          const i = Number(e.target.dataset.idx);
-          TEMPLATES[i].cooldownMin = Number(e.target.value);
-          const v = $('cd-val-' + i); if (v) v.textContent = e.target.value + '분';
-        });
-      });
-      grid.querySelectorAll('.tpl-copy-btn').forEach((el) => {
-        el.addEventListener('click', (e) => {
-          const t = TEMPLATES[Number(e.target.dataset.idx)];
-          copyText(JSON.stringify({ templateCode: t.code, title: t.title, severity: t.severity, variables: t.vars, body: t.body }, null, 2));
-        });
-      });
-    }
-
-    function statusBadgeHtml(status) {
-      const map = {
-        SENT: ['성공', 'rgba(16,185,129,0.16)', 'var(--kpi-ok)'],
-        DRY_RUN_OK: ['Dry-Run 성공', 'rgba(56,189,248,0.16)', 'var(--kpi-accent)'],
-        FALLBACK_SMS: ['SMS 폴백', 'rgba(245,158,11,0.16)', 'var(--kpi-warn)'],
-        BLOCKED_COOLDOWN: ['쿨다운 차단', 'rgba(148,163,184,0.2)', 'var(--kpi-muted)'],
-        BLOCKED_QUIET_HOURS: ['방해금지 차단', 'rgba(148,163,184,0.2)', 'var(--kpi-muted)'],
-        BLOCKED_DUPLICATE: ['중복 차단', 'rgba(148,163,184,0.2)', 'var(--kpi-muted)'],
-        FAILED: ['발송 실패', 'rgba(239,68,68,0.16)', 'var(--kpi-err)'],
-      };
-      const it = map[status] || [status || '-', 'rgba(148,163,184,0.2)', 'var(--kpi-muted)'];
-      return '<span class="kpi-badge-status" style="background:' + it[1] + ';color:' + it[2] + ';">' + esc(it[0]) + '</span>';
-    }
-
-    function renderLogs() {
-      const logs = activeNotifyLogs();
-      const filtered = logs.filter((l) => {
-        if (state.notifyFilter === 'ALL') return true;
-        if (state.notifyFilter === 'OK') return l.status === 'SENT' || l.status === 'DRY_RUN_OK';
-        if (state.notifyFilter === 'BLOCKED') return String(l.status || '').indexOf('BLOCKED') === 0;
-        return l.status === state.notifyFilter;
-      });
-      const tbody = $('notify-logs-tbody');
-      if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="kpi-muted" style="text-align:center;padding:18px;">발송 로그가 없습니다.</td></tr>';
-      } else {
-        tbody.innerHTML = filtered.map((l) => (
-          '<tr>' +
-            '<td class="kpi-mono" style="white-space:nowrap;">' + formatKstFull(l.ts) + '</td>' +
-            '<td class="kpi-mono">' + esc(l.templateCode) + '</td>' +
-            '<td>' + esc(l.zone) + '</td>' +
-            '<td class="kpi-mono">' + esc(l.recipientMasked) + ' <span class="kpi-muted">(' + esc(l.group) + ')</span></td>' +
-            '<td class="kpi-mono kpi-muted">' + esc(l.provider) + '</td>' +
-            '<td>' + statusBadgeHtml(l.status) + '</td>' +
-            '<td class="right kpi-mono">' + (Number(l.latencyMs) || 0) + '</td>' +
-            '<td class="right">' + (l.status === 'FAILED'
-              ? '<button type="button" class="retry-btn kpi-btn" style="padding:2px 8px;font-size:10px;" data-log-id="' + esc(l.id) + '">재발송</button>'
-              : '<span class="kpi-muted">-</span>') + '</td>' +
-          '</tr>'
-        )).join('');
-        tbody.querySelectorAll('.retry-btn').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const id = btn.dataset.logId;
-            const target = activeNotifyLogs().find((x) => String(x.id) === String(id));
-            if (!target) return;
-            target.status = 'DRY_RUN_OK';
-            target.provider = 'dry-run';
-            target.attempts = (Number(target.attempts) || 0) + 1;
-            target.latencyMs = 68;
-            addAudit('NOTIFY_RETRY', 'log=' + target.id + ' (FAILED)', 'log=' + target.id + ' (DRY_RUN_OK, 재시도 ' + target.attempts + '회)');
-            renderAll();
-            showToast(target.templateCode + ' 재발송 완료 (Dry-Run)', 'ok');
-          });
-        });
-      }
-
+    function renderAuditLogs() {
       const audits = activeAuditLogs();
       $('audit-logs-tbody').innerHTML = audits.length ? audits.map((a) => (
         '<tr>' +
@@ -1761,15 +1344,6 @@
         zoneSel.innerHTML = zoneLabels.map((lab, i) => '<option value="' + esc(zoneIds[i]) + '">' + esc(lab) + '</option>').join('');
         zoneSel.value = state.zone;
       }
-      /* 테스트 발송 구역 · 수동 조정 구역 */
-      const testZone = $('test-zone');
-      if (testZone) {
-        const prev = testZone.value;
-        const ids = live ? JISU_ZONE_KEYS : ZONES.map((z) => z.id);
-        const labs = live ? JISU_ZONE_KEYS.map((k) => JISU_ZONE_LABELS[k] + ' (' + k + ')') : ZONES.map((z) => z.name);
-        testZone.innerHTML = ids.map((id, i) => '<option value="' + esc(id) + '">' + esc(labs[i]) + '</option>').join('');
-        if (ids.indexOf(prev) >= 0) testZone.value = prev;
-      }
       const adjZone = $('adj-zone');
       if (adjZone) {
         const prev = adjZone.value;
@@ -1777,12 +1351,6 @@
         const labs = live ? JISU_ZONE_KEYS.map((k) => JISU_ZONE_LABELS[k] + ' (' + k + ')') : ZONES.map((z) => z.name);
         adjZone.innerHTML = ids.map((id, i) => '<option value="' + esc(id) + '">' + esc(labs[i]) + '</option>').join('');
         if (ids.indexOf(prev) >= 0) adjZone.value = prev;
-      }
-      const trigSel = $('test-trigger');
-      if (trigSel) {
-        const prev = trigSel.value;
-        trigSel.innerHTML = TEMPLATES.map((t) => '<option value="' + esc(t.key) + '">' + esc(t.title) + '</option>').join('');
-        if (prev) trigSel.value = prev;
       }
     }
 
@@ -1794,136 +1362,10 @@
       renderCharts(m);
       renderHeatmap(m);
       renderRanking(m);
-      renderRecipientGroups();
-      renderProviderBadge();
-      renderTemplates();
-      renderLogs();
+      renderAuditLogs();
       $('print-subtitle').textContent =
         '조회기간: ' + state.period + ' | 교대: ' + state.shift + ' | 구역: ' + state.zone +
-        ' | 총 처리량: ' + m.totalVol + '건 | SLA 준수율: ' + m.slaRate + '% | 데이터: ' + (m.live ? '실데이터' : '시뮬레이션(Dry-Run)');
-    }
-
-    /* =====================================================================
-     * 6. DRY-RUN TEST DISPATCH
-     * ===================================================================== */
-    function buildVars(tplKey, zoneId) {
-      const m = computeMetrics();
-      const top = [...(m.zoneStats || [])].sort((a, b) => b.bottleneckScore - a.bottleneckScore)[0];
-      const zLabel = zoneId ? (JISU_ZONE_LABELS[zoneId] || zoneId) : '출고';
-      const nowStr = formatKstFull(Date.now());
-      const vars = {
-        zoneName: zLabel, shiftName: (getShiftBucket(Date.now(), KPI.liveData.shiftConfig).workingCrews || []).join('·') || '1조',
-        taskId: 'QA-' + String(Math.floor(Math.random() * 900 + 100)), elapsedMin: String(slaLimitOf(zoneId) + 14), slaLimitMin: String(slaLimitOf(zoneId)), deltaMin: '14',
-        closingTimeKst: getShiftBucket(Date.now(), KPI.liveData.shiftConfig).closingTimeKst, fromShift: '1조', toShift: '2조', pendingCount: '3', delayedCount: '1',
-        eventLabel: '발급', passId: 'TMP-088', workerName: '김현장', validUntilKst: nowStr, approverName: '박관리',
-        alertCode: 'QA_DRY_RUN', component: 'admin-kpi-kakao', severity: 'P1', summary: '관리자 화면 Dry-Run 테스트 발송', detectedAtKst: nowStr,
-        periodLabel: state.period === 'today' ? '일간' : (state.period === '7d' ? '주간(7일)' : '월간(30일)'),
-        totalProcessed: String(m.totalVol), slaRate: String(m.slaRate), avgCycleMin: String(m.avgCycleMin), deltaPct: String(m.deltaVol),
-        topBottleneckZone: top ? top.name : '없음', dashboardUrl: DASHBOARD_URL,
-      };
-      return vars;
-    }
-
-    function pushNotifyLog(entry) {
-      const arr = activeNotifyLogs();
-      arr.unshift(entry);
-    }
-
-    function simulateLocalDispatch(tplKey, zoneId, groupName, scenario) {
-      const tpl = TEMPLATES.find((t) => t.key === tplKey) || TEMPLATES[0];
-      const grp = state.recipientGroups.find((g) => g.name === groupName);
-      const now = Date.now();
-      const cdKey = tplKey + '__' + zoneId;
-      const last = state.cooldownMap[cdKey];
-      let status = scenario === 'ok' ? 'DRY_RUN_OK' : (scenario === 'fallback' ? 'FALLBACK_SMS' : 'FAILED');
-      let latencyMs = scenario === 'ok' ? 45 + Math.floor(Math.random() * 60) : (scenario === 'fallback' ? 880 : 6004);
-      let attempts = scenario === 'ok' ? 1 : 3;
-      let blocked = false;
-      if (scenario === 'ok' && last && (now - last) < 15 * 1000) {
-        status = 'BLOCKED_COOLDOWN'; latencyMs = 9; attempts = 0; blocked = true;
-      } else if (status === 'DRY_RUN_OK') {
-        state.cooldownMap[cdKey] = now;
-      }
-      pushNotifyLog({
-        id: 'log_' + Math.floor(Math.random() * 9000 + 1000),
-        ts: now, templateKey: tpl.key, templateCode: tpl.code, zone: zoneId,
-        recipientMasked: grp ? grp.phones[0] : '010-****-0000', group: groupName,
-        provider: 'dry-run', status: status, latencyMs: latencyMs, attempts: attempts,
-      });
-      return { status, blocked, tpl, latencyMs };
-    }
-
-    function liveRecipientsFor(groupName) {
-      const cfg = KPI.liveData.kakaoConfig || {};
-      const groups = Array.isArray(cfg.recipientGroups) ? cfg.recipientGroups : [];
-      const g = groups.find((x) => x && String(x.name) === String(groupName));
-      if (!g) return null;
-      const list = Array.isArray(g.recipients) ? g.recipients : (Array.isArray(g.phones) ? g.phones : []);
-      const phones = list.map((x) => (typeof x === 'string' ? x : (x && x.phone))).filter((p) => p && String(p).replace(/\D/g, '').length >= 7);
-      return phones.length ? phones.map((p) => ({ phone: String(p), group: groupName })) : null;
-    }
-
-    async function runTestDispatch() {
-      const tplKey = $('test-trigger').value;
-      const zoneId = $('test-zone').value;
-      const groupName = $('test-group').value;
-      const scenario = $('test-scenario').value;
-      const tpl = TEMPLATES.find((t) => t.key === tplKey) || TEMPLATES[0];
-
-      /* 실데이터 연결 + 관리자 토큰 + 실제 수신자 그룹이 설정된 경우에만 API 로 Dry-Run 요청(외부 발송 0) */
-      if (KPI.mode === 'live' && KPI.idToken && scenario === 'ok') {
-        const recipients = liveRecipientsFor(groupName);
-        if (recipients) {
-          try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 9000);
-            let res, data;
-            try {
-              res = await fetch(KAKAO_API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KPI.idToken },
-                body: JSON.stringify({
-                  templateKey: tpl.key, zone: zoneId, refId: 'ui-' + Date.now(), dryRun: true,
-                  vars: buildVars(tplKey, zoneId), recipients: recipients, enableSmsFallback: false,
-                }),
-                signal: ctrl.signal,
-              });
-              data = await res.json().catch(() => ({}));
-            } finally { clearTimeout(timer); }
-            const first = data && data.results && data.results[0];
-            if (res.ok && data.ok && first) {
-              pushNotifyLog({
-                id: first.logId || ('log_' + Date.now()), ts: Number(first.ts) || Date.now(),
-                templateKey: first.templateKey || tpl.key, templateCode: first.templateCode || tpl.code,
-                zone: zoneId, recipientMasked: first.recipientMasked || '***', group: groupName,
-                provider: first.provider || 'dry-run', status: first.status || 'DRY_RUN_OK',
-                latencyMs: Number(first.latencyMs) || 0, attempts: Number(first.attempts) || 1,
-              });
-              showToast('[Dry-Run API] ' + tpl.code + ' → ' + groupName + ' (' + zoneId + ') · ' + (first.status || 'OK'), 'ok');
-              renderAll();
-              return;
-            }
-            showToast('API Dry-Run 응답 없음 — 로컬 시뮬레이션으로 기록합니다.', 'warn');
-          } catch (e) {
-            showToast('API 연결 실패 — 로컬 시뮬레이션(Dry-Run)으로 기록합니다.', 'warn');
-          }
-        } else {
-          showToast('수신자 번호가 jisu/kakao_config 에 없어 로컬 시뮬레이션(Dry-Run)으로 기록했습니다.', 'warn');
-        }
-      }
-
-      const r = simulateLocalDispatch(tplKey, zoneId, groupName, scenario);
-      if (r.blocked) {
-        showToast('[쿨다운 차단] ' + zoneId + ' · ' + r.tpl.title + ' 중복 발송이 방지되었습니다.', 'warn');
-      } else {
-        showToast(
-          r.status === 'DRY_RUN_OK'
-            ? '[발송 성공] ' + r.tpl.code + ' → ' + groupName + ' (' + zoneId + ')'
-            : (r.status === 'FALLBACK_SMS' ? '[SMS 폴백] 1차 실패 후 대체 발송 완료' : '[발송 실패] 로그 탭에서 재발송 테스트 가능'),
-          r.status === 'DRY_RUN_OK' ? 'ok' : (r.status === 'FALLBACK_SMS' ? 'warn' : 'err')
-        );
-      }
-      renderAll();
+        ' | 총 처리량: ' + m.totalVol + '건 | SLA 준수율: ' + m.slaRate + '% | 데이터: ' + (m.live ? '실데이터' : '미리보기 데이터');
     }
 
     /* =====================================================================
@@ -1954,30 +1396,11 @@
         btn.addEventListener('click', () => {
           state.tab = btn.dataset.tab;
           document.querySelectorAll('.kpi-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
-          ['kpi', 'kakao', 'logs'].forEach((t) => {
+          ['kpi', 'logs'].forEach((t) => {
             const s = $('tab-' + t);
             if (s) s.classList.toggle('hidden', t !== state.tab);
           });
           if (state.tab === 'kpi') renderCharts(computeMetrics());
-        });
-      });
-
-      document.querySelectorAll('[data-log-sub]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.logSub = btn.dataset.logSub;
-          const isNotify = state.logSub === 'notify';
-          $('notify-log-panel').classList.toggle('hidden', !isNotify);
-          $('notify-filter-bar').classList.toggle('hidden', !isNotify);
-          $('audit-log-panel').classList.toggle('hidden', isNotify);
-          document.querySelectorAll('[data-log-sub]').forEach((b) => b.classList.toggle('on', b.dataset.logSub === state.logSub));
-        });
-      });
-
-      document.querySelectorAll('.status-pill').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.notifyFilter = btn.dataset.status;
-          document.querySelectorAll('.status-pill').forEach((b) => b.classList.toggle('on', b.dataset.status === state.notifyFilter));
-          renderLogs();
         });
       });
 
@@ -1986,19 +1409,6 @@
       $('filter-zone').addEventListener('change', (e) => { state.zone = e.target.value; renderAll(); });
       $('sort-ranking').addEventListener('change', (e) => { state.rankingSort = e.target.value; renderRanking(computeMetrics()); });
 
-      $('cfg-provider').addEventListener('change', (e) => {
-        state.provider = e.target.value;
-        renderProviderBadge();
-        addAudit('PROVIDER_SWITCH', 'prev', state.provider);
-        renderLogs();
-        showToast('어댑터가 ' + state.provider + ' 모드로 표시됩니다. (KAKAO_DRY_RUN 미설정/true · 키 없음 → 실제 발송은 항상 Dry-Run)', 'info');
-      });
-
-      $('btn-run-dryrun').addEventListener('click', () => { runTestDispatch(); });
-
-      $('btn-copy-all-tpl').addEventListener('click', () => {
-        copyText(JSON.stringify(TEMPLATES.map(({ key, code, title, severity, vars, body }) => ({ key, templateCode: code, title, severity, variables: vars, body })), null, 2));
-      });
       $('btn-print-pdf').addEventListener('click', () => { window.print(); });
 
       $('btn-export-csv').addEventListener('click', () => {
@@ -2020,34 +1430,6 @@
         a.click();
         setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 100);
         showToast('동적 수식이 포함된 CSV 리포트를 다운로드했습니다.', 'ok');
-      });
-
-      /* Payload preview modal */
-      const modalPayload = $('modal-payload');
-      $('btn-kakao-summary').addEventListener('click', () => {
-        const m = computeMetrics();
-        const top = [...(m.zoneStats || [])].sort((a, b) => b.bottleneckScore - a.bottleneckScore)[0];
-        const payload = {
-          templateKey: 'JISU_KPI_SUMMARY', zone: 'ALL', dryRun: true,
-          vars: {
-            periodLabel: state.period === 'today' ? '일간' : (state.period === '7d' ? '주간(7일)' : '월간(30일)'),
-            totalProcessed: m.totalVol, slaRate: m.slaRate, avgCycleMin: m.avgCycleMin,
-            deltaPct: m.deltaVol, topBottleneckZone: top ? top.name : '없음', dashboardUrl: DASHBOARD_URL,
-          },
-        };
-        $('payload-visual-preview').textContent =
-          '[POSCO-M JISU] ' + payload.vars.periodLabel + ' KPI 요약\n\n- 총 처리량: ' + payload.vars.totalProcessed + '건 (전기간 대비 ' + payload.vars.deltaPct + ')\n- SLA 준수율: ' + payload.vars.slaRate + '%\n- 평균 완료시간: ' + payload.vars.avgCycleMin + '분\n- 최우선 병목구역: ' + payload.vars.topBottleneckZone + '\n\n상세 리포트는 관리자 대시보드에서 확인하세요.';
-        $('payload-json-preview').textContent = JSON.stringify(payload, null, 2);
-        modalPayload.classList.add('open');
-      });
-      $('close-payload-modal').addEventListener('click', () => modalPayload.classList.remove('open'));
-      $('btn-copy-payload').addEventListener('click', () => copyText($('payload-json-preview').textContent));
-      $('btn-send-payload-test').addEventListener('click', () => {
-        modalPayload.classList.remove('open');
-        const sel = $('test-trigger');
-        if (sel) sel.value = 'JISU_KPI_SUMMARY';
-        $('test-scenario').value = 'ok';
-        $('btn-run-dryrun').click();
       });
 
       /* Manual adjust modal */
@@ -2093,12 +1475,10 @@
 
     /* 시험·점검용 훅 */
     window.KPI_ADMIN_API = {
-      KPI: KPI, state: state, TEMPLATES: TEMPLATES,
+      KPI: KPI, state: state,
       getMode: () => KPI.mode,
       computeMetrics: computeMetrics,
       renderAll: renderAll,
-      runTestDispatch: runTestDispatch,
-      simulateLocalDispatch: simulateLocalDispatch,
       getShiftBucket: () => getShiftBucket(Date.now(), KPI.liveData.shiftConfig),
     };
   </script>

@@ -2181,13 +2181,25 @@
       border-radius: 9999px !important;
       padding: 2px 8px !important;
     }
-    .expand-card .cmd-item .carry-tag {
-      background: rgba(244, 63, 94, 0.22) !important;
-      color: #e11d48 !important;
-      border: 1.5px solid rgba(244, 63, 94, 0.55) !important;
+    /* 2026-12-22 수뽕 님 — 구역 카드의 `이월 N회` 배지가 `.expand-card .cmd-item .meta span{color:#334155!important}`
+       (0,3,1) 과 어두운 빨강 글자(#e11d48)·반투명 배경에 덮여 배경과 대비가 무너지던 것 수정.
+       선택자를 `.meta span.carry-tag`(0,4,1) 로 올려 밝은 흰 글자 + 진한 분홍/빨강 바탕 + 밝은 테두리로 또렷하게 한다.
+       (hot 규칙도 `.meta span.carry-tag.hot`(0,5,1) 로 분리 — 3회 이상은 빨강 유지) */
+    .expand-card .cmd-item .meta span.carry-tag {
+      background: #db2777 !important;
+      color: #fff !important;
+      border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
+      box-shadow: 0 0 6px rgba(219, 39, 119, 0.55) !important;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
       font-weight: 900 !important;
       border-radius: 9999px !important;
       padding: 2px 8px !important;
+    }
+    .expand-card .cmd-item .meta span.carry-tag.hot {
+      background: #b91c1c !important;
+      color: #fff !important;
+      border-color: rgba(255, 255, 255, 0.72) !important;
+      box-shadow: 0 0 8px rgba(220, 38, 38, 0.7) !important;
     }
     .expand-card .cmd-item .date-tag {
       background: rgba(14, 165, 233, 0.20) !important;
@@ -12238,6 +12250,28 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         .shift-crew-badge span{opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       </style>
       <div id="shiftCrewBadge" class="shift-crew-badge" role="status" aria-live="polite" title="4조 2교대 현재 근무조"></div>
+      <style id="chief-daily-check-css">
+        /* 지수 비서실장 — 관리자 하루 1개 확인 카드 (2026-12-22). 사이드바는 항상 어두운 배경(#282D37). */
+        .chief-daily-check{position:relative;box-sizing:border-box;width:100%;margin:0 0 10px;padding:10px 11px 10px;border-radius:13px;
+          background:linear-gradient(155deg,rgba(236,72,153,.20) 0%,rgba(139,92,246,.16) 55%,rgba(56,189,248,.12) 100%);
+          border:1px solid rgba(244,114,182,.46);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 18px -14px rgba(0,0,0,.7);
+          color:#ffe4e6;font-family:inherit;text-align:left;}
+        .chief-daily-check[hidden]{display:none !important;}
+        .chief-daily-check .cdc-head{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:900;letter-spacing:-.1px;color:#fbcfe8;margin-bottom:5px;line-height:1.2;}
+        .chief-daily-check .cdc-date{margin-left:auto;font-size:10px;font-weight:800;color:rgba(255,228,230,.68);white-space:nowrap;}
+        .chief-daily-check .cdc-x{flex:0 0 auto;width:22px;height:22px;margin:-3px -4px -3px 0;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.10);color:#ffe4e6;font-size:11px;font-weight:800;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+        .chief-daily-check .cdc-x:hover{background:rgba(255,255,255,.20);}
+        .chief-daily-check .cdc-main{font-size:13px;font-weight:900;line-height:1.42;color:#fff;word-break:keep-all;letter-spacing:-.2px;}
+        .chief-daily-check .cdc-sub{margin-top:4px;font-size:10.8px;font-weight:600;line-height:1.42;color:rgba(255,228,230,.82);word-break:break-word;}
+        .chief-daily-check .cdc-btns{display:flex;gap:6px;margin-top:8px;}
+        .chief-daily-check .cdc-btn{flex:1 1 auto;height:29px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.30);
+          background:rgba(255,255,255,.10);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;font-family:inherit;}
+        .chief-daily-check .cdc-btn.pri{background:linear-gradient(135deg,#f472b6 0%,#db2777 100%);border-color:rgba(255,255,255,.45);box-shadow:0 4px 12px -6px rgba(219,39,119,.85);}
+        .chief-daily-check .cdc-btn:hover{filter:brightness(1.06);}
+        .chief-daily-check .cdc-btn:focus-visible,.chief-daily-check .cdc-x:focus-visible{outline:2px solid #f9a8d4;outline-offset:2px;}
+        @media(max-width:900px){ .chief-daily-check{margin-bottom:8px;padding:9px 10px;} .chief-daily-check .cdc-main{font-size:12.5px;} }
+      </style>
+      <div id="chiefDailyCheck" class="chief-daily-check" role="status" aria-live="polite" hidden></div>
 
       <!-- 사이드바 유틸 버튼 (이월 / Code / 키오스크) -->
       <div class="side-tools-row" id="sideToolsRow">
@@ -36829,6 +36863,8 @@ paint()})();</script>
       ' · 할 일을 말하면 확인 후 처리하겠습니다.';
     /* 2026-12-19 구역별 현장 사진이 올라왔으면 인사말에서 먼저 지도 버튼 확인을 안내한다 */
     try{ var pg0 = photoGuideText(s); if(pg0) extra += '<br>📷 ' + esc(pg0); }catch(_){}
+    /* 2026-12-22 — 관리자에게 오늘 확인할 1가지(지수 일일 점검)를 인사말에 한 줄로 (닫으면 그날은 안 나옴) */
+    try{ var dcl = (typeof window.jisuDailyCheckLine === 'function') ? window.jisuDailyCheckLine() : ''; if(dcl) extra += '<br>🗒️ ' + esc(dcl); }catch(_){}
     var has = !!getKey();
     addMsg('ai', line + '<br>' + extra + (has ? '' : '<br><span class="cb-keyhint">Gemini API 키를 넣으면 자유로운 질문·실행까지 됩니다.</span>'));
     showKeyBox(!has);
@@ -47619,6 +47655,298 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   };
 
   initStep6FxBinding();
+})();
+</script>
+
+<!-- ═══ 지수 비서실장 — 관리자 하루 1개 확인 알림 (2026-12-22) ═══════════════════════════════
+     관리자(role admin|dev) 메인 화면에서만 보인다. 대시보드 전체 상태(장기 이월·판단 대기·승인 대기·
+     4조 2교대/미완료 구역·KPI·특이사항·사진)를 살펴 오늘(KST) 꼭 확인할 1가지를
+     "오늘은 ○○ 확인해 보세요" 형태로 사이드바 카드(#chiefDailyCheck)에 보여 주고,
+     비서실장 인사말에도 같은 한 줄을 덧붙인다.
+     · 순수 선정 함수 window.jisuDailyCheckPlan(input) — 미처리(pending) 우선, 같은 조건이 여럿이면
+       KST 일자(epoch 일수) 기반으로 매일 돌아가며 1건을 고른다(같은 항목에 고정되지 않게).
+     · [확인 완료]/[✕] 를 누르면 localStorage 의 당일 날짜 키(jisu-chief-daily-check-v1:YYYY-MM-DD)에
+       완료를 기록해 그날은 다시 보이지 않는다. 다음 날이 되면 새 날짜 키라 다시 뜬다.
+     · 쓰기(DB) 없음 — 읽기 전용. -->
+<script>
+(function(){
+  'use strict';
+  var KEY_PREFIX = 'jisu-chief-daily-check-v1:';
+  var box = document.getElementById('chiefDailyCheck');
+  if(!box) return;
+
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+  function kstDayNow(){
+    try{ if(typeof window.jisuKstYmd === 'function') return window.jisuKstYmd(new Date()); }catch(_){}
+    var d = new Date(Date.now() + 9 * 3600000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function escHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; });
+  }
+  function readArr(k){
+    try{ var v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; }catch(_){ return []; }
+  }
+  function doneStorageKey(day){ return KEY_PREFIX + day; }
+  function isDoneToday(day){
+    try{ return !!localStorage.getItem(doneStorageKey(day)); }catch(_){ return false; }
+  }
+  function markDoneToday(day, item){
+    try{ localStorage.setItem(doneStorageKey(day), JSON.stringify({ day: day, key: (item && item.key) || '', at: Date.now() })); }catch(_){}
+  }
+  function isAdminView(){
+    try{
+      var de = document.documentElement, body = document.body;
+      if(!de || !body) return false;
+      var q = new URLSearchParams(location.search);
+      if(q.get('zone')) return false;
+      if(q.get('kiosk') === '1') return false;
+      if(de.classList.contains('kiosk') || body.classList.contains('kiosk')) return false;
+      if(de.classList.contains('worker-zone-only') || body.classList.contains('worker-zone-only')) return false;
+      if(de.classList.contains('jg-locked') || de.classList.contains('jg-pending-lock')) return false;
+      var gate = document.getElementById('jgGate');
+      if(gate && gate.classList.contains('on')) return false;
+      var api = window.JISU_LOGIN;
+      var s = (api && typeof api.adminSession === 'function') ? api.adminSession() : null;
+      return !!(s && (s.role === 'admin' || s.role === 'dev'));
+    }catch(_){ return false; }
+  }
+
+  /* ── 순수 선정 함수: 입력(오늘 스냅샷 요약) → 오늘의 확인 1건 ───────────────── */
+  function jisuDailyCheckPlan(input){
+    var inp = (input && typeof input === 'object') ? input : {};
+    var day = /^\d{4}-\d{2}-\d{2}$/.test(String(inp.day || '')) ? String(inp.day) : '';
+    var dayNum = day ? Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000) : 0;
+    var work = (inp.work && typeof inp.work === 'object') ? inp.work : {};
+    var zones = Array.isArray(work.zones) ? work.zones : [];
+    var rows = [];
+    zones.forEach(function(z){
+      if(!z || typeof z !== 'object') return;
+      (Array.isArray(z.items) ? z.items : []).forEach(function(it){
+        if(it && typeof it === 'object') rows.push({ zone: String(z.label || z.zone || ''), it: it });
+      });
+    });
+    function isDone(it){ return it.status === '완료' || it.completed === true; }
+    function labelOf(x){
+      var t = String(x.it.text || '').replace(/\s+/g, ' ').trim();
+      if(t.length > 22) t = t.slice(0, 21) + '…';
+      return x.zone + ' ' + (t ? '\'' + t + '\'' : '');
+    }
+
+    /* ① 장기 이월 누적 (이월 3회 이상·미완료) */
+    var hot = rows.filter(function(x){
+      var it = x.it;
+      if(isDone(it)) return false;
+      var n = Math.max(Number(it.carryCount) || 0, it.carried ? 1 : 0);
+      return n >= 3;
+    });
+    /* ② 부족 완료 + 판단 대기 */
+    var review = rows.filter(function(x){ var it = x.it; return it.short === true && it.review === 'pending'; });
+
+    var pendingUsers = Array.isArray(inp.pendingUsers) ? inp.pendingUsers : [];
+    var tzPending = Array.isArray(inp.tzPending) ? inp.tzPending : [];
+    var shift = (inp.shift && typeof inp.shift === 'object') ? inp.shift : {};
+    var workingCrews = Array.isArray(shift.workingCrews) ? shift.workingCrews : [];
+    var unassigned = Array.isArray(inp.unassignedWork) ? inp.unassignedWork : [];
+    var remainingZones = [];
+    zones.forEach(function(z){ if(z && Number(z.remaining) > 0) remainingZones.push(String(z.label || z.zone || '')); });
+    var memos = (inp.memos && typeof inp.memos === 'object') ? inp.memos : {};
+    var photos = (inp.photos && typeof inp.photos === 'object') ? inp.photos : {};
+
+    var items = [];
+
+    if(hot.length){
+      items.push({
+        key: 'carry_hot', priority: 1, pending: true,
+        label: '장기 이월 누적',
+        title: '오늘은 장기 이월 ' + hot.length + '건을 확인해 보세요',
+        detail: hot.slice(0, 3).map(function(x){ return labelOf(x) + ' · 이월 ' + Math.max(Number(x.it.carryCount) || 1, 1) + '회'; }).join(' / ') + (hot.length > 3 ? ' 외 ' + (hot.length - 3) + '건' : '')
+      });
+    }
+    if(review.length){
+      items.push({
+        key: 'review_pending', priority: 2, pending: true,
+        label: '부족 완료 판단 대기',
+        title: '오늘은 부족 완료 판단 대기 ' + review.length + '건을 확인해 보세요',
+        detail: review.slice(0, 3).map(labelOf).join(' / ') + (review.length > 3 ? ' 외 ' + (review.length - 3) + '건' : '')
+      });
+    }
+    if(pendingUsers.length || tzPending.length){
+      var parts = [];
+      if(pendingUsers.length) parts.push('가입 승인 요청 ' + pendingUsers.length + '건');
+      if(tzPending.length) parts.push('대근·지원 초대 요청 ' + tzPending.length + '건');
+      var who = pendingUsers.slice(0, 2).map(function(u){ return String((u && u.name) || '').trim(); }).filter(Boolean);
+      var adetail = parts.join(' · ');
+      if(who.length) adetail += ' (' + who.join(', ') + (pendingUsers.length > 2 ? ' 외' : '') + ')';
+      items.push({
+        key: 'approvals', priority: 3, pending: true,
+        label: '승인 대기',
+        title: '오늘은 ' + parts.join('과 ') + '을 확인해 보세요',
+        detail: adetail
+      });
+    }
+    if(!workingCrews.length || unassigned.length || remainingZones.length){
+      var bits = [], det = [];
+      if(!workingCrews.length){ bits.push('4조 2교대 편성'); det.push('오늘 근무조 없음 — 교대 편성 확인 필요'); }
+      if(unassigned.length){ bits.push('조 미배정 작업 ' + unassigned.length + '건'); det.push('조(교대) 미배정 작업 ' + unassigned.length + '건'); }
+      if(remainingZones.length){ bits.push('미완료 구역 ' + remainingZones.length + '곳'); det.push('미완료 구역: ' + remainingZones.slice(0, 5).join(', ') + (remainingZones.length > 5 ? ' 외' : '')); }
+      if(workingCrews.length) det.unshift('오늘 근무조 ' + workingCrews.join('·') + ' (' + (shift.shiftDate || day) + ' ' + (shift.shift === 'night' ? '야간' : '주간') + ')');
+      items.push({
+        key: 'shift_zone', priority: 4, pending: !!(unassigned.length || remainingZones.length || !workingCrews.length),
+        label: '교대·구역 확인',
+        title: '오늘은 ' + bits.join(' · ') + '을 확인해 보세요',
+        detail: det.join(' · ')
+      });
+    }
+    var memoUnacked = Number(memos.unacked) || 0;
+    var photoUnseen = Number(photos.unseen) || 0;
+    var urgentMemos = (Array.isArray(memos.list) ? memos.list : []).filter(function(m){ return m && m.urgent && !m.ack; }).length;
+    var total = Number(work.total) || 0, done = Number(work.done) || 0;
+    items.push({
+      key: 'kpi_photo', priority: 5, pending: !!(urgentMemos > 0),
+      label: 'KPI·특이사항·사진',
+      title: '오늘은 KPI 요약과 특이사항·사진을 확인해 보세요',
+      detail: '완료 ' + done + '/' + total + '건 · 미확인 특이사항 ' + memoUnacked + '건' + (urgentMemos ? ' (긴급 ' + urgentMemos + '건)' : '') + ' · 미확인 사진 ' + photoUnseen + '장'
+    });
+
+    /* 미처리 우선 — 미처리 항목이 있으면 그 안에서, 없으면 전체 후보 안에서
+       KST 일자 기반 로테이션(매일 같은 항목만 고정되지 않게). */
+    items.sort(function(a, b){ return a.priority - b.priority; });
+    var pending = items.filter(function(x){ return x.pending; });
+    var pool = pending.length ? pending : items;
+    var idx = ((dayNum % pool.length) + pool.length) % pool.length;
+    var pick = pool[idx];
+    if(!pick) return null;
+    var out = Object.assign({}, pick);
+    out.day = day;
+    out.candidateCount = pool.length;
+    out.rotationIndex = idx;
+    out.pendingCount = pending.length;
+    return out;
+  }
+  window.jisuDailyCheckPlan = jisuDailyCheckPlan;
+
+  /* ── 화면 상태에서 선정 함수 입력 만들기 ─────────────────────────────────── */
+  function buildInput(snap, day){
+    var pu = [], tz = [];
+    try{
+      var api = window.JISU_LOGIN;
+      if(api && api.state && api.state.users && typeof api.state.users === 'object'){
+        Object.keys(api.state.users).forEach(function(k){
+          var u = api.state.users[k];
+          if(u && u.status === 'pending') pu.push({ key: k, name: String(u.name || ''), zone: String(u.zone || '') });
+        });
+      }
+      if(api && typeof api.tempZonePendingList === 'function') tz = api.tempZonePendingList() || [];
+    }catch(_){}
+    var shift = {};
+    try{
+      if(window.JISU_SHIFT){
+        var ctx = (typeof window.JISU_SHIFT.context === 'function') ? window.JISU_SHIFT.context() : {};
+        shift = {
+          shiftDate: ctx.shiftDate || day,
+          shift: ctx.shift || '',
+          workingCrews: (typeof window.JISU_SHIFT.workingCrews === 'function') ? (window.JISU_SHIFT.workingCrews() || []) : []
+        };
+      }
+    }catch(_){}
+    var unassigned = [];
+    try{
+      readArr('jisu-commands-v1').forEach(function(x){
+        if(!x || x.kind === 'notice' || x.id === 'demo_dispatch_1' || x.ended || x.closed) return;
+        if(x.completed) return;
+        if(String(x.day || '') !== day) return;
+        if(String(x.crew || '').trim()) return;
+        unassigned.push({ id: String(x.id || ''), target: String(x.target || ''), text: String(x.text || '') });
+      });
+    }catch(_){}
+    return {
+      day: day,
+      work: snap.work || {},
+      memos: snap.memos || {},
+      photos: snap.photos || {},
+      pendingUsers: pu,
+      tzPending: tz,
+      shift: shift,
+      unassignedWork: unassigned
+    };
+  }
+
+  function currentPlan(){
+    var day = kstDayNow();
+    if(!isAdminView()) return null;
+    var snap = (typeof window.buildChiefContextSnapshot === 'function') ? window.buildChiefContextSnapshot(day) : null;
+    if(!snap) return null;
+    return jisuDailyCheckPlan(buildInput(snap, day));
+  }
+
+  var current = null;
+  function hideBox(){
+    box.hidden = true;
+    box.setAttribute('aria-hidden', 'true');
+    box._jisuLastHtml = '';
+  }
+  function render(){
+    var day = kstDayNow();
+    if(!isAdminView() || isDoneToday(day)){ current = null; hideBox(); return; }
+    var plan = null;
+    try{ plan = currentPlan(); }catch(_){ plan = null; }
+    if(!plan){ current = null; hideBox(); return; }
+    current = plan;
+    box.setAttribute('data-key', plan.key);
+    box.setAttribute('data-day', day);
+    var html =
+      '<div class="cdc-head"><span aria-hidden="true">🗒️</span><span>지수 비서실장 · 오늘의 확인 1가지</span>' +
+        '<span class="cdc-date">' + escHtml(String(day).slice(5).replace('-', '/')) + '</span>' +
+        '<button type="button" class="cdc-x" data-cdc-close="1" aria-label="오늘의 확인 닫기" title="오늘은 더 보지 않기">✕</button></div>' +
+      '<div class="cdc-main" data-cdc-title="1">' + escHtml(plan.title) + '</div>' +
+      (plan.detail ? '<div class="cdc-sub" data-cdc-detail="1">' + escHtml(plan.detail) + '</div>' : '') +
+      '<div class="cdc-btns"><button type="button" class="cdc-btn pri" data-cdc-done="1">확인 완료</button></div>';
+    if(box._jisuLastHtml !== html){
+      box.innerHTML = html;
+      box._jisuLastHtml = html;
+    }
+    box.hidden = false;
+    box.setAttribute('aria-hidden', 'false');
+  }
+
+  box.addEventListener('click', function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    if(t.closest('[data-cdc-done]') || t.closest('[data-cdc-close]')){
+      var day = kstDayNow();
+      markDoneToday(day, current);
+      current = null;
+      hideBox();
+    }
+  });
+
+  /* 비서실장 인사말용 한 줄 — 오늘 확인 항목이 있고 아직 완료 전일 때만 */
+  window.jisuDailyCheckLine = function(){
+    try{
+      var day = kstDayNow();
+      if(!isAdminView() || isDoneToday(day)) return '';
+      var plan = currentPlan();
+      return plan ? String(plan.title || '') : '';
+    }catch(_){ return ''; }
+  };
+  window.jisuDailyCheck = {
+    refresh: render,
+    plan: jisuDailyCheckPlan,
+    isAdminView: isAdminView,
+    storageKey: doneStorageKey,
+    current: function(){ return current; }
+  };
+
+  var renderSoon = function(){ try{ render(); }catch(_){} };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderSoon);
+  else renderSoon();
+  [400, 1500, 3500, 7000].forEach(function(ms){ setTimeout(renderSoon, ms); });
+  setInterval(renderSoon, 30000);
+  window.addEventListener('storage', renderSoon);
+  window.addEventListener('load', renderSoon);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) renderSoon(); });
+  document.addEventListener('jisu-shift-config-changed', renderSoon);
 })();
 </script>
 

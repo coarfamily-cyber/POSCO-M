@@ -8,6 +8,7 @@
  *   기본 대상일은 지금 시각의 JISU 교대일(getKstShiftBucket().opDate) — 07:50 이면 전날(야간 교대 종료 직전)을 집계한다.
  * - 실제 `jisu/state/jisu-commands-v1` ({v: JSON 문자열, t, by}) 레코드를 읽어
  *   `jisu/kpi_daily/{YYYY-MM-DD}` 에 일별 요약을 쓴다. state 가 비면 `jisu/zones` 복사본 → `jisu/v2` 묶음 순으로 폴백.
+ * - 무료 KPI 집계 전용 — 유료 알림(알림톡·SMS) 발송/로그는 다루지 않는다.
  * - 인증: x-jisu-secret / x-vercel-cron-secret / Authorization Bearer 헤더 값이 JISU_NOTIFY_SECRET 또는 CRON_SECRET 과 일치(timing-safe).
  * - `?dryRun=1` 이면 집계 결과만 돌려주고 쓰지 않는다.
  */
@@ -125,18 +126,6 @@ function countTempPasses(passesVal, dateStr) {
   return n;
 }
 
-function filterNotifyLogs(logsVal, dateStr) {
-  const out = [];
-  const vals = logsVal && typeof logsVal === 'object' ? Object.values(logsVal) : [];
-  for (const l of vals) {
-    if (!l || typeof l !== 'object') continue;
-    const ts = Number(l.ts);
-    if (!isFinite(ts) || ts <= 0) continue;
-    if (toKstDateString(ts) === dateStr) out.push(l);
-  }
-  return out;
-}
-
 async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') {
     res.setHeader('Allow', 'GET, POST');
@@ -173,12 +162,9 @@ async function handler(req, res) {
 
     let passes = null;
     try { passes = await rtdbRequest('jisu/temp_zone_passes', 'GET'); } catch (_) { /* 선택 */ }
-    let logsVal = null;
-    try { logsVal = await rtdbRequest('jisu/notify_logs', 'GET'); } catch (_) { /* 선택 */ }
 
-    const dayLogs = filterNotifyLogs(logsVal, targetDate);
     const tempZonePassCount = countTempPasses(passes, targetDate);
-    const summary = aggregateDailyKpi(tasks, targetDate, dayLogs, { tempZonePassCount, source });
+    const summary = aggregateDailyKpi(tasks, targetDate, { tempZonePassCount, source });
     summary.generatedAt = Date.now();
     summary.generatedBy = 'api/kpi-rollup';
 
@@ -215,5 +201,4 @@ module.exports.isAuthorized = isAuthorized;
 module.exports.extractSecret = extractSecret;
 module.exports.collectCommands = collectCommands;
 module.exports.countTempPasses = countTempPasses;
-module.exports.filterNotifyLogs = filterNotifyLogs;
 module.exports.rtdbRequest = rtdbRequest;

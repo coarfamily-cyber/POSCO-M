@@ -15,7 +15,6 @@
 
 const {
   aggregateDailyKpi,
-  toKstDateString,
   selectJisuCommandsForDate,
 } = require('../lib/jisu-notify-core');
 const rollup = require('../api/kpi-rollup');
@@ -48,26 +47,13 @@ function enumerateDates(fromStr, toStr) {
 async function runBackfill({ dates, dryRun = false, log = console.log, read = rollup.rtdbRequest }) {
   const { records, source } = await rollup.collectCommands(read);
 
-  const logsByDate = {};
-  let logsVal = null;
-  try { logsVal = await read('jisu/notify_logs', 'GET'); } catch (_) { /* 선택 */ }
-  if (logsVal && typeof logsVal === 'object') {
-    for (const l of Object.values(logsVal)) {
-      if (!l || typeof l !== 'object') continue;
-      const ts = Number(l.ts);
-      if (!isFinite(ts) || ts <= 0) continue;
-      const d = toKstDateString(ts);
-      (logsByDate[d] = logsByDate[d] || []).push(l);
-    }
-  }
-
   let passesVal = null;
   try { passesVal = await read('jisu/temp_zone_passes', 'GET'); } catch (_) { /* 선택 */ }
 
   const results = [];
   for (const dateStr of dates) {
     const tasks = selectJisuCommandsForDate(records, dateStr);
-    const summary = aggregateDailyKpi(tasks, dateStr, logsByDate[dateStr] || [], {
+    const summary = aggregateDailyKpi(tasks, dateStr, {
       tempZonePassCount: rollup.countTempPasses(passesVal, dateStr),
       source,
     });
