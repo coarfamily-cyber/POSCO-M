@@ -45667,16 +45667,35 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       }
     };
   }
-  /* 실제 RTDB 가 있으면 거기에 쓰면서, 이 기기 UI 동기화용 로컬 캐시에도 같이 남긴다 */
+  /* 실제 RTDB 가 있으면 거기에 쓰면서, 이 기기 UI 동기화용 로컬 캐시에도 같이 남긴다.
+     2026-12-21 — tzPassAdapter 와 같은 규칙: RTDB 쓰기가 실제로 성공한 뒤에만 로컬 캐시를 확정한다.
+     실패·예외 시 로컬 캐시를 건드리지 않고 {ok:false} 를 돌려준다(유령 패스 방지). */
   function persistDbAdapter(live) {
     var local = localDbAdapter();
-    if (!live) return local;
+    if (!live) {
+      /* RTDB 미연결(격리·로컬 단독) — 로컬 캐시만 쓰고 결과를 ok 로 정규화 */
+      return {
+        ref: function () {
+          return {
+            update: function (updates) {
+              try {
+                return Promise.resolve(local.ref().update(updates)).then(function () { return { ok: true }; }, function () { return { ok: false }; });
+              } catch (_) { return Promise.resolve({ ok: false }); }
+            }
+          };
+        }
+      };
+    }
     return {
       ref: function () {
         return {
           update: function (updates) {
-            try { local.ref().update(updates); } catch (_) {}
-            return live.ref().update(updates);
+            var p;
+            try { p = live.ref().update(updates); } catch (_) { return Promise.resolve({ ok: false }); }
+            return Promise.resolve(p).then(function () {
+              try { local.ref().update(updates); } catch (_) {}
+              return { ok: true };
+            }, function () { return { ok: false }; });
           }
         };
       }
@@ -46063,17 +46082,23 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       var shiftKey = shiftKeyOf(new Date());
       var db = persistDbAdapter(liveDbOrNull());
       var modeArg = sheetState.mode === 'extra' ? 'extra' : 'cover';
+      var saveErrMsg = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      var restoreApply = function () { try { applyBtn.disabled = false; } catch (_) {} };
+      applyBtn.disabled = true;
       try {
         var res = grantTempZonePass(db, ROOT, shiftKey, actor, worker, zoneKey, modeArg);
-        Promise.resolve(res).then(function () {
+        Promise.resolve(res).then(function (out) {
+          /* 2026-12-21 — 저장 결과 ok 확인. 실패({ok:false}·미반환)면 시트를 닫거나 성공 토스트·아바타·이벤트를 내보내지 않는다 */
+          if (!out || out.ok !== true) { msg.textContent = saveErrMsg; restoreApply(); return; }
           var passMode = modeArg === 'extra' ? 'support' : 'cover';
           shiftToast('[' + shiftKey + '] ' + (actor.id || 'admin') + ' → ' + worker.name + ' (' + zoneLabelOf(worker.zone) + ' → ' + label + ' · ' + passMode + ')');
           closeShiftSheet();
           renderZoneAvatars();
           try { document.dispatchEvent(new CustomEvent('jisu-temp-pass-changed', { detail: { zone: zoneKey, worker: worker.key, mode: passMode, shiftKey: shiftKey } })); } catch (_) {}
-        }, function () { msg.textContent = '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'; });
+        }, function () { msg.textContent = saveErrMsg; restoreApply(); });
       } catch (err) {
         msg.textContent = String((err && err.message) || err);
+        restoreApply();
       }
     });
     foot.appendChild(msg); foot.appendChild(closeB); foot.appendChild(applyBtn);
