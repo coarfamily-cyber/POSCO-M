@@ -12250,6 +12250,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         .shift-crew-badge span{opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       </style>
       <div id="shiftCrewBadge" class="shift-crew-badge" role="status" aria-live="polite" title="4조 2교대 현재 근무조"></div>
+      <div id="shiftCompletionSummary" class="shift-comp-summary" role="status" aria-live="polite" title="오늘·어제 4조 2교대 조별 완료율" hidden></div>
       <style id="chief-daily-check-css">
         /* 지수 비서실장 — 관리자 하루 1개 확인 카드 (2026-12-22). 사이드바는 항상 어두운 배경(#282D37). */
         .chief-daily-check{position:relative;box-sizing:border-box;width:100%;margin:0 0 10px;padding:10px 11px 10px;border-radius:13px;
@@ -16813,7 +16814,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         let changed=false;
         if(/^[!！]/.test(s)){ urgent=true; s=s.replace(/^[!！]+\s*/,''); changed=true; }
         if(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급(?=[\s:：/\-]))/.test(s)){ urgent=true; s=s.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급)\s*[:：/\-]?\s*/,''); changed=true; }
-        if(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?(?=\s*[:：/\-]|\s+|$))/.test(s)){ kind='notice'; s=s.replace(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?)\s*[:：/\-]?\s*/,''); changed=true; }
+        if(/^(?:\[(?:전체\s*)?공지(?:사항)?\]|\((?:전체\s*)?공지(?:사항)?\)|【(?:전체\s*)?공지(?:사항)?】|(?:전체\s*)?공지(?:사항)?(?=\s*[:：/\-]|\s+|$))/.test(s)){ kind='notice'; s=s.replace(/^(?:\[(?:전체\s*)?공지(?:사항)?\]|\((?:전체\s*)?공지(?:사항)?\)|【(?:전체\s*)?공지(?:사항)?】|(?:전체\s*)?공지(?:사항)?)\s*[:：/\-]?\s*/,''); changed=true; }
         if(!changed) break;
       }
       /* 대괄호 구역명([출고] 내용, (입고) 내용) → 구역명 내용으로 풀기 */
@@ -17115,17 +17116,25 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       today=today||kstToday(); opts=opts||{};
       const allowToday = !!opts.immediateToday || isScheduleApplyTimeReached();
       const sch=load(SKEY); let changed=false; const cmds=load(CKEY); const before=cmds.length;
+      const appliedNow=[];   /* 2026-12-22 — 이번에 applied 로 바꾼 예약(금일작업 저장 실패 시 되돌림) */
       sch.forEach(s=>{
         if(s.applied) return;
         if(s.date < today){
           if(s.kind==='memo') schToMemo(s,atOf(s.date),true); else schToCmds(cmds,s,atOf(s.date),true);
-          s.applied=true; s.appliedAt=nowStr(); changed=true;
+          s.applied=true; s.appliedAt=nowStr(); changed=true; appliedNow.push(s);
         } else if(s.date === today && allowToday){
           if(s.kind==='memo') schToMemo(s,nowStr(),false); else schToCmds(cmds,s,nowStr(),false);
-          s.applied=true; s.appliedAt=nowStr(); changed=true;
+          s.applied=true; s.appliedAt=nowStr(); changed=true; appliedNow.push(s);
         }
       });
-      if(changed){ save(CKEY,cmds); save(SKEY,sch); if(window.jisuCmdRender) window.jisuCmdRender();
+      if(changed){
+        if(!save(CKEY,cmds)){
+          /* 2026-12-22 — 금일작업 저장이 실패하면 예약을 '적용됨'으로 남기지 않는다(유령 등록 방지).
+             다음 반영 주기·일괄 저장에서 다시 시도하고, 호출한 쪽이 부분 실패로 안내할 수 있게 false 를 돌려준다. */
+          appliedNow.forEach(function(s){ delete s.applied; delete s.appliedAt; });
+          return false;
+        }
+        save(SKEY,sch); if(window.jisuCmdRender) window.jisuCmdRender();
         try{ if(window.jisuMemoRender) window.jisuMemoRender(); }catch(_){}
         /* 오늘 날짜로 새로 등록된 작업만 알림(Web Push·ntfy) — 다건 일괄등록 시 구역별 1건 요약으로 폭주·레이트리밋 방지
            · 알림은 **사용자가 직접 등록한 경로(opts.notify===true, window.jisuApplySchedules)** 에서만 보낸다.
@@ -18666,7 +18675,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
          처럼 바로 위 날짜의 작업으로 잡히면 안 되는 안내 문구. 숫자·단위(16kg)가 섞여 있어도 버린다(아래 단위 가드와 무관). */
       const nonInoutNotice=/(?:입고|출고|반입|반출)\s*[가는은이도요]?\s*(?:예정\s*[가는은이도요]?\s*)?[가는은이도요]?\s*없/u;
       /* '특이사항'·'공지'로 명시한 줄은 작업·공지 등록 대상이므로 위 규칙에서 빼 둔다 */
-      const memoNoticeHead=/^(?:\[\s*(?:특이\s*사항|공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|공지(?:사항)?)\s*】|(?:특이\s*사항|공지(?:사항)?)(?=[\s:：\/\-]|$))/;
+      const memoNoticeHead=/^(?:\[\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*】|(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)(?=[\s:：\/\-]|$))/;
       let curDate=null, curDates=null;
       /* 구역 제목 줄("금일 소모품 입고내역")이 나오면 이후 줄들의 기본 구역을 바꾼다 (2026-12-08) */
       let curSectionTarget=null;
@@ -18976,7 +18985,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(/^[!！]/.test(clean)){ urgent=true; explicitUrgent=true; clean=clean.replace(/^[!！]+\s*/,''); ch=true; }
             if(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급(?=[\s:：/\-]))/.test(clean)){ urgent=true; explicitUrgent=true; clean=clean.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급)\s*[:：/\-]?\s*/,''); ch=true; }
             /* '공지'/'공지사항'은 어느 버튼을 골라도 전체(*) 공지로 등록한다 (단일 등록·사이드바 공지와 같은 규칙) */
-            if(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?(?=\s*[:：/\-]|\s+|$))/.test(clean)){ kind='notice'; explicitNotice=true; clean=clean.replace(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?)\s*[:：/\-]?\s*/,''); ch=true; }
+            if(/^(?:\[(?:전체\s*)?공지(?:사항)?\]|\((?:전체\s*)?공지(?:사항)?\)|【(?:전체\s*)?공지(?:사항)?】|(?:전체\s*)?공지(?:사항)?(?=\s*[:：/\-]|\s+|$))/.test(clean)){ kind='notice'; explicitNotice=true; clean=clean.replace(/^(?:\[(?:전체\s*)?공지(?:사항)?\]|\((?:전체\s*)?공지(?:사항)?\)|【(?:전체\s*)?공지(?:사항)?】|(?:전체\s*)?공지(?:사항)?)\s*[:：/\-]?\s*/,''); ch=true; }
             if(!ch) break;
           }
           if(!clean) return;
@@ -19021,7 +19030,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* AI가 남긴 확인 메모 줄(※ …) — 단 '※ 공지/긴급/특이사항'은 실제 등록 항목이므로 기호만 떼고 진행 (2026-12-16) */
         if(/^[※＊]\s*/.test(line)){
           const note=line.replace(/^[※＊]\s*/,'').trim();
-          if(/^(?:[\[\(【]?\s*(?:공지(?:사항)?|긴급|특이\s*사항)\s*[\]\)】]?)(?:[\s:：\/\-]|$)/.test(note)){ line=note; }
+          if(/^(?:[\[\(【]?\s*(?:(?:전체\s*)?공지(?:사항)?|긴급|특이\s*사항)\s*[\]\)】]?)(?:[\s:：\/\-]|$)/.test(note)){ line=note; }
           else { if(note) batchWarnings.push(/^확인\s*[:：]/.test(note)?note:('확인: '+note)); continue; }
         }
         /* 메신저·엑셀 표를 그대로 복사하면 줄이 '|' 로 시작한다(예: "| 12/7 | 입고 | 20 TON |").
@@ -19207,7 +19216,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         /* 2026-12-19 버그수정 — '공지: 내일 14시 안전교육' · '[특이사항] 모레 피치 점검' 처럼
            공지/특이사항 머리말 바로 뒤에 온 상대 날짜를 해당 날짜로 등록한다. */
-        const tagRel=line.match(/^((?:\[\s*(?:공지(?:사항)?|특이\s*사항)\s*\]|\(\s*(?:공지(?:사항)?|특이\s*사항)\s*\)|(?:공지(?:사항)?|특이\s*사항))\s*[:：\/\-]?)\s*(오늘|금일|내일|명일|모레|글피)(?:\s*에|\s*은|\s*는)?\s+(.+)$/u);
+        const tagRel=line.match(/^((?:\[\s*(?:(?:전체\s*)?공지(?:사항)?|특이\s*사항)\s*\]|\(\s*(?:(?:전체\s*)?공지(?:사항)?|특이\s*사항)\s*\)|【\s*(?:(?:전체\s*)?공지(?:사항)?|특이\s*사항)\s*】|(?:(?:전체\s*)?공지(?:사항)?|특이\s*사항))\s*[:：\/\-]?)\s*(오늘|금일|내일|명일|모레|글피)(?:\s*에|\s*은|\s*는)?\s+(.+)$/u);
         if(tagRel){
           const rDelta=(tagRel[2]==='오늘'||tagRel[2]==='금일')?0:((tagRel[2]==='내일'||tagRel[2]==='명일')?1:(tagRel[2]==='모레'?2:3));
           const rDate=shiftYmd(kstToday(),rDelta);
@@ -19284,7 +19293,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       'production-g','production-h','1','2','3','4','W']);
     /* 복합 인사말("안녕하세요 수고하십니다")도 인사말로 (2026-12-12 Patch 8) */
     const AI_GREET_ONLY=/^(?:안녕하세요|안녕하십니까|수고\s*(?:많으십니다|하십니다|하세요)|감사합니다|고생\s*많으십니다|이상입니다|요청\s*드립니다|부탁\s*드립니다|잘\s*부탁드립니다)(?:[\s,.!~]+(?:안녕하세요|안녕하십니까|수고\s*(?:많으십니다|하십니다|하세요)|감사합니다|고생\s*많으십니다|이상입니다|요청\s*드립니다|부탁\s*드립니다|잘\s*부탁드립니다))*[.!~\s]*$/u;
-    const AI_MEMO_HEAD=/^(?:\[\s*(?:특이\s*사항|공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|공지(?:사항)?)\s*】|(?:특이\s*사항|공지(?:사항)?)(?=[\s:：\/\-]|$))/;
+    const AI_MEMO_HEAD=/^(?:\[\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*\]|\(\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*\)|【\s*(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)\s*】|(?:특이\s*사항|(?:전체\s*)?공지(?:사항)?)(?=[\s:：\/\-]|$))/;
     /* 콜론 없는 담당자·연락처 줄("담당자 홍길동 010-1234-5678")도 주소·연락처로 (2026-12-12 Patch 8) */
     const AI_ADDR_LINE=/^(?:(?:주소|수령\s*담당자|담당자|출입등록(?:\s*\/\s*담당자)?|연락처|전화번호|TEL|HP)(?:\s*[:：]|\s+\S)|.*(?:담당자|연락처|전화|문의|기사).*(?:01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4})/i;
     const AI_TABLE_HEAD=/^(?:상차일|배차일|날짜|일자)\s*\|?\s*(?:차량번호|차량|구역)?/;
@@ -19972,6 +19981,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const dupKeyOf=(date,target,kind,text)=>[date,target,kind,String(text==null?'':text).replace(/\s+/g,' ').trim().toUpperCase()].join('\u0001');
         let addedCount=0, dupCount=0, skippedCount=0;
         const addedIds=[];   /* 2026-12-10 AGI 2단계 — 되돌리기(undo_batch)를 위해 이번 저장으로 생긴 달력 예약 id 를 남긴다 */
+        const addedTodayIds=[];   /* 2026-12-22 — 오늘 날짜로 저장돼 즉시 반영돼야 하는 id (부분 실패 판정용) */
         /* 이미 (아직 적용 전인) 같은 날짜·구역·종류·내용으로 예약돼 있으면 두 번 저장하지 않는다.
            단 같은 붙여넣기 안의 반복작업(같은 글자가 여러 번)은 서로 다른 작업이므로 그대로 모두 저장한다
            — 일정표의 매일 반복되는 포장·출하준비가 합쳐지면 안 된다 (2026-12-07 수뽕 님 지시). */
@@ -20018,14 +20028,22 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             if(u) rec.by=u;
             if(uc) rec.crew=uc;
             if(isDup(rec)){ dupCount++; return; }
+            /* 2026-12-22 — 같은 붙여넣기 안의 반복 줄은 현장 규칙상 서로 다른 작업으로 모두 저장한다(12-07 수뽕 님 지시).
+               opts.dedupeWithinBatch===true 로 부를 때만 같은 날짜·구역·종류·내용 중복을 한 번만 저장한다. */
+            if(opts.dedupeWithinBatch===true) seen.add(dupKeyOf(rec.date, rec.target, rec.kind, rec.text));
             if(imgCard) imgPlaced=true;   /* 중복으로 빠진 카드에 사진을 쓰지 않는다 (2026-12-01) */
             sch.push(rec);
             addedIds.push(String(rec.id));
+            if(String(rec.date)===String(today)) addedTodayIds.push(String(rec.id));
             addedCount++;
           });
         });
         if(!save(SKEY,sch)){
-          if(batchMsg){ batchMsg.textContent='저장 공간이 부족해요. 사진 첨부를 빼거나 오래된 기록을 정리해 주세요.'; batchMsg.className='cz-msg err'; }
+          const stMsg='저장 공간이 부족해요. 사진 첨부를 빼거나 오래된 기록을 정리해 주세요.';
+          if(batchMsg){ batchMsg.textContent=stMsg; batchMsg.className='cz-msg err'; }
+          if(typeof toast==='function'){ try{ toast(stMsg); }catch(_){} }
+          else if(typeof batchToastDom==='function'){ batchToastDom(stMsg,true); }
+          try{ window.dispatchEvent(new CustomEvent('jisu:batch-save-error',{detail:{message:'storage',rolledBack:false}})); }catch(_){}
           return Object.assign({reason:'storage',dupCount:dupCount,skippedCount:skippedCount,rolledBack:true},none);
         }
         schSaved=true;
@@ -20037,6 +20055,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         renderBatchPreview();
         /* 오늘 날짜로 바로 반영된 일괄등록도 등록 알림을 보낸다 — 단건 등록과 같은 규칙 (2026-12-08 BUG-02) */
         apply(null,{immediateToday:true, notify:true});
+        /* 2026-12-22 — 오늘 날짜 항목이 즉시 반영되지 않고 달력 예약에 남았으면(부분 실패) 명확히 알린다 */
+        let partialFail=0;
+        try{
+          if(addedTodayIds.length){
+            const leftIds=new Set(load(SKEY).filter(x=>x && !x.applied && x.id!=null).map(x=>String(x.id)));
+            addedTodayIds.forEach(function(id){ if(leftIds.has(String(id))) partialFail++; });
+          }
+        }catch(_){ partialFail=0; }
         draw();
         drawZoom();
         setBatchView(false);
@@ -20048,13 +20074,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const extraNotes=[];
         if(dupCount) extraNotes.push('중복 '+dupCount+'건 건너뜀');
         if(skippedCount) extraNotes.push('누락/빈항목 '+skippedCount+'건 제외');
+        if(partialFail) extraNotes.push('당일 반영 실패 '+partialFail+'건(달력 예약에 보관)');
         const summaryText=addedCount
           ? ('일괄 저장 '+addedCount+'건이 달력에 등록되었습니다!'+(extraNotes.length?' ('+extraNotes.join(', ')+')':''))
           : ('새로 저장할 항목이 없습니다.'+(extraNotes.length?' ('+extraNotes.join(', ')+')':''));
         const msg=$('czMsg');
-        if(msg){ msg.textContent=summaryText; msg.className='cz-msg ok'; }
+        if(msg){ msg.textContent=summaryText; msg.className='cz-msg '+(partialFail?'err':'ok'); }
+        if(partialFail>0){
+          /* 부분 실패는 오류 색 토스트로 바로 알린다 */
+          if(typeof toast==='function'){ try{ toast(summaryText); }catch(_){} }
+          else if(typeof batchToastDom==='function'){ batchToastDom(summaryText,true); }
+          try{ window.dispatchEvent(new CustomEvent('jisu:batch-save-partial',{detail:{partialFail:partialFail,addedCount:addedCount}})); }catch(_){}
+        }else{
         if(typeof toast==='function'){ try{ toast(summaryText); }catch(_){} }
         else { batchToastDom(summaryText,false); }
+        }
         /* 2026-12-13 초지능 — 비서실장이 같은 현안을 이어 답하도록 최근 일괄처리 결과·경고를 남긴다(읽기만 하는 쪽은 localStorage 만 본다) */
         try{
           localStorage.setItem('jisu-batch-last-v1', JSON.stringify({
@@ -20065,7 +20099,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             aiRejected:(batchAiStat&&batchAiStat.rejected?batchAiStat.rejected.length:0)
           }));
         }catch(_){}
-        return {ok:true,addedCount:addedCount,dupCount:dupCount,skippedCount:skippedCount,groupsCount:groupsCount,addedIds:addedIds,reason:''};
+        return {ok:partialFail===0,partialFail:partialFail,addedCount:addedCount,dupCount:dupCount,skippedCount:skippedCount,groupsCount:groupsCount,addedIds:addedIds,reason:partialFail?'partial':''};
         }catch(err){
           /* 저장 중 예외가 나면 스냅샷으로 롤백하고 버튼을 풀어 준다 */
           let rolledBack=false;
@@ -21412,6 +21446,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       <button type="button" class="cal-nav" data-pf-shift="-1" aria-label="이전 기간">‹</button><span class="perf-range" id="pfRange"></span><button type="button" class="cal-nav" data-pf-shift="1" aria-label="다음 기간">›</button>
       <button type="button" class="pf-live-toggle" id="pfLiveToggle" aria-pressed="false" title="현재 진행 중인 오늘 작업까지 포함해 집계합니다">금일 진행분 포함</button>
       <button type="button" class="pf-ppt-btn" id="pfPptBtn">📊 PPT</button>
+      <a class="pf-kpi-link" id="pfKpiLink" href="./admin-kpi-kakao.html" target="_blank" rel="noopener" title="관리자 교대별 KPI 대시보드 (새 창)">📊 교대 KPI ↗</a>
       <button type="button" class="cal-close" id="pfClose" aria-label="닫기">✕</button></div>
     <div class="perf-stage"><button type="button" class="perf-arrow l" data-pf-go="-1" aria-label="이전 슬라이드">‹</button><div class="perf-slide" id="pfSlide"></div><button type="button" class="perf-arrow r" data-pf-go="1" aria-label="다음 슬라이드">›</button></div>
     <div class="perf-dots" id="pfDots"></div>  </div></div>
@@ -24303,6 +24338,15 @@ paint()})();</script>
 
   let curList = [];
   let activeIdx = -1;
+  /* 2026-12-22 — 검색 입력 디바운스(120ms) + 같은 검색어 재렌더 가드.
+     3MB 단일 HTML 에서 한 글자마다 buildIndex(전체 기록 재수집)를 다시 돌던 부담을 줄인다. */
+  const SEARCH_DEBOUNCE_MS = 120;
+  let searchTimer = null;
+  let lastRenderQuery = null;
+  let searchRenderCount = 0;
+  function cancelPendingSearch(){
+    if(searchTimer){ clearTimeout(searchTimer); searchTimer = null; }
+  }
 
   function placePanel(){
     const r = box.getBoundingClientRect();
@@ -24350,9 +24394,13 @@ paint()})();</script>
   }
   try{ window.getChoseong = getChoseong; }catch(_){}
 
-  function openSearch(){
+  function openSearch(opts){
+    opts = opts || {};
     placePanel();
     const q = input.value.trim();
+    /* 디바운스 입력에서 같은 검색어가 이미 열려 있으면 목록 DOM 을 다시 그리지 않는다 */
+    if(opts.fromInput && panel.hidden === false && q === lastRenderQuery) return;
+    searchRenderCount++;
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     const all = buildIndex();
     let matched;
@@ -24382,11 +24430,14 @@ paint()})();</script>
           + '</div></button>').join('');
     }
     panel.hidden = false;
+    lastRenderQuery = q;
   }
 
   function closeSearch(){
+    cancelPendingSearch();
     panel.hidden = true;
     activeIdx = -1;
+    lastRenderQuery = null;
   }
 
   function flashEl(el){
@@ -24447,16 +24498,22 @@ paint()})();</script>
 
   function syncClear(){
     const has = input.value.length > 0;
-    if(clearBtn) clearBtn.hidden = !has;
+    if(clearBtn && clearBtn.hidden === has) clearBtn.hidden = !has;
     /* 2026-12-02: 11-29 상단 정리에서 지운 단축키 힌트 요소를 가리키던 줄이 남아
        입력·포커스마다 ReferenceError(kbdHint)가 났다 → 검색 추천 목록이 열리지 않았다. */
   }
 
-  input.addEventListener('focus', () => { syncClear(); openSearch(); });
-  input.addEventListener('input', () => { syncClear(); openSearch(); });
+  function scheduleSearch(){
+    cancelPendingSearch();
+    searchTimer = setTimeout(() => { searchTimer = null; openSearch({ fromInput: true }); }, SEARCH_DEBOUNCE_MS);
+  }
+  input.addEventListener('focus', () => { syncClear(); cancelPendingSearch(); openSearch(); });
+  input.addEventListener('input', () => { syncClear(); scheduleSearch(); });
   input.addEventListener('keydown', e => {
     e.stopPropagation();
-    if(e.key === 'Escape'){ closeSearch(); input.blur(); return; }
+    if(e.key === 'Escape'){ cancelPendingSearch(); closeSearch(); input.blur(); return; }
+    /* 디바운스 대기 중 Enter·방향키를 누르면 지금 입력값으로 바로 목록을 맞춘다 */
+    if(searchTimer && (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp')){ cancelPendingSearch(); openSearch({ fromInput: true }); }
     if(!curList.length) return;
     if(e.key === 'ArrowDown'){
       e.preventDefault();
@@ -24478,7 +24535,7 @@ paint()})();</script>
 
   if(clearBtn){
     clearBtn.addEventListener('click', () => {
-      input.value = ''; syncClear(); input.focus(); openSearch();
+      cancelPendingSearch(); input.value = ''; syncClear(); input.focus(); openSearch();
     });
   }
 
@@ -24496,15 +24553,16 @@ paint()})();</script>
   window.addEventListener('resize', () => { if(!panel.hidden) placePanel(); });
   document.addEventListener('keydown', e => {
     if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){
-      e.preventDefault(); input.focus(); input.select(); openSearch(); return;
+      e.preventDefault(); input.focus(); input.select(); cancelPendingSearch(); openSearch(); return;
     }
     if(e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey){
       const a = document.activeElement;
       if(!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA' && a.tagName !== 'SELECT')){
-        e.preventDefault(); input.focus(); openSearch();
+        e.preventDefault(); input.focus(); cancelPendingSearch(); openSearch();
       }
     }
   });
+  window.jisuSearchStats = function(){ return { renders: searchRenderCount, lastQuery: lastRenderQuery, debounceMs: SEARCH_DEBOUNCE_MS }; };
 })();
 </script>
 <script>
@@ -24902,6 +24960,27 @@ paint()})();</script>
   }catch(_){ }
 })();
 </script>
+<style id="levelup-20261222-css">
+  /* 2026-12-22 레벨업 — 알림 알약(모바일은 사이드바 흐름 안쪽), 오프라인 배너, 교대별 완료율 요약 */
+  #jisuNotifAsk{position:fixed;right:14px;bottom:16px;z-index:2147482500;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 12px;border-radius:9999px;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.85);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#f8fafc;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.35);font-family:inherit;line-height:1.2;max-width:calc(100vw - 28px);}
+  #jisuNotifAsk.jisu-notif-inline{position:static;right:auto;bottom:auto;width:100%;margin:0 0 8px;border-radius:12px;padding:9px 12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}
+  #jisuOfflineBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 58px);transform:translateX(-50%);z-index:2147482400;display:flex;align-items:center;gap:8px;max-width:min(94vw,580px);padding:9px 12px;border-radius:14px;background:rgba(120,53,15,.94);border:1px solid rgba(251,191,36,.55);box-shadow:0 12px 30px rgba(0,0,0,.45);color:#fef3c7;font-size:12px;font-weight:800;line-height:1.35;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  #jisuOfflineBanner[hidden]{display:none !important;}
+  #jisuOfflineBanner.is-no-net{background:rgba(127,29,29,.95);border-color:rgba(248,113,113,.6);color:#fee2e2;}
+  #jisuOfflineBanner .job-msg{flex:1 1 auto;word-break:keep-all;}
+  #jisuOfflineBanner .job-retry{flex:0 0 auto;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);color:#fff;font-weight:900;font-size:11.5px;border-radius:999px;padding:5px 10px;cursor:pointer;font-family:inherit;}
+  @media (max-width:600px){ #jisuOfflineBanner{top:calc(env(safe-area-inset-top, 0px) + 50px);font-size:11.5px;padding:8px 10px;} }
+  .shift-comp-summary{display:flex;flex-direction:column;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);font-size:10.8px;font-weight:700;color:#cbd5e1;letter-spacing:-.1px;}
+  .shift-comp-summary[hidden]{display:none !important;}
+  .shift-comp-summary .scs-row{display:flex;align-items:center;gap:6px;min-width:0;}
+  .shift-comp-summary .scs-day{flex:0 0 auto;font-size:10px;font-weight:900;color:#0f172a;background:#DEFF3B;border-radius:999px;padding:2px 6px;}
+  .shift-comp-summary .scs-day.yest{background:#94a3b8;color:#0f172a;}
+  .shift-comp-summary .scs-crews{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;}
+  .shift-comp-summary .scs-crews b{color:#fff;font-weight:900;}
+  .shift-comp-summary .scs-kpi{flex:0 0 auto;font-size:10px;font-weight:900;color:#a5f3fc;text-decoration:none;border:1px solid rgba(103,232,249,.4);border-radius:999px;padding:2px 7px;white-space:nowrap;}
+  #perfModal .pf-kpi-link{margin-left:6px;font-size:11.5px;font-weight:800;color:#6D28D9;text-decoration:none;border:1px solid #C4B5FD;border-radius:8px;padding:5px 9px;background:#F5F3FF;white-space:nowrap;}
+  #perfModal .pf-kpi-link:hover{background:#EDE9FE;}
+</style>
 <script>
 /* 1·3번: 전 구역 새 작업지시/공지사항 차임벨 알람 + 진동 + 상단 배너 + PWA 시스템 알림 기반 */
 (function(){
@@ -25049,8 +25128,27 @@ paint()})();</script>
       pill.id='jisuNotifAsk';
       pill.type='button';
       pill.textContent=label;
-      pill.style.cssText='position:fixed;right:14px;bottom:'+(hasBanner?bannerBottom():'16px')+';z-index:2147482500;padding:7px 12px;border-radius:9999px;border:1px solid rgba(255,255,255,0.28);background:'+(bg||'rgba(15,23,42,0.85)')+';backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#f8fafc;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.35);';
-      document.body.appendChild(pill);
+      pill.style.background=bg||'rgba(15,23,42,0.85)';
+      pill.style.borderColor='rgba(255,255,255,0.28)';
+      pill.style.color='#f8fafc';
+      /* 2026-12-22 — 모바일(≤900px)에서는 우하단 고정 대신 사이드바 안쪽 흐름에 둬서
+         이동작업 드롭다운·등록 버튼 같은 입력 컨트롤을 가리지 않게 한다. PC 는 기존 우하단 고정 그대로. */
+      let narrow=false;
+      try{ narrow=window.matchMedia('(max-width:900px)').matches; }catch(_){ narrow=window.innerWidth<=900; }
+      const side=document.querySelector('.cmd-side');
+      if(narrow && side && !document.body.classList.contains('worker-zone-only')){
+        pill.classList.add('jisu-notif-inline');
+        const anchor=document.getElementById('chiefDailyCheck') || document.getElementById('shiftCrewBadge');
+        if(anchor && anchor.parentNode===side) side.insertBefore(pill, anchor.nextSibling);
+        else side.insertBefore(pill, side.firstChild);
+      }else{
+        pill.classList.add('jisu-notif-float');
+        pill.style.position='fixed';
+        pill.style.right='14px';
+        pill.style.bottom=hasBanner?bannerBottom():'16px';
+        pill.style.zIndex='2147482500';
+        document.body.appendChild(pill);
+      }
       return pill;
     }
     if(perm==='granted'){
@@ -25336,15 +25434,84 @@ paint()})();</script>
   var ZONE_STORE={db:'jisu-zone-photos-v1',store:'photos'};
   var ALL_ZONES=['outbound','inbound','pitch','packaging','packaging-d','environment','warehouse','production-a','production-b','production-c','production-d','production-e','production-f','production-g','production-h'];
 
+  /* 2026-12-22 — 연결 상태 배지·오프라인 배너 보강: 끊기면 상단 안내 + 재연결 버튼,
+     돌아오면 'DB 재연결됨'을 잠깐 보여 준다. 평소(연결 정상)에는 헤더를 깨끗하게 두려고 배지를 숨긴다. */
+  var __dbPaintLast='';
+  var __dbReconnectHide=null;
+  function __offlineBannerEl(){
+    var el=document.getElementById('jisuOfflineBanner');
+    if(el) return el;
+    try{
+      if(!document.body) return null;
+      el=document.createElement('div');
+      el.id='jisuOfflineBanner';
+      el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); el.hidden=true;
+      el.innerHTML='<span class="job-ico" aria-hidden="true">📡</span><span class="job-msg"></span><button type="button" class="job-retry" id="jisuOfflineRetry">재연결</button>';
+      document.body.appendChild(el);
+      var btn=document.getElementById('jisuOfflineRetry');
+      if(btn) btn.addEventListener('click', function(){
+        var msg=el.querySelector('.job-msg');
+        if(typeof navigator!=='undefined' && navigator.onLine===false){
+          if(msg) msg.textContent='인터넷 연결이 없어요. Wi-Fi나 모바일 데이터를 확인한 뒤 다시 눌러 주세요. (입력한 내용은 이 기기에 저장됩니다)';
+          return;
+        }
+        if(msg) msg.textContent='실시간 서버에 다시 연결하는 중…';
+        try{ if(window.firebase && firebase.database){ var d=firebase.database(); if(d && typeof d.goOnline==='function') d.goOnline(); } }catch(_){}
+        try{ window.dispatchEvent(new Event('online')); }catch(_){}
+      });
+    }catch(_){ el=null; }
+    return el;
+  }
+  function paintOfflineBanner(state){
+    try{
+      var el=__offlineBannerEl(); if(!el) return;
+      if(state==='off'){
+        var online=(typeof navigator==='undefined')?true:navigator.onLine!==false;
+        var msg=el.querySelector('.job-msg');
+        if(msg) msg.textContent=online
+          ? '실시간 동기화 서버와 연결이 끊겼어요 — 지금 입력한 내용은 이 기기에 저장되고, 연결되면 자동으로 동기화됩니다.'
+          : '인터넷 연결이 끊겼어요 — 지금 입력한 내용은 이 기기에 저장되고, 연결되면 자동으로 동기화됩니다.';
+        el.classList.toggle('is-no-net', !online);
+        el.hidden=false;
+      } else if(el.hidden===false){
+        el.hidden=true;
+      }
+    }catch(_){}
+  }
   function paint(state){
-    var el=document.getElementById('jisuDbBadge'); if(!el) return;
+    var el=document.getElementById('jisuDbBadge');
+    var prev=__dbPaintLast;
+    var offlineNet=(typeof navigator!=='undefined' && navigator.onLine===false);
     var m={on:['DB 연결','rgba(16,185,129,0.18)','#6ee7b7','rgba(16,185,129,0.5)'],
            wait:['DB 연결중','rgba(245,158,11,0.16)','#fcd34d','rgba(245,158,11,0.45)'],
-           off:['DB 오프라인','rgba(148,163,184,0.12)','#cbd5e1','rgba(148,163,184,0.45)'],
+           off:[offlineNet?'오프라인 · 인터넷 끊김':'DB 오프라인 · 재연결 중', offlineNet?'rgba(153,27,27,0.30)':'rgba(180,83,9,0.30)', offlineNet?'#fecaca':'#fde68a', offlineNet?'rgba(248,113,113,0.55)':'rgba(251,191,36,0.55)'],
            none:['DB 수동','rgba(148,163,184,0.12)','#cbd5e1','rgba(148,163,184,0.45)']};
     var v=m[state]||m.none;
-    try{ el.textContent=v[0]; el.style.background=v[1]; el.style.color=v[2]; el.style.borderColor=v[3]; }catch(_){}
+    if(el){
+      try{ el.textContent=v[0]; el.style.background=v[1]; el.style.color=v[2]; el.style.borderColor=v[3]; }catch(_){}
+      try{
+        if(state==='on'){
+          if(prev==='off'){
+            el.textContent='DB 재연결됨'; el.style.background='rgba(16,185,129,0.24)'; el.style.color='#6ee7b7'; el.style.borderColor='rgba(16,185,129,0.55)';
+            el.style.display='inline-flex';
+            if(__dbReconnectHide) clearTimeout(__dbReconnectHide);
+            __dbReconnectHide=setTimeout(function(){ try{ el.style.display='none'; }catch(_){} __dbReconnectHide=null; }, 4000);
+          } else if(!__dbReconnectHide){
+            el.style.display='none';
+          }
+        } else if(state==='off'){
+          if(__dbReconnectHide){ clearTimeout(__dbReconnectHide); __dbReconnectHide=null; }
+          el.style.display='inline-flex';
+        } else {
+          if(__dbReconnectHide){ clearTimeout(__dbReconnectHide); __dbReconnectHide=null; }
+          el.style.display='none';
+        }
+      }catch(_){}
+    }
+    paintOfflineBanner(state);
+    __dbPaintLast=state;
   }
+  try{ window.jisuDbStatusPaint=paint; window.jisuDbStatus=function(){ return __dbPaintLast; }; }catch(_){}
   (function initSysInfoPop(){
     var btn=document.getElementById('jisuSysInfoBtn'), pop=document.getElementById('jisuSysInfoPop'), cls=document.getElementById('jisuSysInfoClose');
     if(!btn||!pop) return;
@@ -26418,6 +26585,12 @@ paint()})();</script>
       if(everConnected){ paint('off'); return; }
       if(offTimer) return;
       offTimer=setTimeout(function(){ offTimer=null; if(!everConnected) paint('off'); },8000);
+    });
+    /* 2026-12-22 — 브라우저 인터넷 연결이 끊기거나 돌아오는 순간에도 바로 안내한다 */
+    window.addEventListener('offline', function(){ paint('off'); });
+    window.addEventListener('online', function(){
+      var ob=document.getElementById('jisuOfflineBanner'); if(ob) ob.hidden=true;
+      if(__dbPaintLast==='off') paint('wait');
     });
   }catch(_){}
 
@@ -32397,6 +32570,44 @@ paint()})();</script>
         if(/(입고|출고|작업|물량)\s*(없음|없을\s*예정|무)|^없음$|^해당\s*없음$/.test(rawLine)) continue;
         if(/^(일자|날짜|구분)\t/.test(rawLine)) continue;
 
+        /* 2026-12-22 — 폴백 파서에도 요일 범위(금주 수~금 · 차주 화~목 · 다다음주 월~수) 전개를 추가해
+           메인 미리보기 parseBatch(wdRange)와 결과를 일치시킨다. 최대 14일 상한도 같다. */
+        var wdRangeM = rawLine.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        if(wdRangeM){
+          var wdRest = String(wdRangeM[4] || '').trim();
+          var wdQtyRe = /\d[\d.,]*\s*(?:TON|톤|t|LOT|로트|EA|개|BAG|백|포대|PLT|파렛트|파레트|팔레트|대|SET|KG|kg)(?![A-Za-z가-힣])/i;
+          var wdRestOk = !wdRest || wdQtyRe.test(wdRest) || /^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(wdRest);
+          if(wdRestOk){
+            var wdBase = kstYmd(0);
+            var wdDowMap = {일:0, 월:1, 화:2, 수:3, 목:4, 금:5, 토:6};
+            var wdCurDow = new Date(wdBase + 'T00:00:00Z').getUTCDay();
+            var wdS = wdDowMap[wdRangeM[2]], wdE = wdDowMap[wdRangeM[3]];
+            var wdWk = String(wdRangeM[1] || '').replace(/\s+/g, '');
+            var wdStart;
+            if(wdWk === '다다음주' || wdWk === '다음주' || wdWk === '차주'){
+              var wdNextMon = ((1 - wdCurDow + 7) % 7) || 7;
+              var wdSOff = (wdS === 0 ? 6 : wdS - 1);
+              wdStart = wdNextMon + (wdWk === '다다음주' ? 7 : 0) + wdSOff;
+            } else if(wdWk === '이번주' || wdWk === '금주'){
+              var wdTodayOff = (wdCurDow === 0 ? 6 : wdCurDow - 1);
+              var wdSOff2 = (wdS === 0 ? 6 : wdS - 1);
+              wdStart = wdSOff2 - wdTodayOff;
+            } else {
+              wdStart = (wdS - wdCurDow + 7) % 7;
+            }
+            var wdSpan0 = ((wdE - wdS + 7) % 7) + 1;
+            var wdSpan = Math.min(wdSpan0, 14);
+            var wdDates = [];
+            for(var wk_i = 0; wk_i < wdSpan; wk_i++){
+              var wdT = Date.parse(wdBase + 'T00:00:00Z') + (wdStart + wk_i) * 86400000;
+              var wdDt = new Date(wdT);
+              wdDates.push(wdDt.getUTCFullYear() + '-' + (wdDt.getUTCMonth() + 1 < 10 ? '0' : '') + (wdDt.getUTCMonth() + 1) + '-' + (wdDt.getUTCDate() < 10 ? '0' : '') + wdDt.getUTCDate());
+            }
+            curDates = wdDates; curDate = wdDates[0];
+            if(wdRest.length < 2) continue;
+            rawLine = wdRest;
+          }
+        }
         var detectedRange = parseBatchDateRange(rawLine);
         if(detectedRange){
           curDates = detectedRange.dates;
@@ -47723,9 +47934,24 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     zones.forEach(function(z){
       if(!z || typeof z !== 'object') return;
       (Array.isArray(z.items) ? z.items : []).forEach(function(it){
-        if(it && typeof it === 'object') rows.push({ zone: String(z.label || z.zone || ''), it: it });
+        if(it && typeof it === 'object') rows.push({ zone: String(z.label || z.zone || ''), zoneKey: String(z.zone || ''), it: it });
       });
     });
+    function zoneKeyOfRow(x){
+      var k = String((x && x.zoneKey) || '');
+      if(k && k !== 'other' && k !== '전체') return k;
+      var t = String((x && x.it && x.it.target) || '').split(':')[0];
+      return (t && t !== '전체') ? t : '';
+    }
+    function firstZoneKey(list){
+      for(var zi = 0; zi < list.length; zi++){ var k = zoneKeyOfRow(list[zi]); if(k) return k; }
+      return '';
+    }
+    function uniqueZoneKeys(list){
+      var seenK = {}, outK = [];
+      for(var zj = 0; zj < list.length; zj++){ var k = zoneKeyOfRow(list[zj]); if(k && !seenK[k]){ seenK[k] = 1; outK.push(k); } }
+      return outK;
+    }
     function isDone(it){ return it.status === '완료' || it.completed === true; }
     function labelOf(x){
       var t = String(x.it.text || '').replace(/\s+/g, ' ').trim();
@@ -47749,7 +47975,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     var workingCrews = Array.isArray(shift.workingCrews) ? shift.workingCrews : [];
     var unassigned = Array.isArray(inp.unassignedWork) ? inp.unassignedWork : [];
     var remainingZones = [];
-    zones.forEach(function(z){ if(z && Number(z.remaining) > 0) remainingZones.push(String(z.label || z.zone || '')); });
+    zones.forEach(function(z){ if(z && Number(z.remaining) > 0) remainingZones.push({ key: String(z.zone || ''), label: String(z.label || z.zone || '') }); });
     var memos = (inp.memos && typeof inp.memos === 'object') ? inp.memos : {};
     var photos = (inp.photos && typeof inp.photos === 'object') ? inp.photos : {};
 
@@ -47760,7 +47986,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
         key: 'carry_hot', priority: 1, pending: true,
         label: '장기 이월 누적',
         title: '오늘은 장기 이월 ' + hot.length + '건을 확인해 보세요',
-        detail: hot.slice(0, 3).map(function(x){ return labelOf(x) + ' · 이월 ' + Math.max(Number(x.it.carryCount) || 1, 1) + '회'; }).join(' / ') + (hot.length > 3 ? ' 외 ' + (hot.length - 3) + '건' : '')
+        detail: hot.slice(0, 3).map(function(x){ return labelOf(x) + ' · 이월 ' + Math.max(Number(x.it.carryCount) || 1, 1) + '회'; }).join(' / ') + (hot.length > 3 ? ' 외 ' + (hot.length - 3) + '건' : ''),
+        action: { type: 'carry', zone: firstZoneKey(hot), targets: uniqueZoneKeys(hot) }
       });
     }
     if(review.length){
@@ -47768,7 +47995,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
         key: 'review_pending', priority: 2, pending: true,
         label: '부족 완료 판단 대기',
         title: '오늘은 부족 완료 판단 대기 ' + review.length + '건을 확인해 보세요',
-        detail: review.slice(0, 3).map(labelOf).join(' / ') + (review.length > 3 ? ' 외 ' + (review.length - 3) + '건' : '')
+        detail: review.slice(0, 3).map(labelOf).join(' / ') + (review.length > 3 ? ' 외 ' + (review.length - 3) + '건' : ''),
+        action: { type: 'zone', zone: firstZoneKey(review), reason: 'review' }
       });
     }
     if(pendingUsers.length || tzPending.length){
@@ -47782,20 +48010,27 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
         key: 'approvals', priority: 3, pending: true,
         label: '승인 대기',
         title: '오늘은 ' + parts.join('과 ') + '을 확인해 보세요',
-        detail: adetail
+        detail: adetail,
+        action: { type: 'admin', tab: 'users' }
       });
     }
     if(!workingCrews.length || unassigned.length || remainingZones.length){
       var bits = [], det = [];
       if(!workingCrews.length){ bits.push('4조 2교대 편성'); det.push('오늘 근무조 없음 — 교대 편성 확인 필요'); }
       if(unassigned.length){ bits.push('조 미배정 작업 ' + unassigned.length + '건'); det.push('조(교대) 미배정 작업 ' + unassigned.length + '건'); }
-      if(remainingZones.length){ bits.push('미완료 구역 ' + remainingZones.length + '곳'); det.push('미완료 구역: ' + remainingZones.slice(0, 5).join(', ') + (remainingZones.length > 5 ? ' 외' : '')); }
+      if(remainingZones.length){ bits.push('미완료 구역 ' + remainingZones.length + '곳'); det.push('미완료 구역: ' + remainingZones.slice(0, 5).map(function(r){ return r.label; }).join(', ') + (remainingZones.length > 5 ? ' 외' : '')); }
       if(workingCrews.length) det.unshift('오늘 근무조 ' + workingCrews.join('·') + ' (' + (shift.shiftDate || day) + ' ' + (shift.shift === 'night' ? '야간' : '주간') + ')');
+      var shiftAction;
+      if(!workingCrews.length){ shiftAction = { type: 'shift', reason: 'no_crew' }; }
+      else if(remainingZones.length){ shiftAction = { type: 'zone', zone: String(remainingZones[0].key || ''), reason: 'remaining' }; }
+      else if(unassigned.length){ shiftAction = { type: 'zone', zone: String(unassigned[0].target || '').split(':')[0], reason: 'unassigned' }; }
+      else { shiftAction = { type: 'shift', reason: 'check' }; }
       items.push({
         key: 'shift_zone', priority: 4, pending: !!(unassigned.length || remainingZones.length || !workingCrews.length),
         label: '교대·구역 확인',
         title: '오늘은 ' + bits.join(' · ') + '을 확인해 보세요',
-        detail: det.join(' · ')
+        detail: det.join(' · '),
+        action: shiftAction
       });
     }
     var memoUnacked = Number(memos.unacked) || 0;
@@ -47806,7 +48041,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
       key: 'kpi_photo', priority: 5, pending: !!(urgentMemos > 0),
       label: 'KPI·특이사항·사진',
       title: '오늘은 KPI 요약과 특이사항·사진을 확인해 보세요',
-      detail: '완료 ' + done + '/' + total + '건 · 미확인 특이사항 ' + memoUnacked + '건' + (urgentMemos ? ' (긴급 ' + urgentMemos + '건)' : '') + ' · 미확인 사진 ' + photoUnseen + '장'
+      detail: '완료 ' + done + '/' + total + '건 · 미확인 특이사항 ' + memoUnacked + '건' + (urgentMemos ? ' (긴급 ' + urgentMemos + '건)' : '') + ' · 미확인 사진 ' + photoUnseen + '장',
+      action: (urgentMemos > 0 || memoUnacked > 0 || photoUnseen > 0) ? { type: 'memo' } : { type: 'kpi', href: './admin-kpi-kakao.html' }
     });
 
     /* 미처리 우선 — 미처리 항목이 있으면 그 안에서, 없으면 전체 후보 안에서
@@ -47825,6 +48061,22 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     return out;
   }
   window.jisuDailyCheckPlan = jisuDailyCheckPlan;
+
+  /* 오늘의 확인 1가지 → '바로 확인하기' 동작(순수 매핑). 버튼·테스트가 같은 규칙을 쓴다. */
+  function jisuDailyCheckAction(plan){
+    if(!plan || typeof plan !== 'object') return null;
+    var a = (plan.action && typeof plan.action === 'object' && plan.action.type) ? plan.action : null;
+    if(a) return JSON.parse(JSON.stringify(a));
+    switch(plan.key){
+      case 'carry_hot': return { type: 'carry' };
+      case 'review_pending': return { type: 'zone' };
+      case 'approvals': return { type: 'admin', tab: 'users' };
+      case 'shift_zone': return { type: 'shift' };
+      case 'kpi_photo': return { type: 'kpi', href: './admin-kpi-kakao.html' };
+    }
+    return null;
+  }
+  window.jisuDailyCheckAction = jisuDailyCheckAction;
 
   /* ── 화면 상태에서 선정 함수 입력 만들기 ─────────────────────────────────── */
   function buildInput(snap, day){
@@ -47901,7 +48153,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
         '<button type="button" class="cdc-x" data-cdc-close="1" aria-label="오늘의 확인 닫기" title="오늘은 더 보지 않기">✕</button></div>' +
       '<div class="cdc-main" data-cdc-title="1">' + escHtml(plan.title) + '</div>' +
       (plan.detail ? '<div class="cdc-sub" data-cdc-detail="1">' + escHtml(plan.detail) + '</div>' : '') +
-      '<div class="cdc-btns"><button type="button" class="cdc-btn pri" data-cdc-done="1">확인 완료</button></div>';
+      '<div class="cdc-btns"><button type="button" class="cdc-btn pri" data-cdc-go="1">바로 확인하기</button>' +
+        '<button type="button" class="cdc-btn" data-cdc-done="1">확인 완료</button></div>';
     if(box._jisuLastHtml !== html){
       box.innerHTML = html;
       box._jisuLastHtml = html;
@@ -47910,9 +48163,105 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     box.setAttribute('aria-hidden', 'false');
   }
 
+  function flashActionEl(el){
+    if(!el) return;
+    try{
+      el.classList.remove('jisu-search-flash');
+      void el.offsetWidth;
+      el.classList.add('jisu-search-flash');
+      setTimeout(function(){ try{ el.classList.remove('jisu-search-flash'); }catch(_){} }, 2500);
+    }catch(_){}
+  }
+  function openZoneFromCheck(zoneKey){
+    var t = String(zoneKey == null ? '' : zoneKey);
+    if(!t || t === '*' || t === 'other'){
+      try{ if(typeof window.jisuSetTarget === 'function') window.jisuSetTarget(''); }catch(_){}
+      return false;
+    }
+    var base = t.indexOf('outbound:') === 0 ? 'outbound' : (t.indexOf('inbound:') === 0 ? 'inbound' : t);
+    try{ if(typeof window.jisuOpenZoneFromSidebar === 'function') window.jisuOpenZoneFromSidebar(t); }catch(_){}
+    var wrap = document.getElementById('hotspot-' + base);
+    var btn = document.querySelector('[data-toggle-zone="' + base + '"], [data-production-btn="' + base.replace('production-', '').toUpperCase() + '"]');
+    if(wrap && !wrap.classList.contains('is-open') && btn){ try{ btn.click(); }catch(_){} }
+    setTimeout(function(){
+      var card = wrap && wrap.querySelector('.expand-card');
+      var el = card || wrap || btn;
+      if(el && el.scrollIntoView){ try{ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(_){} }
+      flashActionEl(el);
+    }, 140);
+    return true;
+  }
+  function openAdminFromCheck(mode){
+    var api = window.JISU_LOGIN;
+    if(!api || typeof api.openPanel !== 'function') return false;
+    try{ if(api.state && (mode === 'shift' || mode === 'users')) api.state.adminTab = 'users'; }catch(_){}
+    try{ api.openPanel(); }catch(_){ return false; }
+    if(mode === 'shift'){
+      var tries = 0;
+      (function focusShift(){
+        var el = document.querySelector('#jgAdmin .jg-shift-details');
+        if(el){
+          try{ el.open = true; }catch(_){}
+          if(el.scrollIntoView){ try{ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(_){} }
+          flashActionEl(el);
+          return;
+        }
+        if(tries++ < 40) setTimeout(focusShift, 80);
+      })();
+    } else {
+      setTimeout(function(){ var p = document.querySelector('#jgAdmin .jg-panel'); if(p) flashActionEl(p); }, 120);
+    }
+    return true;
+  }
+  function openMemoFromCheck(){
+    var boxEl = document.querySelector('.home-memo');
+    if(!boxEl){
+      try{ if(typeof window.jisuOpenZoneFromSidebar === 'function') window.jisuOpenZoneFromSidebar(''); }catch(_){}
+      boxEl = document.querySelector('.home-memo');
+    }
+    if(boxEl){
+      if(boxEl.scrollIntoView){ try{ boxEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(_){} }
+      flashActionEl(boxEl);
+      return true;
+    }
+    return false;
+  }
+  function openKpiFromCheck(href){
+    var url = (typeof href === 'string' && href) ? href : './admin-kpi-kakao.html';
+    try{ window.open(url, '_blank', 'noopener'); }catch(_){}
+    return true;
+  }
+  function runDailyCheckAction(plan){
+    var act = jisuDailyCheckAction(plan);
+    if(!act) return false;
+    try{
+      if(act.type === 'carry'){
+        if(typeof window.jisuOpenReview === 'function'){
+          window.jisuOpenReview();
+          setTimeout(function(){ flashActionEl(document.querySelector('.rv-modal')); }, 80);
+          return true;
+        }
+        if(act.zone) return openZoneFromCheck(act.zone);
+        if(typeof window.jisuSetTarget === 'function'){ window.jisuSetTarget(''); return true; }
+        return false;
+      }
+      if(act.type === 'zone') return openZoneFromCheck(act.zone);
+      if(act.type === 'admin') return openAdminFromCheck('users');
+      if(act.type === 'shift') return openAdminFromCheck('shift');
+      if(act.type === 'memo') return openMemoFromCheck() || openKpiFromCheck(act.href);
+      if(act.type === 'kpi') return openKpiFromCheck(act.href);
+    }catch(_){ return false; }
+    return false;
+  }
+  window.jisuRunDailyCheckAction = runDailyCheckAction;
+
   box.addEventListener('click', function(e){
     var t = e.target;
     if(!t || !t.closest) return;
+    if(t.closest('[data-cdc-go]')){
+      runDailyCheckAction(current);
+      return;
+    }
     if(t.closest('[data-cdc-done]') || t.closest('[data-cdc-close]')){
       var day = kstDayNow();
       markDoneToday(day, current);
@@ -47933,6 +48282,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   window.jisuDailyCheck = {
     refresh: render,
     plan: jisuDailyCheckPlan,
+    action: jisuDailyCheckAction,
+    execute: function(plan){ return runDailyCheckAction(plan || current); },
     isAdminView: isAdminView,
     storageKey: doneStorageKey,
     current: function(){ return current; }
@@ -47950,5 +48301,103 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 })();
 </script>
 
+<!-- ═══ 2026-12-22 레벨업 — 사이드바 오늘/어제 교대별 완료율 요약 + 관리자 KPI 연결 ═══ -->
+<script>
+(function(){
+  'use strict';
+  var box = document.getElementById('shiftCompletionSummary');
+  if(!box) return;
+  var CKEY = 'jisu-commands-v1';
+  var CREWS = ['1조', '2조', '3조', '4조'];
+  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
+  function kstToday(){
+    try{ if(typeof window.jisuKstYmd === 'function') return window.jisuKstYmd(new Date()); }catch(_){}
+    var d = new Date(Date.now() + 9 * 3600000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function addDays(ymd, n){
+    var d = new Date(Date.parse(ymd + 'T00:00:00Z') + n * 86400000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function loadCmds(){
+    try{ var a = JSON.parse(localStorage.getItem(CKEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
+  }
+  function dayOf(x){
+    if(!x) return '';
+    if(x.day) return String(x.day);
+    var m = String(x.at || '').match(/(\d{1,2})\.\s*(\d{1,2})\./);
+    if(!m) return '';
+    return kstToday().slice(0, 4) + '-' + pad2(+m[1]) + '-' + pad2(+m[2]);
+  }
+  function isWork(x){ return !!(x && x.kind !== 'notice' && x.kind !== 'memo' && x.id !== 'demo_dispatch_1' && x.review !== 'moved' && !x.ended); }
+  function crewOf(x){ var m = String((x && x.crew) || '').match(/([1-4])\s*조/); return m ? (m[1] + '조') : ''; }
+  function stateLabelOf(crew, day){
+    try{
+      var SH = window.JISU_SHIFT;
+      if(!SH || typeof SH.stateAt !== 'function' || typeof SH.getConfig !== 'function') return '';
+      var st = SH.stateAt(SH.getConfig(), crew, day);
+      return st && st.label ? String(st.label) : '';
+    }catch(_){ return ''; }
+  }
+  function summarize(day, cmds, withState){
+    var arr = Array.isArray(cmds) ? cmds : loadCmds();
+    var map = {};
+    CREWS.forEach(function(c){ map[c] = { crew: c, total: 0, done: 0 }; });
+    var extraTotal = 0, extraDone = 0;
+    arr.forEach(function(x){
+      if(!isWork(x)) return;
+      if(dayOf(x) !== day) return;
+      var c = crewOf(x);
+      if(c && map[c]){ map[c].total++; if(x.completed) map[c].done++; }
+      else { extraTotal++; if(x.completed) extraDone++; }
+    });
+    var crews = CREWS.map(function(c){
+      var m = map[c];
+      return { crew: c, state: withState === false ? '' : stateLabelOf(c, day), total: m.total, done: m.done,
+        rate: m.total ? Math.round(m.done / m.total * 1000) / 10 : null };
+    });
+    var total = crews.reduce(function(s, c){ return s + c.total; }, 0) + extraTotal;
+    var done = crews.reduce(function(s, c){ return s + c.done; }, 0) + extraDone;
+    return { day: day, crews: crews, unassigned: { total: extraTotal, done: extraDone }, total: total, done: done,
+      rate: total ? Math.round(done / total * 1000) / 10 : null };
+  }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function crewLine(sum){
+    if(!sum.total) return '기록 없음';
+    var parts = sum.crews.filter(function(c){ return c.total > 0; }).map(function(c){
+      return esc(c.crew) + (c.state ? '(' + esc(c.state) + ')' : '') + ' ' + c.done + '/' + c.total + ' <b>' + (c.rate == null ? '-' : c.rate + '%') + '</b>';
+    });
+    if(sum.unassigned && sum.unassigned.total){
+      parts.push('미지정 ' + sum.unassigned.done + '/' + sum.unassigned.total + ' <b>' + (Math.round(sum.unassigned.done / sum.unassigned.total * 1000) / 10) + '%</b>');
+    }
+    return parts.join(' · ') || '기록 없음';
+  }
+  function render(){
+    try{
+      var today = kstToday(), yest = addDays(today, -1);
+      var cmds = loadCmds();
+      var html = '<div class="scs-row"><span class="scs-day">오늘</span><span class="scs-crews" data-scs-day="today">' + crewLine(summarize(today, cmds)) + '</span>' +
+        '<a class="scs-kpi" href="./admin-kpi-kakao.html" target="_blank" rel="noopener" title="관리자 교대별 KPI 대시보드 (새 창)">📊 교대 KPI ↗</a></div>' +
+        '<div class="scs-row"><span class="scs-day yest">어제</span><span class="scs-crews" data-scs-day="yesterday">' + crewLine(summarize(yest, cmds)) + '</span></div>';
+      if(box._jisuLastHtml !== html){ box.innerHTML = html; box._jisuLastHtml = html; }
+      box.hidden = false;
+    }catch(_){}
+  }
+  window.jisuShiftCompletionSummary = summarize;
+  window.jisuShiftCompletionRender = render;
+  var origCmdRender = window.jisuCmdRender;
+  if(typeof origCmdRender === 'function'){
+    window.jisuCmdRender = function(){ var r = origCmdRender.apply(this, arguments); try{ render(); }catch(_){} return r; };
+  }
+  window.addEventListener('storage', function(e){ if(!e || e.key === CKEY || e.key === 'jisu-shift-config-v1') render(); });
+  document.addEventListener('jisu-shift-config-changed', render);
+  window.addEventListener('jisu:batch-saved', render);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) render(); });
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  else render();
+  [300, 1200, 3000].forEach(function(ms){ setTimeout(render, ms); });
+  setInterval(render, 30000);
+})();
+</script>
 </body>
 </html>

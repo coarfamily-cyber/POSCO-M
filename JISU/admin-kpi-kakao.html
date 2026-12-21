@@ -431,12 +431,31 @@
       { id: 'E구역', name: 'E구역 · 설비보전', baseVol: 19, baseCycle: 29.4, baseDelay: 12.1, tempPass: 14.0 },
       { id: 'F구역', name: 'F구역 · 임시야적', baseVol: 24, baseCycle: 22.9, baseDelay: 6.5, tempPass: 19.3 },
     ];
-    const SHIFTS = [
-      { id: 'A조(주)', mult: 1.06, slaBonus: 1.2 },
-      { id: 'B조(주)', mult: 1.01, slaBonus: 0.4 },
-      { id: 'C조(야)', mult: 0.94, slaBonus: -1.6 },
-      { id: 'D조(야)', mult: 0.97, slaBonus: -0.8 },
+    /* 2026-12-22 — 실제 POSCO-M 4조 2교대(1조~4조 · 주주야야휴휴 · KST 08/18시) 명칭으로 통일.
+       lib/jisu-notify-core.js 의 crewShiftState 와 같은 기준(anchorDate·offsets·6일 순환)으로
+       '1조 (주1)' 처럼 조 이름 + 현재 주/야/휴 상태를 함께 표시한다. */
+    const SHIFT_MULT = [
+      { id: '1조', mult: 1.06, slaBonus: 1.2 },
+      { id: '2조', mult: 1.01, slaBonus: 0.4 },
+      { id: '3조', mult: 0.94, slaBonus: -1.6 },
+      { id: '4조', mult: 0.97, slaBonus: -0.8 },
     ];
+    function crewLabelOf(crew, opDate, config) {
+      const bucket = getShiftBucket(Date.now(), config);
+      const st = crewStateAt(crew, opDate || bucket.opDate, config);
+      return crew + (st && st.label ? ' (' + st.label + ')' : '');
+    }
+    function currentShiftRows(nowMs, config) {
+      const bucket = getShiftBucket(nowMs || Date.now(), config);
+      const cfg = normalizeShiftConfig(config);
+      return SHIFT_MULT.map((s) => {
+        const st = crewStateAt(s.id, bucket.opDate, cfg);
+        return Object.assign({}, s, {
+          state: st ? st.label : '', code: st ? st.code : '',
+          label: s.id + (st && st.label ? ' (' + st.label + ')' : ''), opDate: bucket.opDate
+        });
+      });
+    }
     const TIME_SLOTS = ['08-10시', '10-12시', '12-14시', '14-16시', '16-18시', '18-22시', '22-04시', '04-08시'];
 
     const state = {
@@ -810,7 +829,8 @@
     function computeSimMetrics() {
       const periodDays = state.period === 'today' ? 1 : (state.period === '7d' ? 7 : 30);
       const selectedZones = state.zone === 'ALL' ? ZONES : ZONES.filter((z) => z.id === state.zone);
-      const shiftObj = SHIFTS.find((s) => s.id === state.shift);
+      const shiftRows = currentShiftRows(Date.now(), KPI.liveData.shiftConfig);
+      const shiftObj = shiftRows.find((s) => s.id === state.shift);
       const shiftMult = shiftObj ? shiftObj.mult * 0.28 : 1;
       const slaAdj = shiftObj ? shiftObj.slaBonus : 0;
 
@@ -853,7 +873,7 @@
           });
       const volSeries = labels.map((_, idx) => Math.max(10, Math.round((totalVol / count) * (0.86 + Math.sin(idx * 1.1) * 0.16))));
       const slaSeries = labels.map((_, idx) => Number(Math.min(99.5, Math.max(78, slaRate - 2.2 + Math.cos(idx * 0.9) * 3.1)).toFixed(1)));
-      const shiftData = SHIFTS.map((s) => Math.round(totalVol * 0.25 * s.mult));
+      const shiftData = shiftRows.map((s) => Math.round(totalVol * 0.25 * s.mult));
 
       /* 히트맵 (시뮬레이션) */
       const heat = {};
@@ -869,7 +889,7 @@
         live: false, periodDays, totalVol, completedCount, remainingCount, completedRate, delayedCount,
         avgCycleMin, slaRate, delayRate, tempRate, zoneStats, deltaVol, deltaCycle, deltaSla,
         trendLabels: labels.map(String), trendVol: volSeries, trendSla: slaSeries,
-        shiftLabels: SHIFTS.map((s) => s.id), shiftData, heat,
+        shiftLabels: shiftRows.map((s) => s.label), shiftData, heat,
         heatZones: selectedZones.map((z) => ({ id: z.id, name: z.name })),
       };
     }
@@ -983,10 +1003,11 @@
       const zoneOnly = inRange.filter((t) => state.zone === 'ALL' || t.zone === state.zone);
       const crewCounts = {};
       zoneOnly.forEach((t) => { const k = t.crew || '미지정'; crewCounts[k] = (crewCounts[k] || 0) + 1; });
-      const shiftLabels = JISU_CREWS.slice();
-      if (crewCounts['미지정']) shiftLabels.push('미지정');
-      if (state.shift !== 'ALL' && shiftLabels.indexOf(state.shift) < 0) shiftLabels.push(state.shift);
-      const shiftData = shiftLabels.map((c) => crewCounts[c] || 0);
+      const shiftCrewKeys = JISU_CREWS.slice();
+      if (crewCounts['미지정']) shiftCrewKeys.push('미지정');
+      if (state.shift !== 'ALL' && shiftCrewKeys.indexOf(state.shift) < 0) shiftCrewKeys.push(state.shift);
+      const shiftLabels = shiftCrewKeys.map((c) => (JISU_CREWS.indexOf(c) >= 0 ? crewLabelOf(c, endOp, KPI.liveData.shiftConfig) : c));
+      const shiftData = shiftCrewKeys.map((c) => crewCounts[c] || 0);
 
       /* 히트맵 */
       const zoneKeysForHeat = state.zone === 'ALL'
@@ -1212,7 +1233,7 @@
       trendChartData = m; shiftChartData = m;
       $('trend-badge').textContent = m.periodDays === 1 ? '오늘 시간대별' : m.periodDays + '일 기준';
       $('trend-sub').textContent = m.live ? 'jisu/kpi_daily 롤업(없으면 jisu/state/jisu-commands-v1 집계)' : 'jisu/kpi_daily/{YYYY-MM-DD} 롤업 집계 기반';
-      $('shift-sub').textContent = m.live ? '4조 2교대 (1조~4조 · 실제 기록)' : '4조 2교대 (1조~4조 · 주/야)';
+      $('shift-sub').textContent = m.live ? '4조 2교대 (1조~4조 · 주주야야휴휴 · 실제 기록)' : '4조 2교대 (1조~4조 · 주주야야휴휴 · 현재 조별 상태)';
       drawTrendChart(m);
       drawShiftChart(m);
     }
@@ -1314,10 +1335,12 @@
       /* 교대 */
       const shiftSel = $('filter-shift');
       if (shiftSel) {
+        const simRows = currentShiftRows(Date.now(), KPI.liveData.shiftConfig);
+        const liveCrewLabels = JISU_CREWS.map((c) => crewLabelOf(c, undefined, KPI.liveData.shiftConfig));
         const opts = live
-          ? ['전체 교대'].concat(JISU_CREWS, ['미지정'])
-          : ['전체 교대'].concat(SHIFTS.map((s) => s.id));
-        const vals = ['ALL'].concat(live ? JISU_CREWS.concat(['미지정']) : SHIFTS.map((s) => s.id));
+          ? ['전체 교대'].concat(liveCrewLabels, ['미지정'])
+          : ['전체 교대'].concat(simRows.map((s) => s.label));
+        const vals = ['ALL'].concat(live ? JISU_CREWS.concat(['미지정']) : simRows.map((s) => s.id));
         const prev = state.shift;
         shiftSel.innerHTML = opts.map((lab, i) => '<option value="' + esc(vals[i]) + '">' + esc(lab) + '</option>').join('');
         shiftSel.value = vals.indexOf(prev) >= 0 ? prev : 'ALL';
@@ -1480,6 +1503,11 @@
       computeMetrics: computeMetrics,
       renderAll: renderAll,
       getShiftBucket: () => getShiftBucket(Date.now(), KPI.liveData.shiftConfig),
+      getShiftBucketAt: (ms, cfg) => getShiftBucket(ms == null ? Date.now() : ms, cfg),
+      currentShiftRows: () => currentShiftRows(Date.now(), KPI.liveData.shiftConfig),
+      crewLabelOf: crewLabelOf,
+      crewStateAt: crewStateAt,
+      normalizeShiftConfig: normalizeShiftConfig,
     };
   </script>
 </body>
