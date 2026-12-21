@@ -44937,6 +44937,132 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var saved = readHeroPhoto(e.zone, heroRestoreKey());
     if (saved) applyHeroPhoto(e, saved);
   }
+
+  /* ── A-2. 근무자 프로필 사진 → 구역 히어로 자동 연동 (2026-12-21 · 수뽕 님 "상단 왼쪽위에 사진있잖아 근무자 바뀔때마다 사진도 바뀌나?" → ㅇㅇ) ──
+     · 대표 근무자 우선순위 (zoneWorkers 목록 중 이 구역에서 실제로 근무 중이고 사진이 있는 사람만):
+         1) 지금 이 화면을 보는 작업자 본인(비관리자 세션)이 이 구역에서 근무 중이고 사진이 있으면 본인
+         2) 임시 구역 패스(대근 교체·임시 지원)로 이 구역에 들어온 작업자 중 사진이 있는 사람 — 최근 발급(grantedAt) 순
+         3) 이 구역 소속 승인 작업자 중 사진이 있는 사람 — 최근 승인(approvedAt) 순
+     · 대표 근무자 사진이 없으면(근무자 없음·전원 사진 없음) 기존 수동 저장 히어로 사진(개인계정/관리자 키 → 공용·레거시 호환),
+       그것도 없으면 DEFAULT_SRC.
+     · 갤러리에서 수동으로 고른 사진은 그 시점의 대표 근무자 지문(sig)과 함께 저장되어 같은 근무자가 유지되는 동안만 우선한다.
+       근무자가 실제로 바뀌면(지문 변경) 새 근무자 사진으로 자동 전환하고 소모된 수동 우선 표시만 해제한다(수동 사진 값은 폴백으로 남는다).
+     · 사진은 avSafePhoto(안전한 data:image/base64·http(s) 경로만)를 거친 값만 쓴다. */
+  var MANUAL_SIG_PREFIX = 'jisu-zone-hero-manual-sig-v1:';
+  function heroPhotoSig(s) {
+    var t = String(s || '');
+    if (!t) return '';
+    var h = 5381;
+    for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+    return t.length + ':' + (h >>> 0).toString(36);
+  }
+  function heroSafeAutoPhoto(v) {
+    var t = avSafePhoto(v);
+    if (!t) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(t)) return t;
+    if (/^https?:\/\//i.test(t)) return t;
+    return '';
+  }
+  function readHeroManualSig(zone, key) {
+    if (!key) return '';
+    try { return String(localStorage.getItem(MANUAL_SIG_PREFIX + zone + ':' + key) || ''); } catch (_) { return ''; }
+  }
+  function writeHeroManualSig(zone, key, sig) {
+    if (!key) return false;
+    try {
+      if (sig) localStorage.setItem(MANUAL_SIG_PREFIX + zone + ':' + key, sig);
+      else localStorage.removeItem(MANUAL_SIG_PREFIX + zone + ':' + key);
+    } catch (_) {}
+    return true;
+  }
+  /* 이 구역에서 지금 실제로 근무 중인 작업자 중 사진이 있는 대표 1명 */
+  function zoneHeroRepWorker(zoneKey) {
+    if (!zoneKey) return null;
+    var api = window.JISU_LOGIN || null;
+    var users = (api && api.state && api.state.users) || {};
+    var now = Date.now();
+    var passes = currentShiftPassMap(zoneKey, now);
+    var list = zoneWorkers(zoneKey);
+    var meKey = '';
+    if (!isStrictAdmin()) {
+      try { var ws = api && typeof api.workerSession === 'function' ? api.workerSession() : null; if (ws && ws.key) meKey = String(ws.key); } catch (_) {}
+    }
+    function workingInZone(w) {
+      if (!w || !w.key) return false;
+      var u = users[w.key];
+      if (u && u.status === 'approved' && String(u.zone || '') === zoneKey) return true;
+      var p = passes && passes[w.key];
+      if (p && p.active === true && Number(p.expiresAt || 0) > now && String(p.toZone || '') === zoneKey) return true;
+      return !!w.temp;
+    }
+    var rows = [];
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i];
+      if (!workingInZone(w)) continue;
+      var photo = heroSafeAutoPhoto(w.photo);
+      if (!photo) continue;
+      var u2 = users[w.key];
+      var isTemp = !!w.temp || !(u2 && String(u2.zone || '') === zoneKey);
+      var rank = isTemp ? 1 : 2;
+      if (meKey && String(w.key) === meKey) rank = 0;
+      rows.push({ rank: rank, at: Number(w.at || 0), idx: i, key: String(w.key), name: String(w.name || ''), photo: photo, temp: isTemp, me: rank === 0 });
+    }
+    if (!rows.length) return null;
+    rows.sort(function (a, b) {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (b.at !== a.at) return b.at - a.at;
+      return a.idx - b.idx;
+    });
+    var pick = rows[0];
+    pick.sig = pick.key + '|' + heroPhotoSig(pick.photo);
+    return pick;
+  }
+  function resolveZoneHeroPhoto(zoneKey) {
+    var rep = zoneHeroRepWorker(zoneKey);
+    var rKey = heroRestoreKey();
+    var manual = readHeroPhoto(zoneKey, rKey);
+    if (rep && rep.photo) {
+      var mSig = readHeroManualSig(zoneKey, rKey);
+      if (manual && mSig && mSig === rep.sig) {
+        return { src: manual, mode: 'manual', rep: rep, key: rep.key };
+      }
+      if (mSig) writeHeroManualSig(zoneKey, rKey, ''); /* 근무자가 바뀌어 수동 우선 해제 — 수동 사진은 폴백으로 남는다 */
+      return { src: rep.photo, mode: 'worker', rep: rep, key: rep.key };
+    }
+    if (manual) return { src: manual, mode: 'manual-fallback', rep: null, key: '' };
+    return { src: DEFAULT_SRC, mode: 'default', rep: null, key: '' };
+  }
+  /* 히어로 이미지가 바뀌면 폴라로이드/컷아웃 자동 판별과 제목 간격 자동 맞춤을 함께 다시 평가한다 */
+  function reapplyHeroFx(img) {
+    try { if (window.jisuHeroKind && typeof window.jisuHeroKind.detect === 'function') window.jisuHeroKind.detect(img); } catch (_) {}
+    try { if (window.jisuHeroGap && typeof window.jisuHeroGap.recompute === 'function') window.jisuHeroGap.recompute(); } catch (_) {}
+  }
+  function syncZoneHeroPhoto(root) {
+    var e = heroEls(root);
+    if (!e) return false;
+    var res = resolveZoneHeroPhoto(e.zone);
+    root.setAttribute('data-hero-source', res.mode);
+    if (res.key) root.setAttribute('data-hero-worker', res.key); else root.removeAttribute('data-hero-worker');
+    /* 로드에 실패한 사진(src)은 다시 넣지 않고 기본 이미지(오류 핸들러 폴백)를 유지한다 */
+    if (res.src !== DEFAULT_SRC && e.img.dataset.inbFailedSrc === res.src) return false;
+    if ((e.img.getAttribute('src') || '') === res.src) return false;
+    delete e.img.dataset.inbFallback;
+    delete e.img.dataset.inbFailedSrc;
+    e.img.src = res.src;
+    reapplyHeroFx(e.img);
+    return true;
+  }
+  function syncAllZoneHeroPhotos() {
+    var roots = heroRoots();
+    var changed = 0;
+    for (var i = 0; i < roots.length; i++) { try { if (syncZoneHeroPhoto(roots[i])) changed++; } catch (_) {} }
+    return changed;
+  }
+  function heroRepSig(zoneKey) {
+    var rep = null;
+    try { rep = zoneHeroRepWorker(zoneKey); } catch (_) { rep = null; }
+    return rep && rep.sig ? rep.sig : '';
+  }
   /* 버튼 모양·접근성 = 현재 권한(잠김이면 cursor default + aria-disabled, 클릭 무반응은 JS 가드가 맡는다) */
   function applyHeroPermission(root) {
     var e = heroEls(root);
@@ -44995,8 +45121,10 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (!e || e.root.getAttribute('data-hero-init') === '1') return;
     e.root.setAttribute('data-hero-init', '1');
     e.img.addEventListener('error', function () {
-      if (e.img.getAttribute('src') !== DEFAULT_SRC && e.img.dataset.inbFallback !== '1') {
+      var failed = e.img.getAttribute('src') || '';
+      if (failed !== DEFAULT_SRC && e.img.dataset.inbFallback !== '1') {
         e.img.dataset.inbFallback = '1';
+        e.img.dataset.inbFailedSrc = failed;
         e.img.src = DEFAULT_SRC;
       }
     });
@@ -45016,8 +45144,13 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         if (!dataUrl) return;
         if (!heroEditorKey(e.zone)) return;
         delete e.img.dataset.inbFallback;
+        delete e.img.dataset.inbFailedSrc;
         e.img.src = dataUrl;
         writeHeroPhoto(e.zone, dataUrl, editorKey);
+        /* 지금 대표 근무자 지문과 함께 저장 — 같은 근무자가 유지되는 동안만 수동 사진이 우선하고, 근무자가 바뀌면 새 근무자 사진으로 전환 */
+        writeHeroManualSig(e.zone, editorKey, heroRepSig(e.zone));
+        e.root.setAttribute('data-hero-source', 'manual');
+        reapplyHeroFx(e.img);
         try { e.input.value = ''; } catch (_) {}
       });
     });
@@ -45919,6 +46052,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         else head.appendChild(pill);
       }
       buildZoneAvPill(pill, zoneKey, zoneWorkers(zoneKey));
+      /* 근무자 목록이 갱신될 때마다 대표 근무자 사진을 구역 히어로에 자동 반영 */
+      syncZoneHeroPhoto(root);
       fitZoneTitle(root);
     }
   }
@@ -45931,8 +46066,19 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     try {
       document.addEventListener('click', function (ev) {
         var t = ev.target;
-        if (t && t.closest && t.closest('[data-toggle-zone]')) setTimeout(function () { try { refitAllZoneTitles(); } catch (_) {} }, 60);
+        if (t && t.closest && t.closest('[data-toggle-zone]')) {
+          try { syncAllZoneHeroPhotos(); } catch (_) {}
+          setTimeout(function () { try { refitAllZoneTitles(); } catch (_) {} }, 60);
+        }
       }, true);
+      /* 교대 경계(08:00/18:00)로 임시 패스가 만료되면 근무자·히어로도 원래 소속 기준으로 돌아간다 */
+      var lastShiftSeen = shiftKeyOf(new Date());
+      setInterval(function () {
+        try {
+          var k = shiftKeyOf(new Date());
+          if (k !== lastShiftSeen) { lastShiftSeen = k; renderZoneAvatars(); }
+        } catch (_) {}
+      }, 60000);
       if (typeof MutationObserver === 'function') {
         var mo = new MutationObserver(function () { scheduleZoneTitleFit(); });
         var ws = document.querySelectorAll('.hotspot-wrapper[id^="hotspot-"]');
@@ -45990,6 +46136,11 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   window.readTempZoneRequests = readReqCache;
   window.pendingRequestsForZone = pendingRequestsForZone;
   window.renderZoneAvatars = renderZoneAvatars;
+  window.jisuZoneHero = {
+    rep: zoneHeroRepWorker,
+    resolve: resolveZoneHeroPhoto,
+    sync: syncAllZoneHeroPhotos
+  };
   window.canEditZoneHero = canEditZoneHero;
   window.refreshAllHeroPermissions = refreshAllHeroPermissions;
   window.jisuRefitZoneTitles = refitAllZoneTitles;
