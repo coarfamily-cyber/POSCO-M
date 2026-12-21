@@ -101,7 +101,8 @@ test('① 정적 — AI 정밀 분석 버튼은 화면에서만 숨김(로직 �
   assert.match(HTML, /selfAudit: runSelfImproveAudit,/, '자가진단 창구가 없다');
   assert.match(HTML, /v5Features: \['self-improve-audit'/, 'v5 기능 목록이 없다');
   assert.match(HTML, /daysToNextMon = \(\(1 - curDow \+ 7\) % 7\) \|\| 7;/, '다음주 월요일 기준 계산이 없다');
-  assert.ok(HTML.includes('var parenFrac =') && HTML.includes('if(!parenFrac){'), '괄호 분수 가드가 없다');
+  /* 2026-12-21 패치: 단위 앞 분수 수량(1/2 톤 등)도 날짜로 읽지 않도록 가드가 `!parenFrac && !qtyFrac` 로 확장됐다 */
+  assert.ok(HTML.includes('var parenFrac =') && /if\(!parenFrac(?: && !qtyFrac)?\)\{/.test(HTML), '괄호 분수 가드가 없다');
 });
 
 /* ───────── ② 버그수정 — 다음주 요일·괄호 분수 ───────── */

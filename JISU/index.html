@@ -19055,7 +19055,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 2026-12-12 AGI 4단계 — 요일 날짜("금요일 출고 10톤"·"다음주 월요일 포장 2LOT").
            stripBatchLead 가 요일을 먼저 지우기 전에 여기서 날짜로 잡는다. 오늘을 포함해 앞으로 오는 그 요일. */
         /* 2026-12-16 — 요일 범위('다음주 월~수 포장2동 100EA', '이번주 화-목 출고 20톤') 날짜 묶음 확장 */
-        const wdRange=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        const wdRange=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
         if(wdRange && !memoMode){
           const restR=String(wdRange[4]||'').trim();
           const wdRangeOk=!restR||HAS_QTY.test(restR)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restR);
@@ -19065,13 +19065,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             const baseR=new Date(dKstR+'T00:00:00Z');
             const curDow=baseR.getUTCDay();
             const sDow=dowMapR[wdRange[2]], eDow=dowMapR[wdRange[3]];
+            const wkR=String(wdRange[1]||'').replace(/\s+/g,'');
             let startDelta;
-            if(wdRange[1] && /다음/.test(wdRange[1])){
+            if(wkR==='다다음주' || wkR==='다음주' || wkR==='차주'){
               const daysToNextMon=((1-curDow+7)%7)||7;
               const sOff=(sDow===0?6:sDow-1);
-              startDelta=daysToNextMon+sOff;
-            } else if(wdRange[1] && /이번/.test(wdRange[1])){
-              /* 2026-12-18 — '이번주'는 월요일 시작 이번 주(지난 요일이면 지난 날짜)로 정확 계산 */
+              startDelta=daysToNextMon+(wkR==='다다음주'?7:0)+sOff;
+            } else if(wkR==='이번주' || wkR==='금주'){
+              /* 2026-12-18/21 — '이번주'·'금주'는 월요일 시작 이번 주로 정확 계산 */
               const todayOff=(curDow===0?6:curDow-1);
               const sOff=(sDow===0?6:sDow-1);
               startDelta=sOff-todayOff;
@@ -19089,7 +19090,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             continue;
           }
         }
-        const wdDay=line.match(/^(이번\s*주\s*|다음\s*주\s*)?(월|화|수|목|금|토|일)(요일)?(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        const wdDay=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(요일)?(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
         if(wdDay && !memoMode && (wdDay[1] || wdDay[3])){
           const restW=String(wdDay[4]||'').trim();
           const wdHeadOk=!restW||HAS_QTY.test(restW)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restW);
@@ -19098,19 +19099,19 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             const dowMapW={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
             const baseW=new Date(dKstW+'T00:00:00Z');
             const curDowW=baseW.getUTCDay();
+            const wkW=String(wdDay[1]||'').replace(/\s+/g,'');
             let deltaW=(dowMapW[wdDay[2]]-curDowW+7)%7;
-            /* 2026-12-18 버그수정 — '다음주 X요일'은 다음 주(월요일 시작)의 그 요일. 금요일에 다음주 월요일은 3일 뒤다 */
-            if(wdDay[1]&&/다음/.test(wdDay[1])){
+            /* 2026-12-18/21 — '다음주'·'차주'·'다다음주'는 월요일 시작 기준 정확 계산 */
+            if(wkW==='다다음주' || wkW==='다음주' || wkW==='차주'){
               const daysToNextMonW=((1-curDowW+7)%7)||7;
               const offFromMonW=(dowMapW[wdDay[2]]===0?6:dowMapW[wdDay[2]]-1);
-              deltaW=daysToNextMonW+offFromMonW;
-            } else if(wdDay[1]&&/이번/.test(wdDay[1])){
-              /* 2026-12-18 — '이번주 X요일'도 월요일 시작 이번 주의 그 요일로 정확 계산 */
+              deltaW=daysToNextMonW+(wkW==='다다음주'?7:0)+offFromMonW;
+            } else if(wkW==='이번주' || wkW==='금주'){
+              /* 2026-12-18/21 — '이번주'·'금주'도 월요일 시작 이번 주의 그 요일로 정확 계산 */
               const todayOffW=(curDowW===0?6:curDowW-1);
               const offW=(dowMapW[wdDay[2]]===0?6:dowMapW[wdDay[2]]-1);
               deltaW=offW-todayOffW;
             }
-            curSectionTarget=null; curDates=null;
             curDate=shiftYmd(dKstW,deltaW);
             if(!groups.has(curDate)) groups.set(curDate,[]);
             if(restW) addLineItem(curDate,withTailUrgent(restW));
@@ -30307,11 +30308,13 @@ paint()})();</script>
       var m2 = s.match(/(?:^|[\s(\[])(\d{1,2})(?:[./월]\s*|월)(\d{1,2})일?(?:$|[\s)\],~-])/);
       if(m2){
         var mo = parseInt(m2[1], 10), dy = parseInt(m2[2], 10);
-        /* 2026-12-18 자가검증 보완 — 괄호 안 분수((1/2)·(3/4))는 날짜가 아니다.
-           예: "포장 (1/2) 5톤"·"다음주 월요일 (1/2) 작업" 이 1월 2일로 읽히지 않게 요일 계산까지 흘려보낸다 */
+        /* 2026-12-18/21 자가검증 보완 — 괄호 안 분수((1/2)·(3/4)) 및 단위 앞 분수 수량(1/2 톤 · 3/4 파렛트)은 날짜가 아니다 */
         var m2raw = String(m2[0] || '');
         var parenFrac = /^[\(\[]/.test(m2raw) && /[\)\]]$/.test(m2raw) && mo < dy && mo <= 4 && dy <= 6;
-        if(!parenFrac){
+        var afterM2 = s.slice((m2.index || 0) + m2raw.length);
+        var qtyFrac = /\//.test(m2raw) && !/월|일/.test(m2raw) && mo < dy && mo <= 4 && dy <= 8
+          && /^\s*(?:톤|ton|t(?![A-Za-z가-힣])|파렛트|파레트|팔레트|plt|lot|롯트|로트|박스|box|백|bag|개|ea|포대?|대|차|kg|키로)/i.test(afterM2);
+        if(!parenFrac && !qtyFrac){
           var yr = baseYear;
           /* 연말(11~12월)에 연초(1~2월) 날짜가 입력되면 다음 해로 자동 롤오버 */
           if(baseMonth >= 11 && mo <= 2 && !/작년|지난해/.test(s)) yr = baseYear + 1;
@@ -30321,20 +30324,19 @@ paint()})();</script>
         }
       }
       var dowMap = { '일':0, '월':1, '화':2, '수':3, '목':4, '금':5, '토':6 };
-      var md = s.match(/(다다음\s*주|다음\s*주|이번\s*주)?\s*([일월화수목금토])요일/);
+      var md = s.match(/(다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*([일월화수목금토])요일/);
       if(md){
         var now = kstNowDate();
         var curDow = now.getUTCDay(), tgt = dowMap[md[2]];
         var diff = (tgt - curDow + 7) % 7;
         var wk = String(md[1] || '').replace(/\s+/g, '');
-        /* 2026-12-18 버그수정 — '다음주 월요일'은 오늘+7일이 아니라 '다음 주(월요일 시작)'의 그 요일이다.
-           예전에는 금요일 기준 다음주 월요일이 10일 뒤(다다음주 월요일)로 계산됐다 */
-        if(wk === '다음주' || wk === '다다음주'){
+        /* 2026-12-18/21 버그수정 — '다음주'·'차주'·'다다음주'는 월요일 시작 다음 주 기준으로 정확 계산 */
+        if(wk === '다음주' || wk === '차주' || wk === '다다음주'){
           var daysToNextMon = ((1 - curDow + 7) % 7) || 7;
           var offFromMon = (tgt === 0 ? 6 : tgt - 1);
           diff = daysToNextMon + (wk === '다다음주' ? 7 : 0) + offFromMon;
         }
-        else if(wk === '이번주'){ /* 2026-12-18 — 월요일 시작 이번 주의 그 요일(지난 요일이면 이번 주 지난 날짜) */
+        else if(wk === '이번주' || wk === '금주'){ /* 2026-12-18/21 — 월요일 시작 이번 주의 그 요일 */
           var todayOffW = (curDow === 0 ? 6 : curDow - 1);
           var tgtOffW = (tgt === 0 ? 6 : tgt - 1);
           diff = tgtOffW - todayOffW;
@@ -32023,6 +32025,8 @@ paint()})();</script>
       if(/본\s*메일은\s*지정된\s*수신자|This e-mail and any attachments/i.test(line)) return true;
       if(/^(주임님|안녕하십니까|안녕하세요|수고|감사|확인\s*부탁|참고부탁|이상입니다|입니다\.?$)/.test(line) && !/\d+\s*(톤|ton|t|ea|set|lot|kg)/i.test(line)) return true;
       if(/출하일정\s*변경사항\s*반영하여\s*재공유|MES\s*개선\s*예정이며/.test(line)) return true;
+      /* 2026-12-21 — 카카오톡 시스템 문구(사진·이모티콘·삭제된 메시지 등)는 섹션 헤더 아래에서도 작업으로 오등록하지 않는다 */
+      if(/^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)[.!~]*$/.test(line)) return true;
       return false;
     }
 
@@ -32032,11 +32036,11 @@ paint()})();</script>
       var scores = {};
       function addScore(k, pts){ scores[k] = (scores[k] || 0) + pts; }
 
-      /* 1) 공지 / 특이사항 우선 판별 */
-      if(/^(전체\s*)?공지\s*[:：]|전\s*구역.*공지|안전모|동파\s*주의|안전수칙|전달사항|안전\s*교육|조회\s*안내|공지\s*(올려|등록)/.test(s)){
+      /* 1) 공지 / 특이사항 우선 판별 (2026-12-21: [공지]·【공지】·공지 공백 접두사 누락 수정) */
+      if(/^(?:[\[(【]\s*(?:전체\s*)?공지(?:사항)?\s*[\])】]|(?:전체\s*)?공지(?:사항)?(?=[\s:：\/\-])|[※★]\s*공지)|전\s*구역.*공지|안전모|동파\s*주의|안전수칙|전달사항|안전\s*교육|조회\s*안내|공지\s*(올려|등록)/.test(s)){
         return { target:'*', kind:'notice', conf:97 };
       }
-      if(/^특이사항\s*[:：]|인수인계|메모\s*[:：]|특이사항/.test(s)){
+      if(/^(?:[\[(【]\s*특이\s*사항\s*[\])】]|특이\s*사항(?=[\s:：\/\-])|메모\s*[:：])|인수인계|특이사항/.test(s)){
         return { target:'memo', kind:'memo', conf:96 };
       }
 
@@ -32393,7 +32397,7 @@ paint()})();</script>
           var targetDates = explicitItemDate ? [explicitItemDate] : (curDates.length ? curDates : [curDate]);
           var clean = ln
             .replace(/^(?:[•\-*▪▫◆]+|\d+[.)])\s*/, '')
-            .replace(/^(?:오늘|내일|모레|글피|금일|명일|\d{1,2}\s*[./월]\s*\d{1,2}일?)\s+/, '')
+            .replace(/^(?:오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일|\d{1,2}\s*[./월]\s*\d{1,2}일?)\s+/, '')
             .replace(/\s*(?:잡아주고|올려줘|등록해줘|등록해|해줘|부탁해)\.?$/, '')
             .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:톤|ton)/gi, '$1 TON')
             .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*t(?![A-Za-z가-힣])/gi, '$1 TON')
