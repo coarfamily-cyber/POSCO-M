@@ -118,6 +118,7 @@ test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 �
     [String.raw`const wkW=String(wdDay[1]||'').replace(/\s+/g,'');`, '요일 단일 주 접두사 공백 정리'],
     [String.raw`if(wkW==='다다음주' || wkW==='다음주' || wkW==='차주'){`, '요일 단일 차주·다다음주 판정'],
     [String.raw`deltaW=daysToNextMonW+(wkW==='다다음주'?7:0)+offFromMonW;`, '요일 단일 다다음주 +7일'],
+    [String.raw`curSectionTarget=null; curDates=null;` + '\n' + String.raw`            curDate=shiftYmd(dKstW,deltaW);`, '요일 단일 헤더가 이전 기간 범위·구역 문맥을 끊는다(HEAD 복원)'],
     [String.raw`} else if(wkW==='이번주' || wkW==='금주'){`, '요일 단일 금주=이번주 동일 처리'],
     [String.raw`var md = s.match(/(다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*([일월화수목금토])요일/);`, 'parseKoreanDate 차주·금주 접두사'],
     [String.raw`if(wk === '다음주' || wk === '차주' || wk === '다다음주'){`, 'parseKoreanDate 차주 판정'],
@@ -200,6 +201,20 @@ test('② 런타임 — 금주/차주/다다음주 요일(단일: 폴백+메인)
 
   const rg4 = parse('다음주 월~금 입고 PP 10톤');
   assert.deepEqual(rg4.map(g => g.date), rangeYmd(nextWeek('월'), nextWeek('금')), '다음주 월~금 범위가 틀렸다: ' + JSON.stringify(rg4.map(g => g.date)));
+
+  /* 기간 범위 헤더 뒤에 요일 헤더가 오면, 그 뒤 날짜 없는 항목은 요일 날짜에 붙어야 한다(이전 기간 범위 curDates 가 남으면 안 됨) */
+  const rgSeq = parse('12/21~12/23\n입고 PP 10톤\n다음주 월요일 출고 L1 18 TON\n포장 2 LOT');
+  const seqDates = [YR + '-12-21', YR + '-12-22', YR + '-12-23'];
+  assert.deepEqual(rgSeq.map(g => g.date).slice(0, 3), seqDates, '기간 범위 12/21~12/23 이 깨졌다: ' + JSON.stringify(rgSeq.map(g => [g.date, g.items.map(i => i.text)])));
+  seqDates.forEach(d => {
+    const g = rgSeq.find(x => x.date === d);
+    assert.ok(g && g.items.some(i => /PP 10 TON/.test(i.text)), d + ' 입고 누락: ' + JSON.stringify(g && g.items));
+    assert.ok(g && !g.items.some(i => /2 LOT/.test(i.text)), d + ' 에 요일 헤더 후속 항목(2 LOT)이 이전 기간 범위로 새어 들어갔다: ' + JSON.stringify(g && g.items));
+  });
+  const seqMon = rgSeq.find(x => x.date === nextWeek('월'));
+  assert.ok(seqMon, '요일 헤더(다음주 월요일) 날짜 그룹이 없다: ' + JSON.stringify(rgSeq.map(g => g.date)));
+  assert.ok(seqMon.items.some(i => i.target === 'outbound:L1' && /L1 18 TON/.test(i.text)), '요일 헤더 항목 누락: ' + JSON.stringify(seqMon.items));
+  assert.ok(seqMon.items.some(i => i.target === 'packaging' && /2 LOT/.test(i.text)), '요일 헤더 뒤 날짜 없는 항목이 요일 날짜에 붙지 않았다: ' + JSON.stringify(rgSeq.map(g => [g.date, g.items.map(i => i.text)])));
 
   assertNoNet(w);
 });

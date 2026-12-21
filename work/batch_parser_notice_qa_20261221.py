@@ -74,7 +74,7 @@ def range_ymd(a, b):
 
 Y2 = YR + 1 if MM >= 11 else YR
 EXP = {
-    'today': KST, 'tmr': TMR, 'hdr': HDR, 'y2': Y2,
+    'today': KST, 'tmr': TMR, 'hdr': HDR, 'y2': Y2, 'yr': YR,
     '금주수': this_week('수'), '차주월': next_week('월'), '차주화': next_week('화'), '차주목': next_week('목'),
     '다다음월': next_week('월', 1), '다다음수': next_week('수', 1), '다다음목': next_week('목', 1),
     '금주월': this_week('월'), '금주수r': this_week('수'), '모레': shift(2), '124': '%d-12-24' % YR,
@@ -120,6 +120,7 @@ MARKERS = {
     'noticeRe': r'[\[(【]\s*(?:전체\s*)?공지(?:사항)?\s*[\])】]|(?:전체\s*)?공지(?:사항)?(?=[\s:：\/\-])|[※★]\s*공지)',
     'memoRe': r'특이\s*사항\s*[\])】]|특이\s*사항(?=[\s:：\/\-])|메모\s*[:：])|인수인계|특이사항',
     'stripWeekday': r'(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일|\d{1,2}\s*[./월]\s*\d{1,2}일?)\s+',
+    'wdDayReset': 'curSectionTarget=null; curDates=null;\n            curDate=shiftYmd(dKstW,deltaW);',
     'tonRestored': r"(?:톤|ton)/gi, '$1 TON'",
     'fracComment': '2026-12-18/21 자가검증 보완',
 }
@@ -193,6 +194,17 @@ PROBE_JS = r"""(exp) => {
   const r3 = parse('금주 월~수 출고 L1 18 TON');
   const r3d = r3.map(g => g.date);
   out.mR3 = {ok: r3d.length === 3 && r3d[0] === exp['금주월'] && r3d[2] === exp['금주수r'], detail: r3d};
+
+  /* 기간 범위 헤더 → 요일 헤더 → 날짜 없는 항목 : 이전 기간 범위(curDates)가 남지 않고 요일 날짜에 붙는다 */
+  const rgSeq = parse('12/21~12/23\n입고 PP 10톤\n다음주 월요일 출고 L1 18 TON\n포장 2 LOT');
+  const seqDates = [exp.yr + '-12-21', exp.yr + '-12-22', exp.yr + '-12-23'];
+  const seqOk = seqDates.every(d => {
+    const g = rgSeq.find(x => x.date === d);
+    return g && g.items.some(i => /PP 10 TON/.test(i.text)) && !g.items.some(i => /2 LOT/.test(i.text));
+  });
+  const seqMon = rgSeq.find(x => x.date === exp['차주월']);
+  const seqOk2 = !!seqMon && seqMon.items.some(i => i.target === 'outbound:L1' && /L1 18 TON/.test(i.text)) && seqMon.items.some(i => i.target === 'packaging' && /2 LOT/.test(i.text));
+  out.seq = {ok: seqOk && seqOk2, detail: rgSeq.map(g => [g.date, g.items.map(i => i.text)])};
 
   /* ① 요일 단일 — 폴백(parseKoreanDate) + 요일 접두사 정리 */
   const lw1 = local('금주 수요일 입고 PP 10톤');
@@ -381,7 +393,7 @@ async def main():
           return out;
         }""", MARKERS)
         mk_items = {k: v for k, v in mk.items() if not k.startswith('_')}
-        check('PC-2 소스 마커 14종 — 요일 확장·qtyFrac·카톡 시스템 문구·공지/특이사항 접두사·요일 접두사 정리·톤 복원',
+        check('PC-2 소스 마커 15종 — 요일 확장·qtyFrac·카톡 시스템 문구·공지/특이사항 접두사·요일 접두사 정리·요일 헤더 범위 초기화·톤 복원',
               all(mk_items.values()), mk_items)
         check('PC-3 API 노출 — jisuBatchApi.parse · localBatchItems · jisuChiefBridge.parseBatch 동일 · jisu-build 유지',
               mk['_hasApi'] and mk['_hasLocal'] and mk['_chiefBridge'] and mk['_chiefBridgeSame'] and mk['_build'] == '202612161040',
@@ -392,6 +404,7 @@ async def main():
             'mW1': '메인 금주 수요일 → 이번 주 수요일', 'mW2': '메인 차주 월요일 → 다음 주 월요일', 'mW3': '메인 다다음주 월요일 → +7일',
             'mR1': '메인 차주 화~목 범위 3일', 'mR2': '메인 다다음주 월~수 범위 3일', 'mR3': '메인 금주 월~수 범위 3일',
             'lW1': '폴백 금주 수요일 + 요일 접두사 정리', 'lW2': '폴백 차주 월요일 + 요일 접두사 정리', 'lW3': '폴백 다다음주 목요일',
+            'seq': '기간 범위 → 요일 헤더 → 후속 항목 요일 날짜에 붙음(이전 범위 누수 0)',
             'lF1': '폴백 1/2 톤 → 날짜 아님', 'lF2': '폴백 3/4 파렛트 → 날짜 아님', 'lF3': '폴백 1/2 t → 날짜 아님', 'lF4': '폴백 1/2 kg → 날짜 아님',
             'lFR': '폴백 진짜 날짜 1/2 → 내년 1/2 유지', 'mF1': '메인 1/2 톤 → 날짜 아님', 'mF2': '메인 3/4 파렛트 → 날짜 아님',
             'mFR': '메인 진짜 날짜 1/2 → 유지',
@@ -505,7 +518,7 @@ async def main():
               {'live': hashlib.sha256(live_html).hexdigest()[:20], 'local': hashlib.sha256(local_html).hexdigest()[:20], 'bytes': len(live_html)})
         txt = live_html.decode('utf-8', 'replace')
         live_mk = {k: (v in txt) for k, v in MARKERS.items()}
-        check('L-2 라이브 소스 마커 14종', all(live_mk.values()), live_mk)
+        check('L-2 라이브 소스 마커 15종', all(live_mk.values()), live_mk)
 
     # ══ 환경 검증 ═══════════════════════════════════════════════════════════
     skip_hosts = ('fonts.googleapis.com', 'fonts.gstatic.com', 'wttr.in', 'api.met.no', 'generativelanguage.googleapis.com')
