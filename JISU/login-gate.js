@@ -812,6 +812,10 @@
       '.jg-tab.on{background:#0f172a;color:#f8fafc;box-shadow:0 12px 22px -12px rgba(15,23,42,.95),inset 0 1px 0 rgba(255,255,255,.16);}',
       '.jg-tab.on .tc{background:rgba(244,63,94,.92);color:#fff;}',
       '.jg-tab.on svg{stroke:#DEFF3B;}',
+      /* 2026-12-21 — 관리자 KPI · 카카오 알림톡 페이지(admin-kpi-kakao.html) 바로 열기 링크 (새 창) */
+      '.jg-kpi-row{margin-top:10px;display:flex;}',
+      '.jg-kpi-link{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:linear-gradient(160deg,#e0f2fe,#bae6fd);border:1px solid rgba(3,105,161,.28);color:#075985;font-size:12px;font-weight:800;letter-spacing:-.2px;text-decoration:none;white-space:nowrap;box-shadow:inset 0 1px 0 #fff,0 6px 16px -12px rgba(4,14,32,.6);}',
+      '.jg-kpi-link:hover{filter:brightness(1.03);}',
       /* 2026-12-19 18:43 수뽕 님 — 보고서·실적 버튼은 상단 헤더 오른쪽으로 복원, 관리자 창 안 보고서 바로 열기 버튼(.jg-quick)은 제거 */
       '.jg-panel{margin-top:18px;}',
       '.jg-psub{margin:0 0 12px 2px;font-size:12px;font-weight:600;letter-spacing:-.15px;color:rgba(32,48,70,.58);}',
@@ -945,6 +949,7 @@
       '.jg-abrand .bs{color:rgba(226,232,240,.62);}',
       '.jg-out{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.26);color:#e2e8f0;}',
       '.jg-x{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.26);color:#e2e8f0;}',
+      '.jg-kpi-link{background:rgba(56,189,248,.16);border:1px solid rgba(125,211,252,.45);color:#e0f2fe;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);}',
       '.jg-tabs{background:rgba(15,23,42,.30);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 6px 16px -14px rgba(2,8,20,.7);}',
       '.jg-tab{color:#cbd5e1;}',
       '.jg-tab .tc{background:rgba(255,255,255,.16);color:#f1f5f9;}',
@@ -997,6 +1002,8 @@
       '  #jgAdmin .jg-adm{width:100%;border-radius:24px;padding:16px 14px 14px;max-height:calc(100vh - 20px);}',
       '  .jg-tabs{margin-top:14px;}',
       '  .jg-tab{height:36px;padding:0 13px;font-size:12px;gap:6px;}',
+      '  .jg-kpi-row{margin-top:8px;}',
+      '  .jg-kpi-link{height:32px;padding:0 11px;font-size:11px;}',
       '  .jg-row{gap:10px;padding:10px 11px;border-radius:18px;}',
       '  .jg-row .ph{width:44px;height:44px;border-radius:13px;}',
       '  .jg-id{font-size:13.5px;}',
@@ -1968,6 +1975,8 @@
       (tzPend.length ? '<span class="tc jg-tc-tz" style="background:#f97316;color:#fff" title="대근·지원 초대 승인 대기">초대 ' + tzPend.length + '</span>' : '') + '</button>' +
       '<button type="button" class="jg-tab' + (S.adminTab === 'qr' ? ' on' : '') + '" data-jg-tab="qr"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + (S.adminTab === 'qr' ? '#DEFF3B' : '#46586e') + '" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><path d="M14 14h3v3h-3zM20 14h1M20 20h1M14 20h3"/></svg>구역 QR 발급</button></div>';
     /* 2026-12-19 18:43 수뽕 님 — 관리자 창 안 보고서 바로 열기 버튼(.jg-quick) 제거: 엑셀·실적 버튼은 상단 헤더 오른쪽에 표시 */
+    /* 2026-12-21 — 관리자 KPI · 카카오 알림톡 페이지(새 창) 링크. [data-jg-tab] 탭 수는 기존 2개 그대로 둔다 */
+    h += '<div class="jg-kpi-row"><a class="jg-kpi-link" id="jgKpiLink" href="./admin-kpi-kakao.html" target="_blank" rel="noopener" title="관리자 KPI · 카카오 알림톡 페이지 (새 창)">📊 관리자 KPI · 카카오 알림톡 <span aria-hidden="true">↗</span></a></div>';
 
     if (S.adminTab === 'users') {
       h += '<div class="jg-panel">';
