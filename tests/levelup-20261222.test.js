@@ -180,6 +180,26 @@ runTest('① 정적 — 4대 영역 구현 마커 · 인라인 스크립트 문�
   ];
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 이(가) 없다: ' + needle.slice(0, 70)));
 
+  /* 2026-12-22 수뽕 님 "비서실장 말풍선에서 알려줘야지" — '오늘의 확인 1가지' 카드는 사이드바가 아니라
+     비서실장 말풍선(#chiefBubble) 안 대화창(#cbMsgs) 맨 아래(bottom 고정)에 있고, 인사말 중복 줄은 없앴다. */
+  const iBubble = html.indexOf('id="chiefBubble"');
+  const iChips = html.indexOf('<div class="cb-chips">');
+  const iMsgs = html.indexOf('<div class="cb-msgs" id="cbMsgs"');
+  const iDaily = html.indexOf('id="chiefDailyCheck"');
+  const iKey = html.indexOf('id="cbKeyBox"');
+  assert.ok(iBubble > 0 && iChips > iBubble && iMsgs > iChips && iDaily > iMsgs && iKey > iDaily,
+    '오늘의 확인 카드가 말풍선(#chiefBubble) 안 대화창(#cbMsgs) 안에 있지 않다: ' + JSON.stringify({ iBubble, iChips, iMsgs, iDaily, iKey }));
+  assert.ok(/<div class="cb-msgs" id="cbMsgs"[^>]*>[\s\S]*?<div id="chiefDailyCheck"[^>]*><\/div>\s*<\/div>\s*<div class="cb-keybox"/.test(html),
+    '#chiefDailyCheck 가 #cbMsgs 블록 안에 없다');
+  const iSide = html.indexOf('id="cmdSide"');
+  const iAsideEnd = html.indexOf('</aside>', iSide);
+  assert.ok(iSide > 0 && iAsideEnd > iSide, '사이드바 경계를 찾지 못했다');
+  assert.ok(!html.slice(iSide, iAsideEnd).includes('id="chiefDailyCheck"'), '사이드바에 #chiefDailyCheck 가 남아 있다');
+  assert.ok(!html.slice(iSide, iAsideEnd).includes('chief-daily-check-css'), '사이드바에 오늘의 확인 카드 스타일이 남아 있다');
+  assert.ok(!html.includes("extra += '<br>🗒️ '"), '인사말에 오늘의 확인 줄이 중복으로 남아 있다');
+  assert.ok(html.includes('#jisuChiefBtn.has-cdc::after'), '비서실장 캐릭터 알림 점 스타일이 없다');
+  assert.ok(html.includes('#chiefBubble.has-daily .cb-chips{display:none !important;}'), '좁은 PC에서 카드 표시 중 칩 숨김 규칙이 없다');
+
   /* KPI 페이지 — A조(주)~D조(야) 라벨 제거 · 실제 4조 2교대 명칭 */
   assert.ok(!/[ABCD]조\s*\([주야]\)/.test(kpiHtml), 'KPI 페이지에 A~D조 라벨이 남아 있다');
   assert.ok(kpiHtml.includes('const SHIFT_MULT = ['), 'SHIFT_MULT 없음');
@@ -296,11 +316,26 @@ runTest('④ 오늘의 확인 「바로 확인하기」 — 선정→동작 매�
   assert.deepEqual(errors, [], errors.join(' | '));
   const d = w.document;
 
-  /* 카드에 버튼이 보인다 */
+  /* 카드는 비서실장 말풍선(#chiefBubble) 안에 있고 사이드바(#cmdSide)에는 없다 */
   const box = d.getElementById('chiefDailyCheck');
+  assert.ok(box.closest('#chiefBubble'), '오늘의 확인 카드가 비서실장 말풍선 안에 없다');
+  assert.ok(box.closest('#cbMsgs'), '오늘의 확인 카드가 말풍선 대화창(#cbMsgs) 안에 없다');
+  assert.equal(box.closest('#cmdSide'), null, '오늘의 확인 카드가 아직 사이드바에 있다');
+  assert.equal(d.querySelector('#cmdSide #chiefDailyCheck'), null, '사이드바에 #chiefDailyCheck 가 남아 있다');
+  assert.ok(d.getElementById('jisuChiefBtn').classList.contains('has-cdc'), '확인 대기 중 비서실장 캐릭터 알림 점(has-cdc)이 없다');
   assert.equal(box.hidden, false, '오늘의 확인 카드가 보이지 않는다');
   const goBtn = box.querySelector('[data-cdc-go="1"]');
   assert.ok(goBtn && /바로 확인하기/.test(goBtn.textContent), '바로 확인하기 버튼이 없다');
+
+  /* 말풍선을 처음 열면 인사말(.cb-msg)이 나오고, 카드는 대화창 맨 아래에 남는다
+     (대화창 안에 카드가 먼저 들어 있어도 첫 열림을 놓치지 않는다) */
+  assert.equal(d.querySelector('#cbMsgs .cb-msg'), null, '아직 말풍선을 열지 않았는데 메시지가 있다');
+  d.getElementById('jisuChiefBtn').click();
+  await sleep(250);
+  assert.ok(d.getElementById('chiefBubble').classList.contains('is-open'), '말풍선이 열리지 않았다');
+  assert.ok(d.querySelector('#cbMsgs .cb-msg'), '말풍선 첫 열림에 인사말이 나오지 않았다');
+  assert.equal(d.querySelector('#cbMsgs').lastElementChild, box, '인사말 뒤에 카드가 마지막 줄로 오지 않았다');
+  assert.ok(!/🗒️/.test(d.querySelector('#cbMsgs .cb-msg').textContent || ''), '인사말에 🗒️ 오늘의 확인 줄이 중복돼 있다');
 
   /* 선정 함수가 후보별 action 을 싣는다(5일 로테이션으로 모든 후보 확인) */
   const zones = [
@@ -385,6 +420,12 @@ runTest('④ 오늘의 확인 「바로 확인하기」 — 선정→동작 매�
   const rKpi = w.jisuRunDailyCheckAction({ key: 'kpi_photo', action: { type: 'kpi', href: './admin-kpi-kakao.html' } });
   assert.equal(rKpi, true);
   assert.ok(w.__opened.some(u => /admin-kpi-kakao\.html/.test(u)), 'KPI 페이지가 열리지 않았다: ' + JSON.stringify(w.__opened));
+
+  /* 확인 완료 → 말풍선 안 카드 숨김 + 당일 날짜 키 저장 + 캐릭터 점 제거 */
+  box.querySelector('[data-cdc-done="1"]').click();
+  assert.equal(box.hidden, true, '확인 완료를 눌러도 카드가 숨겨지지 않는다');
+  assert.ok(w.localStorage.getItem('jisu-chief-daily-check-v1:' + KST), '당일 확인 완료 키가 저장되지 않았다');
+  assert.equal(d.getElementById('jisuChiefBtn').classList.contains('has-cdc'), false, '확인 완료 후 캐릭터 점이 남아 있다');
   assertNoNet(w);
 });
 

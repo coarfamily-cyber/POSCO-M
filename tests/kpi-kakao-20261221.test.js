@@ -423,6 +423,18 @@ test('13. index.html — 비서실장 하루 1개 관리자 점검(jisuDailyChec
     assert.ok(html.includes(mark), '누락 마커: ' + mark);
   });
 
+  /* 2026-12-22 수뽕 님 "비서실장 말풍선에서 알려줘야지" — 카드는 사이드바(#cmdSide)에서 빠져
+     비서실장 말풍선(#chiefBubble) 안 대화창(#cbMsgs) 맨 아래(bottom 고정)로 들어간다. */
+  const iBubble = html.indexOf('id="chiefBubble"');
+  const iChips = html.indexOf('<div class="cb-chips">');
+  const iMsgs = html.indexOf('<div class="cb-msgs" id="cbMsgs"');
+  const iDaily = html.indexOf('id="chiefDailyCheck"');
+  assert.ok(iBubble > 0 && iChips > iBubble && iMsgs > iChips && iDaily > iMsgs, '#chiefDailyCheck 가 #chiefBubble 안 대화창(#cbMsgs) 안에 없다');
+  const iSide = html.indexOf('id="cmdSide"');
+  const iAsideEnd = html.indexOf('</aside>', iSide);
+  assert.ok(iSide > 0 && iAsideEnd > iSide, '사이드바 경계를 찾지 못했다');
+  assert.ok(!html.slice(iSide, iAsideEnd).includes('id="chiefDailyCheck"'), '사이드바에 #chiefDailyCheck 가 남아 있다');
+
   /* 실제 파일에서 순수 선정 함수 본문을 떼어내 vm 으로 실행 */
   const start = html.indexOf('function jisuDailyCheckPlan(input){');
   assert.ok(start > 0, 'jisuDailyCheckPlan 정의 없음');
