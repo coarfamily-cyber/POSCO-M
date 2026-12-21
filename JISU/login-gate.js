@@ -309,31 +309,43 @@
       '<div class="jg-btns"><button type="button" class="jg-del" data-jg-act="tz-no" data-jg-req="' + esc(x.id) + '" data-jg-shift="' + esc(x.shiftKey) + '">거절</button>' +
       '<button type="button" class="jg-ok" data-jg-act="tz-ok" data-jg-req="' + esc(x.id) + '" data-jg-shift="' + esc(x.shiftKey) + '">승인</button></div></div>';
   }
+  /* 2026-12-21 버그 1 — 승인 실패 은폐 수정:
+     · RTDB 저장이 실제로 성공했을 때만 이 기기 로컬 패스 캐시(K_TZPASS)를 확정한다(실패 시 캐시 불변, 유령 패스 없음).
+     · 어떤 키든 저장이 실패하면 {ok:false} — 호출자(decideTempZoneRequest)가 성공 토스트·상태 변경을 하지 않는다. */
+  function tzPassApplyLocal(updates) {
+    try {
+      var cache = readJson(K_TZPASS, {}) || {};
+      var re = new RegExp('^' + ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/temp_zone_passes/([^/]+)/([^/]+)$');
+      Object.keys(updates || {}).forEach(function (path) {
+        var m = re.exec(path);
+        if (m) { cache[m[1]] = cache[m[1]] || {}; cache[m[1]][m[2]] = updates[path]; }
+      });
+      writeJson(K_TZPASS, cache);
+    } catch (_) { }
+  }
   function tzPassAdapter() {
     return {
       ref: function () {
         return {
           update: function (updates) {
-            /* 이 기기 칩·알약이 바로 갱신되도록 로컬 패스 캐시에도 기록 */
-            try {
-              var cache = readJson(K_TZPASS, {}) || {};
-              var re = new RegExp('^' + ROOT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/temp_zone_passes/([^/]+)/([^/]+)$');
-              Object.keys(updates || {}).forEach(function (path) {
-                var m = re.exec(path);
-                if (m) { cache[m[1]] = cache[m[1]] || {}; cache[m[1]][m[2]] = updates[path]; }
-              });
-              writeJson(K_TZPASS, cache);
-            } catch (_) { }
             if (DB) {
               try {
-                return DB.ref().update(updates).then(function () { return { ok: true }; }, function () { return { ok: false }; });
-              } catch (_) { }
+                return DB.ref().update(updates).then(function () {
+                  tzPassApplyLocal(updates);
+                  return { ok: true };
+                }, function () { return { ok: false }; });
+              } catch (_) { return Promise.resolve({ ok: false }); }
             }
             var keys = Object.keys(updates || {});
+            if (!keys.length) return Promise.resolve({ ok: true });
             return Promise.all(keys.map(function (k) {
               var rel = k.indexOf(ROOT + '/') === 0 ? k.slice(ROOT.length + 1) : k;
               return restPutR(rel, updates[k]);
-            })).then(function (rs) { return { ok: rs.some(function (r) { return r.ok; }) }; });
+            })).then(function (rs) {
+              var ok = rs.length > 0 && rs.every(function (r) { return r && r.ok; });
+              if (ok) tzPassApplyLocal(updates);
+              return { ok: ok };
+            }, function () { return { ok: false }; });
           }
         };
       }
@@ -372,7 +384,11 @@
       toast(String((e && e.message) || e));
       return;
     }
-    p.then(function () {
+    var approveFailed = function () { toast('승인 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.'); };
+    p.then(function (res) {
+      /* 2026-12-21 버그 1: 패스 발급 저장 결과를 확인한다. 실패({ok:false}·미반환)면 요청 상태를 바꾸지 않고
+         승인 토스트도 띄우지 않는다 — 오프라인·권한 오류 때 유령 패스·허위 승인 표시가 남지 않게. */
+      if (!res || res.ok !== true) { approveFailed(); return; }
       next[shiftKey][reqId].status = 'approved';
       next[shiftKey][reqId].decidedBy = s.id || 'admin';
       next[shiftKey][reqId].decidedAt = decidedAt;
@@ -382,7 +398,7 @@
       try { document.dispatchEvent(new CustomEvent('jisu-auth-changed')); } catch (_) { }
       toast(worker.name + ' 님 ' + zoneLabel(req.toZone) + ' ' + (modeArg === 'extra' ? '지원' : '대근') + ' 초대를 승인했습니다.');
       renderPanel(); paintBadge();
-    }, function () { toast('승인 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.'); });
+    }, approveFailed);
   }
   function approveTempZoneRequest(reqId, shiftKey) { decideTempZoneRequest(reqId, shiftKey, true); }
   function rejectTempZoneRequest(reqId, shiftKey) { decideTempZoneRequest(reqId, shiftKey, false); }

@@ -41,8 +41,8 @@
           ".read": "auth != null && auth.token.approved === true"
         },
         "$part": {
-          ".read": "auth != null && auth.token.approved === true && auth.token.zone === $part",
-          ".write": "auth != null && auth.token.approved === true && auth.token.zone === $part",
+          ".read": "auth != null && auth.token.approved === true && (auth.token.zone === $part || (auth.uid != null && root.child('jisu/temp_zone_active').child(auth.uid).child('active').val() === true && root.child('jisu/temp_zone_active').child(auth.uid).child('expiresAt').val() > now && root.child('jisu/temp_zone_active').child(auth.uid).child('toZone').val() === $part))",
+          ".write": "auth != null && auth.token.approved === true && (auth.token.zone === $part || (auth.uid != null && root.child('jisu/temp_zone_active').child(auth.uid).child('active').val() === true && root.child('jisu/temp_zone_active').child(auth.uid).child('expiresAt').val() > now && root.child('jisu/temp_zone_active').child(auth.uid).child('toZone').val() === $part))",
           "$key": {
             ".validate": "newData.hasChildren(['v', 't']) && newData.child('v').isString() && newData.child('t').isNumber()"
           }
@@ -50,8 +50,8 @@
       },
       "photos": {
         "$zone": {
-          ".read": "auth != null && auth.token.approved === true && auth.token.zone === $zone",
-          ".write": "auth != null && auth.token.approved === true && auth.token.zone === $zone"
+          ".read": "auth != null && auth.token.approved === true && (auth.token.zone === $zone || (auth.uid != null && root.child('jisu/temp_zone_active').child(auth.uid).child('active').val() === true && root.child('jisu/temp_zone_active').child(auth.uid).child('expiresAt').val() > now && root.child('jisu/temp_zone_active').child(auth.uid).child('toZone').val() === $zone))",
+          ".write": "auth != null && auth.token.approved === true && (auth.token.zone === $zone || (auth.uid != null && root.child('jisu/temp_zone_active').child(auth.uid).child('active').val() === true && root.child('jisu/temp_zone_active').child(auth.uid).child('expiresAt').val() > now && root.child('jisu/temp_zone_active').child(auth.uid).child('toZone').val() === $zone))"
         }
       },
       "shift_config": {
@@ -65,6 +65,13 @@
       "temp_zone_passes": {
         ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)",
         ".write": "auth != null && auth.token.role === 'admin'"
+      },
+      "temp_zone_active": {
+        ".read": "auth != null && (auth.token.role === 'admin' || auth.token.approved === true)",
+        "$workerUid": {
+          ".write": "auth != null && auth.token.role === 'admin'",
+          ".validate": "newData.hasChildren(['workerKey', 'toZone', 'active', 'expiresAt']) && newData.child('workerKey').isString() && newData.child('toZone').isString() && newData.child('active').isBoolean() && newData.child('expiresAt').isNumber()"
+        }
       },
       "temp_zone_audit": {
         ".read": "auth != null && auth.token.role === 'admin'",

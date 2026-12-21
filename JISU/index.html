@@ -169,12 +169,22 @@
       return true;
     });
   };
-  /* 입력칸 숫자 읽기: "18,000" → 18000, "12,5"·"12.5" → 12.5, 빈칸·글자 → null. 진행량·수량 입력칸 공용. */
+  /* 입력칸 숫자 읽기: "18,000" → 18000, "12,5"·"12.5" → 12.5, 빈칸·글자 → null. 진행량·수량 입력칸 공용.
+     2026-12-21 `-` 경계값 보완: 맨 앞 부호 하나만 허용하고, 단독 '-'·'--'·중간 '-'('1-2' 등)는 숫자로 읽지 않는다(null).
+     '.', ',' 만 있는 입력도 null(예전 ',' → 0). 정상 숫자·소수·천단위 쉼표는 그대로다. */
   window.jisuParseInputNum = function (raw) {
-    var s = String(raw == null ? '' : raw).replace(/[^0-9.,]/g, '').trim();
+    var t = String(raw == null ? '' : raw).trim();
+    if (!t) return null;
+    var s = t.replace(/[^0-9.,\-]/g, '');
     if (!s) return null;
+    var neg = false;
+    if (s.charAt(0) === '-') { neg = true; s = s.slice(1); }
+    if (!s || s.indexOf('-') >= 0) return null;
+    if (s.charAt(0) === ',') return null;      /* 맨 앞 쉼표('-,5'·',5')는 수량으로 읽지 않는다 */
+    if (!/[0-9]/.test(s)) return null;
     var n = window.jisuParseNum ? window.jisuParseNum(s) : Number(s.replace(',', '.'));
-    return isFinite(n) ? n : null;
+    if (!isFinite(n)) return null;
+    return neg ? -n : n;
   };
   /* 목표 수량 읽기 공용 (2026-11-23): 문장 안의 '수량+단위'를 먼저 쓰고, '1동→2동 30 TON 오전'·
      '2동→3동 20 TON (마지막)' 의 1동·2동처럼 동·호기 번호에 붙은 숫자를 목표로 읽지 않는다.
@@ -19882,6 +19892,20 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
        팝업의 [일괄 저장] 버튼과 지수 비서실장(jisuChiefBridge.applyBatchText)이
        똑같은 규칙으로 저장하도록 저장 로직은 이 한 곳에만 둔다.
        돌려주는 값: { ok, addedCount, dupCount, skippedCount, groupsCount, reason } */
+    /* 2026-12-21 보완 — 일괄 저장 결과 토스트. 이 스크립트 안에는 toast() 가 없고(다른 IIFE 전용),
+       페이지 전역에도 없어서 예전 `typeof toast==='function'` 은 항상 건너뛰었다.
+       전역 toast 가 있으면 그것을 쓰고, 없으면 화면 상단에 직접 토스트를 띄운다. */
+    function batchToastDom(msg,isErr){
+      try{
+        if(typeof document==='undefined'||!document.body) return;
+        var old=document.getElementById('jisuBatchToast'); if(old&&old.parentNode) old.parentNode.removeChild(old);
+        var el=document.createElement('div'); el.id='jisuBatchToast'; el.setAttribute('role','status');
+        el.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;max-width:min(90vw,420px);padding:11px 15px;border-radius:14px;background:rgba(15,23,42,0.94);border:1px solid '+(isErr?'rgba(248,113,113,0.68)':'rgba(56,189,248,0.55)')+';box-shadow:0 12px 32px rgba(0,0,0,0.45);color:'+(isErr?'#fecaca':'#f8fafc')+';font-size:13px;font-weight:700;text-align:center;';
+        el.textContent=String(msg==null?'':msg);
+        document.body.appendChild(el);
+        setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },4600);
+      }catch(_){}
+    }
     function saveParsedBatch(opts){
       opts=opts||{};
       const none={ok:false,addedCount:0,dupCount:0,skippedCount:0,groupsCount:0,addedIds:[]};
@@ -19994,6 +20018,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const msg=$('czMsg');
         if(msg){ msg.textContent=summaryText; msg.className='cz-msg ok'; }
         if(typeof toast==='function'){ try{ toast(summaryText); }catch(_){} }
+        else { batchToastDom(summaryText,false); }
         /* 2026-12-13 초지능 — 비서실장이 같은 현안을 이어 답하도록 최근 일괄처리 결과·경고를 남긴다(읽기만 하는 쪽은 localStorage 만 본다) */
         try{
           localStorage.setItem('jisu-batch-last-v1', JSON.stringify({
@@ -20017,6 +20042,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             : '일괄 저장 중 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요.';
           if(batchMsg){ batchMsg.textContent=errMsg; batchMsg.className='cz-msg err'; }
           if(typeof toast==='function'){ try{ toast(errMsg); }catch(_){} }
+          else { batchToastDom(errMsg,true); }
           try{ window.dispatchEvent(new CustomEvent('jisu:batch-save-error',{detail:{message:String(err&&err.message||err),rolledBack:rolledBack}})); }catch(_){}
           return Object.assign({reason:'error',rolledBack:rolledBack},none);
         }finally{
@@ -25389,9 +25415,46 @@ paint()})();</script>
     var z=String((x&&x.target)||'').split(':')[0];
     return V2_ZONES.indexOf(z)>=0?z:'_admin';
   }
-  function partVisible(pt){ return ROLE.all || pt===ROLE.zone || pt==='_notice'; }
-  function photoZones(){ return ROLE.all ? ALL_ZONES.slice() : [ROLE.zone]; }   /* 사진 구역: 관리자·지금 방식은 전체 */
-  function unitWritable(u){ var pt=partOf(u); return !pt || ROLE.all || pt===ROLE.zone; }
+  /* 2026-12-21 버그 2 — 임시 구역 패스(대근·지원) 데이터 권한 연결:
+     활성 패스(active===true && expiresAt > 지금)가 있으면 그 toZone 구역의 묶음·사진을 홈 구역과 같은 권한으로 읽고 쓴다.
+     · 1순위 window.jisuActiveTempPass (전환 칩 스크립트가 RTDB + 로컬 캐시를 합친 최신 패스를 돌려준다)
+     · 2순위 localStorage 캐시 jisu-temp-zone-passes-v1[현재 교대키][내 작업자키] */
+  function tempZonePassForMe(){
+    try{
+      if(ROLE.all) return null;
+      var w=null; try{ w=JSON.parse(localStorage.getItem('jisu-worker-session-v1')||'null'); }catch(_){ w=null; }
+      if(!w||!w.key) return null;
+      var now=Date.now();
+      var okPass=function(p){ return !!(p&&p.active===true&&String(p.toZone||'')&&Number(p.expiresAt||0)>now); };
+      try{ if(typeof window.jisuActiveTempPass==='function'){ var ap=window.jisuActiveTempPass(w.key); if(okPass(ap)) return ap; } }catch(_){}
+      var cache=null; try{ cache=JSON.parse(localStorage.getItem('jisu-temp-zone-passes-v1')||'null'); }catch(_){ cache=null; }
+      if(!cache||typeof cache!=='object') return null;
+      var keys=[];
+      try{ if(typeof window.shiftKeyOf==='function'){ var sk=window.shiftKeyOf(new Date()); if(sk) keys.push(sk); } }catch(_){}
+      Object.keys(cache).forEach(function(k){ if(keys.indexOf(k)<0&&cache[k]&&typeof cache[k]==='object') keys.push(k); });
+      var best=null;
+      keys.forEach(function(k){ var p=cache[k]&&cache[k][w.key]; if(okPass(p)&&(!best||Number(p.expiresAt)>Number(best.expiresAt))) best=p; });
+      return best;
+    }catch(_){ return null; }
+  }
+  function tempPassAllowsPart(pt){
+    pt=String(pt||'');
+    if(ROLE.all||!pt||pt===ROLE.zone||pt==='_notice') return false;
+    if(V2_ZONES.indexOf(pt)<0) return false;          /* 임시 패스는 구역 묶음만 — _admin 등은 절대 불가 */
+    var p=tempZonePassForMe();
+    return !!(p&&String(p.toZone||'')===pt);
+  }
+  function zoneAccessAllowed(zone){
+    zone=String(zone||'');
+    if(ROLE.all) return true;
+    if(ROLE.zone&&zone===ROLE.zone) return true;
+    if(!zone||ALL_ZONES.indexOf(zone)<0) return false;
+    var p=tempZonePassForMe();
+    return !!(p&&String(p.toZone||'')===zone);
+  }
+  function partVisible(pt){ return ROLE.all || pt===ROLE.zone || pt==='_notice' || tempPassAllowsPart(pt); }
+  function photoZones(){ if(ROLE.all) return ALL_ZONES.slice(); var zs=[ROLE.zone]; var p=tempZonePassForMe(); if(p&&ALL_ZONES.indexOf(String(p.toZone||''))>=0&&zs.indexOf(p.toZone)<0) zs.push(p.toZone); return zs; }   /* 사진 구역: 관리자·지금 방식은 전체, 작업자는 홈 + 활성 임시 패스 구역 */
+  function unitWritable(u){ var pt=partOf(u); return !pt || ROLE.all || pt===ROLE.zone || tempPassAllowsPart(pt); }
   function unitsOfKey(k){ return UNITS.filter(function(u){ return keyOf(u)===k; }); }
   function buildUnits(){
     var us=[];
@@ -26373,7 +26436,7 @@ paint()})();</script>
   }
   function pushPhoto(zone,rec,opts){
     if(!zone||!rec||typeof rec.data!=='string'||rec.data.indexOf('data:image')!==0) return;
-    if(!ROLE.all && zone!==ROLE.zone) return;   /* 작업자: 다른 구역 사진은 올리지 않음 */
+    if(!zoneAccessAllowed(zone)) return;   /* 작업자: 다른 구역 사진은 올리지 않음(활성 임시 구역 패스의 toZone 은 허용) */
     var id=String(rec.id||rec.key||''); if(!id) return;
     var notify=!!(opts&&opts.notify);           /* 이 기기가 직접 찍거나 첨부한 사진만 관리자 알림 (다른 기기 사진 동기화·재전송은 알림 없음) */
     var stamp=Date.now();
@@ -26582,7 +26645,7 @@ paint()})();</script>
     /* ① 구역 전용 저장소: 오늘 사진 중 DB에 없는 것만 올린다 (기기당 최대 15장/구역) */
     for(var zone in ALL_ZONES){
       var z=ALL_ZONES[zone]; if(z!=='outbound'&&z!=='inbound'&&z!=='pitch') continue;
-      if(!ROLE.all && z!==ROLE.zone) continue;
+      if(!zoneAccessAllowed(z)) continue;
       var t=zoneStore(z); var local=[];
       try{ local=await idbAll(t.db,t.store); }catch(_){ continue; }
       var todays=local.filter(function(p){ return p&&p.day===today&&typeof p.data==='string'; }).slice(-15);
@@ -26600,7 +26663,7 @@ paint()})();</script>
       var todays2=local2.filter(function(r){ return r&&r.zone&&r.day===today&&typeof r.data==='string'; }).slice(-30);
       for(var j=0;j<todays2.length;j++){
         var r2=todays2[j], zs='';
-        if(!ROLE.all && r2.zone!==ROLE.zone) continue;
+        if(!zoneAccessAllowed(r2.zone)) continue;
         try{ var s2=await db.ref(ROOT+'/photos/'+r2.zone+'/'+String(r2.id)).once('value'); zs=s2.exists()?String(r2.id):''; }catch(_){}
         if(zs) continue;
         pushPhoto(r2.zone,r2); sent++;
@@ -43372,6 +43435,10 @@ paint()})();</script>
   /* 자식 창 → 부모 */
   window.addEventListener('message', function (e) {
     if (e.source !== frame.contentWindow) return;
+    /* 2026-12-21 보안 보완 — 같은 출처(location.origin) 메시지만 받는다.
+       창고 iframe 은 ./warehouse-3d.html(같은 출처)이고 부모도 location.origin 으로 보낸다.
+       file:// 로컬 검증에서도 양쪽 origin 이 'null' 로 같아 그대로 동작한다. */
+    if (e.origin !== location.origin) return;
     var d = e.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'JISU_WAREHOUSE_3D_READY') { initFrame(); listen(); return; }
@@ -45548,6 +45615,10 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var updates = {};
     updates[root + '/temp_zone_passes/' + shiftKey + '/' + worker.key] = pass;
     updates[root + '/temp_zone_audit/' + now + '_' + worker.key] = audit;
+    /* 2026-12-21 버그 2 — RTDB 규칙(v2/$part·photos/$zone)이 읽을 수 있는 인덱스.
+       규칙은 교대키($shiftKey)를 알 수 없어 temp_zone_passes 를 직접 찾을 수 없으므로,
+       작업자 auth.uid('worker:' + key) 경로에 현재 패스를 둔다. 같은 쓰기 안에 함께 저장된다. */
+    updates[root + '/temp_zone_active/worker:' + worker.key] = pass;
     return db.ref().update(updates);
   }
   function syncShiftAdminUI() {
@@ -46681,7 +46752,32 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     Object.keys(passMap || {}).forEach(function (k) { out[k] = passMap[k]; });
     return out;
   }
+  /* 2026-12-21 버그 2 — 이 작업자에게 지금 유효한 임시 구역 패스(대근·지원) 1개. 데이터 권한(partVisible·unitWritable·사진)이 쓴다. */
+  function activeTempPass(workerKey) {
+    var key = workerKey || '';
+    if (!key) { var w = readJson('jisu-worker-session-v1'); key = (w && w.key) || ''; }
+    if (!key) return null;
+    var map = activePassMap();
+    var p = map && map[key];
+    if (p && p.active === true && Number(p.expiresAt || 0) > Date.now() && p.toZone) return p;
+    return null;
+  }
+  window.jisuActiveTempPass = activeTempPass;
+  /* 서버(현재 교대) 패스를 이 기기 캐시에도 남긴다 — 새로고침 직후·인증 재연결 전에도 임시 구역 데이터 권한을 계산할 수 있게.
+     (서버에서 사라진 키는 지우지 않고 남겨 둔다 — 만료는 expiresAt 검사로 막고, 시험·로컬 단독 사용의 기존 캐시도 보존) */
+  function persistRemotePass(shiftKey, map) {
+    try {
+      var cache = readJson(K_PASS_CACHE);
+      if (!cache || typeof cache !== 'object') cache = {};
+      var bucket = (cache[shiftKey] && typeof cache[shiftKey] === 'object') ? cache[shiftKey] : {};
+      Object.keys(map || {}).forEach(function (k) { bucket[k] = map[k]; });
+      cache[shiftKey] = bucket;
+      localStorage.setItem(K_PASS_CACHE, JSON.stringify(cache));
+    } catch (_) { }
+  }
   function refreshChip() {
+    /* RTDB 패스 목록을 받았으면 이 기기 캐시에도 남긴다 — 새로고침 직후·인증 재연결 전 임시 구역 데이터 권한 계산용 */
+    if (remoteReady && passMap) persistRemotePass(getShiftKey(), passMap);
     var w = readJson('jisu-worker-session-v1');
     var admin = readJson('jisu-admin-session-v1');
     if (!w || !w.key || (admin && (admin.role === 'admin' || admin.role === 'dev'))) {
@@ -46740,6 +46836,18 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   bindPassListener(lastKey);
   document.addEventListener('jisu-temp-pass-changed', function () { try { refreshChip(); } catch (_) { } });
   document.addEventListener('jisu-auth-changed', function () { try { refreshChip(); } catch (_) { } });
+  /* 뒷단 토큰 로그인이 끝나면(로그인 게이트) 권한 거부로 끊겼던 패스 구독을 다시 붙인다 */
+  try {
+    if (window.firebase && typeof firebase.auth === 'function') {
+      var _jisuAuth = firebase.auth();
+      if (_jisuAuth && typeof _jisuAuth.onAuthStateChanged === 'function') {
+        _jisuAuth.onAuthStateChanged(function (u) {
+          if (!u) { remoteReady = false; passMap = null; return; }
+          try { bindPassListener(getShiftKey()); refreshChip(); } catch (_) { }
+        });
+      }
+    }
+  } catch (_) { }
   try {
     window.addEventListener('storage', function (ev) {
       if (ev && (ev.key === K_PASS_CACHE || ev.key === 'jisu-worker-session-v1' || ev.key === 'jisu-admin-session-v1')) refreshChip();
@@ -47127,6 +47235,14 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
   function isMobileWorkerContext(){
     if (document.body && document.body.classList && document.body.classList.contains('worker-zone-only')) return true;
     try { if (document.documentElement && document.documentElement.classList.contains('worker-zone-only')) return true; } catch (_) {}
+    /* 2026-12-21 보완 — 관리자 세션으로 관리자 화면을 보고 있는 모바일/좁은 창(≤900px)은
+       "현장 작업자"가 아니므로 이펙트를 보내지 않는다(관리자 폰 완료 → PC 이펙트 오발 방지).
+       작업자 구역 화면(?zone= → worker-zone-only)은 위에서 이미 true 로 통과한다. */
+    try {
+      if (document.body && document.body.classList && document.body.classList.contains('is-jisu-admin')) return false;
+      var adm = JSON.parse(localStorage.getItem('jisu-admin-session-v1') || 'null');
+      if (adm && (adm.role === 'admin' || adm.role === 'dev')) return false;
+    } catch (_) {}
     var uaMobile = /Android|iPhone|iPad|iPod|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
     return uaMobile || (typeof window.innerWidth === 'number' && window.innerWidth <= 900);
   }

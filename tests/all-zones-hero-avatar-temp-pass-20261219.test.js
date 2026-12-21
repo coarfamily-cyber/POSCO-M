@@ -242,10 +242,12 @@ test('② database.rules.json — shift_overrides · temp_zone_passes · temp_zo
   });
   /* 기존 규칙 그대로 */
   assert.equal(j[".read"], "auth != null && auth.token.role === 'admin'");
-  assert.equal(j.v2['$part']['.read'], "auth != null && auth.token.approved === true && auth.token.zone === $part");
-  assert.equal(j.v2['$part']['.write'], "auth != null && auth.token.approved === true && auth.token.zone === $part");
-  assert.equal(j.photos['$zone']['.read'], "auth != null && auth.token.approved === true && auth.token.zone === $zone");
-  assert.equal(j.photos['$zone']['.write'], "auth != null && auth.token.approved === true && auth.token.zone === $zone");
+  /* 2026-12-21 버그 2 — 홈 구역 조건은 그대로 두고 활성 임시 구역 패스(temp_zone_active)도 허용하도록 확장 */
+  const TZ_ACTIVE = "auth.uid != null && root.child('jisu/temp_zone_active').child(auth.uid).child('active').val() === true && root.child('jisu/temp_zone_active').child(auth.uid).child('expiresAt').val() > now && root.child('jisu/temp_zone_active').child(auth.uid).child('toZone').val() === ";
+  assert.equal(j.v2['$part']['.read'], "auth != null && auth.token.approved === true && (auth.token.zone === $part || (" + TZ_ACTIVE + "$part))");
+  assert.equal(j.v2['$part']['.write'], "auth != null && auth.token.approved === true && (auth.token.zone === $part || (" + TZ_ACTIVE + "$part))");
+  assert.equal(j.photos['$zone']['.read'], "auth != null && auth.token.approved === true && (auth.token.zone === $zone || (" + TZ_ACTIVE + "$zone))");
+  assert.equal(j.photos['$zone']['.write'], "auth != null && auth.token.approved === true && (auth.token.zone === $zone || (" + TZ_ACTIVE + "$zone))");
   assert.ok(j.auth_users && j.zones && j.notices && j.push_subs, '기존 노드가 사라졌다');
 });
 
