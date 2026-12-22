@@ -102,7 +102,7 @@ test('① v4 패치 8블록 앵커·엔진 태그(2026.12.17-si-v4)가 반영되
     [/var mvRebound = findBestOpenItem\(snap, String\(act\.text \|\| userText \|\| ''\), mvSrcHint\);/, '패치 1 최적 미완료 항목 탐색'],
     [/warnings\.push\('이동 대상 미완료 항목 없음 -> move_work 제외'\);/, '패치 1 대상 없음 안전 제외'],
     /* 패치 2 */
-    [/2026-12-17 자가검증 v4 — 스냅샷 이월·잔여 총건수 환각 이중 교차검증/, '패치 2 이중 교차검증 블록'],
+    [/2026-12-22 자가검증 v9 — 스냅샷 이월·잔여 총건수 양방향\(과대\+0건 축소\) 환각 이중 교차검증/, '패치 2 이중 교차검증 블록'],
     [/\(\?:잔여\|미완료\|남은\)\\s\*\(\?:작업\|건수\|물량\)\?/, '패치 2 잔여/미완료 정규식'],
     [/스냅샷 잔여 건수\(' \+ actualRem \+ '건\)와 응답 잔여\(' \+ claimedRem \+ '건\) 불일치/, '패치 2 잔여 불일치 경고'],
     /* 패치 3 */
@@ -122,16 +122,16 @@ test('① v4 패치 8블록 앵커·엔진 태그(2026.12.17-si-v4)가 반영되
     [/votes: \{ delivery: deliveryScore, process: processScore, safety: safetyScore \},/, '패치 5 위원회 투표 노출'],
     [/etaCloseKst: etaCloseKst,/, '패치 5 반환 객체 etaCloseKst'],
     /* 패치 6 */
-    [/engineVersion: '2026\.12\.20-si-v8'/, '패치 6 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.22-si-v9'/, '패치 6 엔진 버전 태그'],
     [/v4Features: \['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'\],/, '패치 6 v4 기능 5종'],
     /* 패치 6-B */
     [/if\(\(nlu && nlu\.actions && nlu\.actions\.length\) \|\| \/초지능\|자가검증\|마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|연쇄\|시뮬레이션\|재배치\|병목\|위원회\/\.test\(String\(text \|\| ''\)\)\)\{/, '패치 6-B v4 질의 정규식'],
     [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v6', true\)\);/, '패치 6-B 초지능 폴백 태그'],
-    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v6', true\)\);/, '패치 6-B 심층 폴백 태그'],
+    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v9', true\)\);/, '패치 6-B 심층 폴백 태그'],
     /* 패치 6-C */
     [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v8'\)/, '패치 6-C 소장 개입 태그'],
     [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v8'\)/, '패치 6-C 정기 순찰 태그'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v8'\)/, '패치 6-C 자유대화 태그']
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v9'\)/, '패치 6-C 자유대화 태그']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   /* 옛 엔진 태그 잔재 없음 */
@@ -334,7 +334,7 @@ test('⑦ status() v4 노출·폴백 감사 태그 super-intel-v4 — 비서실�
   const sh = w.jisuQuotaShield;
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.20-si-v8', '엔진 버전이 v4 가 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.22-si-v9', '엔진 버전이 si-v9 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v4Features, ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'], 'v4 기능 목록이 다르다: ' + JSON.stringify(st.v4Features));
   assert.ok(Array.isArray(st.v3Features) && st.v3Features.length === 5, 'v3 기능 목록이 사라졌다');
 

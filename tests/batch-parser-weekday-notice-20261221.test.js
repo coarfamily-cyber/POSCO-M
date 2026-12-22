@@ -136,7 +136,7 @@ test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 �
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 이(가) 없다: ' + needle.slice(0, 80)));
   /* 보존 — 12-20 패치·기존 영역 */
   ['2026-12-20: 기간 범위 헤더 전개', '2026-12-20: 천 단위 쉼표', '대괄호 태그',
-    "engineVersion: '2026.12.20-si-v8'", 'function batchNormDedupKey(dt, tgt, txt){',
+    "engineVersion: '2026.12.22-si-v9'", 'function batchNormDedupKey(dt, tgt, txt){',
     'function triggerStep6BlastVfx(', 'meta name="jisu-build" content="202612161040"', 'window.JISU_AUTH_GATE'].forEach(s => {
     assert.ok(html.includes(s), '기존 패치 영역이 사라졌다: ' + s);
   });

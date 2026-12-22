@@ -107,7 +107,7 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/const baseModels=\['gemini-2\.5-flash','gemini-2\.5-flash-lite'\];/, 'Patch 1 404 데드 모델 제거 모델 풀(2026-12-18 1905 패치로 2.0-flash 도 제거)'],
     [/isNotFoundErr\(r\.status,lastErr\)\)\{ failType='notfound'; shield\.mark404\(md\); continue; \}/, 'Patch 1-B 404 쿨다운(mark404)'],
     [/if\(shield&&typeof shield\.markSuccess==='function'\) shield\.markSuccess\(md\);/, 'Patch 1-B 성공 모델 학습(markSuccess)'],
-    [/2026-12-17 자가검증 v4 — 스냅샷 이월·잔여 총건수 환각 이중 교차검증/, 'Patch 2 이월 환각 교차검증 블록'],
+    [/2026-12-22 자가검증 v9 — 스냅샷 이월·잔여 총건수 양방향\(과대\+0건 축소\) 환각 이중 교차검증/, 'Patch 2 이월 환각 교차검증 블록'],
     [/스냅샷 이월 건수\(' \+ actualCarry \+ '건\)와 응답 이월/, 'Patch 2 이월 불일치 경고'],
     [/누락 복구\(Recall Audit v3\)/, 'Patch 3 날짜 인지 누락 복구'],
     [/var sameDay = \(!baseIt\.date \|\| !o\.date\) \? true : \(o\.date === baseIt\.date\);/, 'Patch 3 날짜 일치 비교'],
@@ -117,7 +117,7 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/var whatIfMatrix = \{/, 'Patch 4 What-If 매트릭스'],
     [/assist2: \{\s*\n\s*label: reallocation && reallocation\.from\.length > 1/, 'Patch 4 assist2 2구역 집중지원'],
     [/chronicBoost: chronicBoost,\s*\n\s*whatIfMatrix: whatIfMatrix,/, 'Patch 4-B 반환 객체 노출'],
-    [/engineVersion: '2026\.12\.20-si-v8'/, 'Patch 4-C 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.22-si-v9'/, 'Patch 4-C 엔진 버전 태그'],
     [/v3Features: \['date-aware-batch-recall'/, 'Patch 4-C v3 기능 목록'],
     [/classifyDeepIntent\(text\)[\s\S]{0,400}?Number\(deepCls\.score \|\| 0\) >= 4/, 'Patch 5 심층 의도 직결 라우팅'],
     [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v8'\)/, 'Patch 6 소장 개입 자가검증'],
@@ -302,7 +302,7 @@ test('⑦ API 한도·오프라인 폴백에서도 심층 질문은 자체 추�
   const head = deep.replace(/\s+/g, ' ').slice(0, 24);
   assert.ok(txt.indexOf(head) > -1, '심층 코어 답변이 화면에 없다: 화면=' + txt.slice(-160) + ' / 기대=' + head);
   const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v6', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
+  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v9', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
 
   /* 얕은 질문(의도 점수 4 미만)은 심층 코어로 보내지 않는다 */
   const shallow = plain(sh.classifyDeepIntent('일정표 보여줘'));

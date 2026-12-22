@@ -95,7 +95,7 @@ test('① 소스 사양 — 일괄파서 기간전개·대괄호 태그·천 단
   ];
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 가 없다'));
   /* 보존 — 다른 패치 영역이 덮어쓰이지 않았는지 확인 */
-  ['engineVersion: \'2026.12.20-si-v8\'', 'v7Upgrade: \'2026.12.19-si-v7\',', 'function batchNormDedupKey(dt, tgt, txt){',
+  ['engineVersion: \'2026.12.22-si-v9\'', 'v7Upgrade: \'2026.12.19-si-v7\',', 'function batchNormDedupKey(dt, tgt, txt){',
     'selfAuditV7: function(){', 'function triggerStep6BlastVfx(', 'function bindStep6FxListener(',
     'meta name="jisu-build" content="202612161040"', 'window.JISU_AUTH_GATE'].forEach(s => {
       assert.ok(html.includes(s), '기존 패치 영역이 사라졌다: ' + s);
