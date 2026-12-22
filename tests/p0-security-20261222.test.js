@@ -94,6 +94,15 @@ test('1-4 auth_desktop req/active — 비인증 자가승인·기존 요청 변�
   assert.ok(cell['.write'].includes("newData.child('status').val() === 'pending'"));
 });
 
+test('1-5 push_subs 로그인 필수 규칙에 맞춰 클라이언트 웹푸시 구독이 Firebase 로그인 확인 뒤 실행된다', () => {
+  const html = read('JISU/index.html');
+  assert.equal(/if\(!gateOn\(\)\)\{\s*setTimeout\(runSub,800\);/.test(html), false, '로그인 확인 없이 800ms 뒤 구독하던 옛 코드가 남아 있다');
+  const i = html.indexOf('if(!gateOn()){\n          /* 2026-12-22 P0 — push_subs');
+  assert.ok(i > 0, '로그인 대기 push 구독 코드가 없다');
+  const seg = html.slice(i, i + 1600);
+  assert.ok(seg.includes('tryAuthSub') && seg.includes('firebase.auth().currentUser') && seg.includes('jisu-auth-changed'), '로그인 확인·이벤트 대기 코드가 없다');
+});
+
 /* ───────── 2. warehouse-3d.html showTip XSS ───────── */
 test('2-1 showTip 은 phSrc 를 strict allowlist 로 검증하고 escapeHtml 로 넣는다', () => {
   const html = read('JISU/warehouse-3d.html');

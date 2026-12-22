@@ -25162,7 +25162,26 @@ paint()})();</script>
           return false;
         };
         if(!gateOn()){
-          setTimeout(runSub,800);
+          /* 2026-12-22 P0 — push_subs 규칙이 로그인(auth != null) 필수를 요구한다.
+             게이트가 꺼져 있어도 login-gate 가 조용히 연결한 Firebase 로그인이 생기기 전에 구독하면 401 이므로,
+             로그인(currentUser)이 확인된 뒤 구독한다. jisu-auth-changed·onAuthStateChanged 로 늦은 로그인도 잡는다. */
+          let waited=0;
+          const tryAuthSub=()=>{
+            if(subTried) return true;
+            try{
+              if(window.firebase&&firebase.auth){
+                if(firebase.auth().currentUser&&firebase.auth().currentUser.uid){ subTried=true; runSub(); return true; }
+                if(!window.__jisuPushAuthHooked){
+                  window.__jisuPushAuthHooked=true;
+                  firebase.auth().onAuthStateChanged(u=>{ if(u&&u.uid&&!subTried){ subTried=true; runSub(); } });
+                }
+              }
+            }catch(_){}
+            return false;
+          };
+          setTimeout(tryAuthSub,800);
+          document.addEventListener('jisu-auth-changed', function(){ try{ tryAuthSub(); }catch(_){} });
+          const timer=setInterval(()=>{ waited+=250; if(tryAuthSub()||waited>=15000) clearInterval(timer); },250);
         }else if(!startAuthWait()){
           let waited=0;
           const timer=setInterval(()=>{
