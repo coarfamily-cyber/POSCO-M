@@ -1121,6 +1121,16 @@
     if (kind === 'default') return defaultImgOf(b.item);
     return '';
   }
+  /* 2026-12-22 — 호버 툴팁에 들어가는 이미지 주소 허용 목록(Stored XSS 차단).
+     RTDB·JSON 가져오기에서 온 문자열을 그대로 <img src> 로 넣지 않고,
+     우리가 만드는 data:image(jpeg/png/webp) 또는 기본 조각 이미지(assets/wh-item-*.webp)만 통과시킨다. */
+  function safeImgSrc(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s || s.length > 4 * 1024 * 1024) return '';
+    if (/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) return s;
+    if (/^assets\/wh-item-[a-z0-9-]+\.webp$/.test(s)) return s;
+    return '';
+  }
 
   /* ══════════════════════════════════════════════════════════════════════
      2) 저장 · 동기화
@@ -1721,8 +1731,8 @@
     var b = bayOf(id) || {};
     var meta = cellById[id] || {};
     var st = STATUS[b.status] || STATUS.normal;
-    var phSrc = bayImgSrc(b);
-    var ph = phSrc ? '<img src="' + phSrc + '" alt="">' : '';
+    var phSrc = safeImgSrc(bayImgSrc(b));
+    var ph = phSrc ? '<img src="' + escapeHtml(phSrc) + '" alt="">' : '';
     tip.innerHTML = '<div class="ht-id">' + escapeHtml(id) + '</div>' +
       '<div class="ht-sub">' + escapeHtml((ZONE_META[meta.zone] || {}).name || '') + ' · ' + escapeHtml(st.label) + '</div>' +
       '<div class="ht-nm">' + escapeHtml(b.item || '빈칸') + '</div>' +

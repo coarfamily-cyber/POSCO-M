@@ -1407,6 +1407,13 @@
       $('theme-label').textContent = state.theme === 'dark' ? 'Day' : 'Night';
     }
 
+    /* CSV 수식 인젝션 방어 — 셀 값이 =, +, -, @, 탭, CR 로 시작하면 앞에 ' 를 붙여 Excel 이 수식으로 실행하지 않게 한다. */
+    function csvSafeCell(v) {
+      let s = String(v == null ? '' : v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
     function bindEvents() {
       $('theme-toggle-btn').addEventListener('click', () => {
         state.theme = state.theme === 'dark' ? 'light' : 'dark';
@@ -1445,7 +1452,7 @@
             '동적수식적용',
           ]),
         ];
-        const csv = '\uFEFF' + rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        const csv = '\uFEFF' + rows.map((r) => r.map(csvSafeCell).join(',')).join('\r\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

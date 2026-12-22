@@ -138,6 +138,11 @@ test('가입: 같은 사번 중복은 409, 형식/비밀번호 오류는 400', a
 function seed(sabun, claims) {
   const localId = 'uid-' + sabun;
   users.set(localId, { localId, email: sabun + '@jisu.local', displayName: sabun, claims, disabled: false });
+  /* 2026-12-22 — 삭제·미존재 계정 토큰 거부(checkTokenAccount found:false) 이후에도 테스트 관리자 토큰(
+     user_id admin-uid)이 유효하도록 실제 환경과 같은 관리자 계정을 픽스처에 둔다. */
+  if (!users.has('admin-uid')) {
+    users.set('admin-uid', { localId: 'admin-uid', email: 'admin@jisu.local', displayName: 'admin', claims: { role: 'admin', approved: true }, disabled: false });
+  }
   return localId;
 }
 const admin = { user_id: 'admin-uid', role: 'admin' };

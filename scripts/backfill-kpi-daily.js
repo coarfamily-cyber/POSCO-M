@@ -19,18 +19,35 @@ const {
 } = require('../lib/jisu-notify-core');
 const rollup = require('../api/kpi-rollup');
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** YYYY-MM-DD 형식이며 실제 달력에 있는 날짜인지 확인한다. (경로 주입·스크립트 인자 오파싱 차단) */
+function isValidYmd(s) {
+  if (typeof s !== 'string' || !DATE_RE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 function parseArgs(argv) {
   const args = { dryRun: argv.includes('--dry-run') };
+  const flags = { '--from': 'from', '--to': 'to', '--date': 'date' };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--from') args.from = argv[i + 1];
-    if (argv[i] === '--to') args.to = argv[i + 1];
-    if (argv[i] === '--date') args.date = argv[i + 1];
+    const a = argv[i];
+    if (!flags[a]) continue;
+    const val = argv[i + 1];
+    if (val == null || String(val).startsWith('--')) {
+      args.error = `${a} requires YYYY-MM-DD`;
+      continue;
+    }
+    args[flags[a]] = val;
+    i += 1;
   }
   return args;
 }
 
 function enumerateDates(fromStr, toStr) {
   const dates = [];
+  if (!isValidYmd(fromStr) || !isValidYmd(toStr)) return dates;
   const cur = new Date(`${fromStr}T00:00:00Z`);
   const end = new Date(`${toStr}T00:00:00Z`);
   if (!isFinite(cur.getTime()) || !isFinite(end.getTime())) return dates;
@@ -45,13 +62,22 @@ function enumerateDates(fromStr, toStr) {
  * 주어진 날짜 목록을 집계한다. read(path, method, body) 는 기본적으로 api/kpi-rollup.rtdbRequest 를 쓴다(테스트에서 mock 주입 가능).
  */
 async function runBackfill({ dates, dryRun = false, log = console.log, read = rollup.rtdbRequest }) {
+  const list = Array.isArray(dates) ? dates : [];
+  if (!list.length) throw new Error('no_dates: 날짜가 비어 있습니다.');
+  for (const d of list) {
+    if (!isValidYmd(d)) throw new Error(`invalid_date: ${d} (YYYY-MM-DD 형식이 아닙니다)`);
+  }
   const { records, source } = await rollup.collectCommands(read);
+  /* 읽기 오류·빈 데이터(source none)로 기존 KPI를 0건으로 덮어쓰지 않는다. */
+  if (source === 'none' || !Array.isArray(records) || records.length === 0) {
+    throw new Error(`empty_command_data: source=${source} — refusing to overwrite jisu/kpi_daily`);
+  }
 
   let passesVal = null;
   try { passesVal = await read('jisu/temp_zone_passes', 'GET'); } catch (_) { /* 선택 */ }
 
   const results = [];
-  for (const dateStr of dates) {
+  for (const dateStr of list) {
     const tasks = selectJisuCommandsForDate(records, dateStr);
     const summary = aggregateDailyKpi(tasks, dateStr, {
       tempZonePassCount: rollup.countTempPasses(passesVal, dateStr),
@@ -70,11 +96,29 @@ async function runBackfill({ dates, dryRun = false, log = console.log, read = ro
 
 async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
+  if (args.error) {
+    console.error(`[backfill] Invalid arguments: ${args.error}`);
+    console.error('Usage: node scripts/backfill-kpi-daily.js --from YYYY-MM-DD --to YYYY-MM-DD [--dry-run]  (or --date YYYY-MM-DD)');
+    process.exitCode = 1;
+    return;
+  }
+  for (const [name, val] of [['--from', args.from], ['--to', args.to], ['--date', args.date]]) {
+    if (val != null && !isValidYmd(val)) {
+      console.error(`[backfill] Invalid ${name}: ${val} — YYYY-MM-DD 형식의 실제 날짜여야 합니다.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   let dates;
   if (args.date) dates = [args.date];
   else if (args.from && args.to) dates = enumerateDates(args.from, args.to);
   else {
     console.error('Usage: node scripts/backfill-kpi-daily.js --from YYYY-MM-DD --to YYYY-MM-DD [--dry-run]  (or --date YYYY-MM-DD)');
+    process.exitCode = 1;
+    return;
+  }
+  if (!dates.length) {
+    console.error('[backfill] Empty date range.');
     process.exitCode = 1;
     return;
   }
@@ -102,4 +146,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, enumerateDates, runBackfill, main };
+module.exports = { parseArgs, enumerateDates, runBackfill, main, isValidYmd, DATE_RE };

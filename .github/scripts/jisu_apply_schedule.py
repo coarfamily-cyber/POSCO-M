@@ -949,7 +949,9 @@ def run_v2(dry: bool = False) -> int:
             ok = db_put(sch_path, {"by": BY, "t": t, "v": dump_v(sch)}, sch_etag, dry)
         if ok:
             print(f"[jisu] (v2) 완료 — 완료 초기화 {closed_cnt}건 · 카드 {added}건 추가 · 특이사항 {len(new_memos)}건 추가 · 예약 {marked}건 applied 마킹")
-            if not dry and added > 0:
+            # 2026-12-22: 1차 시도에서 CKEY 가 저장되고 2차 시도에서 added==0 이 되어도
+            # ever_added_ids(재시도 누적) 기준으로 알림을 보낸다 — 412 재시도 때 신규 알림이 누락되지 않게.
+            if not dry and ever_added_ids:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
                 # 2026-12-17 보완 — cmds[-added:] 위치 자름 대신 ever_added_ids(묶음별로 더해진 신규 id 누적)로
                 # 집계한다. 묶음별 목록을 이어 붙인 cmds 에서는 새 카드가 끝에 있지 않을 수 있다.
@@ -1015,9 +1017,12 @@ def run(dry: bool = False) -> int:
             print(f"[jisu] 완료 — 완료 초기화 {closed_cnt}건 · 카드 {added}건 추가 · 특이사항 {len(new_memos)}건 추가 · 예약 {marked}건 applied 마킹")
             if cmds_changed and not dry:
                 mirror_zones(cmds, t)
-            if not dry and added > 0:
+            # 2026-12-22: 412 재시도로 added==0 이 되어도 ever_added_ids 기준으로 알림을 보낸다.
+            if not dry and ever_added_ids:
                 # 지난 날짜 예약을 소급 마킹한 closed 카드는 알리지 않는다 (오늘 실제로 열린 작업만)
-                notify_new([r for r in cmds[-added:] if not r.get("closed")], web_push=not morning)
+                notify_new([r for r in cmds
+                            if isinstance(r, dict) and str(r.get("id")) in ever_added_ids and not r.get("closed")],
+                           web_push=not morning)
             morning_tail([c for c in cmds if isinstance(c, dict) and str(c.get("id")) in ever_added_ids and not c.get("closed")], cmds, dry, morning)
             return 0
         time.sleep(1)   # 다른 기기 저장과 겹침 → 다시 읽고 재계산

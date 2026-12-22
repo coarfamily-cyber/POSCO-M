@@ -16,6 +16,7 @@ async function approve(req, body) {
   let me;
   try { me = await checkTokenAccount(caller); }
   catch (_) { throw httpErr(502, '관리자 계정 상태를 확인하지 못했습니다'); }
+  if (me && me.found === false) throw httpErr(403, '삭제되었거나 존재하지 않는 계정입니다');
   if (me && me.disabled) throw httpErr(403, '사용이 중지된 계정입니다');
   if (me && me.stale) throw httpErr(403, '권한이 변경되었습니다. 다시 로그인해 주세요');
 

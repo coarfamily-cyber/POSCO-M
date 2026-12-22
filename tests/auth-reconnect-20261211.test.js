@@ -100,7 +100,8 @@ test('A-6 저장된 세션으로 다시 들어온 기기 — Firebase 로그인 
   assert.ok(b.includes("S.authLink = 'needs-login'"), '복구 실패 상태를 남기지 않는다');
   assert.ok(b.includes('jisu:auth-missing'), '화면이 알 수 있는 이벤트가 없다');
   assert.ok(b.includes("toast('동기화 인증이 만료되었습니다. 한 번만 다시 로그인해 주세요.')"), '한 번 알림이 없다');
-  assert.ok(b.includes("mode: (String(S.adminCreds.id) === DEV_ID ? 'dev' : 'admin')"), '메모리 비밀번호로만 재발급해야 한다');
+  assert.ok(b.includes("mode: (String(adminCreds.id) === DEV_ID ? 'dev' : 'admin')"), '메모리 비밀번호로만 재발급해야 한다');
+  assert.equal(/S\.adminCreds/.test(gate), false, 'adminCreds 가 공개 state(S) 에 남아 있다');
   assert.ok(!/localStorage\.setItem\([^)]*adminCreds/i.test(gate), '비밀번호를 저장하면 안 된다');
   /* boot 의 저장 세션 경로에서 호출된다 */
   const boot = gate.slice(gate.indexOf('function boot()'), gate.indexOf('function boot()') + 2600);

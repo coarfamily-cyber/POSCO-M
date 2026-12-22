@@ -1351,6 +1351,33 @@ var JISU_MAIL_PARSER = (function () {
     return false;
   }
 
+  /* 실제 이메일 주소만 뽑는다 — 표시 이름("hansungpm <evil@attacker.com>")의 문자열에 속지 않는다.
+     2026-12-22 보안: 발신 허용 목록을 표시 이름 부분 일치(indexOf)로 비교하던 우회 차단. */
+  function senderAddress_(from) {
+    var s = String(from == null ? '' : from).trim();
+    var m = s.match(/<([^<>]*)>\s*$/);
+    var addr = (m ? m[1] : s).trim().toLowerCase();
+    if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(addr)) return '';
+    return addr;
+  }
+  function senderAllowed_(from, senders) {
+    var addr = senderAddress_(from);
+    if (!addr) return false;
+    var at = addr.lastIndexOf('@');
+    var domain = at >= 0 ? addr.slice(at + 1) : '';
+    if (!domain) return false;
+    for (var i = 0; i < (senders || []).length; i++) {
+      var tok = String(senders[i] == null ? '' : senders[i]).trim().toLowerCase();
+      if (!tok) continue;
+      if (tok.indexOf('@') >= 0) {
+        if (addr === tok) return true;
+      } else if (domain === tok || domain.indexOf(tok + '.') === 0 || domain.indexOf('.' + tok + '.') >= 0 || domain.slice(-(tok.length + 1)) === '.' + tok) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function shouldProcess(m, cfg) {
     m = m || {};
     cfg = cfg || {};
@@ -1364,10 +1391,7 @@ var JISU_MAIL_PARSER = (function () {
       if (AD_RE.test(subject) && !WORK_RE.test(subject + '\n' + body)) return false;
       return true;
     }
-    var fromOk = false;
-    for (var i = 0; i < senders.length; i++) {
-      if (senders[i] && from.toLowerCase().indexOf(String(senders[i]).toLowerCase()) >= 0) { fromOk = true; break; }
-    }
+    var fromOk = senderAllowed_(from, senders);
     var subjOk = false;
     for (var j = 0; j < keywords.length; j++) {
       if (keywords[j] && subject.indexOf(keywords[j]) >= 0) { subjOk = true; break; }
@@ -1789,6 +1813,23 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   try { body = msg.getPlainBody() || ''; } catch (e) { body = msg.getBody() || ''; }
   if (body.length > 30000) body = body.slice(0, 30000);
 
+  /* 2026-12-22 보안: 광고·스팸·발신자 위조 메일이 HTML 표 추출·Gemini Vision(extractScheduleTotals·
+     extractMatrixFromInlineImages_)을 먼저 타지 않도록 shouldProcess 검사를 그 앞에서 수행한다.
+     (이미지 프롬프트 인젝션으로 만든 텍스트가 body 앞에 합쳐진 뒤 필터를 우회하던 경로 차단) */
+  var okToProcess = JISU_MAIL_PARSER.shouldProcess(
+    { from: from, subject: subject, body: body, hasSrcLabel: hasSrcLabel },
+    { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }
+  );
+  if (!okToProcess) {
+    /* 라벨은 붙이지 않고 기억도 하지 않는다 — 나중에 필터를 고쳐 이 메일이 다시 대상이 되면 그때 읽힌다.
+       (검색은 라벨 기준이라 매 5분 다시 보는 메일 수는 몇 통 안 된다) */
+    var botMail = JISU_MAIL_PARSER.isSystemBotMail ? JISU_MAIL_PARSER.isSystemBotMail(from, subject) : false;
+    log_('[skip] ' + (botMail
+      ? 'GitHub·Vercel 등 개발·배포 알림 메일로 보여 무시: '
+      : '광고·개인 메일로 보여 건너뜀: ') + subject);
+    return { skipped: true, reason: botMail ? 'bot' : 'irrelevant' };
+  }
+
   /* 본문 HTML 표(출하 일정표)가 있으면 날짜별 합계 줄을 앞에 붙여 함께 파싱한다 */
   try {
     var totalLines = JISU_MAIL_PARSER.extractScheduleTotals(msg.getBody() || '', kstToday_());
@@ -1808,20 +1849,6 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
       body = imgLines.join('\n') + '\n' + body;
     }
   } catch (eImg) { log_('[이미지표] 추출 실패(본문만 파싱): ' + eImg); }
-
-  var okToProcess = JISU_MAIL_PARSER.shouldProcess(
-    { from: from, subject: subject, body: body, hasSrcLabel: hasSrcLabel },
-    { allowSenders: CFG.ALLOW_SENDERS, subjectKeywords: CFG.SUBJECT_KEYWORDS }
-  );
-  if (!okToProcess) {
-    /* 라벨은 붙이지 않고 기억도 하지 않는다 — 나중에 필터를 고쳐 이 메일이 다시 대상이 되면 그때 읽힌다.
-       (검색은 라벨 기준이라 매 5분 다시 보는 메일 수는 몇 통 안 된다) */
-    var botMail = JISU_MAIL_PARSER.isSystemBotMail ? JISU_MAIL_PARSER.isSystemBotMail(from, subject) : false;
-    log_('[skip] ' + (botMail
-      ? 'GitHub·Vercel 등 개발·배포 알림 메일로 보여 무시: '
-      : '광고·개인 메일로 보여 건너뜀: ') + subject);
-    return { skipped: true, reason: botMail ? 'bot' : 'irrelevant' };
-  }
 
   var parsed = JISU_MAIL_PARSER.parse(body, kstToday_());
   var cards = mergeLotAndMatrixCards_(parsed.items).slice(0, CFG.MAX_CARDS_PER_RUN);

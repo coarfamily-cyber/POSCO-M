@@ -546,7 +546,8 @@ test('15. database.rules.json — 유료 알림 노드 삭제 · kpi_daily/audit
   });
   assert.equal(j.kpi_daily['.write'], false);
   assert.deepEqual(j.kpi_daily['.indexOn'], ['date']);
-  assert.ok(j.audit_logs['.write'].includes('!data.exists()'));
+  assert.ok(j.audit_logs.$logId['.write'].includes('!data.exists()'));
+  assert.equal(j.audit_logs['.write'], false, 'audit_logs 루트 쓰기는 닫혀 있어야 한다(append-only)');
   const s = JSON.stringify(j);
   assert.ok(!/notify|kakao|solapi|aligo/i.test(s), '규칙에 유료 알림 잔재');
   assert.ok(!s.includes('jisu/users') && !s.includes('shift_lead'));

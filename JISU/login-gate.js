@@ -154,11 +154,14 @@
     authLink: '',                                 /* '' | 'linked' | 'skipped' — 이번 화면에서의 마지막 결과 */
     authApiOff: false,                            /* API 가 503(환경변수 미설정) → 더 부르지 않는다 */
     dbDenied: false,                              /* RTDB 직접 접근이 권한 거부 → API 로 갈아탄다 */
-    adminCreds: null,                             /* 관리자 비밀번호는 메모리에만 둔다(저장 안 함) */
     statusTimer: null,
     syncAttached: false,
     tzReqs: readJson(K_TZREQ, {}) || {}          /* 대근·지원 초대 요청 { shiftKey: { reqId: req } } */
   };
+  /* 관리자·개발자 비밀번호는 메모리에만 둔다(저장 안 함).
+     2026-12-22 — 공개 state(S) 에 두면 페이지의 모든 스크립트가 평문 비밀번호를 읽을 수 있어,
+     클로저 내부 변수로 분리하고 로그아웃 시 즉시 비운다. */
+  var adminCreds = null;
 
   /* ── Firebase / REST ──────────────────────────────────────────────────── */
   var DB = null;
@@ -421,9 +424,10 @@
   function adminSession() {
     var s = readJson(K_ADMIN, null);
     if (!s || (s.role !== 'admin' && s.role !== 'dev')) return null;
-    /* 7777 계정은 별도 개발자 권한이 아니라 지수 관리자 계정이다. */
-    if (s.role === 'dev' && s.id === DEV_ID) {
-      s.role = 'admin';
+    /* 2026-12-22 — 7777 은 개발자(role 'dev') 세션으로 유지한다.
+       예전 버전이 admin 으로 저장해 둔 세션이 남아 있으면 dev 로 되돌린다(기기 제한 없음·reset-phone 노출). */
+    if (s.role === 'admin' && s.id === DEV_ID) {
+      s.role = 'dev';
       setAdminSession(s);
     }
     return s;
@@ -548,7 +552,7 @@
      기기에는 `jisu-admin-session-v1`(아이디·세션ID)만 남고 Firebase 로그인(LOCAL)이 없으면
      예전에는 아무 것도 하지 않아 잠근 규칙 아래에서 로컬 수정이 조용히 동기화되지 않았다.
        ① Firebase 가 저장해 둔 로그인을 먼저 기다린다(onAuthStateChanged 첫 응답).
-       ② 이번 화면에서 비밀번호를 받아 둔 경우(S.adminCreds, 메모리에만 있음)에만 /api/session 으로 다시 발급받는다.
+       ② 이번 화면에서 비밀번호를 받아 둔 경우(클로저 메모리 변수 adminCreds, 저장 안 함)에만 /api/session 으로 다시 발급받는다.
        ③ 둘 다 없으면 화면에 한 번만 알리고 `jisu:auth-missing` 이벤트를 보낸다 — 조용한 실패를 만들지 않는다.
      비밀번호를 저장하지 않으므로 서버 토큰을 혼자 다시 발급할 수는 없다(발급 권한은 로그인 확인만). */
   var resumeWarned = false;
@@ -572,8 +576,8 @@
     });
     return waitRestore.then(function (ok) {
       if (ok) return true;
-      if (S.adminCreds && S.adminCreds.id && S.adminCreds.pw != null) {
-        return linkAuth({ mode: (String(S.adminCreds.id) === DEV_ID ? 'dev' : 'admin'), id: S.adminCreds.id, pw: S.adminCreds.pw });
+      if (adminCreds && adminCreds.id && adminCreds.pw != null) {
+        return linkAuth({ mode: (String(adminCreds.id) === DEV_ID ? 'dev' : 'admin'), id: adminCreds.id, pw: adminCreds.pw });
       }
       S.authLink = 'needs-login';
       if (!resumeWarned) {
@@ -618,7 +622,7 @@
     if (!SESSION_API || S.authApiOff) return Promise.resolve(false);
     return sessionCall({
       mode: 'worker_enroll', workerId: key, name: u.name, zone: u.zone,
-      photo: u.photo || '', device: u.device || deviceId()
+      photo: u.photo || '', device: u.device || deviceId(), crew: normCrew(u.crew)
     }).then(function (r) {
       if (r && (r.status === 200 || r.status === 201)) return true;
       warnOnce('enroll', '[jisu-login] 가입 신청을 서버에 전달하지 못했습니다 (HTTP ' + (r ? r.status : 'network') + ')');
@@ -650,6 +654,7 @@
       if (st !== 'approved' && st !== 'pending') return false;
       var next = {
         name: r.body.name || cur.name || '', zone: r.body.zone || cur.zone || '',
+        crew: normCrew(r.body.crew != null ? r.body.crew : cur.crew),
         photo: r.body.photo || cur.photo || '', status: st,
         at: Number(r.body.at) || cur.at || nowMs()
       };
@@ -1577,10 +1582,10 @@
       var role = (v.mode === 'dev' || String(id == null ? '' : id).trim() === DEV_ID) ? 'dev' : 'admin';
       var device = isMobile() ? 'mobile' : 'desktop';
       var now = nowMs();
-      S.adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함 */
+      adminCreds = { id: String(id || ''), pw: String(pw || '') };   /* 메모리에만 — 저장 안 함(공개 state 에 노출하지 않음) */
 
       if (role === 'dev') {
-        setAdminSession({ role: 'admin', id: DEV_ID, sid: randId('am'), device: 'desktop', at: now });
+        setAdminSession({ role: 'dev', id: DEV_ID, sid: randId('am'), device: 'desktop', at: now });
         hideGate(); S.gateMode = '';
         refreshAuthSurface();
         openPanel();
@@ -1635,8 +1640,8 @@
     refreshAuthSurface();
     openPanel();
     /* 데스크탑은 폰 승인이 끝나는 순간이 관리자 로그인 성공 시점 — 그때 받아 둔 입력으로 토큰을 연결한다 */
-    if (S.adminCreds && S.adminCreds.id && S.adminCreds.pw != null) {
-      linkAuth({ mode: 'admin', id: S.adminCreds.id, pw: S.adminCreds.pw });
+    if (adminCreds && adminCreds.id && adminCreds.pw != null) {
+      linkAuth({ mode: 'admin', id: adminCreds.id, pw: adminCreds.pw });
     }
   }
   function finishDeskReject() {
@@ -1744,6 +1749,7 @@
   }
 
   function logoutAdmin() {
+    adminCreds = null;            /* 메모리 평문 비밀번호 즉시 삭제 */
     var s = adminSession();
     if (s && s.role === 'admin' && s.device === 'desktop' && S.desk && S.desk.active && S.desk.active.id === s.sid) {
       S.desk.active = null; writeJson(K_DESK, S.desk); dbRemove('auth_desktop/active');
@@ -2389,6 +2395,7 @@
   }
 
   function logoutByOtherDesktop() {
+    adminCreds = null;            /* 메모리 평문 비밀번호 즉시 삭제 */
     clearAdminSession();
     signOutFirebase();
     closePanel();

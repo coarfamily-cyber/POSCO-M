@@ -607,10 +607,13 @@ test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, 계정 관�
   /* 2026-12-14 — 노드 통째 삭제·덮어쓰기 차단: 루트 .write 는 닫고 req·active 개별 경로에만 연다.
      화면(login-gate)도 auth_desktop/req · auth_desktop/active 만 쓰고 지운다. */
   assert.equal(rules.auth_desktop['.write'], false, 'auth_desktop 루트 쓰기가 열려 있다(통째 삭제 위험)');
-  assert.equal(rules.auth_desktop.req['.write'], true, 'req 쓰기 경로가 없다');
+  /* 2026-12-22 P0 — 미인증 PC 승인 자가승인·강제 로그아웃 차단: req 는 새 pending 생성만(기존 값 갱신은 admin),
+     active 는 admin 토큰만 쓴다. */
+  assert.ok(rules.auth_desktop.req['.write'].includes("!data.exists() && newData.exists() && newData.child('status').val() === 'pending'"), 'req 미인증 새 pending 제한이 없다');
+  assert.ok(rules.auth_desktop.req['.write'].includes("auth != null && auth.token.role === 'admin'"), 'req admin 갱신 경로가 없다');
   assert.ok(rules.auth_desktop.req['.validate'].includes("hasChildren(['id', 'dev', 'at', 'status'])"));
   assert.ok(rules.auth_desktop.req['.validate'].includes("'pending'"));
-  assert.equal(rules.auth_desktop.active['.write'], true, 'active 쓰기 경로가 없다');
+  assert.equal(rules.auth_desktop.active['.write'], "auth != null && auth.token.role === 'admin'", 'active 쓰기는 admin 만 허용해야 한다');
   assert.ok(rules.auth_desktop.active['.validate'].includes("hasChildren(['id', 'at'])"));
   /* 우편함 객체에 다른 키를 쌓아 두는 것도 막는다(키 화이트리스트) */
   assert.ok(rules.auth_desktop.req.$k['.validate'].includes("'status'"));
@@ -620,12 +623,14 @@ test('D-1 규칙 — state 는 관리자·승인자 읽기·쓰기, 계정 관�
   /* v2·photos 는 승인자 규칙 그대로 */
   assert.ok(rules.v2.$part['.read'].includes("auth.token.zone === $part"));
   assert.ok(rules.photos.$zone['.write'].includes('approved'));
-  /* 2026-12-12 3cc618e — 알림 구독(push_subs)만은 로그인 없이도 저장된다(작업자가 QR로 구독).
-     대신 구조 검증(sub.endpoint·zone·at)을 통과해야 하고, 승인 클레임을 요구하지 않는다. */
+  /* 2026-12-22 P0 — 알림 구독(push_subs) 은 로그인(auth != null) + 관리자 또는 승인된 자기 구역만 저장.
+     구독 구조 검증(sub.endpoint·zone·at)은 그대로다. */
+  assert.ok(rules.push_subs.$key['.write'].includes('auth != null'));
   assert.ok(rules.push_subs.$key['.write'].includes('newData.exists()'));
   assert.ok(rules.push_subs.$key['.write'].includes("hasChildren(['sub', 'zone', 'at'])"));
   assert.ok(rules.push_subs.$key['.write'].includes("newData.child('sub').hasChild('endpoint')"));
-  assert.equal(rules.push_subs.$key['.write'].includes('approved'), false, 'push_subs 는 로그인 없이 구독할 수 있어야 한다');
+  assert.ok(rules.push_subs.$key['.write'].includes("auth.token.role === 'admin'"));
+  assert.ok(rules.push_subs.$key['.write'].includes("auth.token.approved === true && newData.child('zone').val() === auth.token.zone"));
   /* 2026-12-11 보완: 구역 복사본(zones·notices·zonesRev)은 승인자가 읽는다(쓰기는 관리자만 — 루트 규칙) */
   for (const k of ['zones', 'notices', 'zonesRev']) {
     assert.ok(rules[k], k + ' 규칙이 없다');

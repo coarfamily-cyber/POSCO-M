@@ -144,9 +144,9 @@ test('관리자: 알림 구독은 구역 제한 없이 저장(전체 별표)·�
 
 test('작업자(피치): 알림 구독은 자기 구역으로만 저장, 목록 읽기 불가', async () => {
   const db = pitch();
-  await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: 'pitch', sub: { endpoint: 'x' } }));
-  await assertFails(db.ref('jisu/push_subs/sub_bad').set({ zone: 'outbound', sub: { endpoint: 'x' } }));
-  await assertFails(db.ref('jisu/push_subs/sub_all').set({ zone: '*', sub: { endpoint: 'x' } }));
+  await assertSucceeds(db.ref('jisu/push_subs/sub_new').set({ zone: 'pitch', sub: { endpoint: 'x' }, at: 1 }));
+  await assertFails(db.ref('jisu/push_subs/sub_bad').set({ zone: 'outbound', sub: { endpoint: 'x' }, at: 1 }));
+  await assertFails(db.ref('jisu/push_subs/sub_all').set({ zone: '*', sub: { endpoint: 'x' }, at: 1 }));
   await assertFails(db.ref('jisu/push_subs/sub_o').set(null));
   await assertFails(db.ref('jisu/push_subs').once('value'));
 });
@@ -206,4 +206,38 @@ test('로그인하지 않은 접속: 대시보드 데이터는 모두 불가, PC
   await assertFails(db.ref('jisu/auth_desktop/req').set({ id: 'ds9', dev: 'dv9', at: 'now', status: 'pending' }));
   await assertFails(db.ref('jisu/auth_desktop/req').set({ id: 'ds9', dev: 'dv9', at: 1, status: 'ok' }));
   await assertFails(db.ref('jisu/auth_admin/phone').set({ deviceId: 'dv1', at: 1 }));
+});
+
+/* 2026-12-22 P0 — fx_events 자식 허용 규칙 · audit_logs append-only · auth_desktop 자가승인·강제로그아웃 차단 */
+test('fx_events: 정상 이벤트 허용·알 수 없는 키 거부 (규칙 정합성)', async () => {
+  const rulesStr = fs.readFileSync(path.join(__dirname, '..', '..', 'database.rules.json'), 'utf8');
+  const j = JSON.parse(rulesStr).rules.jisu;
+  const px = j.fx_events.$pushId;
+  ['src', 'type', 'zoneId', 'ts'].forEach((k) => assert.ok(px[k] && px[k]['.validate'], 'fx_events 자식 규칙 누락: ' + k));
+  assert.equal(px.$other['.validate'], false);
+});
+
+test('audit_logs: 새 로그만 추가(append-only) · 기존 로그 덮어쓰기 불가', async () => {
+  const db = admin();
+  await assertSucceeds(db.ref('jisu/audit_logs/log1').set({ action: 'A', ts: 1 }));
+  await assertFails(db.ref('jisu/audit_logs/log1').set({ action: 'B', ts: 2 }));
+  await assertFails(db.ref('jisu/audit_logs/log1').remove());
+  await assertSucceeds(db.ref('jisu/audit_logs/log2').set({ action: 'C', ts: 3 }));
+});
+
+test('auth_desktop: 비인증은 새 pending 생성만 · 자가승인·기존 요청 변조·active 쓰기 불가', async () => {
+  const a = anon();
+  await assertSucceeds(a.ref('jisu/auth_desktop/req').set({ id: 'ds1', dev: 'dv1', at: 1, status: 'pending' }));
+  /* 같은 경로 갱신은 데이터가 이미 있어 불가(비인증) — 자가승인도 불가 */
+  await assertFails(a.ref('jisu/auth_desktop/req').set({ id: 'ds1', dev: 'dv1', at: 1, status: 'approved' }));
+  await assertFails(a.ref('jisu/auth_desktop/req').set({ id: 'ds1', dev: 'dv1', at: 1, status: 'pending' }));
+  await assertFails(a.ref('jisu/auth_desktop/active').set({ id: 'ds1', at: 1 }));
+  /* 비인증이 새 요청을 approved 로 직접 만들 수도 없다 */
+  await env.clearDatabase();
+  await assertFails(a.ref('jisu/auth_desktop/req').set({ id: 'ds2', dev: 'dv2', at: 1, status: 'approved' }));
+  /* 관리자는 승인·활성 쓰기 가능 */
+  const ad = admin();
+  await assertSucceeds(ad.ref('jisu/auth_desktop/req').set({ id: 'ds3', dev: 'dv3', at: 1, status: 'pending' }));
+  await assertSucceeds(ad.ref('jisu/auth_desktop/req').set({ id: 'ds3', dev: 'dv3', at: 1, status: 'approved' }));
+  await assertSucceeds(ad.ref('jisu/auth_desktop/active').set({ id: 'ds3', at: 2 }));
 });

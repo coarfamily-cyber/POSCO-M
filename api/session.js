@@ -62,7 +62,8 @@ function workerView(u) {
     approved: approved,
     at: Number(u.at) || 0,
     approvedAt: Number(u.approvedAt) || 0,
-    device: String(u.device || '')
+    device: String(u.device || ''),
+    crew: /^[1-4]조$/.test(String(u.crew || '')) ? String(u.crew) : ''
   };
 }
 
@@ -125,7 +126,10 @@ async function session(body) {
     const cur = workerView(await dbGet(AUTH_USERS + '/' + workerId));
     if (cur && cur.approved) throw httpErr(409, 'already_approved');
     if (cur && cur.status === 'pending') return { ok: true, status: 'pending', existing: true };
+    const crewRaw = String(body.crew || '').trim();
+    const crew = /^[1-4]조$/.test(crewRaw) ? crewRaw : '';
     const rec = { name: name, zone: zone, status: 'pending', at: Date.now(), device: device.slice(0, 60), via: 'api' };
+    if (crew) rec.crew = crew;
     if (photo) rec.photo = photo;
     await dbPut(AUTH_USERS + '/' + workerId, rec);
     return { ok: true, status: 'pending' };
@@ -136,6 +140,7 @@ async function session(body) {
     const v = workerView(await dbGet(AUTH_USERS + '/' + workerId));
     if (!v) return { ok: true, status: 'none' };
     const out = { ok: true, status: v.status, name: v.name, zone: v.zone, at: v.at, approvedAt: v.approvedAt };
+    if (v.crew) out.crew = v.crew;
     /* 사진은 그 기기(가입할 때 쓴 기기)에만 돌려준다 — 이름만 아는 사람에게 얼굴 사진이 새지 않게 */
     if (v.device && device && v.device === device) {
       const raw = await dbGet(AUTH_USERS + '/' + workerId + '/photo');

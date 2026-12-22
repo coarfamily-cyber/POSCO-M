@@ -89,6 +89,7 @@ module.exports = async function handler(req, res) {
          서비스 계정이 아직 없으면(마이그레이션 전) 조회할 수 없으므로 지금과 같이 진행한다. */
       try {
         const st = await checkTokenAccount(caller);
+        if (st.found === false) return res.status(403).json({ ok: false, error: '삭제되었거나 존재하지 않는 계정입니다' });
         if (st.disabled) return res.status(403).json({ ok: false, error: '사용이 중지된 계정입니다' });
         if (st.stale) return res.status(403).json({ ok: false, error: '권한이 변경되었습니다. 다시 로그인해 주세요' });
       } catch (e) {

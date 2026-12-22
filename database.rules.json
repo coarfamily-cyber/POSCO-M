@@ -22,14 +22,14 @@
         ".read": true,
         ".write": false,
         "req": {
-          ".write": true,
+          ".write": "(!data.exists() && newData.exists() && newData.child('status').val() === 'pending') || (auth != null && auth.token.role === 'admin')",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'dev', 'at', 'status']) && newData.child('id').isString() && newData.child('id').val().length <= 64 && newData.child('dev').isString() && newData.child('dev').val().length <= 64 && newData.child('at').isNumber() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected'))",
           "$k": {
             ".validate": "$k === 'id' || $k === 'dev' || $k === 'at' || $k === 'status' || $k === 'ua'"
           }
         },
         "active": {
-          ".write": true,
+          ".write": "auth != null && auth.token.role === 'admin'",
           ".validate": "!newData.exists() || (newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('id').val().length <= 64 && newData.child('at').isNumber())",
           "$k": {
             ".validate": "$k === 'id' || $k === 'at'"
@@ -101,7 +101,7 @@
       "push_subs": {
         ".read": "auth != null && auth.token.role === 'admin'",
         "$key": {
-          ".write": "newData.exists() && newData.hasChildren(['sub', 'zone', 'at']) && newData.child('zone').isString() && newData.child('at').isNumber() && newData.child('sub').hasChild('endpoint')"
+          ".write": "auth != null && newData.exists() && newData.hasChildren(['sub', 'zone', 'at']) && newData.child('zone').isString() && newData.child('at').isNumber() && newData.child('sub').hasChild('endpoint') && (auth.token.role === 'admin' || (auth.token.approved === true && newData.child('zone').val() === auth.token.zone))"
         }
       },
       "fx_events": {
@@ -111,6 +111,18 @@
         ],
         "$pushId": {
           ".write": "auth != null && newData.child('src').val() === 'mobile' && newData.child('type').val() === 'cel' && newData.child('zoneId').isString() && newData.child('zoneId').val().length <= 32 && newData.child('ts').val() === now",
+          "src": {
+            ".validate": "newData.val() === 'mobile'"
+          },
+          "type": {
+            ".validate": "newData.val() === 'cel'"
+          },
+          "zoneId": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
           "$other": {
             ".validate": false
           }
@@ -132,7 +144,10 @@
       },
       "audit_logs": {
         ".read": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'dev')",
-        ".write": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'dev') && !data.exists()",
+        ".write": false,
+        "$logId": {
+          ".write": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'dev') && !data.exists()"
+        },
         ".indexOn": [
           "ts",
           "action"
