@@ -18664,8 +18664,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 2026-12-10 AGI 3단계 — 일괄 지시 문구만 있는 줄("작업 다 잡아줘"·"등록해줘")은 작업이 아니다.
            수량·단위가 붙은 줄은 위 가드(ignoreRes 는 수량 없는 줄에만 적용)로 걸리지 않는다. */
         /^(?:작업|일정|일괄)?\s*(?:을|를)?\s*(?:다|모두|전부)?\s*(?:잡아|등록해|넣어|처리해|정리해)\s*(?:줘|주세요|줄래|주라)?[.!~]*$/,
-        /* 2026-12-16 — 카톡 복붙 시스템 안내 문구(사진·이모티콘·삭제된 메시지 등)는 작업 카드가 아니다 */
-        /^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)[.!~]*$/
+        /* 2026-12-16/22 — 카톡 복붙 시스템 안내 문구·단독 시각·읽음 표시는 작업 카드가 아니다 */
+        /^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)(?:[을를]\s*보냈습니다)?[.!~]*$/,
+        /^(?:오전|오후)\s*\d{1,2}:\d{2}$/,
+        /^(?:안)?읽음\s*\d+$/
       ];
       /* 비입고·비출고 안내 줄 (2026-12-01 수뽕 님 지시) — "알루미늄 파우치백은 12월9일은 입고 없을 예정입니다."
          처럼 바로 위 날짜의 작업으로 잡히면 안 되는 안내 문구. 숫자·단위(16kg)가 섞여 있어도 버린다(아래 단위 가드와 무관). */
@@ -30989,7 +30991,7 @@ paint()})();</script>
         var candSy = sy + '-' + String(mShortY[2]).padStart(2,'0') + '-' + String(mShortY[3]).padStart(2,'0');
         if(isValidYmd(candSy)) return candSy;
       }
-      var m2 = s.match(/(?:^|[\s(\[])(\d{1,2})(?:[./월]\s*|월)(\d{1,2})일?(?:$|[\s)\],~-])/);
+      var m2 = s.match(/(?:^|[\s(\[])(\d{1,2})(?:[./월]\s*|월)(\d{1,2})일?(?:$|[\s()\]\[,~-])/);
       if(m2){
         var mo = parseInt(m2[1], 10), dy = parseInt(m2[2], 10);
         /* 2026-12-18/21 자가검증 보완 — 괄호 안 분수((1/2)·(3/4)) 및 단위 앞 분수 수량(1/2 톤 · 3/4 파렛트)은 날짜가 아니다 */
@@ -33105,8 +33107,9 @@ paint()})();</script>
         if(detectedRange){
           curDates = detectedRange.dates;
           curDate = curDates[0];
-          var strippedRange = rawLine.replace(/^[◆❖•]\s*/, '').replace(detectedRange.matched, '').trim();
+          var strippedRange = rawLine.replace(/^[◆❖•]\s*/, '').replace(detectedRange.matched, '').replace(/^[\s,·:：\-]+/, '').trim();
           if(strippedRange.length < 2) continue;
+          rawLine = strippedRange;
         }else{
           var detectedDate = parseKoreanDate(rawLine.replace(/^[◆❖•]\s*/, ''), null);
           if(detectedDate){
@@ -33135,8 +33138,9 @@ paint()})();</script>
           var explicitItemDate = parseKoreanDate(ln.replace(/^[◆❖•]\s*/, ''), null);
           var targetDates = explicitItemDate ? [explicitItemDate] : (curDates.length ? curDates : [curDate]);
           var clean = ln
-            .replace(/^(?:[•\-*▪▫◆]+|\d+[.)])\s*/, '')
-            .replace(/^(?:오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일|\d{1,2}\s*[./월]\s*\d{1,2}일?)\s+/, '')
+            .replace(/^(?:[•\-*▪▫◆①-⑳]+|\d+[.)])\s*/, '')
+            .replace(/^(?:(?:\[\s*긴급\s*\]|\(\s*긴급\s*\)|【\s*긴급\s*】)\s*)[①-⑳]+\s*/, '[긴급] ')
+            .replace(/^(?:오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일|\d{1,2}\s*[./월]\s*\d{1,2}일?(?:\s*\([일월화수목금토](?:요일)?\))?)\s+/, '')
             .replace(/\s*(?:잡아주고|올려줘|등록해줘|등록해|해줘|부탁해)\.?$/, '')
             .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:톤|ton)/gi, '$1 TON')
             .replace(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*t(?![A-Za-z가-힣])/gi, '$1 TON')
@@ -33150,10 +33154,12 @@ paint()})();</script>
             .replace(/\s{2,}/g, ' ')
             .trim();
 
-          /* 파렛트 288 EA = 1대 자동 환산 (천 단위 쉼표 포함 지원) */
+          /* 파렛트 288 EA = 1대 자동 환산 (천 단위 쉼표 + 432 EA -> 1.5대 소수점 대수 지원) */
           clean = clean.replace(/(파렛트|팔레트)\s*([\d,]+)\s*EA/gi, function(m, pw, numStr){
             var n = Number(String(numStr).replace(/,/g, ''));
-            return (n > 0 && n % 288 === 0) ? (pw + ' ' + (n / 288) + '대') : m;
+            if(!(n > 0)) return m;
+            var d = Math.round((n / 288) * 100) / 100;
+            return (d > 0) ? (pw + ' ' + d + '대') : m;
           });
 
           if(!clean || clean.length < 2) return;
