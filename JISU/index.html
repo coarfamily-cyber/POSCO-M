@@ -12355,6 +12355,23 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
       <img src="./assets/plant-map-hextech.webp?v=202612161040" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <!-- 스텝6 탄성 함몰(중력 우물) SVG 필터 — 데스크톱·크롬 지도 1안 전용 (2026-12-22)
+           지도 이미지(#mapStage > img.map-bg)에 filter:url(#step6DentFilter) 로 잠깐 걸어
+           방사형 오목 변위 맵(step6DentImg)으로 피격 지점 주변만 부드럽게 잡아당긴다.
+           Safari·모바일은 Canvas drawConcaveDentShading 폴백. 4200ms 뒤 mapImg.style.filter='' 완전 해제. -->
+      <svg id="step6DentSvg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
+        <defs>
+          <filter id="step6DentFilter" filterUnits="userSpaceOnUse" x="0" y="0" width="960" height="630" color-interpolation-filters="sRGB">
+            <feFlood x="0" y="0" width="100%" height="100%" flood-color="rgb(128,128,128)" result="baseMap" />
+            <feImage id="step6DentImg" x="0" y="0" width="280" height="190" preserveAspectRatio="none" result="dentPatch" />
+            <feMerge result="fullMap">
+              <feMergeNode in="baseMap" />
+              <feMergeNode in="dentPatch" />
+            </feMerge>
+            <feDisplacementMap id="step6DentDisp" in="SourceGraphic" in2="fullMap" scale="0" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+      </svg>
       <script id="map-style-early">
       /* 지도 1안(마법공학·기본) / 2안(기존) — 저장해 둔 선택을 첫 그림 전에 적용해 깜빡임을 없앤다.
          기본값은 1안이라 <html data-map-style="1"> 이 그대로면 아무것도 하지 않는다. */
@@ -48127,11 +48144,278 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     });
   } catch (_) {}
 
+  /* ══ 탄성 함몰(중력 우물) — 2026-12-22 가이드 5~6절 ═════════════════════════════════
+     · 데스크톱·크롬: #mapStage 안 숨은 SVG 필터 #step6DentFilter — <feFlood rgb(128,128,128)> 위에
+       방사형 오목 변위 맵(feImage)을 합성한 feDisplacementMap 으로 지도 1안 이미지 픽셀을
+       피격 지점 주변만 부드럽게 오목하게 잡아당긴다.
+     · Safari·모바일 폴백 & 공통 셰이딩: Canvas drawConcaveDentShading — 3D 오목 격자 왜곡
+       (forceFallbackGrid) + 방향성 내벽 음영(AO) + 따뜻한 황금빛 반사광(#fff0b3 → #ff9d2e → 투명).
+     · 타이밍 elasticDentFactor(ageMs): 0→220ms 급속 함몰 100% → 220→2500ms 92~100% 유지
+       → 2500→4200ms 서서히 부드럽게 원복 → 0% 에서 mapImg.style.filter = '' 완전 해제(유휴 GPU 0). */
+  var STEP6_DENT_TOTAL_MS = 4200;
+  var STEP6_DENT_KEYS_MS = 220;
+  var STEP6_DENT_HOLD_END_MS = 2500;
+  var __step6DentMapUrl = null;
+  var __step6DentBursts = [];
+  var __step6DentRaf = null;
+  var __step6DentFilterOn = false;
+  var __step6ReducedMQ = null;
+  var __step6ReducedInit = false;
+
+  function isStep6ReducedMotion(){
+    try {
+      if (!__step6ReducedInit) {
+        __step6ReducedMQ = (typeof window.matchMedia === 'function') ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+        __step6ReducedInit = true;
+      }
+      return !!(__step6ReducedMQ && __step6ReducedMQ.matches);
+    } catch (_) { return false; }
+  }
+
+  function buildDentDisplacementDataUrl(){
+    if (__step6DentMapUrl) return __step6DentMapUrl;
+    try {
+      var size = 256, c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      var ctx = c.getContext && c.getContext('2d');
+      if (!ctx || typeof ctx.createImageData !== 'function' || typeof ctx.putImageData !== 'function') return '';
+      var img = ctx.createImageData(size, size), d = img.data, half = size * 0.5;
+      for (var y = 0; y < size; y++) {
+        var dy = (y - half) / half;
+        for (var x = 0; x < size; x++) {
+          var dx = (x - half) / half, r = Math.sqrt(dx * dx + dy * dy), i = (y * size + x) * 4;
+          if (r >= 1 || r < 0.001) { d[i] = d[i + 1] = d[i + 2] = 128; d[i + 3] = 255; continue; }
+          var u = 1 - r;
+          var slope = Math.sin(r * Math.PI) * Math.pow(u, 0.68) * Math.exp(-0.55 * r * r);
+          var rx = (dx / r) * slope;
+          var ry = (dy / r) * slope - slope * 0.16;      /* 약간의 원근 하방 침강 */
+          d[i]     = Math.max(0, Math.min(255, Math.round(128 + rx * 124)));
+          d[i + 1] = Math.max(0, Math.min(255, Math.round(128 + ry * 124)));
+          d[i + 2] = 128; d[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      __step6DentMapUrl = c.toDataURL('image/png');
+      return __step6DentMapUrl;
+    } catch (_) { return ''; }
+  }
+
+  /* 0→220ms 급속 함몰(100%) → 220→2500ms 92~100% 유지 → 2500→4200ms(1.7s) 부드럽게 원복(0%) */
+  function elasticDentFactor(ageMs){
+    if (ageMs <= 0 || ageMs >= STEP6_DENT_TOTAL_MS) return 0;
+    if (ageMs < STEP6_DENT_KEYS_MS) return 1 - Math.pow(1 - ageMs / STEP6_DENT_KEYS_MS, 3.2);
+    if (ageMs < STEP6_DENT_HOLD_END_MS) return 1.0 - 0.08 * ((ageMs - STEP6_DENT_KEYS_MS) / (STEP6_DENT_HOLD_END_MS - STEP6_DENT_KEYS_MS));
+    var t = (ageMs - STEP6_DENT_HOLD_END_MS) / (STEP6_DENT_TOTAL_MS - STEP6_DENT_HOLD_END_MS);
+    return 0.92 * (1 - (1 - Math.pow(1 - t, 3)));
+  }
+
+  /* Canvas 오목 격자 · 내벽 AO · 황금빛 반사광 폴백 (Safari/모바일 & 공통 셰이딩, 가이드 6절) */
+  function drawConcaveDentShading(ctx, cx, cy, btnW, btnH, ageMs, scale, forceFallbackGrid){
+    if (!ctx || typeof ctx.ellipse !== 'function' || typeof ctx.stroke !== 'function' || typeof ctx.clip !== 'function') return;
+    var d = elasticDentFactor(ageMs);
+    if (Math.abs(d) < 0.008) return;
+    var pos = Math.max(0, d);
+    var rx = Math.max(btnW * 1.42, 118 * scale);
+    var ry = Math.max(btnH * 1.55, rx * 0.52);
+
+    ctx.save();
+    ctx.translate(cx, cy + btnH * 0.12);
+
+    if (pos > 0.01) {
+      /* 1) 방향성 내벽 Ambient Occlusion */
+      ctx.save();
+      ctx.globalAlpha = pos * 0.52;
+      var ao = ctx.createRadialGradient(-rx * 0.10, -ry * 0.14, rx * 0.04, 0, 0, rx * 0.96);
+      ao.addColorStop(0.0, 'rgba(10, 7, 5, 0.72)');
+      ao.addColorStop(0.38, 'rgba(18, 12, 8, 0.44)');
+      ao.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = ao;
+      ctx.scale(1, ry / rx);
+      ctx.beginPath(); ctx.arc(0, 0, rx * 0.96, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      /* 2) 3D 오목 격자 왜곡 (Safari/모바일 폴백 시 선명도 상향) */
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 224, 168, 0.55)';
+      ctx.lineWidth = Math.max(0.7, 0.95 * scale);
+      ctx.globalAlpha = pos * (forceFallbackGrid ? 0.30 : 0.14);
+      var warpPt = function (gx, gy) {
+        var rr = Math.hypot(gx / rx, gy / ry);
+        if (rr >= 1) return { x: gx, y: gy };
+        var sink = Math.cos(rr * Math.PI * 0.5);
+        var pull = 1 - sink * sink * 0.30 * pos;
+        return { x: gx * pull, y: gy * pull + sink * sink * 14 * scale * pos };
+      };
+      for (var i = -3; i <= 3; i++) {
+        var ox = (i / 7) * rx * 1.38;
+        ctx.beginPath();
+        for (var s = -10; s <= 10; s++) {
+          var pt = warpPt(ox, (s / 10) * ry * 0.96);
+          if (s === -10) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+        var oy = (i / 7) * ry * 1.45;
+        ctx.beginPath();
+        for (var s2 = -10; s2 <= 10; s2++) {
+          var pt2 = warpPt((s2 / 10) * rx * 0.96, oy);
+          if (s2 === -10) ctx.moveTo(pt2.x, pt2.y); else ctx.lineTo(pt2.x, pt2.y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      /* 3) 따뜻한 호박색~황금빛 내벽 반사광 (#fff0b3 -> #ff9d2e -> 투명) */
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = pos * 0.56;
+      var warm = ctx.createRadialGradient(rx * 0.08, ry * 0.16, rx * 0.02, 0, 0, rx * 0.72);
+      warm.addColorStop(0.0, 'rgba(255, 240, 179, 0.72)');
+      warm.addColorStop(0.36, 'rgba(255, 157, 46, 0.42)');
+      warm.addColorStop(1.0, 'rgba(255, 122, 24, 0)');
+      ctx.fillStyle = warm;
+      ctx.scale(1, ry / rx);
+      ctx.beginPath(); ctx.arc(0, 0, rx * 0.72, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function getStep6MapImg(){
+    try { return document.querySelector('#mapStage > img.map-bg'); } catch (_) { return null; }
+  }
+
+  /* 데스크톱·크롬 = SVG feDisplacementMap, Safari(WebKit)·모바일 UA = Canvas 폴백 */
+  function canUseSvgDentFilter(){
+    try {
+      if (!document.getElementById('step6DentFilter') || !document.getElementById('step6DentDisp') || !document.getElementById('step6DentImg')) return false;
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      var isSafariOnly = /Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR/i.test(ua);
+      return !isSafariOnly;
+    } catch (_) { return false; }
+  }
+
+  function clearStep6DentFilter(){
+    var disp = null, mi = getStep6MapImg();
+    try { disp = document.getElementById('step6DentDisp'); } catch (_) {}
+    try { if (disp) disp.setAttribute('scale', '0'); } catch (_) {}
+    if (mi) {
+      try {
+        if (mi.style.filter) {
+          mi.style.filter = '';
+          void mi.offsetWidth;   /* transition:none 유지한 채 즉시 해제 — 원복 뒤 잔상 0 */
+        }
+        if (mi.style.transition === 'none') mi.style.transition = '';
+      } catch (_) {}
+    }
+    __step6DentFilterOn = false;
+  }
+
+  /* 가장 강한 활성 함몰 하나를 #step6DentFilter 에 반영. 활성 0 / 1안 아님 → 즉시 해제 */
+  function updateStep6DentFilter(now){
+    var mi = getStep6MapImg(), fEl = null, imgEl = null, dispEl = null;
+    try {
+      fEl = document.getElementById('step6DentFilter');
+      imgEl = document.getElementById('step6DentImg');
+      dispEl = document.getElementById('step6DentDisp');
+    } catch (_) {}
+    if (!mi || !fEl || !imgEl || !dispEl || !canUseSvgDentFilter() || !canPlayStep6Fx()) {
+      clearStep6DentFilter();
+      return false;
+    }
+    var best = null, bestAbs = 0;
+    for (var i = 0; i < __step6DentBursts.length; i++) {
+      var b = __step6DentBursts[i];
+      var d = elasticDentFactor(now - b.t0);
+      if (Math.abs(d) > bestAbs) { bestAbs = Math.abs(d); best = { b: b, d: d }; }
+    }
+    if (!best || bestAbs < 0.01) {
+      clearStep6DentFilter();
+      return false;
+    }
+    var mapUrl = buildDentDisplacementDataUrl();
+    if (mapUrl) {
+      try {
+        imgEl.setAttribute('href', mapUrl);
+        try { imgEl.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', mapUrl); } catch (_) {}
+      } catch (_) {}
+    }
+    var b2 = best.b, d2 = best.d;
+    var mw = 0, mh = 0;
+    try {
+      mw = mi.clientWidth || (mi.getBoundingClientRect && mi.getBoundingClientRect().width) || 960;
+      mh = mi.clientHeight || (mi.getBoundingClientRect && mi.getBoundingClientRect().height) || 630;
+      fEl.setAttribute('width', String(Math.ceil(mw)));
+      fEl.setAttribute('height', String(Math.ceil(mh)));
+      var dw = Math.max(b2.btnW * 3.1, 270 * b2.scale);
+      var dh = Math.max(b2.btnH * 3.4, dw * 0.64);
+      imgEl.setAttribute('x', (b2.cx - dw * 0.5).toFixed(1));
+      imgEl.setAttribute('y', (b2.cy + b2.btnH * 0.12 - dh * 0.5).toFixed(1));
+      imgEl.setAttribute('width', dw.toFixed(1));
+      imgEl.setAttribute('height', dh.toFixed(1));
+      /* 양수 scale — 지도 선·타일이 오목한 중력 우물처럼 안쪽으로 당겨진다 */
+      dispEl.setAttribute('scale', (d2 * 34 * b2.scale).toFixed(2));
+    } catch (_) {}
+    if (!__step6DentFilterOn) {
+      try { mi.style.transition = 'none'; } catch (_) {}
+      __step6DentFilterOn = true;
+    }
+    try { mi.style.filter = 'url(#step6DentFilter)'; } catch (_) {}
+    return true;
+  }
+
+  function step6DentDriver(now){
+    __step6DentRaf = null;
+    /* 실제 경과 시각(Date.now) 기준 — rAF 타임스탬프가 실제 시각과 다른 환경에서도 4.2s 정확 */
+    var tNow = Date.now();
+    for (var i = __step6DentBursts.length - 1; i >= 0; i--) {
+      if (tNow - __step6DentBursts[i].t0 >= STEP6_DENT_TOTAL_MS) __step6DentBursts.splice(i, 1);
+    }
+    if (!__step6DentBursts.length) { clearStep6DentFilter(); return; }
+    updateStep6DentFilter(tNow);
+    if (__step6DentBursts.length) __step6DentRaf = requestAnimationFrame(step6DentDriver);
+  }
+
+  function startStep6DentDriver(){
+    if (__step6DentRaf != null) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    __step6DentRaf = requestAnimationFrame(step6DentDriver);
+  }
+
+  /* Safari·모바일 폴백 — 함몰 전용 캔버스가 0→4200ms 동안 공통 셰이딩을 그린다(폭발 캔버스는 2.6s 에 사라진다) */
+  function spawnStep6FallbackDentCanvas(stage, left, top, W, H, cx, cy, bh, btnW, scale, t0, dpr){
+    try {
+      var dcv = document.createElement('canvas');
+      dcv.width = Math.round(W * dpr); dcv.height = Math.round(H * dpr);
+      dcv.className = 'step6-dent-fallback';
+      Object.assign(dcv.style, {
+        position: stage === document.body ? 'fixed' : 'absolute',
+        left: left + 'px', top: top + 'px', width: W + 'px', height: H + 'px',
+        pointerEvents: 'none', zIndex: 9998
+      });
+      stage.appendChild(dcv);
+      var dctx = dcv.getContext && dcv.getContext('2d');
+      if (!dctx) { try { dcv.remove(); } catch (_) {} return; }
+      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      (function dentLoop(now){
+        var age = Date.now() - t0;
+        try { dctx.clearRect(0, 0, W, H); } catch (_) {}
+        if (age < STEP6_DENT_TOTAL_MS && canPlayStep6Fx()) {
+          try { drawConcaveDentShading(dctx, cx, cy, btnW, bh, age, scale, true); } catch (_) {}
+          if (typeof requestAnimationFrame === 'function') requestAnimationFrame(dentLoop);
+        } else {
+          try { dcv.remove(); } catch (_) {}
+        }
+      })(t0);
+    } catch (_) {}
+  }
+
   /* 12282.jpg 스텝6 셀 셰이딩 폭발 (0~2.6s, 지면 균열 없음, 영구 잔상 없음, 클릭 흔적·토스트 없음) */
   function triggerStep6BlastVfx(targetEl, theme) {
     if (!targetEl) return false;
     /* 수뽕 님 조건: 지도 1안·관리자 화면에서만 재생 (2안이거나 작업자 화면이면 아무것도 만들지 않는다) */
     if (!canPlayStep6Fx()) return false;
+    if (isStep6ReducedMotion()) return false;   /* prefers-reduced-motion: reduce → 스킵 */
     theme = theme || 'cel';
     targetEl.blur();
 
@@ -48174,6 +48458,8 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     var eOut = function (t) { return 1 - Math.pow(1 - t, 3); };
     var eOut4 = function (t) { return 1 - Math.pow(1 - t, 4); };
     var clamp = function (v, a, b) { return (v < a ? a : v > b ? b : v); };
+    var dentScale = clamp(((sRect.width || 0) || 940) / 940, 0.62, 1.32);
+    var dentUsesSvg = canUseSvgDentFilter();
 
     /* 단일 쉐이크 락: 다른 구역이 동시 폭발해도 흔들림이 중첩되지 않음 */
     var ownsShake = !__step6ShakeActive && stage !== document.body;
@@ -48194,10 +48480,30 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
       th: (i / 20) * Math.PI * 2, r: rand(12, 19)
     }; });
     var t0 = performance.now();
+    var dentT0 = Date.now() - 1;   /* 트리거 첫 프레임부터 1ms 경과로 잡아 즉시 함몰이 시작된다 */
+
+    /* 탄성 함몰 등록 — Chrome/데스크톱은 SVG 필터(0→4200ms), Safari/모바일은 Canvas 폴백 */
+    if (dentUsesSvg) {
+      /* SVG 필터 좌표계는 지도 이미지(userSpace = #mapStage 기준) — 버튼 중심을 무대 좌표로 저장 */
+      var dentCx = rect.left - sRect.left + rect.width / 2, dentCy = rect.top - sRect.top + rect.height / 2;
+      __step6DentBursts.push({ t0: dentT0, cx: dentCx, cy: dentCy, btnW: rect.width, btnH: bh, scale: dentScale });
+      startStep6DentDriver();
+      try { updateStep6DentFilter(dentT0 + 1); } catch (_) {}
+    } else {
+      spawnStep6FallbackDentCanvas(stage, rect.left - sRect.left - pad, rect.top - sRect.top - pad, W, H, cx, cy, bh, rect.width, dentScale, dentT0, dpr);
+    }
 
     (function loop(now) {
       var age = now - t0, p = age / TOTAL_MS;
       ctx.clearRect(0, 0, W, H);
+
+      /* 0. 공통 오목 셰이딩(Canvas) — Chrome 은 SVG 필터가 지도 픽셀을 휘고 이 셰이딩이 겹쳐 깊이감을 준다 */
+      if (dentUsesSvg) {
+        var dentAge = Date.now() - dentT0;
+        if (dentAge < STEP6_DENT_TOTAL_MS) {
+          try { drawConcaveDentShading(ctx, cx, cy, rect.width, bh, dentAge, dentScale, false); } catch (_) {}
+        }
+      }
 
       if (ownsShake) {
         if (age < 400) {
@@ -48376,6 +48682,22 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
     bind: bindStep6FxListener,
     trigger: triggerStep6BlastVfx,
     ensureBound: ensureStep6FxListener,
+    DENT_TOTAL_MS: STEP6_DENT_TOTAL_MS,
+    elasticDentFactor: elasticDentFactor,
+    buildDentDisplacementDataUrl: buildDentDisplacementDataUrl,
+    drawConcaveDentShading: drawConcaveDentShading,
+    canUseSvgDentFilter: canUseSvgDentFilter,
+    dentStatus: function () {
+      var mi = getStep6MapImg(), disp = null;
+      try { disp = document.getElementById('step6DentDisp'); } catch (_) {}
+      return {
+        active: __step6DentBursts.length,
+        filterOn: __step6DentFilterOn,
+        svgCapable: canUseSvgDentFilter(),
+        scale: disp ? disp.getAttribute('scale') : null,
+        mapFilter: mi ? mi.style.filter : ''
+      };
+    },
     status: function () {
       return { bound: __step6FxBound, bindCount: __step6FxBindCount, hasUnsub: typeof __step6FxUnsub === 'function', shakeActive: __step6ShakeActive, mapStyle: isMapStyle1() ? '1' : '2', workerOnly: isWorkerOnlyView() };
     }
