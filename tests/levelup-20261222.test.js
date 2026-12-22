@@ -170,15 +170,17 @@ runTest('① 정적 — 4대 영역 구현 마커 · 인라인 스크립트 문�
     ['#jisuOfflineBanner{', '오프라인 배너 CSS'], ["el.id='jisuOfflineBanner';", '오프라인 배너 생성'],
     ['jisuOfflineRetry', '재연결 버튼'], ['DB 오프라인 · 재연결 중', '오프라인 배지 문구'], ['DB 재연결됨', '재연결 배지 문구'],
     ['window.jisuDbStatusPaint=paint;', '연결 상태 훅'],
-    ['id="shiftCompletionSummary"', '교대별 완료율 요약 카드'],
-    ['window.jisuShiftCompletionSummary = summarize;', '교대 완료율 집계 공개'],
-    ['class="scs-kpi" href="./admin-kpi-kakao.html"', 'KPI 페이지 연결'],
-    ['class="pf-kpi-link" id="pfKpiLink" href="./admin-kpi-kakao.html"', '실적 창 KPI 연결'],
     ['seen.add(dupKeyOf(rec.date, rec.target, rec.kind, rec.text));', '같은 배치 중복 차단'],
     ['partialFail', '일괄 저장 부분 실패 추적'], ['당일 반영 실패 ', '부분 실패 안내 문구'],
     ['if(!save(CKEY,cmds)){', 'apply 금일작업 저장 실패 가드']
   ];
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 이(가) 없다: ' + needle.slice(0, 70)));
+
+  /* 2026-12-22 수뽕 님 "사이드바에 kpi 없애주고" — 사이드바 KPI 요약·링크(실적 창 포함) 제거, KPI 페이지 파일·비서실장 동작은 유지 */
+  ['id="shiftCompletionSummary"', 'class="shift-comp-summary"', 'class="scs-kpi"', 'id="pfKpiLink"', 'class="pf-kpi-link"', 'window.jisuShiftCompletionSummary', 'jisuShiftCompletionRender'].forEach(needle =>
+    assert.ok(!html.includes(needle), '제거 대상 사이드바 KPI 잔재: ' + needle));
+  assert.ok(fs.existsSync(path.join(ROOT, 'JISU', 'admin-kpi-kakao.html')), 'admin-kpi-kakao.html 파일은 유지한다');
+  assert.ok(html.includes("href: './admin-kpi-kakao.html'"), '비서실장 말풍선 KPI 확인 동작은 유지한다');
 
   /* 2026-12-22 수뽕 님 "비서실장 말풍선에서 알려줘야지" — '오늘의 확인 1가지' 카드는 사이드바가 아니라
      비서실장 말풍선(#chiefBubble) 안 대화창(#cbMsgs) 맨 아래(bottom 고정)에 있고, 인사말 중복 줄은 없앴다. */
@@ -471,40 +473,24 @@ runTest('⑤ 오프라인/RTDB 연결 상태 — 끊기면 상단 배너+재연�
   assertNoNet(w);
 });
 
-/* ─────────────── ⑥ 4조 2교대 교대별 완료율 + KPI 라벨 ─────────────── */
-runTest('⑥ 4조 2교대 — 사이드바 오늘/어제 교대별 완료율 요약 · KPI 페이지 라벨이 core 와 일치', async () => {
+/* ─────────────── ⑥ 4조 2교대 — 사이드바 KPI 제거(2026-12-22 지시) + KPI 라벨 ─────────────── */
+runTest('⑥ 4조 2교대 — 사이드바 KPI 제거 · 근무조 배지 유지 · KPI 페이지 라벨이 core 와 일치', async () => {
   const { w, errors } = await loadIndex();
   assert.deepEqual(errors, [], errors.join(' | '));
   const d = w.document;
-  assert.equal(typeof w.jisuShiftCompletionSummary, 'function', '교대 완료율 집계 훅이 없다');
-  const sum = plain(w.jisuShiftCompletionSummary(KST));
-  const c1 = sum.crews.find(c => c.crew === '1조'), c2 = sum.crews.find(c => c.crew === '2조');
-  assert.equal(c1.total, 2, '1조 오늘 작업 수: ' + JSON.stringify(c1));
-  assert.equal(c1.done, 1);
-  assert.equal(c1.rate, 50);
-  assert.equal(c2.total, 1); assert.equal(c2.done, 0); assert.equal(c2.rate, 0);
-  /* 조별 상태 라벨이 lib/jisu-notify-core.js·JISU_SHIFT 와 같다 */
-  ['1조', '2조', '3조', '4조'].forEach(cr => {
-    const exp = core.crewShiftState(cr, KST).label;
-    const got = sum.crews.find(c => c.crew === cr);
-    assert.equal(got.state, exp, cr + ' 상태 라벨 불일치: ' + got.state + ' vs ' + exp);
-  });
-  const ySum = plain(w.jisuShiftCompletionSummary(shiftYmd(-1)));
-  const c3 = ySum.crews.find(c => c.crew === '3조');
-  assert.equal(c3.total, 1); assert.equal(c3.done, 1); assert.equal(c3.rate, 100);
-
-  /* 사이드바 카드 DOM + KPI 링크 */
-  w.jisuShiftCompletionRender();
-  const card = d.getElementById('shiftCompletionSummary');
-  assert.equal(card.hidden, false, '교대별 완료율 요약이 숨겨져 있다');
-  const todayTxt = card.querySelector('[data-scs-day="today"]').textContent;
-  assert.match(todayTxt, /1조\([주야휴]\d\) 1\/2 50%/);
-  assert.match(todayTxt, /2조\([주야휴]\d\) 0\/1 0%/);
-  const yestTxt = card.querySelector('[data-scs-day="yesterday"]').textContent;
-  assert.match(yestTxt, /3조\([주야휴]\d\) 1\/1 100%/);
-  const kpiLink = card.querySelector('a.scs-kpi');
-  assert.ok(kpiLink && kpiLink.getAttribute('href') === './admin-kpi-kakao.html', '사이드바 KPI 링크가 없다');
-  assert.equal(kpiLink.getAttribute('target'), '_blank');
+  /* 2026-12-22 수뽕 님 "사이드바에 kpi 없애주고" — 사이드바 오늘/어제 완료율 요약·KPI 링크·실적 창 KPI 링크 제거 */
+  assert.equal(typeof w.jisuShiftCompletionSummary, 'undefined', '사이드바 교대 완료율 집계 훅이 남아 있다');
+  assert.equal(d.getElementById('shiftCompletionSummary'), null, '사이드바 교대 완료율 요약 박스가 남아 있다');
+  assert.equal(d.getElementById('pfKpiLink'), null, '실적 창 교대 KPI 링크가 남아 있다');
+  assert.equal(d.querySelector('a.scs-kpi'), null, '사이드바 교대 KPI 링크가 남아 있다');
+  const side = d.getElementById('cmdSide');
+  assert.ok(side && !/교대 KPI|shiftCompletionSummary|scs-kpi/.test(side.innerHTML), '사이드바에 KPI 흔적이 남아 있다');
+  /* 근무조 배지(#shiftCrewBadge)와 이월 버튼은 그대로 유지 */
+  const badge = d.getElementById('shiftCrewBadge');
+  assert.ok(badge, '근무조 배지가 사라졌다');
+  assert.ok(badge.textContent.length > 0, '근무조 배지가 비어 있다');
+  /* 비서실장 말풍선의 KPI 바로 확인하기 동작과 admin-kpi-kakao.html 파일은 유지 */
+  assert.ok(html.includes("href: './admin-kpi-kakao.html'"), '비서실장 KPI 확인 동작이 사라졌다');
 
   /* KPI 페이지 — 필터 옵션·차트 라벨·행 라벨이 core 와 같은 '1조 (주1)' 형식 */
   const kp = await loadKpi();

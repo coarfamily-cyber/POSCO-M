@@ -21,7 +21,7 @@ const ROOT = path.join(__dirname, '..');
 const HTML = fs.readFileSync(path.join(ROOT, 'JISU', 'index.html'), 'utf8');
 const ZONES_14 = ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environment',
   'production-a', 'production-b', 'production-c', 'production-d', 'production-e', 'production-f', 'production-g', 'production-h'];
-const SHEET_NAMES = ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정'];
+const SHEET_NAMES = ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정', '4조_교대_KPI'];   /* 2026-12-22 교대 KPI 시트 신설 */
 
 /* 실제 디코딩 가능한 작은 JPEG (48×36) — openpyxl 이 이미지 경고 없이 읽도록 */
 const PHOTO_URL = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAkADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD1SiiivkT6gKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k=';
@@ -78,7 +78,7 @@ test('① 정적 — 대시보드형 일일 요약 블록(시안 요소·차트�
 });
 
 /* ── ② 실제 생성 xlsx 전수 검증 (ZIP·XML·openpyxl·수식·차트·조건부 서식) ── */
-test('② jsdom — 일일 요약 대시보드 xlsx: ZIP/XML 무결성 · openpyxl 로드 · 차트 2종 · dataBar · 하이퍼링크 · 16시트 유지', async () => {
+test('② jsdom — 일일 요약 대시보드 xlsx: ZIP/XML 무결성 · openpyxl 로드 · 차트 2종 · dataBar · 하이퍼링크 · 17시트(일일 요약 16 + 4조_교대_KPI) 유지', async () => {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => { const m = String(e.message || e); if (!/Not implemented|Could not load img/.test(m)) errors.push('jsdom: ' + m.slice(0, 200)); });
@@ -301,7 +301,7 @@ print(json.dumps({
     assert.equal(info.openpyxl.dims, 'A1:L44');
     assert.equal(info.openpyxl.max_row, 44);
     assert.equal(info.openpyxl.max_col, 12);
-    assert.deepEqual(info.openpyxl.sheets, SHEET_NAMES, '시트 16개 구성이 바뀌었다');
+    assert.deepEqual(info.openpyxl.sheets, SHEET_NAMES, '시트 17개 구성이 바뀌었다(일일 요약 16 + 4조_교대_KPI)');
     assert.equal(info.openpyxl.charts.length, 2, 'openpyxl 이 차트를 2개로 읽지 않았다');
     assert.equal(info.openpyxl.hyperlinks, 30, 'openpyxl 이 읽은 하이퍼링크가 30개가 아니다');
     assert.equal(info.openpyxl.cf.length, 14, 'openpyxl 이 읽은 dataBar 가 14개가 아니다');

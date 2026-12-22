@@ -22,7 +22,7 @@ const BUILD = (html.match(/<meta name="jisu-build" content="(\d{12})">/) || [])[
 
 const ZONES_14 = ['outbound', 'inbound', 'pitch', 'packaging', 'packaging-d', 'environment',
   'production-a', 'production-b', 'production-c', 'production-d', 'production-e', 'production-f', 'production-g', 'production-h'];
-const SHEET_NAMES = ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정'];
+const SHEET_NAMES = ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정', '4조_교대_KPI'];   /* 2026-12-22 교대 KPI 시트 신설 */
 
 /* 실제 바이트가 있는 픽스처 — atob 가 그대로 풀 수 있는 base64.
    예전 픽스처는 base64 패딩('==') 뒤에 글자를 이어 붙여 '패딩 뒤 글자'가 되어 브라우저 atob 에서
@@ -190,7 +190,7 @@ print(json.dumps(out))
   const info = JSON.parse(list);
 
   /* 16개 시트 이름·순서 유지 */
-  assert.deepEqual(info.sheets, SHEET_NAMES, '시트 16개 구성이 바뀌었다');
+  assert.deepEqual(info.sheets, SHEET_NAMES, '시트 17개 구성이 바뀌었다(일일 요약 16 + 4조_교대_KPI)');
 
   /* 사진이 들어간 7개 구역: drawing XML + 미디어 + D열 앵커 (일일 요약 차트용 drawing1.xml 은 사진이 아니다) */
   const withPhotos = ['outbound', 'inbound', 'packaging', 'packagingd', 'environment', 'productiona', 'pitch'];

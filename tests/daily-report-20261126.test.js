@@ -150,13 +150,14 @@ function clickConfirm(w, yes) {
       const f = w.document.querySelector('#dlConfirmFile').textContent;
       assert.ok(/POSCO-M_JISU_일일보고서_구역별_\d{8}\.xlsx/.test(f), f);
     });
-    /* 2026-11-30 지시: 실제 생성 시트 수(16개)와 확인창 문구가 어긋나지 않게 한다 */
-    ok('확인 요청 문구는 실제 생성 시트 수(16개)와 같다', () => {
+    /* 2026-11-30 지시: 실제 생성 시트 수와 확인창 문구가 어긋나지 않게 한다
+       2026-12-22 — 4조_교대_KPI 시트 신설로 17개 시트로 변경 */
+    ok('확인 요청 문구는 실제 생성 시트 수(17개)와 같다', () => {
       const desc = w.document.querySelector('#dlConfirmDesc').textContent;
       const meta = w.document.querySelector('#dlConfirmMeta').textContent;
-      assert.ok(/16개 시트/.test(desc), 'desc: ' + desc);
-      assert.ok(!/17개 시트/.test(desc), 'desc에 17개 시트가 남음: ' + desc);
-      assert.ok(!/17개 시트/.test(meta), 'meta에 17개 시트가 남음: ' + meta);
+      assert.ok(/17개 시트/.test(desc), 'desc: ' + desc);
+      assert.ok(!/16개 시트/.test(desc), 'desc에 16개 시트가 남음: ' + desc);
+      assert.ok(!/16개 시트/.test(meta), 'meta에 16개 시트가 남음: ' + meta);
     });
     clickConfirm(w, false);
     await sleep(400);
@@ -174,14 +175,14 @@ function clickConfirm(w, yes) {
       assert.equal(countDownloads(w), 1, JSON.stringify(w.__downloads));
       assert.ok(/\.xlsx$/.test(w.__downloads[0]), w.__downloads[0]);
     });
-    ok('생성된 보고서는 16시트(구역 버튼별 + 요약 + 공지·예정)', () => {
+    ok('생성된 보고서는 17시트(구역 버튼별 + 요약 + 공지·예정 + 4조_교대_KPI)', () => {
       const rep = w.__jisuLastReport;
       assert.ok(rep && rep.bytes && rep.bytes.length > 20000, '보고서 바이트 없음');
       const files = w.jisuDailyReport._internals.zipRead(rep.bytes);
       const wb = w.jisuDailyReport._internals.utf8Decode(files.get('xl/workbook.xml'));
       const names = [...wb.matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
-      assert.equal(names.length, 16, names.join(','));
-      assert.deepEqual(names, ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정']);
+      assert.equal(names.length, 17, names.join(','));
+      assert.deepEqual(names, ['일일 요약', '출고', '입고', '피치', '포장(2동)', '포장(3동)', '환경', '생산A', '생산B', '생산C', '생산D', '생산E', '생산F', '생산G', '생산H', '공지·예정', '4조_교대_KPI']);
       assert.ok(!files.has('xl/worksheets/sheet17.xml'), '현장 사진 별도 시트가 남아 있음');
     });
     ok('일일 요약은 구역 시트를 수식으로 집계한다', () => {

@@ -12250,7 +12250,6 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         .shift-crew-badge span{opacity:.86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
       </style>
       <div id="shiftCrewBadge" class="shift-crew-badge" role="status" aria-live="polite" title="4조 2교대 현재 근무조"></div>
-      <div id="shiftCompletionSummary" class="shift-comp-summary" role="status" aria-live="polite" title="오늘·어제 4조 2교대 조별 완료율" hidden></div>
       <!-- 2026-12-22 수뽕 님 지시 "비서실장 말풍선에서 알려줘야지" — '오늘의 확인 1가지' 카드(#chiefDailyCheck)는
            사이드바에서 빼고 지수 비서실장 말풍선(#chiefBubble) 안으로 옮겼다. (아래 #chiefBubble 안 참고) -->
 
@@ -16023,9 +16022,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const filename='POSCO-M_JISU_일일보고서_구역별_'+y+m+d+'.xlsx';
       const ok=await window.jisuConfirmDownload({
         title:'일일 보고서(엑셀)를 다운로드할까요?',
-        desc:'금일 작업지시·입고 중량 기록일지·피치·환경 호기·공지·현장 사진을 16개 시트로 만듭니다.\n확인을 누를 때만 저장되고, 취소하면 아무것도 내려받지 않습니다.',
+        desc:'금일 작업지시·입고 중량 기록일지·피치·환경 호기·공지·현장 사진과 4조 교대 KPI를 17개 시트로 만듭니다.\n확인을 누를 때만 저장되고, 취소하면 아무것도 내려받지 않습니다.',
         filename:filename,
-        meta:reportQuickMeta()||'일간 보고서 · 16개 시트',
+        meta:reportQuickMeta()||'일간 보고서 · 17개 시트',
         okLabel:'다운로드'
       });
       if(!ok) return {format:'cancelled'};
@@ -21426,7 +21425,6 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       <button type="button" class="cal-nav" data-pf-shift="-1" aria-label="이전 기간">‹</button><span class="perf-range" id="pfRange"></span><button type="button" class="cal-nav" data-pf-shift="1" aria-label="다음 기간">›</button>
       <button type="button" class="pf-live-toggle" id="pfLiveToggle" aria-pressed="false" title="현재 진행 중인 오늘 작업까지 포함해 집계합니다">금일 진행분 포함</button>
       <button type="button" class="pf-ppt-btn" id="pfPptBtn">📊 PPT</button>
-      <a class="pf-kpi-link" id="pfKpiLink" href="./admin-kpi-kakao.html" target="_blank" rel="noopener" title="관리자 교대별 KPI 대시보드 (새 창)">📊 교대 KPI ↗</a>
       <button type="button" class="cal-close" id="pfClose" aria-label="닫기">✕</button></div>
     <div class="perf-stage"><button type="button" class="perf-arrow l" data-pf-go="-1" aria-label="이전 슬라이드">‹</button><div class="perf-slide" id="pfSlide"></div><button type="button" class="perf-arrow r" data-pf-go="1" aria-label="다음 슬라이드">›</button></div>
     <div class="perf-dots" id="pfDots"></div>  </div></div>
@@ -21696,14 +21694,53 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const m=s.match(/([1-4])\s*조/);
       return m?m[1]+'조':'미지정';
     }
+    /* 2026-12-22 수뽕 님 지시 — 4조 2교대 KPI 세밀화: 진행중·대기·긴급·누적 이월·평균 이월·주간/야간·구역별 완료 추가 */
+    function shiftStateOf(crew, day){
+      try{
+        const SH=window.JISU_SHIFT;
+        if(!SH||typeof SH.stateAt!=='function'||typeof SH.getConfig!=='function') return '';
+        const st=SH.stateAt(SH.getConfig(), crew, day);
+        return st&&st.label?String(st.label):'';
+      }catch(_){ return ''; }
+    }
+    function blankCrewStat(k){ return {key:k,n:0,done:0,carry:0,working:0,pending:0,urgent:0,carrySum:0,carryTasks:0,shiftDay:0,shiftNight:0,shiftUnknown:0,avgCarry:0,zones:{},zoneDone:{}}; }
     function crewStats(d){
-      const map={}; CREW_KEYS.forEach(k=>{ map[k]={key:k,n:0,done:0,carry:0,zones:{}}; });
+      const map={}; CREW_KEYS.forEach(k=>{ map[k]=blankCrewStat(k); });
       d.work.forEach(x=>{
-        const c=crewOf(x), m=map[c]||(map[c]={key:c,n:0,done:0,carry:0,zones:{}});
-        m.n++; if(x.completed) m.done++; if(x.carryCount&&x.carryFrom&&!x.completed) m.carry++;   /* 완료된 이월은 이월 수에 넣지 않는다 */
+        const c=crewOf(x), m=map[c]||(map[c]=blankCrewStat(c));
+        m.n++;
         const z=zoneOf(x.target); m.zones[z]=(m.zones[z]||0)+1;
+        const carryActive=!!(x.carryCount&&x.carryFrom&&!x.completed);   /* 완료된 이월은 이월 수에 넣지 않는다 */
+        if(x.completed){ m.done++; m.zoneDone[z]=(m.zoneDone[z]||0)+1; }
+        else if(carryActive) m.carry++;
+        else if(x.working||x.workState==='work') m.working++;
+        else m.pending++;
+        if(x.urgent) m.urgent++;
+        const cc=Number(x.carryCount)|| (isCarry(x)?1:0);
+        if(cc>0){ m.carrySum+=cc; m.carryTasks++; }
+        const tg=carryTimeTag(x).tag;
+        if(tg==='주간') m.shiftDay++; else if(tg==='야간') m.shiftNight++; else m.shiftUnknown++;
       });
-      return CREW_KEYS.map(k=>map[k]).filter(c=>c.n>0||c.key!=='미지정');
+      return CREW_KEYS.map(k=>map[k]).filter(c=>c.n>0||c.key!=='미지정').map(c=>{
+        c.avgCarry=c.carryTasks>0?Math.round(c.carrySum/c.carryTasks*10)/10:0;
+        c.pct=pctOf(c.done,c.n); c.carryRate=pctOf(c.carry,c.n);
+        return c;
+      });
+    }
+    function crewTopZones(c, count){
+      const ks=Object.keys(c.zones||{}).sort((a,b)=>(c.zones[b]-c.zones[a])||String(a).localeCompare(String(b))).slice(0,count||2);
+      return ks.map(z=>({zone:z, name:NAMES[z]||z, n:c.zones[z]}));
+    }
+    function crewInsights(d){
+      const cs=crewStats(d);
+      const active=cs.filter(c=>c.key!=='미지정'&&c.n>0);
+      const best=active.slice().sort((a,b)=>(b.done-a.done)||(b.pct-a.pct)||(b.n-a.n))[0]||null;
+      const hot=active.filter(c=>c.carry>0).slice().sort((a,b)=>(b.carry-a.carry)||(b.carryRate-a.carryRate)||(b.carrySum-a.carrySum))[0]||null;
+      const un=cs.find(c=>c.key==='미지정')||blankCrewStat('미지정');
+      const total=cs.reduce((a,c)=>a+c.n,0);
+      const daySum=cs.reduce((a,c)=>a+c.shiftDay,0), nightSum=cs.reduce((a,c)=>a+c.shiftNight,0), unknownSum=cs.reduce((a,c)=>a+c.shiftUnknown,0);
+      const urgentSum=cs.reduce((a,c)=>a+c.urgent,0);
+      return {crews:cs, best:best, hot:hot, unassigned:un, total:total, unassignedRate:pctOf(un.n,total), daySum:daySum, nightSum:nightSum, unknownSum:unknownSum, urgentSum:urgentSum};
     }
     function lineStats(d){
       return PROD.map((z,i)=>{
@@ -22036,36 +22073,54 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         +'</div>',
         esc('완료 '+d.done+' / '+d.work.length+'건 · 평균 '+r1(pct)+'% · 이월 '+d.carry+'건 · '+liveBasisText()));
 
-      /* 07 4조 2교대 */
+      /* 07 4조 2교대 — 2026-12-22 세밀 KPI (등록·완료·진행중·대기·이월·긴급·누적 이월·주·야 비중·주력 구역 Top 2) */
       const crewMaxN=Math.max(1,...crews.map(c=>c.n));
       const crewRows=crews.length?crews.map((c,i)=>{
-        const zkeys=Object.keys(c.zones).sort((a,b)=>c.zones[b]-c.zones[a]);
-        const zs=zkeys.slice(0,2).map(z=>NAMES[z]||z);
-        const label=(c.key==='미지정'?'미지정':c.key)+(zs.length?' · '+zs.join('·'):'');
+        const zs=crewTopZones(c,2).map(z=>z.name+(z.n?' '+z.n:''));
+        const stt=(c.key==='미지정'?'':shiftStateOf(c.key, today()));
+        const label=(c.key==='미지정'?'미지정':c.key+(stt?'('+stt+')':''))+(zs.length?' · '+zs.join('·'):'');
         const w=Math.max(4,Math.min(86,Math.round(c.done/crewMaxN*100)));
         const hi=c.done===crewMaxN&&c.n>0;
         /* 막대 색 = 그 조가 가장 많이 맡은 구역 버튼 색 */
-        const pal=zonePal(zkeys[0]);
+        const pal=zonePal(Object.keys(c.zones).sort((a,b)=>c.zones[b]-c.zones[a])[0]);
         const dot='<i class="jpr-zdot" style="background:'+(pal?pal.c:'#B5AFA8')+';'+(pal&&pal.edge?'box-shadow:inset 0 0 0 1px '+pal.edge+';':'')+'"></i>';
-        return '<div class="jpr-crewrow"><span class="jpr-plbl">'+dot+esc(label)+'</span><div class="jpr-ptrack"><div class="jpr-pbar'+(hi?' hi':'')+'" style="width:'+w+'%;'+(pal?'background:'+pal.c+';'+(pal.edge?'box-shadow:inset 0 0 0 1px '+pal.edge+';':''):'')+'"></div><span class="jpr-pval'+(hi?' hi':'')+'">'+c.done+'건 완료</span></div><span class="jpr-crewnum">'+c.n+'건 · <b>'+r1(pctOf(c.done,c.n))+'%</b></span></div>';
+        return '<div class="jpr-crewrow"><span class="jpr-plbl">'+dot+esc(label)+'</span><div class="jpr-ptrack"><div class="jpr-pbar'+(hi?' hi':'')+'" style="width:'+w+'%;'+(pal?'background:'+pal.c+';'+(pal.edge?'box-shadow:inset 0 0 0 1px '+pal.edge+';':''):'')+'"></div><span class="jpr-pval'+(hi?' hi':'')+'">'+c.done+'건 완료 / '+c.n+'건</span></div><span class="jpr-crewnum">'+r1(pctOf(c.done,c.n))+'% · 이월 '+c.carry+' · 긴급 '+c.urgent+'</span></div>';
       }).join(''):'<div class="jpr-empty">작성자 기록이 없습니다.</div>';
-      const crewDetail=crews.length?'<div class="jpr-legend" style="margin-top:14px;">'+crews.map(c=>{ const p=zonePal(Object.keys(c.zones).sort((a,b)=>c.zones[b]-c.zones[a])[0]); return '<span><i style="background:'+(p?p.c:'#B5AFA8')+';'+(p&&p.edge?'box-shadow:inset 0 0 0 1px '+p.edge+';':'')+'"></i>'+esc(c.key)+'<b>'+c.done+' / '+c.n+'건 · '+r1(pctOf(c.done,c.n))+'%</b></span>'; }).join('')+'</div>':'';
-      const s7=sheet('07','4조 2교대(1조~4조) 등록 비중 및 완료·이월 균형',
-        esc(crews.length?'작성자에 조 정보가 있는 기록은 조별로 집계하고, 조 표기가 없는 기록은 미지정으로 정확히 표시합니다.':'작성자 정보가 있는 기록이 아직 없습니다.'),
-        '<div class="jpr-panel"><div class="jpr-ptitle"><span>근무조별 등록·완료 건수</span><span style="font-size:11.5px;color:#6E675F;">단위 건</span></div>'
-        +crewRows+crewDetail
+      const crewTblRows=crews.map(c=>{
+        const sh=(c.shiftDay+c.shiftNight)>0?(c.shiftDay+'/'+c.shiftNight+' (주 '+Math.round(c.shiftDay/(c.shiftDay+c.shiftNight)*100)+'%)'):'-';
+        const stt=(c.key==='미지정'?'':shiftStateOf(c.key, today()));
+        return '<tr><td data-l="조"><b>'+esc(c.key)+'</b>'+(stt?' <span class="jpr-badge na">'+esc(stt)+'</span>':'')+'</td>'
+          +'<td class="num" data-l="등록">'+c.n+'</td><td class="num" data-l="완료">'+c.done+'</td><td class="num" data-l="진행중 / 대기">'+c.working+' / '+c.pending+'</td>'
+          +'<td class="num" data-l="이월">'+c.carry+'</td><td class="num" data-l="누적 이월">'+c.carrySum+'회'+(c.avgCarry?' (평균 '+c.avgCarry+'회)':'')+'</td>'
+          +'<td class="num focus" data-l="완료율">'+r1(pctOf(c.done,c.n))+'%</td><td class="num" data-l="이월률">'+r1(pctOf(c.carry,c.n))+'%</td>'
+          +'<td class="num" data-l="긴급">'+c.urgent+'</td><td data-l="주·야 비중">'+sh+'</td></tr>';
+      }).join('');
+      const crewTbl=crews.length?'<div style="overflow-x:auto;margin-top:14px;"><table class="jpr-tbl cards"><thead><tr><th>조</th><th class="num">등록</th><th class="num">완료</th><th class="num">진행중/대기</th><th class="num">이월</th><th class="num">누적 이월</th><th class="num focus">완료율</th><th class="num">이월률</th><th class="num">긴급</th><th>주·야 비중</th></tr></thead><tbody>'+crewTblRows+'</tbody></table></div>':'';
+      const ciCrew=crewInsights(d);
+      const crewInsHtml='<div class="jpr-legend" style="margin-top:12px;flex-direction:column;align-items:flex-start;gap:6px;">'
+        +'<span style="color:#1A1918;font-weight:800;">최다 처리 조</span><span style="color:#4F4A44;">'+(ciCrew.best?esc(ciCrew.best.key+' — 완료 '+ciCrew.best.done+' / '+ciCrew.best.n+'건 ('+r1(ciCrew.best.pct)+'%) · 주력 '+crewTopZones(ciCrew.best,2).map(z=>z.name+' '+z.n).join('·')):'기록 없음')+'</span>'
+        +'<span style="color:#1A1918;font-weight:800;">이월 집중 조</span><span style="color:#4F4A44;">'+(ciCrew.hot?esc(ciCrew.hot.key+' — 이월 '+ciCrew.hot.carry+'건 ('+r1(ciCrew.hot.carryRate)+'%) · 누적 '+ciCrew.hot.carrySum+'회 · 평균 '+ciCrew.hot.avgCarry+'회'):'없음 — 1~4조 이월 0건')+'</span>'
+        +'<span style="color:#4F4A44;">미지정 비율 '+r1(ciCrew.unassignedRate)+'% ('+ciCrew.unassigned.n+'/'+ciCrew.total+'건) · 주간 '+ciCrew.daySum+'건 / 야간 '+ciCrew.nightSum+'건'+(ciCrew.unknownSum?' / 시간 미상 '+ciCrew.unknownSum+'건':'')+'</span>'
+        +'</div>';
+      const s7=sheet('07','4조 2교대(1조~4조) 등록 비중 및 완료·이월·긴급 세밀 KPI',
+        esc(crews.length?('조별 등록 '+d.work.length+'건 중 완료 '+d.done+'건 · 이월 '+d.carry+'건 · 긴급 '+ciCrew.urgentSum+'건 — 조 표기가 없는 기록은 미지정으로 표시합니다.'):'작성자 정보가 있는 기록이 아직 없습니다.'),
+        '<div class="jpr-panel"><div class="jpr-ptitle"><span>근무조별 등록·완료 건수 및 주력 구역</span><span style="font-size:11.5px;color:#6E675F;">단위 건</span></div>'
+        +crewRows+crewTbl+crewInsHtml
         +'<div class="jpr-legend" style="justify-content:space-between;margin-top:16px;box-shadow:inset 0 1px 0 #C8BFAF;padding-top:12px;">'
-          +'<span>기간 합계</span><b style="color:#B54E28;">총 '+d.work.length+'건</b><span style="color:#6E675F;">완료 '+d.done+'건 · 이월 '+d.carry+'건 인계</span></div>'
+          +'<span>기간 합계</span><b style="color:#B54E28;">총 '+d.work.length+'건</b><span style="color:#6E675F;">완료 '+d.done+'건 · 이월 '+d.carry+'건 인계 · 긴급 '+ciCrew.urgentSum+'건</span></div>'
         +'</div>',
-        esc('조 정보 = 작성자 이름의 1조~4조 표기 · 없으면 미지정'));
+        esc('조 정보 = 기록의 crew(1조~4조) 또는 작성자 이름의 1조~4조 표기 · 없으면 미지정 · 교대 상태는 4조 2교대(주주야야휴휴) 기준'));
 
       /* 08 조별 완료율/이월률 균형 */
       const bal=crews.map(c=>({label:c.key,up:pctOf(c.done,c.n),down:c.n?Math.round(c.carry/c.n*1000)/10:0,forest:pctOf(c.done,c.n)>=97}));
+      const crewCarryTasks=crews.reduce((a,c)=>a+c.carryTasks,0), crewCarrySum=crews.reduce((a,c)=>a+c.carrySum,0);
       const s8=sheet('08','근무조별 완료율(+) 및 이월률(-) 균형',
-        esc(crews.length?crews.map(c=>c.key+' '+r1(pctOf(c.done,c.n))+'%').join(' · '):'조별 기록이 없습니다.'),
+        esc(crews.length?crews.map(c=>c.key+' 완료 '+r1(pctOf(c.done,c.n))+'% · 이월 '+r1(pctOf(c.carry,c.n))+'% · 긴급 '+c.urgent+'건').join(' · '):'조별 기록이 없습니다.'),
         '<div class="jpr-chartbox">'+(bal.length?svgBalance(bal,{aria:'완료율·이월률 균형'}):'<div class="jpr-empty">조별 기록이 없습니다.</div>')+'</div>'
-        +'<div class="jpr-legend" style="margin-top:10px;"><span><i style="background:#D96B43"></i>완료율(+)</span><span><i style="background:#B5AFA8"></i>이월률(-)</span><span style="margin-left:auto;color:#6E675F;">완료율 = 완료 건 / 등록 건 · 이월률 = 이월 건 / 등록 건</span></div>',
-        esc('조 정보가 없는 기록은 미지정으로 따로 셉니다'));
+        +'<div class="jpr-legend" style="margin-top:10px;"><span><i style="background:#D96B43"></i>완료율(+)</span><span><i style="background:#B5AFA8"></i>이월률(-)</span><span style="margin-left:auto;color:#6E675F;">완료율 = 완료 건 / 등록 건 · 이월률 = 이월 건 / 등록 건</span></div>'
+        +'<div class="jpr-legend" style="justify-content:space-between;margin-top:10px;box-shadow:inset 0 1px 0 #C8BFAF;padding-top:10px;font-size:11.5px;">'
+          +'<span>주간 '+ciCrew.daySum+'건 / 야간 '+ciCrew.nightSum+'건</span><span>누적 이월 '+crewCarrySum+'회</span><span>긴급 '+ciCrew.urgentSum+'건 · 평균 이월 '+(crewCarryTasks?r1(crewCarrySum/crewCarryTasks):'0')+'회</span></div>',
+        esc('조 정보가 없는 기록은 미지정으로 따로 셉니다 · 97% 이상 녹색(우수)'));
 
       /* 09 생산 A~H */
       const prodMax=Math.max(1,...lines.map(l=>Math.max(l.n,l.done)));
@@ -22337,11 +22392,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       let s2=head(2,'01 EXECUTIVE SUMMARY',false)+titleBlock('경영진 1-Page 핵심 요약 (Executive Summary)',
         '전 구역 목표 달성률 '+r1(pct)+'%'+(prev.work.length?'('+periodWord()+' '+r1(prevPct)+'% 대비 '+((pct-prevPct)>=0?'+':'')+r1(pct-prevPct)+'%p)':'')+', 총 출·입고 '+num(curV.flow)+' TON, 미완료 이월 '+cur.carry+'건을 기록했습니다.');
       const cY=1760000, cH=1920000, cGap=150000, cW=Math.floor((SW-2*M-cGap*3)/4);
+      const ciCrewPpt=crewInsights(cur), crewActive=ciCrewPpt.crews.filter(c=>c.key!=='미지정'&&c.n>0).length;
       const kCards=[
         ['전 구역 목표 달성률',r1(pct)+'%',prev.work.length?(periodWord()+' '+r1(prevPct)+'% 대비 '+((pct-prevPct)>=0?'+':'')+r1(pct-prevPct)+'%p'):'비교 기록 없음',cur.done+' / '+cur.work.length+'건 완료','D96B43'],
         ['총 출·입고 물량',num(curV.flow)+' TON',prevV.flow>0?(periodWord()+' 대비 '+pctText(curV.flow,prevV.flow,'')):'비교 기록 없음','출고 '+num(curV.out)+'t · 입고 '+num(curV.inT)+'t','FF8A00'],
         ['미완료 이월 건수',cur.carry+'건',prev.work.length?(periodWord()+' '+prev.carry+'건 대비 '+((cur.carry-prev.carry)<=0?(prev.carry-cur.carry)+'건 감소':(cur.carry-prev.carry)+'건 증가')):'비교 기록 없음','완료 이월 자동 제외','059669'],
-        ['생산 A~H · 운영 구역',zoneCount+'개 구역',crews.length?(crews.length+'개 교대조 활동'):'단독 운영','생산 8개 라인 완료 '+prodDone+'건','1E3A5F']
+        ['생산 A~H · 운영 구역',zoneCount+'개 구역',crewActive?(crewActive+'개 조 활동 · 긴급 '+ciCrewPpt.urgentSum+'건'):'단독 운영','생산 8개 라인 완료 '+prodDone+'건 · 미지정 '+ciCrewPpt.unassigned.n+'건','1E3A5F']
       ];
       kCards.forEach((c,i)=>{
         const x=M+i*(cW+cGap);
@@ -22355,8 +22411,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       /* 하단 3단 컨설팅 브리핑 박스 (성과 / 리스크 / 즉시조치) */
       const bY=3920000, bH=2280000, bGap=180000, bW=Math.floor((SW-2*M-bGap*2)/3);
       const winTxt='• '+(bestG?(bestG.label+' 구역 최고 달성률 '+r1(bestG.pct)+'% ('+bestG.done+'/'+bestG.n+'건)'):'실적 집계 대기')
+        +'\n• 최다 처리 조: '+(ciCrewPpt.best?(ciCrewPpt.best.key+' 완료 '+ciCrewPpt.best.done+'건 ('+ciCrewPpt.best.n+'건 중 '+r1(ciCrewPpt.best.pct)+'%) · 주력 '+crewTopZones(ciCrewPpt.best,2).map(z=>z.name).join('·')):'기록 없음')
         +'\n• 총 출·입고 물량 '+num(curV.flow)+'t 처리 완료\n• 18:00 자동마감 기반 무허구 정량 집계';
       const riskTxt='• 미완료 이월 총 '+cur.carry+'건 관리 중'
+        +'\n• 이월 집중 조: '+(ciCrewPpt.hot?(ciCrewPpt.hot.key+' 이월 '+ciCrewPpt.hot.carry+'건 (이월률 '+r1(ciCrewPpt.hot.carryRate)+'% · 누적 '+ciCrewPpt.hot.carrySum+'회)'):'없음 — 1~4조 이월 0건')
         +'\n• '+(lowG&&lowG.pct<100?(lowG.label+' 구역 달성률 '+r1(lowG.pct)+'% 집중 점검 필요'):'전 구역 목표 대비 안정권 유지')
         +'\n• '+(carryRecs[0]?'주요 이월: '+String(carryRecs[0].text||'').slice(0,26):'긴급 지연 항목 없음');
       const actTxt='• '+(lowG&&lowG.pct<100?(lowG.label+' 잔여 건 차주 최우선 처리'):'전 구역 표준 작업 유지')
@@ -22528,55 +22586,91 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       })();
       s5+=footNote('색상 기준: 대시보드 구역 버튼 및 달력 범례 색 (출고·입고·포장·생산·환경·피치)');
 
-      /* ── 06) 4조 2교대 운영 밸런스 (기존 07+08 통합 고밀도 슬라이드) ── */
-      let s6=head(6,'03 SHIFT BALANCE',false)+titleBlock('4조 2교대 운영 밸런스 (등록 비중 · 완료율 · 이월률 통합)',
-        '기존 2장에 나뉘어 있던 교대조 지표를 한 화면으로 통합해 조별 업무 부하와 완료·이월 균형을 동시에 비교합니다.');
+      /* ── 06) 4조 2교대 운영 밸런스 (2026-12-22 세밀 KPI — 조별 등록·완료·이월·긴급 + 주력 구역 Top 2 + 양방향 밸런스 + 자동 인사이트) ── */
+      let s6=head(6,'03 SHIFT BALANCE',false)+titleBlock('4조 2교대 운영 밸런스 (등록 · 완료율 · 이월률 · 긴급 · 주·야간 세밀 KPI)',
+        '조별 업무 부하(등록·완료·이월·긴급·주·야간)와 주력 구역 Top 2, 완료율(상향) vs 이월률(하향) 균형을 한 화면에서 비교합니다.');
       (()=>{
-        const lw=Math.round((SW-2*M-200000)*0.46), lx=M, rx=M+lw+200000, rw=SW-M-rx;
-        s6+=box(nid(),lx,1780000,lw,4380000,'FFFFFF','','E2DACB',4000);
-        s6+=txt(nid(),lx+180000,1920000,0,lw-360000,280000,para('조별 업무 등록 건수 & 주력 구역',11.5,'1A1918',true,'l'),'ctr');
+        const ciCrew=crewInsights(cur);
+        const pY=1740000, pH=4540000;
+        const lw=Math.round((SW-2*M-170000)*0.485), lx=M, rx=M+lw+170000, rw=SW-M-rx;
+        /* 좌: 조별 등록·완료·이월·긴급 + 주력 구역 Top 2 */
+        s6+=box(nid(),lx,pY,lw,pH,'FFFFFF','','E2DACB',4000);
+        s6+=txt(nid(),lx+170000,pY+120000,0,lw-340000,260000,para('조별 등록·완료·이월·긴급 & 주력 구역 Top 2',11.5,'1A1918',true,'l'),'ctr');
         const maxN=Math.max(1,...crews.map(c=>c.n));
         if(crews.length){
+          const rowTop=pY+470000, rowH=345000;
           crews.slice(0,5).forEach((c,i)=>{
-            const yy=2440000+i*640000;
-            const zkeys=Object.keys(c.zones||{}).sort((a,b)=>c.zones[b]-c.zones[a]);
-            const p8=zonePal(zkeys[0]);
+            const yy=rowTop+i*rowH;
+            const tz=crewTopZones(c,2);
+            const p8=zonePal(tz.length?tz[0].zone:'');
             const col=p8?hx(p8.c):'D96B43';
-            const zs=zkeys.slice(0,2).map(z=>NAMES[z]||z).join('·');
-            s6+=txt(nid(),lx+180000,yy,0,lw-360000,240000,para(c.key+(zs?' ('+zs+')':'')+' — '+c.n+'건 (완료 '+c.done+')',10,'1A1918',true,'l'),'t');
-            const tw=lw-360000;
-            s6+=box(nid(),lx+180000,yy+270000,tw,210000,'EFEAE0','<a:p/>',null,10000);
-            s6+=box(nid(),lx+180000,yy+270000,Math.max(90000,tw*(c.n/maxN)),210000,col,'<a:p/>',p8&&p8.edge?hx(p8.edge):null,10000);
+            const zs=tz.length?tz.map(z=>z.name+' '+z.n).join(' · '):'';
+            const stt=(c.key==='미지정'?'':shiftStateOf(c.key,today()));
+            const comp=pctOf(c.done,c.n);
+            s6+=txt(nid(),lx+170000,yy,0,lw-340000,190000,
+              para(c.key+(stt?'('+stt+')':'')+(zs?'  ·  '+zs:'')+'  —  '+c.n+'건 (완료 '+c.done+' · '+r1(comp)+'% · 이월 '+c.carry+' · 긴급 '+c.urgent+')',9,'1A1918',true,'l'),'ctr');
+            const tw=lw-340000;
+            s6+=box(nid(),lx+170000,yy+210000,tw,110000,'EFEAE0','<a:p/>',null,10000);
+            s6+=box(nid(),lx+170000,yy+210000,Math.max(70000,tw*(c.n/maxN)),110000,col,'<a:p/>',p8&&p8.edge?hx(p8.edge):null,10000);
+            if(c.done>0) s6+=box(nid(),lx+170000,yy+210000,Math.max(40000,tw*(c.done/maxN)),42000,'1A1918','<a:p/>',null,10000);
           });
         }else{
-          s6+=txt(nid(),lx+180000,3400000,0,lw-360000,400000,para('교대조 표기 기록이 없습니다.',11,'6E675F',false,'ctr'),'ctr');
+          s6+=txt(nid(),lx+170000,pY+700000,0,lw-340000,400000,para('교대조 표기 기록이 없습니다.',11,'6E675F',false,'ctr'),'ctr');
         }
-        s6+=box(nid(),rx,1780000,rw,4380000,'FFFFFF','','E2DACB',4000);
-        s6+=txt(nid(),rx+180000,1920000,0,rw-360000,280000,para('조별 완료율(상향) vs 이월률(하향) 양방향 밸런스',11.5,'1A1918',true,'l'),'ctr');
-        const x0=rx+480000, x1=rx+rw-240000, zero=4520000, upH=1650000, dnH=620000;
-        s6+=vline(nid(),zero,x0,x1,'1A1918',12700);
-        s6+=txt(nid(),rx+80000,zero-upH-90000,0,360000,200000,para('100%',8.5,'059669',true,'r'),'ctr');
-        s6+=txt(nid(),rx+80000,zero-100000,0,360000,200000,para('0%',8.5,'6E675F',true,'r'),'ctr');
-        s6+=txt(nid(),rx+80000,zero+dnH-100000,0,360000,200000,para('이월',8.5,'FB433A',true,'r'),'ctr');
+        /* 좌 하단: 세밀 KPI 미니 표 (조별 등록 / 완료율 / 이월률 / 긴급 / 주·야 비중) */
+        const tY=pY+2400000, tW=lw-300000;
+        const cRows=[['조','등록','완료','완료율','이월','이월률','긴급','주·야 비중']];
+        crews.slice(0,5).forEach(c=>{
+          const totShift=c.shiftDay+c.shiftNight;
+          cRows.push([c.key, String(c.n), String(c.done), r1(pctOf(c.done,c.n))+'%', String(c.carry), r1(pctOf(c.carry,c.n))+'%', String(c.urgent),
+            totShift?((c.shiftDay+' / '+c.shiftNight)+' ('+Math.round(c.shiftDay/totShift*100)+'%)'):'-']);
+        });
         if(crews.length){
-          const n=crews.length, slot=(x1-x0)/n, bw=Math.min(560000,slot*0.44);
+          s6+=tbl(nid(),lx+150000,tY,tW,0,cRows,-1,{weights:[0.85,0.68,0.68,0.9,0.66,0.9,0.68,1.45],align:['l','ctr','ctr','ctr','ctr','ctr','ctr','ctr'],rowH:262000,font:8.5});
+          s6+=txt(nid(),lx+170000,tY+cRows.length*262000+70000,0,lw-340000,210000,
+            para('완료율 = 완료÷등록 · 이월률 = 이월÷등록 · 주·야 비중 = 주간/야간 건수 (괄호 = 주간 비중) · 97% 이상 녹색',8,'6E675F',false,'l'),'ctr');
+        }
+        /* 우: 완료율(상향) vs 이월률(하향) 양방향 밸런스 */
+        s6+=box(nid(),rx,pY,rw,pH,'FFFFFF','','E2DACB',4000);
+        s6+=txt(nid(),rx+170000,pY+120000,0,rw-340000,260000,para('조별 완료율(상향) vs 이월률(하향) 양방향 밸런스',11.5,'1A1918',true,'l'),'ctr');
+        const x0=rx+470000, x1=rx+rw-140000, zero=pY+1850000, upH=1180000, dnH=520000;
+        s6+=vline(nid(),zero,x0,x1,'1A1918',12700);
+        s6+=txt(nid(),rx+60000,zero-upH-90000,0,380000,190000,para('100%',8.5,'059669',true,'r'),'ctr');
+        s6+=txt(nid(),rx+60000,zero-90000,0,380000,190000,para('0%',8.5,'6E675F',true,'r'),'ctr');
+        s6+=txt(nid(),rx+60000,zero+dnH-90000,0,380000,190000,para('이월률',8.5,'FB433A',true,'r'),'ctr');
+        if(crews.length){
+          const n=crews.length, slot=(x1-x0)/n, bw=Math.min(400000,slot*0.42);
           crews.forEach((c,i)=>{
-            const cx=x0+slot*(i+0.5), comp=pctOf(c.done,c.n), up=Math.min(1,comp/100), dn=Math.min(1,c.n?((c.carry/c.n)/0.1):0);
-            const uh=Math.max(40000,up*upH), dh=c.carry>0?Math.max(40000,dn*dnH):0;
+            const cx=x0+slot*(i+0.5), comp=pctOf(c.done,c.n), carryR=pctOf(c.carry,c.n);
+            const uh=c.n?Math.max(50000,Math.min(1,comp/100)*upH):0;
+            const dh=c.carry>0?Math.max(50000,Math.min(1,carryR/50)*dnH):0;
             const col=comp>=97?'059669':'D96B43';
-            s6+=bar(nid(),cx-bw/2,zero-uh,bw,uh,col);
-            s6+=txt(nid(),cx-360000,zero-uh-250000,0,720000,220000,para(r1(comp)+'%',9.5,col,true,'ctr'),'ctr');
+            if(uh>0) s6+=bar(nid(),cx-bw/2,zero-uh,bw,uh,col);
+            s6+=txt(nid(),cx-330000,zero-uh-230000,0,660000,200000,para(c.n?r1(comp)+'%':'-',9.5,c.n?col:'6E675F',true,'ctr'),'ctr');
             if(dh>0){
               s6+=bar(nid(),cx-bw/2,zero,bw,dh,'FB433A');
-              s6+=txt(nid(),cx-360000,zero+dh+40000,0,720000,200000,para(c.carry+'건',9,'B91C1C',true,'ctr'),'ctr');
+              s6+=txt(nid(),cx-400000,zero+dh+30000,0,800000,190000,para('이월 '+c.carry+'건 '+r1(carryR)+'%',8.5,'B91C1C',true,'ctr'),'ctr');
             }else{
-              s6+=txt(nid(),cx-360000,zero+60000,0,720000,200000,para('이월 0',8.5,'059669',true,'ctr'),'ctr');
+              s6+=txt(nid(),cx-400000,zero+50000,0,800000,190000,para('이월 0',8.5,'059669',true,'ctr'),'ctr');
             }
-            s6+=txt(nid(),cx-360000,5640000,0,720000,260000,para(c.key,10.5,'1A1918',true,'ctr'),'ctr');
+            const stt=(c.key==='미지정'?'':shiftStateOf(c.key,today()));
+            s6+=txt(nid(),cx-330000,zero+dnH+270000,0,660000,230000,para(c.key+(stt?' ('+stt+')':''),10,'1A1918',true,'ctr'),'ctr');
           });
+        }else{
+          s6+=txt(nid(),rx+170000,zero,0,rw-340000,400000,para('교대조 표기 기록이 없습니다.',11,'6E675F',false,'ctr'),'ctr');
         }
+        /* 우 하단: 핵심 자동 인사이트 1~3줄 */
+        const insY=pY+2980000, insH=pH-3130000;
+        const ins1=ciCrew.total?('최다 처리: '+(ciCrew.best?(ciCrew.best.key+' — 완료 '+ciCrew.best.done+'건 / 등록 '+ciCrew.best.n+'건 ('+r1(ciCrew.best.pct)+'%) · 주력 '+crewTopZones(ciCrew.best,2).map(z=>z.name).join('·')):'기록 없음')):'등록 기록이 없습니다.';
+        const ins2=ciCrew.total?('이월 집중: '+(ciCrew.hot?(ciCrew.hot.key+' — 이월 '+ciCrew.hot.carry+'건 ('+r1(ciCrew.hot.carryRate)+'%) · 누적 '+ciCrew.hot.carrySum+'회 · 평균 '+ciCrew.hot.avgCarry+'회'):'없음 — 1~4조 이월 0건')):'-';
+        const ins3=ciCrew.total?('미지정 비율 '+r1(ciCrew.unassignedRate)+'% ('+ciCrew.unassigned.n+'/'+ciCrew.total+'건) · 주간 '+ciCrew.daySum+'건 / 야간 '+ciCrew.nightSum+'건'+(ciCrew.unknownSum?' / 시간 미상 '+ciCrew.unknownSum+'건':'')+' · 긴급 '+ciCrew.urgentSum+'건'):'-';
+        s6+=box(nid(),rx+150000,insY,rw-300000,insH,'F7F4EE',
+          para('핵심 자동 인사이트',9.5,'D96B43',true,'l')
+          +para(ins1,9,'1F2937',false,'l')
+          +para(ins2,9,'1F2937',false,'l')
+          +para(ins3,9,'1F2937',false,'l'),'E2DACB',3000,'t');
       })();
-      s6+=footNote('기존 PPT 07장(등록 비중) + 08장(완료/이월 균형) 통합 슬라이드 · 97% 이상 녹색 우수 표시');
+      s6+=footNote('완료 처리된 이월은 이월 건수에서 자동 제외 · 이월률 = 이월÷등록 (하단 눈금 최대 50%) · 97% 이상 녹색 우수 표시 · 주간 08:00~18:00 / 야간 18:00~08:00');
 
       /* ── 07) 생산 A~H 8개 라인 세부 실적 및 상태 카드 ── */
       let s7=head(7,'03 PRODUCTION LINES',false)+titleBlock('생산 A~H 8개 라인 세부 실적 및 가동 현황',
@@ -22834,7 +22928,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         pct:pctOf(d.done,d.work.length),work:d.work.length,done:d.done,carry:d.carry,
         flow:v.flow,out:v.out,inT:v.inT,other:v.other,oProd:v.oProd,oPack:v.oPack,oPitch:v.oPitch,
         groups:groupStats(d).map(g=>({key:g.key,n:g.n,done:g.done,pct:g.pct})),
-        crews:crewStats(d).map(c=>({key:c.key,n:c.n,done:c.done,carry:c.carry})),
+        crews:crewStats(d).map(c=>({key:c.key,n:c.n,done:c.done,carry:c.carry,working:c.working,pending:c.pending,urgent:c.urgent,carrySum:c.carrySum,carryTasks:c.carryTasks,avgCarry:c.avgCarry,shiftDay:c.shiftDay,shiftNight:c.shiftNight,shiftUnknown:c.shiftUnknown,pct:c.pct,carryRate:c.carryRate,zoneDone:c.zoneDone,topZones:crewTopZones(c,2).map(z=>({zone:z.zone,n:z.n}))})),
         lines:lineStats(d).map(l=>({z:l.z,n:l.n,done:l.done,carry:l.carry})),
         repeatCarry:ci.topRepeat, repeatCount:ci.repeatCount, chronicZones:ci.chronic, dayNight:ci.dayNight,
         palette:Object.fromEntries(Object.keys(ZP).map(k=>[k,ZP[k].c])),
@@ -24941,7 +25035,7 @@ paint()})();</script>
 })();
 </script>
 <style id="levelup-20261222-css">
-  /* 2026-12-22 레벨업 — 알림 알약(모바일은 사이드바 흐름 안쪽), 오프라인 배너, 교대별 완료율 요약 */
+  /* 2026-12-22 레벨업 — 알림 알약(모바일은 사이드바 흐름 안쪽), 오프라인 배너 */
   #jisuNotifAsk{position:fixed;right:14px;bottom:16px;z-index:2147482500;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 12px;border-radius:9999px;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.85);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#f8fafc;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.35);font-family:inherit;line-height:1.2;max-width:calc(100vw - 28px);}
   #jisuNotifAsk.jisu-notif-inline{position:static;right:auto;bottom:auto;width:100%;margin:0 0 8px;border-radius:12px;padding:9px 12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12);}
   #jisuOfflineBanner{position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 58px);transform:translateX(-50%);z-index:2147482400;display:flex;align-items:center;gap:8px;max-width:min(94vw,580px);padding:9px 12px;border-radius:14px;background:rgba(120,53,15,.94);border:1px solid rgba(251,191,36,.55);box-shadow:0 12px 30px rgba(0,0,0,.45);color:#fef3c7;font-size:12px;font-weight:800;line-height:1.35;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
@@ -24950,16 +25044,6 @@ paint()})();</script>
   #jisuOfflineBanner .job-msg{flex:1 1 auto;word-break:keep-all;}
   #jisuOfflineBanner .job-retry{flex:0 0 auto;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16);color:#fff;font-weight:900;font-size:11.5px;border-radius:999px;padding:5px 10px;cursor:pointer;font-family:inherit;}
   @media (max-width:600px){ #jisuOfflineBanner{top:calc(env(safe-area-inset-top, 0px) + 50px);font-size:11.5px;padding:8px 10px;} }
-  .shift-comp-summary{display:flex;flex-direction:column;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);font-size:10.8px;font-weight:700;color:#cbd5e1;letter-spacing:-.1px;}
-  .shift-comp-summary[hidden]{display:none !important;}
-  .shift-comp-summary .scs-row{display:flex;align-items:center;gap:6px;min-width:0;}
-  .shift-comp-summary .scs-day{flex:0 0 auto;font-size:10px;font-weight:900;color:#0f172a;background:#DEFF3B;border-radius:999px;padding:2px 6px;}
-  .shift-comp-summary .scs-day.yest{background:#94a3b8;color:#0f172a;}
-  .shift-comp-summary .scs-crews{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;}
-  .shift-comp-summary .scs-crews b{color:#fff;font-weight:900;}
-  .shift-comp-summary .scs-kpi{flex:0 0 auto;font-size:10px;font-weight:900;color:#a5f3fc;text-decoration:none;border:1px solid rgba(103,232,249,.4);border-radius:999px;padding:2px 7px;white-space:nowrap;}
-  #perfModal .pf-kpi-link{margin-left:6px;font-size:11.5px;font-weight:800;color:#6D28D9;text-decoration:none;border:1px solid #C4B5FD;border-radius:8px;padding:5px 9px;background:#F5F3FF;white-space:nowrap;}
-  #perfModal .pf-kpi-link:hover{background:#EDE9FE;}
 </style>
 <script>
 /* 1·3번: 전 구역 새 작업지시/공지사항 차임벨 알람 + 진동 + 상단 배너 + PWA 시스템 알림 기반 */
@@ -25118,7 +25202,7 @@ paint()})();</script>
       const side=document.querySelector('.cmd-side');
       if(narrow && side && !document.body.classList.contains('worker-zone-only')){
         pill.classList.add('jisu-notif-inline');
-        const anchor=document.getElementById('shiftCompletionSummary') || document.getElementById('shiftCrewBadge');
+        const anchor=document.getElementById('shiftCrewBadge');
         if(anchor && anchor.parentNode===side) side.insertBefore(pill, anchor.nextSibling);
         else side.insertBefore(pill, side.firstChild);
       }else{
@@ -28705,6 +28789,43 @@ paint()})();</script>
     if (Array.isArray(z)) return { tasks: z, memos: [], photos: [] };
     return { tasks: z.tasks || [], memos: z.memos || [], photos: z.photos || [] };
   }
+  /* 2026-12-22 수뽕 님 지시 — 일일 엑셀·교대 KPI 세밀화: 소속 조 · 교대 구분 · 이월 횟수 · 긴급 여부 */
+  function crewOfTask(t) {
+    if (!t) return '미지정';
+    var m = String(t.crew || '').match(/([1-4])\s*조/);
+    if (m) return m[1] + '조';
+    if (String(t.crew || '') === '미지정') return '미지정';
+    var b = String((t.by || '') + ' ' + (t.doneBy || '') + ' ' + (t.completedBy || '') + ' ' + (t.worker || ''));
+    var m2 = b.match(/([1-4])\s*조/);
+    return m2 ? m2[1] + '조' : '미지정';
+  }
+  function shiftLabelOfTask(t) {
+    if (t && t.shiftLabel) return String(t.shiftLabel);
+    if (t && t.shift === 'day') return '주간 08~18';
+    if (t && t.shift === 'night') return '야간 18~08';
+    return shiftLabelAt(t && t.at);
+  }
+  function shiftLabelAt(at) {
+    var m = String(at == null ? '' : at).match(/(\d{1,2}):(\d{2})/);
+    if (!m) return '미지정';
+    var h = Number(m[1]), mi = Number(m[2]);
+    if (!(h >= 0 && h < 24 && mi >= 0 && mi < 60)) return '미지정';
+    return (h >= 8 && h < 18) ? '주간 08~18' : '야간 18~08';
+  }
+  function carryCountOfTask(t) {
+    var n = Number(t && t.carryCount);
+    if (!isFinite(n) || n < 0) n = 0;
+    if (!n && t && t.status === '이월') n = 1;
+    return n;
+  }
+  function shiftStateLabelOf(crew, day) {
+    try {
+      var SH = root.JISU_SHIFT || (typeof window !== 'undefined' ? window.JISU_SHIFT : null);
+      if (!SH || typeof SH.stateAt !== 'function' || typeof SH.getConfig !== 'function') return '';
+      var st = SH.stateAt(SH.getConfig(), crew, day);
+      return st && st.label ? String(st.label) : '';
+    } catch (e) { return ''; }
+  }
 
   /* ------------------------------ BUILD ------------------------------ */
   function build(model) {
@@ -29188,7 +29309,7 @@ paint()})();</script>
       block(42, 42, 'C', 'G', X({ fill: fBg }), '', 'blank');
       block(43, 43, 'C', 'L', X({ font: FT.smallB, fill: fBg, h: 'left' }), '="총 "&E35&"건 중 "&F35&"건 완료 ("&TEXT(J35,"0.0%")&") · 목표 "&TEXT(H35,"#,##0.0")&" 대비 실적 "&TEXT(I35,"#,##0.0")&" · 차이 "&TEXT(L35,"#,##0.0")', 'formula');
       /* 하단 안내 */
-      block(44, 44, 'C', 'L', X({ font: FT.foot, fill: fBg, h: 'left' }), '※ 모든 수치는 각 구역 시트를 수식으로 자동 집계합니다. · 메뉴와 구역명을 클릭하면 해당 시트로 이동합니다.', 'txt');
+      block(44, 44, 'C', 'L', X({ font: FT.foot, fill: fBg, h: 'left' }), '※ 모든 수치는 각 구역 시트를 수식으로 자동 집계합니다. · 메뉴와 구역명을 클릭하면 해당 시트로 이동합니다. · 4조 교대 KPI 상세는 [4조_교대_KPI] 시트', 'txt');
 
       /* ── 행 XML 조립 + 시트 XML 마무리 ── */
       var rowsXml = [];
@@ -29337,6 +29458,259 @@ paint()})();</script>
       addCT('/xl/charts/chart2.xml', 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml');
       files.set('[Content_Types].xml', utf8Encode(ctNow));
       files.set('xl/styles.xml', utf8Encode(styleXmlNow));
+
+      /* ── 1-B) 4조_교대_KPI 시트 (2026-12-22 수뽕 님 지시 — 일일 엑셀 교대 KPI 세밀화) ──
+         · 조별(1조~4조 · 미지정 · 전체 합계): 등록·완료·진행중·대기·이월·긴급·주간·야간·완료율·이월률·주력 구역 Top 2·현재 교대 상태
+         · 구역 × 교대조 교차 요약: 구역별 1조~4조·미지정의 등록·완료·잔여 + 완료율·잔여 합계
+         · 0건·미지정만 있어도 NaN 없이 0 · 0.0% 로 출력 */
+      (function () {
+        var KNAME = '4조_교대_KPI';
+        var KC = ['1조', '2조', '3조', '4조', '미지정'];
+        var KCOLS = 'ABCDEFGHIJKLMNOPQR';
+        var KLAST = 38;
+        var ZONE_NM = {};
+        ZONE_SHEETS.forEach(function (z) { ZONE_NM[z.key] = z.sheet; });
+        function kSafeDiv(a, b) { return b > 0 ? (a / b) : 0; }
+        function kPctTxt(a, b) { return b > 0 ? (Math.round(a / b * 1000) / 10).toFixed(1) + '%' : '0.0%'; }
+        function kCarryOf(t) { var n = Number(t && t.carryCount); if (!isFinite(n) || n < 0) n = 0; if (!n && t && t.status === '이월') n = 1; return n; }
+
+        var kStat = {};
+        KC.forEach(function (c) { kStat[c] = { key: c, total: 0, done: 0, working: 0, waiting: 0, carry: 0, urgent: 0, carrySum: 0, day: 0, night: 0, zones: {} }; });
+        var kZoneCrew = {}, kZoneStat = {};
+        ZONE_SHEETS.forEach(function (z) {
+          kZoneCrew[z.key] = {}; KC.forEach(function (c) { kZoneCrew[z.key][c] = { total: 0, done: 0 }; });
+          kZoneStat[z.key] = { total: 0, done: 0, carry: 0 };
+          (zoneData(model, z.key).tasks || []).forEach(function (t) {
+            if (!t || String(t.text == null ? '' : t.text).trim() === '') return;
+            var c = crewOfTask(t); if (!kStat[c]) c = '미지정';
+            var cs = kStat[c], st = String(t.status || '');
+            cs.total++;
+            if (st === '작업완료') cs.done++;
+            else if (st === '작업중') cs.working++;
+            else if (st === '이월') cs.carry++;
+            else cs.waiting++;
+            if (t.urgent) cs.urgent++;
+            cs.carrySum += kCarryOf(t);
+            var sl = shiftLabelOfTask(t);
+            if (sl.indexOf('주간') === 0) cs.day++; else if (sl.indexOf('야간') === 0) cs.night++;
+            cs.zones[z.key] = (cs.zones[z.key] || 0) + 1;
+            kZoneCrew[z.key][c].total++; if (st === '작업완료') kZoneCrew[z.key][c].done++;
+            kZoneStat[z.key].total++; if (st === '작업완료') kZoneStat[z.key].done++; if (st === '이월') kZoneStat[z.key].carry++;
+          });
+        });
+        var kTot = { total: 0, done: 0, working: 0, waiting: 0, carry: 0, urgent: 0, carrySum: 0, day: 0, night: 0 };
+        KC.forEach(function (c) { Object.keys(kTot).forEach(function (k) { kTot[k] += kStat[c][k]; }); });
+
+        function kTopZones(cs) {
+          var zs = Object.keys(cs.zones).sort(function (a, b) { return (cs.zones[b] - cs.zones[a]) || String(a).localeCompare(String(b)); }).slice(0, 2);
+          if (!zs.length) return '-';
+          return zs.map(function (k) { return (ZONE_NM[k] || k) + ' ' + cs.zones[k] + '건'; }).join(' · ');
+        }
+        function kShiftState(c) {
+          if (c === '미지정') return '-';
+          var lbl = shiftStateLabelOf(c, day);
+          return lbl || '편성 없음';
+        }
+
+        /* 행/셀 조립 (이 시트 전용) */
+        var KROWS = {}, KMERGES = [], KLINKS = [];
+        function KH(r, ht) { var o = KROWS[r] || (KROWS[r] = { ht: 15, cells: {} }); o.ht = ht; return o; }
+        function KP(r, col, xml) { (KROWS[r] || KH(r, 15)).cells[col] = xml; }
+        function KBlock(r1, r2, c1, c2, style, val, kind) {
+          var i1 = KCOLS.indexOf(c1), i2 = KCOLS.indexOf(c2);
+          for (var rr = r1; rr <= r2; rr++) {
+            for (var k = i1; k <= i2; k++) {
+              var col = KCOLS.charAt(k), coord = col + rr;
+              if (rr === r1 && k === i1) {
+                if (kind === 'formula') KP(rr, col, cellFormula(coord, style, String(val).replace(/^=/, '')));
+                else if (kind === 'num') KP(rr, col, cellNum(coord, style, val));
+                else if (kind === 'blank') KP(rr, col, cellBlank(coord, style));
+                else KP(rr, col, cellText(coord, style, val == null ? '' : val));
+              } else KP(rr, col, cellBlank(coord, style));
+            }
+          }
+          if (r2 > r1 || i2 > i1) KMERGES.push(c1 + r1 + ':' + c2 + r2);
+        }
+        function KCell(r, col, kind, style, val) {
+          var coord = col + r;
+          if (kind === 'formula') KP(r, col, cellFormula(coord, style, String(val).replace(/^=/, '')));
+          else if (kind === 'num') KP(r, col, cellNum(coord, style, val));
+          else if (kind === 'blank') KP(r, col, cellBlank(coord, style));
+          else KP(r, col, cellText(coord, style, val == null ? '' : val));
+        }
+
+        /* 스타일 (일일 요약 시트와 같은 팔레트·폰트) */
+        var kHead = X({ font: FT.tableHead, fill: fGraySoft, border: bHeadBot, h: 'center' });
+        var kHeadL = X({ font: FT.tableHead, fill: fGraySoft, border: bHeadBot, h: 'left', indent: 1 });
+        var kSec = X({ font: FT.sectionTitle, fill: fBg, border: bSec, h: 'left', indent: 1 });
+        var kTitle = X({ font: FT.title, fill: fBg, h: 'left' });
+        var kSub = X({ font: FT.sub, fill: fBg, h: 'left', indent: 1 });
+        var kTotLbl = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'left', indent: 1 });
+        var kTotTxt = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center' });
+        var kTotNum = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_INT });
+        var kTotPct = X({ font: FT.total, fill: fTotal, border: bTotal, h: 'center', numFmt: NF_PCT });
+        var kGrp = X({ font: FT.sectionTitle, fill: fGraySoft, border: bRowZone, h: 'center' });
+        var kNote = X({ font: FT.foot, fill: fBg, h: 'left', indent: 1 });
+        var kInsight = X({ font: FT.smallB, fill: fWhite, border: bRowLine, h: 'left', indent: 1 });
+
+        /* ── 타이틀 ── */
+        KH(1, 26); KH(2, 19); KH(3, 8); KH(4, 22);
+        KBlock(1, 1, 'A', 'R', kTitle, dayTxt + ' 4조 2교대 교대별 KPI', 'txt');
+        KBlock(2, 2, 'A', 'R', kSub, '기준일 ' + day + wdTxt + ' · 작성자 ' + AUTHOR + ' · 등록 ' + kTot.total + '건 / 완료 ' + kTot.done + '건 (완료율 ' + kPctTxt(kTot.done, kTot.total) + ') · 이월 ' + kTot.carry + '건 · 긴급 ' + kTot.urgent + '건 · 조 미지정 ' + kStat['미지정'].total + '건', 'txt');
+
+        /* ── ① 조별 교대 KPI ── */
+        KBlock(4, 4, 'A', 'R', kSec, '① 조별 교대 KPI (1조~4조 · 미지정 · 전체 합계)', 'txt');
+        KH(5, 24);
+        KCell(5, 'A', 'txt', kHeadL, '조');
+        [['B', '등록'], ['C', '완료'], ['D', '진행중'], ['E', '대기'], ['F', '이월'], ['G', '긴급'], ['H', '주간'], ['I', '야간'], ['J', '완료율'], ['K', '이월률']].forEach(function (h) { KCell(5, h[0], 'txt', kHead, h[1]); });
+        KBlock(5, 5, 'L', 'P', kHead, '주력 구역 Top 2', 'txt');
+        KBlock(5, 5, 'Q', 'R', kHead, '현재 교대 상태', 'txt');
+        KC.forEach(function (c, i) {
+          var r = 6 + i, cs = kStat[c], fRow = (i % 2 === 1) ? fRowAlt : fWhite;
+          KH(r, 20);
+          KCell(r, 'A', 'txt', X({ font: FT.zoneName, fill: c === '미지정' ? fGraySoft : fWhite, border: bRowZone, h: 'left', indent: 1 }), c);
+          KCell(r, 'B', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.total);
+          KCell(r, 'C', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.done);
+          KCell(r, 'D', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.working);
+          KCell(r, 'E', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.waiting);
+          KCell(r, 'F', 'num', X({ font: cs.carry > 0 ? FT.carryHot : FT.cell, fill: cs.carry > 0 ? fOrangeSoft : fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.carry);
+          KCell(r, 'G', 'num', X({ font: cs.urgent > 0 ? FT.carryHot : FT.cell, fill: cs.urgent > 0 ? fRedSoft : fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.urgent);
+          KCell(r, 'H', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.day);
+          KCell(r, 'I', 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cs.night);
+          KCell(r, 'J', 'num', X({ font: FT.rate, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_PCT }), kSafeDiv(cs.done, cs.total));
+          KCell(r, 'K', 'num', X({ font: cs.carry > 0 ? FT.carryHot : FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_PCT }), kSafeDiv(cs.carry, cs.total));
+          KBlock(r, r, 'L', 'P', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'left', indent: 1 }), kTopZones(cs), 'txt');
+          KBlock(r, r, 'Q', 'R', X({ font: FT.chipGray, fill: fRow, border: bRowLine, h: 'center' }), kShiftState(c), 'txt');
+        });
+        KH(11, 22);
+        KCell(11, 'A', 'txt', kTotLbl, '전체 합계');
+        KCell(11, 'B', 'num', kTotNum, kTot.total);
+        KCell(11, 'C', 'num', kTotNum, kTot.done);
+        KCell(11, 'D', 'num', kTotNum, kTot.working);
+        KCell(11, 'E', 'num', kTotNum, kTot.waiting);
+        KCell(11, 'F', 'num', kTotNum, kTot.carry);
+        KCell(11, 'G', 'num', kTotNum, kTot.urgent);
+        KCell(11, 'H', 'num', kTotNum, kTot.day);
+        KCell(11, 'I', 'num', kTotNum, kTot.night);
+        KCell(11, 'J', 'num', kTotPct, kSafeDiv(kTot.done, kTot.total));
+        KCell(11, 'K', 'num', kTotPct, kSafeDiv(kTot.carry, kTot.total));
+        KBlock(11, 11, 'L', 'P', kTotLbl, '14개 구역 · 1~4조 + 미지정', 'txt');
+        KBlock(11, 11, 'Q', 'R', kTotTxt, '전체 ' + kTot.total + '건', 'txt');
+
+        /* ── ② 구역 × 교대조 교차 요약 ── */
+        KH(12, 8);
+        KBlock(13, 13, 'A', 'R', kSec, '② 구역 × 교대조 교차 요약 (등록 · 완료 · 잔여 · 완료율)', 'txt');
+        KH(14, 20); KH(15, 20);
+        KBlock(14, 15, 'A', 'A', kGrp, '구역', 'txt');
+        KC.forEach(function (c, i) {
+          var c1 = KCOLS.charAt(1 + i * 3), c2 = KCOLS.charAt(3 + i * 3);
+          KBlock(14, 14, c1, c2, kGrp, c, 'txt');
+          KCell(15, c1, 'txt', kHead, '등록');
+          KCell(15, KCOLS.charAt(2 + i * 3), 'txt', kHead, '완료');
+          KCell(15, c2, 'txt', kHead, '잔여');
+        });
+        KBlock(14, 14, 'Q', 'R', kGrp, '구역 합계', 'txt');
+        KCell(15, 'Q', 'txt', kHead, '완료율');
+        KCell(15, 'R', 'txt', kHead, '잔여 합계');
+
+        ZONE_SHEETS.forEach(function (z, i) {
+          var r = 16 + i, zs = kZoneStat[z.key], fRow = (i % 2 === 1) ? fRowAlt : fWhite;
+          KH(r, 18);
+          KBlock(r, r, 'A', 'A', X({ font: FT.zoneName, fill: dFill(zoneBandHex(z.key)), border: bRowZone, h: 'left', indent: 1 }), z.sheet, 'txt');
+          KC.forEach(function (c, ci) {
+            var cc = kZoneCrew[z.key][c];
+            KCell(r, KCOLS.charAt(1 + ci * 3), 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cc.total);
+            KCell(r, KCOLS.charAt(2 + ci * 3), 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), cc.done);
+            KCell(r, KCOLS.charAt(3 + ci * 3), 'num', X({ font: FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), Math.max(0, cc.total - cc.done));
+          });
+          KCell(r, 'Q', 'num', X({ font: FT.rate, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_PCT }), kSafeDiv(zs.done, zs.total));
+          KCell(r, 'R', 'num', X({ font: zs.total - zs.done > 0 ? FT.carryHot : FT.cell, fill: fRow, border: bRowLine, h: 'center', numFmt: NF_INT }), Math.max(0, zs.total - zs.done));
+        });
+        KH(30, 22);
+        KCell(30, 'A', 'txt', kTotLbl, '전체 합계 (14개 구역)');
+        KC.forEach(function (c, ci) {
+          var cs = kStat[c];
+          KCell(30, KCOLS.charAt(1 + ci * 3), 'num', kTotNum, cs.total);
+          KCell(30, KCOLS.charAt(2 + ci * 3), 'num', kTotNum, cs.done);
+          KCell(30, KCOLS.charAt(3 + ci * 3), 'num', kTotNum, Math.max(0, cs.total - cs.done));
+        });
+        KCell(30, 'Q', 'num', kTotPct, kSafeDiv(kTot.done, kTot.total));
+        KCell(30, 'R', 'num', kTotNum, Math.max(0, kTot.total - kTot.done));
+
+        /* ── ③ 핵심 자동 인사이트 ── */
+        KH(31, 8);
+        KBlock(32, 32, 'A', 'R', kSec, '③ 핵심 인사이트 (자동 요약)', 'txt');
+        var kIns = [];
+        if (kTot.total === 0) {
+          kIns.push('등록된 작업이 없어 조별 KPI 가 모두 0건 · 0.0% 로 집계되었습니다.');
+          kIns.push('-');
+          kIns.push('-');
+        } else {
+          var bestC = null, hotC = null, hotZ = null;
+          KC.forEach(function (c) {
+            if (c === '미지정') return;
+            var s = kStat[c];
+            if (s.total > 0 && (!bestC || s.done > bestC.done || (s.done === bestC.done && s.total > bestC.total))) bestC = s;
+            if (s.carry > 0 && (!hotC || s.carry > hotC.carry || (s.carry === hotC.carry && s.carrySum > hotC.carrySum))) hotC = s;
+          });
+          ZONE_SHEETS.forEach(function (z) {
+            var rem = Math.max(0, kZoneStat[z.key].total - kZoneStat[z.key].done);
+            if (rem > 0 && (!hotZ || rem > hotZ.rem)) hotZ = { sheet: z.sheet, rem: rem, carry: kZoneStat[z.key].carry };
+          });
+          kIns.push('최다 처리 조: ' + (bestC ? (bestC.key + ' — 완료 ' + bestC.done + '건 / 등록 ' + bestC.total + '건 (완료율 ' + kPctTxt(bestC.done, bestC.total) + ') · 주력 ' + kTopZones(bestC)) : '기록 없음'));
+          kIns.push('이월 집중 조: ' + (hotC ? (hotC.key + ' — 이월 ' + hotC.carry + '건 (이월률 ' + kPctTxt(hotC.carry, hotC.total) + ' · 누적 이월 ' + hotC.carrySum + '회)') : '없음 — 1~4조 모두 이월 0건'));
+          kIns.push('미지정 비율: ' + kPctTxt(kStat['미지정'].total, kTot.total) + ' (' + kStat['미지정'].total + '/' + kTot.total + '건)' + (hotZ ? ' · 잔여 최다 구역: ' + hotZ.sheet + ' ' + hotZ.rem + '건' + (hotZ.carry ? ' (이월 ' + hotZ.carry + '건)' : '') : ' · 잔여 없음'));
+        }
+        kIns.forEach(function (t, i) {
+          var r = 33 + i; KH(r, 19);
+          KBlock(r, r, 'A', 'R', kInsight, t, 'txt');
+        });
+
+        KH(36, 8); KH(37, 18); KH(38, 20);
+        KBlock(37, 37, 'A', 'R', kNote, '※ 완료율 = 완료 ÷ 등록 · 이월률 = 이월 ÷ 등록 · 잔여 = 등록 − 완료(이월·진행중·대기 포함) · 주간 08:00~18:00 / 야간 18:00~08:00 · 교대 상태 = 4조 2교대(주주야야휴휴) 편성 기준', 'txt');
+        KCell(38, 'A', 'txt', X({ font: FT.chipBlueB, fill: fBlueSoft, border: bChipGray, h: 'center' }), '◀ 일일 요약');
+        KLINKS.push('<hyperlink ref="A38" location="' + xmlEsc(LOC('일일 요약')) + '" display="일일 요약"/>');
+
+        /* ── 시트 XML 조립 + 워크북 등록 ── */
+        var kRowsXml = [];
+        for (var kr = 1; kr <= KLAST; kr++) {
+          var ko = KROWS[kr];
+          if (!ko) { kRowsXml.push('<row r="' + kr + '" ht="15" customHeight="true" spans="1:18"></row>'); continue; }
+          var kcells = [];
+          for (var kci = 0; kci < KCOLS.length; kci++) { var kcl = KCOLS.charAt(kci); if (ko.cells[kcl]) kcells.push(ko.cells[kcl]); }
+          kRowsXml.push('<row r="' + kr + '" ht="' + (ko.ht || 15) + '" customHeight="true" spans="1:18">' + kcells.join('') + '</row>');
+        }
+        var kColsXml = '<col min="1" max="1" width="13" customWidth="1"/><col min="2" max="16" width="7.4" customWidth="1"/><col min="17" max="18" width="10" customWidth="1"/>';
+        var kSheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          + '<dimension ref="A1:R' + KLAST + '"/>'
+          + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+          + '<sheetFormatPr defaultRowHeight="15"/>'
+          + '<cols>' + kColsXml + '</cols>'
+          + '<sheetData>' + kRowsXml.join('') + '</sheetData>'
+          + '<mergeCells count="' + KMERGES.length + '">' + KMERGES.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>'
+          + (KLINKS.length ? '<hyperlinks>' + KLINKS.join('') + '</hyperlinks>' : '')
+          + '</worksheet>';
+
+        var kPath = 'xl/worksheets/sheet18.xml', kNum = 18;
+        while (files.has(kPath)) { kNum++; kPath = 'xl/worksheets/sheet' + kNum + '.xml'; }
+        files.set(kPath, utf8Encode(kSheetXml));
+        var kMaxRid = 0;
+        relsXml.replace(/Id="rId(\d+)"/g, function (a, num) { kMaxRid = Math.max(kMaxRid, Number(num)); return a; });
+        var kRid = 'rId' + (kMaxRid + 1);
+        relsXml = relsXml.replace('</Relationships>', '<Relationship Id="' + kRid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/' + kPath.split('/').pop() + '"/></Relationships>');
+        var kMaxSid = 0;
+        wbXml.replace(/<sheet\b[^>]*sheetId="(\d+)"/g, function (a, num) { kMaxSid = Math.max(kMaxSid, Number(num)); return a; });
+        if (wbXml.indexOf('<sheet name="' + KNAME + '"') < 0) {
+          wbXml = wbXml.replace('</sheets>', '<sheet name="' + KNAME + '" sheetId="' + (kMaxSid + 1) + '" state="visible" r:id="' + kRid + '"/></sheets>');
+        }
+        var kCt = utf8Decode(files.get('[Content_Types].xml'));
+        if (kCt.indexOf('PartName="/' + kPath + '"') < 0) {
+          kCt = kCt.replace('</Types>', '<Override PartName="/' + kPath + '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+          files.set('[Content_Types].xml', utf8Encode(kCt));
+        }
+        files.set('xl/styles.xml', utf8Encode(styleXmlNow));
+      })();
     })();
 
     /* --- 2) 14개 구역 시트: 작업 내역 + (고유 표) + 특이사항 + 현장 사진 --- */
@@ -29354,7 +29728,16 @@ paint()})();</script>
       rowsOut.push(withCell(R.get(2), 'A2',
         '대시보드 지수 통합 관제 ‘' + z.sheet + '’ 구역의 ' + dayTxt + ' 실적·특이사항·현장 사진입니다. (상태 드롭다운·자동 집계 수식 유지)'));
       if (R.get(3)) rowsOut.push(R.get(3));
-      rowsOut.push(R.get(4));
+      /* 2026-12-22 — 기존 A~J 열 뒤에 K 소속 조 · L 교대 구분 · M 이월 횟수 · N 긴급 여부 추가 */
+      var EXTRA_HEADS = ['소속 조', '교대 구분', '이월 횟수', '긴급 여부'];
+      var headStyleK = head.K || head.J || head.I || head.A || '';
+      var row4 = R.get(4) || '';
+      if (row4) {
+        row4 = row4.replace(/<\/row>$/, EXTRA_HEADS.map(function (t, k) {
+          return cellText(String.fromCharCode(75 + k) + '4', headStyleK, t);
+        }).join('') + '</row>');
+      }
+      rowsOut.push(row4);
 
       var W = Math.max(MIN_TASK_ROWS, d.tasks.length);
       for (var i = 0; i < W; i++) {
@@ -29366,6 +29749,11 @@ paint()})();</script>
           if (forceWarn && isWarn) return cloneStyleWithFill(base[col], 'FFFFFF00');
           return rFill ? cloneStyleWithFill(base[col], rFill) : base[col];
         };
+        var csEx = function (col, forceWarn) {
+          var b0 = base[col] || base.J || base.I || base.A || '';
+          if (forceWarn && isWarn) return cloneStyleWithFill(b0, 'FFFFFF00');
+          return rFill ? cloneStyleWithFill(b0, rFill) : b0;
+        };
         rowsOut.push(makeRow(r, [
           cellFormula('A' + r, cs('A', false), 'IF(C' + r + '="","",ROW()-4)'),
           cellText('B' + r, cs('B', false), x ? x.target : ''),
@@ -29376,7 +29764,11 @@ paint()})();</script>
           cellText('G' + r, cs('G', true), x ? x.status : ''),
           cellText('H' + r, cs('H', false), x ? x.by : ''),
           cellText('I' + r, cs('I', false), x ? x.at : ''),
-          cellText('J' + r, cs('J', false), x ? x.doneAt : '')
+          cellText('J' + r, cs('J', false), x ? x.doneAt : ''),
+          cellText('K' + r, csEx('K', false), x ? crewOfTask(x) : ''),
+          cellText('L' + r, csEx('L', false), x ? shiftLabelOfTask(x) : ''),
+          cellNum('M' + r, csEx('M', false), x ? carryCountOfTask(x) : ''),
+          cellText('N' + r, csEx('N', true), x && x.urgent ? '긴급' : '')
         ]));
       }
       var wEnd = 4 + W;
@@ -29532,9 +29924,12 @@ paint()})();</script>
       section('[구역 현장 사진] — ' + z.sheet + ' 버튼에 등록된 사진 (' + photos.length + '장)',
         ['번호', '촬영 시각', '파일 이름', '사진'], photoBody, null, photos.length ? { rowH: 138 } : null);
 
-      var out = setSheetData(xml, rowsOut, 'J');
+      var out = setSheetData(xml, rowsOut, 'N');
       if (mergeOld && mergeNew) out = mergeRange(out, mergeOld, mergeNew);
       out = extendValidation(out, 'G', 5, Math.max(14, wEnd));
+      /* K~N 열 너비 추가 + 제목 병합 A1:J1 → A1:N1, A2:J2 → A2:N2 */
+      if (out.indexOf('min="11"') < 0) out = out.replace('</cols>', '<col min="11" max="11" width="8" customWidth="1"/><col min="12" max="12" width="11" customWidth="1"/><col min="13" max="13" width="9" customWidth="1"/><col min="14" max="14" width="9" customWidth="1"/></cols>');
+      out = out.replace('<mergeCell ref="A1:J1"/>', '<mergeCell ref="A1:N1"/>').replace('<mergeCell ref="A2:J2"/>', '<mergeCell ref="A2:N2"/>');
       saveSheet(z.sheet, out);
       if (photoRows.length) photoSkipped += attachPhotos(files, sheetFile[z.sheet], photoRows, z.key);
     });
@@ -29876,9 +30271,13 @@ paint()})();</script>
         done: (x.done == null || x.done === '') ? '' : (root.jisuParseNum ? root.jisuParseNum(x.done) : Number(x.done)),
         status: statusOf(x),
         by: x.by || '',
+        doneBy: x.doneBy || '',
         at: x.at || '',
         doneAt: x.completedAt || '',
-        urgent: !!x.urgent
+        urgent: !!x.urgent,
+        crew: crewOfTask({ crew: x.crew, by: x.by, doneBy: x.doneBy }),
+        carryCount: carryCountOfTask({ carryCount: x.carryCount, status: statusOf(x) }),
+        shiftLabel: shiftLabelAt(x.at)
       });
     });
 
@@ -48439,103 +48838,5 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 })();
 </script>
 
-<!-- ═══ 2026-12-22 레벨업 — 사이드바 오늘/어제 교대별 완료율 요약 + 관리자 KPI 연결 ═══ -->
-<script>
-(function(){
-  'use strict';
-  var box = document.getElementById('shiftCompletionSummary');
-  if(!box) return;
-  var CKEY = 'jisu-commands-v1';
-  var CREWS = ['1조', '2조', '3조', '4조'];
-  function pad2(n){ return n < 10 ? '0' + n : '' + n; }
-  function kstToday(){
-    try{ if(typeof window.jisuKstYmd === 'function') return window.jisuKstYmd(new Date()); }catch(_){}
-    var d = new Date(Date.now() + 9 * 3600000);
-    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
-  }
-  function addDays(ymd, n){
-    var d = new Date(Date.parse(ymd + 'T00:00:00Z') + n * 86400000);
-    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
-  }
-  function loadCmds(){
-    try{ var a = JSON.parse(localStorage.getItem(CKEY) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; }
-  }
-  function dayOf(x){
-    if(!x) return '';
-    if(x.day) return String(x.day);
-    var m = String(x.at || '').match(/(\d{1,2})\.\s*(\d{1,2})\./);
-    if(!m) return '';
-    return kstToday().slice(0, 4) + '-' + pad2(+m[1]) + '-' + pad2(+m[2]);
-  }
-  function isWork(x){ return !!(x && x.kind !== 'notice' && x.kind !== 'memo' && x.id !== 'demo_dispatch_1' && x.review !== 'moved' && !x.ended); }
-  function crewOf(x){ var m = String((x && x.crew) || '').match(/([1-4])\s*조/); return m ? (m[1] + '조') : ''; }
-  function stateLabelOf(crew, day){
-    try{
-      var SH = window.JISU_SHIFT;
-      if(!SH || typeof SH.stateAt !== 'function' || typeof SH.getConfig !== 'function') return '';
-      var st = SH.stateAt(SH.getConfig(), crew, day);
-      return st && st.label ? String(st.label) : '';
-    }catch(_){ return ''; }
-  }
-  function summarize(day, cmds, withState){
-    var arr = Array.isArray(cmds) ? cmds : loadCmds();
-    var map = {};
-    CREWS.forEach(function(c){ map[c] = { crew: c, total: 0, done: 0 }; });
-    var extraTotal = 0, extraDone = 0;
-    arr.forEach(function(x){
-      if(!isWork(x)) return;
-      if(dayOf(x) !== day) return;
-      var c = crewOf(x);
-      if(c && map[c]){ map[c].total++; if(x.completed) map[c].done++; }
-      else { extraTotal++; if(x.completed) extraDone++; }
-    });
-    var crews = CREWS.map(function(c){
-      var m = map[c];
-      return { crew: c, state: withState === false ? '' : stateLabelOf(c, day), total: m.total, done: m.done,
-        rate: m.total ? Math.round(m.done / m.total * 1000) / 10 : null };
-    });
-    var total = crews.reduce(function(s, c){ return s + c.total; }, 0) + extraTotal;
-    var done = crews.reduce(function(s, c){ return s + c.done; }, 0) + extraDone;
-    return { day: day, crews: crews, unassigned: { total: extraTotal, done: extraDone }, total: total, done: done,
-      rate: total ? Math.round(done / total * 1000) / 10 : null };
-  }
-  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
-  function crewLine(sum){
-    if(!sum.total) return '기록 없음';
-    var parts = sum.crews.filter(function(c){ return c.total > 0; }).map(function(c){
-      return esc(c.crew) + (c.state ? '(' + esc(c.state) + ')' : '') + ' ' + c.done + '/' + c.total + ' <b>' + (c.rate == null ? '-' : c.rate + '%') + '</b>';
-    });
-    if(sum.unassigned && sum.unassigned.total){
-      parts.push('미지정 ' + sum.unassigned.done + '/' + sum.unassigned.total + ' <b>' + (Math.round(sum.unassigned.done / sum.unassigned.total * 1000) / 10) + '%</b>');
-    }
-    return parts.join(' · ') || '기록 없음';
-  }
-  function render(){
-    try{
-      var today = kstToday(), yest = addDays(today, -1);
-      var cmds = loadCmds();
-      var html = '<div class="scs-row"><span class="scs-day">오늘</span><span class="scs-crews" data-scs-day="today">' + crewLine(summarize(today, cmds)) + '</span>' +
-        '<a class="scs-kpi" href="./admin-kpi-kakao.html" target="_blank" rel="noopener" title="관리자 교대별 KPI 대시보드 (새 창)">📊 교대 KPI ↗</a></div>' +
-        '<div class="scs-row"><span class="scs-day yest">어제</span><span class="scs-crews" data-scs-day="yesterday">' + crewLine(summarize(yest, cmds)) + '</span></div>';
-      if(box._jisuLastHtml !== html){ box.innerHTML = html; box._jisuLastHtml = html; }
-      box.hidden = false;
-    }catch(_){}
-  }
-  window.jisuShiftCompletionSummary = summarize;
-  window.jisuShiftCompletionRender = render;
-  var origCmdRender = window.jisuCmdRender;
-  if(typeof origCmdRender === 'function'){
-    window.jisuCmdRender = function(){ var r = origCmdRender.apply(this, arguments); try{ render(); }catch(_){} return r; };
-  }
-  window.addEventListener('storage', function(e){ if(!e || e.key === CKEY || e.key === 'jisu-shift-config-v1') render(); });
-  document.addEventListener('jisu-shift-config-changed', render);
-  window.addEventListener('jisu:batch-saved', render);
-  document.addEventListener('visibilitychange', function(){ if(!document.hidden) render(); });
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
-  else render();
-  [300, 1200, 3000].forEach(function(ms){ setTimeout(render, ms); });
-  setInterval(render, 30000);
-})();
-</script>
 </body>
 </html>
