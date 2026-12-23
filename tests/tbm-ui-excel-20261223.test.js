@@ -1,7 +1,8 @@
 // 실행: NODE_PATH=/workspace/repos/POSCO-M/node_modules node tests/tbm-ui-excel-20261223.test.js
 // 2026-12-23 POSCO-M —
-//   ① TBM 현장 사진 박스에 모바일 구역 카드 상단의 크림·피치 유화 붓터치(inbound-hdr-brush-day.webp)를 연하게 적용
-//      · 사진 0장이면 '촬영을 잊지 마세요' 안내 + 앰버/피치 테두리, 1장 이상이면 깔끔한 썸네일·장수 표시
+//   ① TBM 현장 사진 — 큰 박스는 깔끔한 흰색/연한 회색 테두리, PHOTO 버튼·겹친 갤러리 스택 버튼 자체에만
+//      모바일 구역 카드 상단 크림·피치 유화 붓터치(inbound-hdr-brush-day.webp)를 연하게 적용(0장/1장 모두 유지)
+//      · 촬영 안내 문구(#tbmPhotoHint) 완전 제거, 제목 + 두 버튼만 · 1장 이상이면 실제 사진 썸네일·장수 표시
 //      · PHOTO·겹친 갤러리 버튼 가독성, 기존 레이아웃·인쇄 규칙 유지
 //   ② [+ 손가락 서명하기] 버튼 제거 — 서명 N / 40명 · 명단 관리 · 행 [서명]/[+] 클릭 서명은 유지
 //   ③ 데스크탑 일일보고서 엑셀에 TBM 시트 추가 — TBM 일지(교대·조·파트·작업일자·부서명·리더·시간·내용·
@@ -168,23 +169,32 @@ function tbmStyleBlock() {
 }
 
 /* ── ① 정적 사양 ─────────────────────────────────────────────────────────── */
-test('① 정적 — 사진 박스 크림·피치 유화 톤 · 촬영 안내 · 인쇄 숨김 · [+ 손가락 서명하기] 제거 · TBM 시트 코드', () => {
+test('① 정적 — 사진 박스 흰색 틀 · PHOTO·갤러리 버튼 자체 크림·피치 유화 톤 · 안내 문구 없음 · 인쇄 숨김 · [+ 손가락 서명하기] 제거 · TBM 시트 코드', () => {
   const css = tbmStyleBlock();
-  /* ① 사진 박스 — 모바일 구역 카드 상단 붓터치(day)를 연하게(opacity<1) + 크림·피치 그라데이션 */
-  assert.match(css, /\.tbm-photo-sec\{[^}]*position:relative[^}]*overflow:hidden[^}]*border:1\.4px solid #e4bd93[^}]*background-image:radial-gradient\([^)]*rgba\(252,224,198/, '사진 박스 크림·피치 배경이 없다');
-  assert.match(css, /\.tbm-photo-sec::before\{[^}]*url\('\.\/assets\/inbound-hdr-brush-day\.webp\?v=20261220'\)[^}]*opacity:\.34[^}]*mix-blend-mode:multiply/, '유화 붓터치 배경 레이어(opacity<1)가 없다');
-  assert.match(css, /\.tbm-photo-sec::after\{[^}]*linear-gradient\(180deg,rgba\(255,253,248,\.34\)/, '연한 크림 오버레이가 없다');
-  assert.match(css, /\.tbm-photo-sec\.is-empty\{[^}]*border-color:#e2a468/, '0장일 때 앰버·피치 테두리 강조가 없다');
-  assert.match(css, /\.tbm-photo-hint\{[^}]*display:none/, '촬영 안내 기본 숨김이 없다');
-  assert.match(css, /\.tbm-photo-sec\.is-empty \.tbm-photo-hint\{display:block;\}/, '0장일 때 촬영 안내 표시가 없다');
-  assert.match(css, /\.tbm-photo-sec\.is-empty \.tbm-photo-btn\{[^}]*linear-gradient\(180deg,#ffe0b4 0%,#f7bf82 100%\)/, '0장일 때 PHOTO 버튼 강조가 없다');
-  assert.match(css, /body\.tbm-printing #tbmModal \.tbm-photo-sec::before,\s*body\.tbm-printing #tbmModal \.tbm-photo-sec::after,\s*body\.tbm-printing #tbmModal \.tbm-photo-hint\{display:none !important;\}/, '인쇄에서 붓터치·안내 숨김 규칙이 없다');
+  /* ① 사진 박스 큰 틀 — 유화 이미지·오버레이·피치 그라데이션·앰버 링 제거, 깔끔한 흰색/연한 회색 테두리 */
+  assert.match(css, /\.tbm-photo-sec\{[^}]*margin:8px 0 0;padding:8px 10px;border:0;border-radius:8px;background:#ffffff;box-shadow:inset 0 0 0 1\.4px #d7dde5;\}/, '사진 박스가 깔끔한 흰색/연한 회색 테두리(인셋 링)로 돌아오지 않았다');
+  assert.ok(!/\.tbm-photo-sec::before/.test(css) && !/\.tbm-photo-sec::after/.test(css), '사진 박스 전체 ::before/::after 레이어가 남아 있다');
+  assert.ok(!/\.tbm-photo-sec[^{]*\{[^}]*(#e2a468|#e4bd93|radial-gradient|inbound-hdr-brush-day)/.test(css), '사진 박스 큰 틀에 피치 그라데이션·앰버 링·유화 이미지가 남아 있다');
+  /* PHOTO 버튼 자체 — 크림/피치 바탕 + 유화 붓터치를 알파 오버레이 .68(이미지 기여 ~0.32)로 연하게 */
+  const brushBtn = /linear-gradient\(180deg,rgba\(255,250,243,\.68\) 0%,rgba\(253,233,211,\.68\) 100%\),url\('\.\/assets\/inbound-hdr-brush-day\.webp\?v=20261220'\)/;
+  const btnBlock = /\.tbm-photo-btn\{([^}]*)\}/.exec(css);
+  assert.ok(btnBlock, 'PHOTO 버튼 규칙이 없다');
+  assert.match(btnBlock[1], /background-color:#fdf3e6/, 'PHOTO 버튼 크림·피치 바탕색이 없다');
+  assert.ok(brushBtn.test(btnBlock[1]), 'PHOTO 버튼 유화 붓터치 + 알파 오버레이(.68 → ~0.32)가 없다');
+  assert.match(css, /\.tbm-photo-btn\{[^}]*color:#4a2508[^}]*box-shadow:inset 0 0 0 1px #e8c7a4/, 'PHOTO 버튼 글자색 대비·크림 인셋 링이 없다');
+  assert.ok(!/\.tbm-photo-sec\.is-empty \.tbm-photo-btn/.test(css), '0장 전용 PHOTO 버튼 덮어쓰기가 남아 있다(톤은 0장/1장 모두 유지)');
+  /* 겹친 갤러리 스택 버튼 자체 — 카드 3장 모두 크림/피치 유화 톤(사진이 있으면 c1 은 img 가 덮는다) */
+  assert.match(css, /\.tbm-photo-stack \.ob-stack-card\{[^}]*background-color:#fdf3e6[^}]*background-image:[^}]*url\('\.\/assets\/inbound-hdr-brush-day\.webp\?v=20261220'\)[^}]*box-shadow:inset 0 0 0 1px #e8c7a4/, '갤러리 스택 버튼 크림·피치 유화 톤·크림 인셋 링이 없다');
+  assert.ok(!/\.tbm-photo-sec\.is-empty \.tbm-photo-stack/.test(css), '0장 전용 스택 덮어쓰기가 남아 있다(톤은 항상 유지)');
+  assert.match(css, /\.tbm-photo-stack \.ob-stack-empty-ico\{[^}]*color:#8a4b18/, '갤러리 빈 아이콘 대비 색이 없다');
+  /* 촬영 안내 문구 완전 제거 — HTML·CSS·JS 어디에도 남지 않는다 */
+  assert.ok(!INDEX.includes('tbmPhotoHint'), 'tbmPhotoHint 가 남아 있다');
+  assert.ok(!INDEX.includes('tbm-photo-hint'), 'tbm-photo-hint 스타일/마크업이 남아 있다');
+  assert.ok(!INDEX.includes('촬영을 잊지 마세요'), '촬영 안내 문구가 남아 있다');
+  /* 인쇄 — 빈 사진 섹션·버튼 숨김 유지 */
   assert.ok(css.includes('body.tbm-printing #tbmModal .tbm-photo-sec.is-empty{display:none !important;}'), '인쇄에서 빈 사진 섹션 숨김 유지');
   assert.ok(css.includes('body.tbm-printing #tbmModal .tbm-photo-tools{display:none !important;}'), '인쇄에서 PHOTO·갤러리 버튼 숨김 유지');
-  assert.ok(INDEX.includes('<p class="tbm-photo-hint" id="tbmPhotoHint">'), '촬영 안내 요소가 없다');
-  const hi = INDEX.indexOf('id="tbmPhotoHint"');
-  const ho = INDEX.indexOf('id="tbmPhotoStrip"');
-  assert.ok(hi > 0 && ho > hi && INDEX.indexOf('id="tbmPhotoSec"') < hi, '촬영 안내가 사진 섹션·썸네일 사이에 있지 않다');
+  assert.ok(INDEX.includes('id="tbmPhotoSec"') && INDEX.includes('id="tbmPhotoBtn"') && INDEX.includes('id="tbmPhotoStackBtn"'), '사진 섹션·PHOTO·갤러리 버튼이 남아 있지 않다');
 
   /* ② [+ 손가락 서명하기] 버튼 제거 — 명단 관리·서명 카운트·행 서명 클릭은 유지 */
   assert.ok(!INDEX.includes('id="tbmAddSign"'), '[+ 손가락 서명하기] 버튼(id=tbmAddSign)이 남아 있다');
@@ -209,7 +219,7 @@ test('① 정적 — 사진 박스 크림·피치 유화 톤 · 촬영 안내 ·
 });
 
 /* ── ② jsdom — 사진 박스 상태·서명 버튼 제거·행 서명 클릭 유지 ───────────── */
-test('② jsdom — 사진 0장 is-empty(촬영 안내) → 1장 추가 시 해제 · [+ 손가락 서명하기] 없음 · 명단 관리/서명 카운트 유지 · 행 [+] 클릭 시 서명 패드', async () => {
+test('② jsdom — 사진 0장 is-empty(안내 문구 없음) → 1장 추가 시 해제 · [+ 손가락 서명하기] 없음 · 명단 관리/서명 카운트 유지 · 행 [+] 클릭 시 서명 패드', async () => {
   const fake = makeRuleFake();
   const { w, d, errors } = await load({ admin: true, shiftConfig: SHIFT_CFG, fake, canvasStub: true });
   const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
@@ -226,10 +236,12 @@ test('② jsdom — 사진 0장 is-empty(촬영 안내) → 1장 추가 시 해�
   const toolsBtns = d.querySelectorAll('.tbm-att-btns button');
   assert.equal(toolsBtns.length, 1, '서명 도구줄 버튼이 1개(명단 관리)가 아니다: ' + toolsBtns.length);
 
-  /* 0장 — is-empty + 촬영 안내 존재, PHOTO·스택 버튼 유지 */
+  /* 0장 — is-empty, 촬영 안내 문구는 요소·텍스트 모두 없음, 제목 + PHOTO·스택 버튼만 */
   const sec = d.getElementById('tbmPhotoSec');
   assert.equal(sec.classList.contains('is-empty'), true);
-  assert.ok(d.getElementById('tbmPhotoHint').textContent.includes('촬영을 잊지 마세요'), '촬영 안내 문구가 없다');
+  assert.equal(d.getElementById('tbmPhotoHint'), null, '촬영 안내 요소(#tbmPhotoHint)가 남아 있다');
+  assert.ok(!/촬영을 잊지 마세요/.test(d.getElementById('tbmModal').textContent), '모달 안에 촬영 안내 문구가 남아 있다');
+  assert.ok(!sec.querySelector('p, .tbm-photo-hint'), '사진 섹션에 안내 문단이 남아 있다');
   assert.equal(d.getElementById('tbmPhotoCount').textContent, 'TBM 현장 사진 (0장)');
   assert.equal(d.getElementById('tbmPhotoBtn').textContent, 'PHOTO');
   assert.ok(d.getElementById('tbmPhotoStackBtn').querySelector('.ob-stack-empty-ico'), '갤러리 스택 빈 아이콘이 없다');
