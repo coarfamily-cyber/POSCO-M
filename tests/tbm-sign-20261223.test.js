@@ -946,6 +946,81 @@ test('⑧-2 TBM 현장 사진 — 서명표 아래·TBM 순서 위 배치 · PHO
   assert.ok(!errors.filter(e => !/firebase|auth/i.test(e)).length, '예기치 않은 페이지 오류: ' + errors.join(' | '));
 });
 
+/* ── ⑧-3 TBM 순서 바 오른쪽 저장 버튼 (2026-12-23 수뽕 님 지시) ─────────
+   · TBM 순서 회색 헤더 바 오른쪽에 컴팩트 "저장" 버튼 · 상단 저장 버튼과 완전히 같은 저장 함수
+   · A4 인쇄에서는 숨김 · PC/모바일 레이아웃 · 야간 색상 */
+test('⑧-3 TBM 순서 바 오른쪽 저장 버튼 — 하단에서 바로 저장(상단 저장과 동일 함수·RTDB 경로·토스트) · 인쇄 숨김 · PC/모바일 스타일', async () => {
+  const reg = tbmRegion();
+  /* 정적 — 마크업 */
+  assert.match(reg, /<div class="tbm-bar tbm-bar-order" id="tbmOrderBar">\s*<span>TBM 순서<\/span>\s*<button type="button" class="tbm-bar-save" id="tbmOrderSaveBtn"[^>]*>저장<\/button>/, 'TBM 순서 바 오른쪽 저장 버튼 마크업이 없다');
+  const idxBar = INDEX.indexOf('id="tbmOrderBar"');
+  const idxBtn = INDEX.indexOf('id="tbmOrderSaveBtn"');
+  const idxOrderTbl = INDEX.indexOf('<table class="tbm-tbl tbm-order">');
+  assert.ok(idxBar > 0 && idxBtn > idxBar && idxOrderTbl > idxBtn, '하단 저장 버튼이 TBM 순서 바 안(TBM 순서 표 위)에 있지 않다');
+  /* 정적 — CSS (PC · 모바일 · 야간 · 인쇄) */
+  assert.ok(reg.includes('.tbm-bar-order{position:relative;height:26px;padding:0 64px;}'), 'PC TBM 순서 바 상대 위치·높이 스타일이 없다');
+  assert.ok(reg.includes('.tbm-bar-save{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:20px;padding:0 10px;border:0;border-radius:6px;background:#DEFF3B;color:#0f172a;'), '하단 저장 버튼 우측 배치·라임 색상 스타일이 없다');
+  assert.ok(reg.includes('.tbm-modal[data-shift="night"] .tbm-bar-save{background:#a5b4fc;color:#1e1b4b;}'), '야간 교대 저장 버튼 색상이 없다');
+  assert.ok(reg.includes('.tbm-bar-order{height:36px;padding:0 72px;}') && reg.includes('.tbm-bar-save{right:5px;height:30px;min-width:54px;padding:0 14px;font-size:12px;border-radius:9px;}'), '모바일 412 하단 저장 버튼 터치 영역 스타일이 없다');
+  assert.ok(reg.includes('body.tbm-printing #tbmModal .tbm-bar-save{display:none !important;}'), '인쇄에서 하단 저장 버튼 숨김 규칙이 없다');
+  assert.ok(reg.includes('body.tbm-printing #tbmModal .tbm-bar-order{height:22px !important;padding:0 !important;}'), '인쇄 TBM 순서 바 높이 복원 규칙이 없다');
+  /* 정적 — 같은 저장 함수에 바인딩 */
+  assert.ok(reg.includes("var saveTbmNow = function () { commit({ remote: true, toast: true }); };"), '공용 저장 함수가 없다');
+  assert.ok(reg.includes("els.saveBtn.addEventListener('click', saveTbmNow);"), '상단 저장 버튼이 공용 저장 함수에 연결되지 않았다');
+  assert.ok(reg.includes("if (els.orderSaveBtn) els.orderSaveBtn.addEventListener('click', saveTbmNow);"), '하단 저장 버튼이 공용 저장 함수에 연결되지 않았다');
+  assert.ok(reg.includes("els.orderSaveBtn = $('tbmOrderSaveBtn');"), '하단 저장 버튼 요소 참조가 없다');
+
+  /* jsdom — 하단 버튼 클릭 → 상단 저장 버튼과 동일한 저장(로컬 + RTDB + 토스트) */
+  const { w, d, errors, fake } = await load({ admin: true });
+  const crewBtn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  assert.ok(crewBtn, '사이드바 조 버튼이 없다');
+  const crew = crewBtn.getAttribute('data-crew'), shiftDate = crewBtn.getAttribute('data-shift-date'), shift = crewBtn.getAttribute('data-shift');
+  crewBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  assert.equal(d.getElementById('tbmModal').hidden, false, 'TBM 모달이 열리지 않았다');
+  const key = shiftDate + '_' + shift + '_' + crew;
+
+  const ob = d.getElementById('tbmOrderSaveBtn');
+  assert.ok(ob, '하단 저장 버튼 요소가 없다');
+  assert.equal(ob.textContent.trim(), '저장');
+  assert.equal(ob.getAttribute('type'), 'button');
+  const bar = d.getElementById('tbmOrderBar');
+  assert.ok(bar.contains(ob) && bar.classList.contains('tbm-bar'), '하단 저장 버튼이 TBM 순서 바 안에 없다');
+
+  /* 1) 하단 저장 버튼 클릭 */
+  d.getElementById('tbmLeader').value = '김민서';
+  d.getElementById('tbmWork').value = '하단 저장 버튼 테스트';
+  w.JISU_TBM.state(); /* 열림 확인 */
+  d.getElementById('tbmWork').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(w.JISU_TBM.state().dirty, true, '입력 후 dirty 가 아니다');
+  const before = fake.state.log.filter(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + key).length;
+  ob.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(200);
+  const afterBottom = fake.state.log.filter(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + key).length;
+  assert.equal(afterBottom, before + 1, '하단 저장 버튼이 RTDB jisu/state/tbm_logs/' + key + ' 로 set 하지 않았다');
+  const srvBottom = fake.getServer('jisu/state/tbm_logs/' + key);
+  assert.equal(srvBottom.workContent, '하단 저장 버튼 테스트', '하단 저장 버튼 payload 가 다르다');
+  assert.equal(srvBottom.leader, '김민서');
+  assert.ok(d.getElementById('tbmToast').textContent.includes('TBM 일지가 저장되었습니다.'), '하단 저장 성공 토스트가 없다: ' + d.getElementById('tbmToast').textContent);
+  assert.ok(d.getElementById('tbmSaveState').textContent.includes('저장됨'), '하단 저장 후 저장 상태 표시가 없다');
+  assert.equal(w.JISU_TBM.state().dirty, false, '하단 저장 후 dirty 가 해제되지 않았다');
+  const cachedBottom = JSON.parse(w.localStorage.getItem('jisu-tbm-logs-v1') || '{}');
+  assert.equal(cachedBottom[key].workContent, '하단 저장 버튼 테스트', '하단 저장이 localStorage 캐시에 반영되지 않았다');
+
+  /* 2) 상단 저장 버튼 클릭 — 완전히 같은 결과 */
+  d.getElementById('tbmWork').value = '상단 저장 버튼 테스트';
+  d.getElementById('tbmWork').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.equal(w.JISU_TBM.state().dirty, true);
+  d.getElementById('tbmSaveBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(200);
+  const afterTop = fake.state.log.filter(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + key).length;
+  assert.equal(afterTop, afterBottom + 1, '상단 저장 버튼이 같은 경로로 set 하지 않았다');
+  assert.equal(fake.getServer('jisu/state/tbm_logs/' + key).workContent, '상단 저장 버튼 테스트');
+  assert.ok(d.getElementById('tbmToast').textContent.includes('TBM 일지가 저장되었습니다.'), '상단 저장 성공 토스트가 없다');
+  assert.equal(w.JISU_TBM.state().dirty, false);
+  assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
 /* Node 18.4(node:test 에 after 가 없음)에서도 창을 정리해 프로세스가 끝나도록 */
 test('ⓩ 테스트 창 정리', async () => {
   opened.forEach(w => { try { w.__jisuClosed = true; } catch (_) { } });

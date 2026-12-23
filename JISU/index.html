@@ -49769,6 +49769,13 @@ html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
 
 /* TBM 순서 */
+/* 2026-12-23 수뽕 님 지시 — TBM 순서 바 오른쪽에 하단 저장 버튼(상단 저장 버튼과 같은 저장 동작) */
+.tbm-bar-order{position:relative;height:26px;padding:0 64px;}
+.tbm-bar-save{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:20px;padding:0 10px;border:0;border-radius:6px;background:#DEFF3B;color:#0f172a;font-family:inherit;font-size:10.5px;font-weight:900;letter-spacing:-.1px;line-height:1;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px rgba(15,23,42,.16);-webkit-tap-highlight-color:transparent;}
+.tbm-bar-save:hover{background:#ecff7a;}
+.tbm-bar-save:active{transform:translateY(-50%) scale(.97);}
+.tbm-modal[data-shift="night"] .tbm-bar-save{background:#a5b4fc;color:#1e1b4b;}
+.tbm-modal[data-shift="night"] .tbm-bar-save:hover{background:#c7d2fe;}
 .tbm-order{border-top:0;}
 .tbm-order th{height:20px;font-size:11.5px;}
 .tbm-order td{vertical-align:top;padding:3px 7px 5px;font-size:10.8px;font-weight:700;}
@@ -49855,6 +49862,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   .tbm-app-btn{min-height:32px;}
   .tbm-app-btn .tbm-sig-img{max-height:28px;}
   .tbm-bar{height:23px;font-size:11.5px;}
+  .tbm-bar-order{height:36px;padding:0 72px;}
+  .tbm-bar-save{right:5px;height:30px;min-width:54px;padding:0 14px;font-size:12px;border-radius:9px;}
   .tbm-gen th{font-size:10.5px;height:30px;}
   .tbm-gen .tbm-th-w1{width:58px;}
   .tbm-gen .tbm-th-w2{width:52px;}
@@ -49958,6 +49967,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   body.tbm-printing #tbmModal .tbm-slot.is-tail{display:grid !important;}
   body.tbm-printing #tbmModal .tbm-paircol .tbm-slot:last-child{border-bottom:0 !important;}
   body.tbm-printing #tbmModal .tbm-sig-cta{display:none !important;}
+  body.tbm-printing #tbmModal .tbm-bar-save{display:none !important;}
+  body.tbm-printing #tbmModal .tbm-bar-order{height:22px !important;padding:0 !important;}
   body.tbm-printing #tbmModal .tbm-order{display:table !important;width:100% !important;table-layout:fixed !important;}
   body.tbm-printing #tbmModal .tbm-order thead{display:table-header-group !important;}
   body.tbm-printing #tbmModal .tbm-order tbody{display:table-row-group !important;}
@@ -50148,7 +50159,10 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
           </div>
 
           <!-- TBM 순서 -->
-          <div class="tbm-bar">TBM 순서</div>
+          <div class="tbm-bar tbm-bar-order" id="tbmOrderBar">
+            <span>TBM 순서</span>
+            <button type="button" class="tbm-bar-save" id="tbmOrderSaveBtn" title="TBM 일지 저장 (상단 저장 버튼과 동일)" aria-label="TBM 일지 저장">저장</button>
+          </div>
           <table class="tbm-tbl tbm-order">
             <colgroup><col style="width:34%"><col style="width:36%"><col style="width:30%"></colgroup>
             <thead>
@@ -51980,7 +51994,10 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     });
 
     els.closeBtn.addEventListener('click', function () { closeTbm(false); });
-    els.saveBtn.addEventListener('click', function () { commit({ remote: true, toast: true }); });
+    /* 상단 저장 버튼과 TBM 순서 바 오른쪽 저장 버튼 — 완전히 같은 저장 함수(로컬 + RTDB + 토스트) */
+    var saveTbmNow = function () { commit({ remote: true, toast: true }); };
+    els.saveBtn.addEventListener('click', saveTbmNow);
+    if (els.orderSaveBtn) els.orderSaveBtn.addEventListener('click', saveTbmNow);
     els.printBtn.addEventListener('click', printTbm);
 
     /* TBM리더·결재 서명 버튼 */
@@ -52113,7 +52130,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     if (!els.modal) return;
     els.scroll = $('tbmScroll'); els.paperWrap = $('tbmPaperWrap'); els.paper = $('tbmPaper');
     els.shiftPill = $('tbmShiftPill'); els.tbSub = $('tbmTbSub'); els.crewTabs = $('tbmCrewTabs');
-    els.saveState = $('tbmSaveState'); els.saveBtn = $('tbmSaveBtn'); els.printBtn = $('tbmPrintBtn'); els.closeBtn = $('tbmCloseBtn');
+    els.saveState = $('tbmSaveState'); els.saveBtn = $('tbmSaveBtn'); els.orderSaveBtn = $('tbmOrderSaveBtn'); els.printBtn = $('tbmPrintBtn'); els.closeBtn = $('tbmCloseBtn');
     els.dateInput = $('tbmDateInput'); els.dept = $('tbmDept'); els.timeStart = $('tbmTimeStart'); els.timeEnd = $('tbmTimeEnd');
     els.leader = $('tbmLeader'); els.leaderSign = $('tbmLeaderSign');
     els.work = $('tbmWork'); els.hazard = $('tbmHazard'); els.edu = $('tbmEdu'); els.result = $('tbmResult'); els.plan = $('tbmPlan');
