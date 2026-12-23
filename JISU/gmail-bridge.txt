@@ -1608,14 +1608,30 @@ function dbGet_(key) {
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
       var out = bridgeCall_({ op: 'get', key: key });
+      if (!out || out.ok !== true) throw new Error('DB 응답 오류(' + key + ')');
       var val = out.value || null;
       var arr = [];
-      if (val && typeof val.v === 'string') {
-        try { arr = JSON.parse(val.v); } catch (e2) { arr = []; }
+      if (val) {
+        /* 2026-12-23 C-06 — 값이 손상돼 JSON.parse 가 실패하면 빈 배열([])을 유효 ETag 와 함께
+           돌려주지 않는다. 그대로 두면 writeKey 가 [] + 새 카드로 기존 기록 전체를 덮어쓴다.
+           손상은 재시도로 풀리지 않으므로 즉시 예외로 중단한다. */
+        if (typeof val.v !== 'string') {
+          var eBad = new Error('DB 값 형식 손상(' + key + ') — 덮어쓰지 않고 중단합니다');
+          eBad.fatal = true; throw eBad;
+        }
+        try { arr = JSON.parse(val.v); }
+        catch (e2) {
+          var eParse = new Error('DB 값 JSON 파싱 실패(' + key + ') — 덮어쓰지 않고 중단합니다');
+          eParse.fatal = true; throw eParse;
+        }
+        if (!Array.isArray(arr)) {
+          var eArr = new Error('DB 값이 배열이 아닙니다(' + key + ') — 덮어쓰지 않고 중단합니다');
+          eArr.fatal = true; throw eArr;
+        }
       }
-      if (!Array.isArray(arr)) arr = [];
       return { arr: arr, etag: String(out.etag || ''), raw: JSON.stringify(val) };
     } catch (e) {
+      if (e && e.fatal) throw e;
       lastErr = e;
       Utilities.sleep(800 * attempt);
     }

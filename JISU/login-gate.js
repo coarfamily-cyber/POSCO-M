@@ -147,7 +147,7 @@
     enrollCrew: '',                               /* 4조 2교대 가입 신청 시 선택한 소속 조 */
     shiftDraft: null,                             /* 관리자 교대 편성 탭의 임시 선택(1조~4조 → 주1~휴2) */
     lastFocus: null,
-    remote: { users: false, admin: false, desk: false },
+    remote: { users: false, admin: false, desk: false, usersListed: false },
     deskWait: null,                               /* 데스크탑 승인 대기 중인 요청 id */
     booted: false,
     /* ── 뒷단 자동 토큰 연결 (2026-12-11) ── */
@@ -1147,6 +1147,7 @@
     } else if (S.gateMode === 'enroll') {
       var zp = zone || zoneOf(S.enrollZone || '') || null;
       var zk = (zp && zp.k) || S.enrollZone || '';
+      var ep = safePhotoUrl(S.enrollPhoto);   /* 2026-12-23 H-10 — 가입 사진을 주소 검증 뒤에만 img src 로 넣는다 */
       html =
         brandHtml('작업자 가입') +
         '<div class="jg-head"><span class="jg-zbadge">' + badgeSvg() + esc(zoneLabel(zk)) + ' 구역 가입</span>' +
@@ -1159,10 +1160,10 @@
         CREW_OPTS.map(function (c) { return '<option value="' + c + '"' + (S.enrollCrew === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
         '</select><div class="jg-hint">4조 2교대(주주야야휴휴 · 08/18시) 근무조입니다. 승인 후 관리자가 바꿀 수 있습니다.</div></div>' +
         '<div class="jg-field"><label class="jg-lb">사진 등록</label>' +
-        '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (S.enrollPhoto ? '<img src="' + S.enrollPhoto + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
-        '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (S.enrollPhoto ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
+        '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (ep ? '<img src="' + ep + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
+        '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (ep ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
         '<div class="t2">얼굴이 잘 보이는 사진으로 갤러리에서 선택해 주세요</div>' +
-        (S.enrollPhoto ? '<button type="button" class="re" id="jgUpRe">다시 선택</button>' : '') + '</div></div>' +
+        (ep ? '<button type="button" class="re" id="jgUpRe">다시 선택</button>' : '') + '</div></div>' +
         '<div class="jg-up-btns">' +
         '<button type="button" class="jg-chip" id="jgAlb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#26374d" stroke-width="2"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M6 16l4-4.6 3.2 3.4L16 12l3 4" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.4"/></svg>갤러리에서 사진 선택</button></div>' +
         '<input type="file" id="jgAlbInput" accept="image/*" style="display:none"></div>' +
@@ -2297,14 +2298,15 @@
     if (v && typeof v === 'object') {
       Object.keys(v).forEach(function (k) { if (v[k] && v[k].name) next[k] = v[k]; });
     }
-    /* 2026-12-10 M-4 — 원격 목록이 비어 오면 "사용자가 없다"가 아니라 "아직 모른다"로 본다.
-       네트워크·권한 실패나 일시적 빈 응답으로 로컬 사용자 캐시·작업자 세션을 지우면
-       승인된 작업자가 다시 가입 화면으로 떨어진다(보고서 M-4). 빈 응답은 캐시를 그대로 둔다.
-       ※ 관리자가 사용자를 한 명씩 삭제하면 목록이 비지 않고 그 사용자가 빠진 채로 오므로 즉시 반영된다. */
-    if (!Object.keys(next).length) { S.remote.users = true; notifyZoneAvatars(); return; }
+    /* 2026-12-10 M-4 — 원격 목록이 아직 한 번도 오지 않았을 때의 빈 응답 1회는 "사용자가 없다"가 아니라
+       "아직 모른다"로 본다(네트워크·권한 실패·초기 응답). 이때는 로컬 사용자 캐시·작업자 세션을 지우지 않는다.
+       ※ 2026-12-23 H-09 — 원격 목록을 이미 받은 뒤(S.remote.usersListed) 빈 목록이 오면 마지막 남은 작업자까지
+       삭제된 것이므로 그대로 반영해 세션을 정리한다. */
+    if (!Object.keys(next).length && !S.remote.usersListed) { S.remote.users = true; notifyZoneAvatars(); return; }
     S.users = next;
     saveUsersLocal();
     S.remote.users = true;
+    if (Object.keys(next).length) S.remote.usersListed = true;
     enforceSessions();
     if (S.gateMode === 'worker' || S.gateMode === 'admin') renderGate();
     if ($('jgAdmin') && $('jgAdmin').classList.contains('on')) renderPanel();

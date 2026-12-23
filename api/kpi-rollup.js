@@ -158,6 +158,12 @@ async function handler(req, res) {
 
   try {
     const { records, source } = await collectCommands(rtdbRequest);
+    /* 2026-12-23 H-01 — 읽기 실패·빈 데이터(source none)로 기존 일별 KPI(jisu/kpi_daily/{date})를
+       0건으로 덮어쓰지 않는다(scripts/backfill-kpi-daily.js 와 같은 가드). */
+    if (source === 'none' || !Array.isArray(records) || records.length === 0) {
+      console.error('[kpi-rollup] empty command data — skipped write:', targetDate, source);
+      return res.status(503).json({ ok: false, error: 'EMPTY_COMMAND_DATA', skippedWrite: true, targetDate, source });
+    }
     const tasks = selectJisuCommandsForDate(records, targetDate);
 
     let passes = null;
@@ -191,7 +197,8 @@ async function handler(req, res) {
     return res.status(200).json({ ok: true, targetDate, dryRun, source, summary });
   } catch (err) {
     console.error('[kpi-rollup] failed:', err);
-    return res.status(500).json({ ok: false, error: err.message });
+    /* 2026-12-23 H-01 — 내부 오류 문자열(err.message)을 응답으로 노출하지 않는다. */
+    return res.status(500).json({ ok: false, error: 'INTERNAL_ERROR' });
   }
 }
 

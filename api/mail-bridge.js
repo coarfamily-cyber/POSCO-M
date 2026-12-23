@@ -54,13 +54,17 @@ async function mailBridge(body, opts) {
   }
 
   if (body.op === 'put') {
+    /* 2026-12-23 C-06 — ETag 없는 PUT 은 if-match 없이 저장돼 다른 기기의 최신 기록을 무조건 덮어쓴다.
+       빈 ETag 쓰기는 여기서 막고, 읽기 시 받은 ETag 로만 조건부 저장한다. */
+    const etag = String(body.etag || '').trim();
+    if (!etag) throw httpErr(400, 'etag_required');
     const v = body.value;
     if (!v || typeof v !== 'object' || typeof v.v !== 'string' || typeof v.t !== 'number') {
       throw httpErr(400, 'bad_value');
     }
     if (v.v.length > MAX_V) throw httpErr(400, 'too_large');
     const headers = Object.assign({ 'Content-Type': 'application/json' }, auth);
-    if (body.etag) headers['if-match'] = String(body.etag);
+    headers['if-match'] = etag;
     const r = await fetchImpl(url, { method: 'PUT', headers: headers, body: JSON.stringify(v) });
     if (r.status === 412) return { ok: false, conflict: true };
     if (!r.ok) throw httpErr(502, 'db write failed');

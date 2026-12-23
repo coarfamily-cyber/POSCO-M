@@ -129,7 +129,7 @@
 
   function load() {
     setErr('err', '');
-    callApi({ action: 'list' }).then(function (res) {
+    return callApi({ action: 'list' }).then(function (res) {
       if (!res.ok) { setErr('err', res.j.error || '목록을 불러오지 못했습니다.'); return; }
       zones = res.j.zones || [];
       render(res.j.users.map(function (u) {
@@ -147,20 +147,24 @@
     if (acting) return;                 // 두 번 눌러도 한 번만 처리
     acting = true; lockBtns(true);
     setErr('err', '');
-    callApi(body).then(function (res) {
+    /* 2026-12-23 H-12 — load() 가 목록을 다시 받을 때까지 버튼을 잠가 중복 작업을 막는다. */
+    return callApi(body).then(function (res) {
       if (!res.ok) { setErr('err', res.j.error || '처리하지 못했습니다.'); return; }
-      load();
+      return load();
     }).catch(function (e) { setErr('err', errText(e)); })
       .then(function () { acting = false; lockBtns(false); });
   }
 
   auth.onAuthStateChanged(function (user) {
     if (!user) {
+      /* 2026-12-23 H-12 — 공용 PC 에 비밀번호가 남지 않도록 로그아웃 시 입력값을 비운다. */
+      $('lpw').value = '';
       $('loginCard').classList.remove('hide');
       $('adminCard').classList.add('hide');
       $('loginBtn').disabled = false;
       return;
     }
+    $('lpw').value = '';   /* 로그인되면 비밀번호 입력값을 즉시 비운다 */
     user.getIdTokenResult(true).then(function (r) {
       if (r.claims.role !== 'admin') {
         setErr('loginErr', '관리자 계정이 아닙니다.');

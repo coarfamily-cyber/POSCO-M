@@ -45465,15 +45465,20 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
   background: transparent !important;
 }
+/* 2026-12-23 수뽕 님 — 야간 붓터치 누끼: 둘째 마스크 레이어(찢김 곡선)는 .inb-hero-wave 와 완전히 같은 상자
+   (width: 100% + 20px · height: var(--inb-wave-h) · bottom: -1px → top = 100% - wave-h + 1px)를 써야 한다.
+   y 위치를 calc(100% - …)로 주면 Chromium 이 둘째 마스크 레이어를 그리지 않아 붓터치가 중간에서
+   직선으로 잘린다(모바일 신고). bottom 기준 4값 위치(left -10px bottom -1px)로 고정해 웨이브 SVG 와
+   1px 오차 없이 같은 좌표계로 맞춘다. */
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hdr-brush-wrap {
-  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='80' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-size: 100% calc(100% - var(--inb-wave-h) + 2px), calc(100% + 20px) var(--inb-wave-h);
-  -webkit-mask-position: 0 0, -10px calc(100% - var(--inb-wave-h) + 1px);
-  mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
+  -webkit-mask-position: 0 0, left -10px bottom -1px;
+  mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='80' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
   mask-repeat: no-repeat;
   mask-size: 100% calc(100% - var(--inb-wave-h) + 2px), calc(100% + 20px) var(--inb-wave-h);
-  mask-position: 0 0, -10px calc(100% - var(--inb-wave-h) + 1px);
+  mask-position: 0 0, left -10px bottom -1px;
 }
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-title {
   color: #f8fafc !important;
@@ -50632,7 +50637,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   var state = {
     open: false, key: '', shiftDate: '', shift: 'day', crew: '', part: 'all',
     rec: null, dirty: false, cache: null, pad: null, view: null, lastFocus: null, isNew: false,
-    rosterOpen: false, rosterDraft: null, rows: [], photos: []
+    rosterOpen: false, rosterDraft: null, rows: [], photos: [], baseAtt: null
   };
   var els = {};
   var padCtx = null, padDpr = 1, padDrawing = false, padInk = false, padLast = null, padLastMid = null;
@@ -51163,20 +51168,110 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       if (window.console && console.warn) console.warn('[jisu-tbm] ' + msg + ((err && (err.code || err.message)) ? ' (' + (err.code || err.message) + ')' : ''));
     } catch (_) { }
   }
+  /* ── 2026-12-23 C-07 : 다른 기기의 서명(참석자·결재)을 덮어쓰지 않는 보호 병합 ───
+     · remoteWrite 가 쓰기 직전 서버의 최신 기록을 한 번 읽어, 이 기기가 화면을 채운 뒤
+       다른 기기에서 새로 서명한 참석자·결재·TBM리더 서명을 합쳐 저장한다.
+     · 편집 전에 있던(state.baseAtt) 서명이 지금 이 기기 기록에 없으면 이 기기에서 지운 것이므로 되살리지 않는다.
+     · 같은 이름의 서명이 양쪽에 있으면 더 최근(at) 것을 남긴다. */
+  function attBaseKey(a) {
+    if (!a || typeof a !== 'object') return '';
+    return str(a.name) + '|' + num(a.slot, 0) + '|' + num(a.at, 0);
+  }
+  function attBaseMap(list) {
+    var out = {};
+    each(Array.isArray(list) ? list : [], function (a) {
+      var k = attBaseKey(a); if (k) out[k] = true;
+    });
+    return out;
+  }
+  function setBaseAtt(list) { state.baseAtt = attBaseMap(list); }
+  function mergeProtectedSig(cur, rec) {
+    if (!cur || typeof cur !== 'object' || !rec) return 0;
+    var changed = 0;
+    /* 결재(담당·검토·승인) 서명 — 지우는 기능이 없으므로 이 기기에 없는 칸만 서버 값으로 채운다 */
+    var ap = rec.approvals && typeof rec.approvals === 'object' ? rec.approvals : { owner: null, review: null, approve: null };
+    var cap = cur.approvals && typeof cur.approvals === 'object' ? cur.approvals : {};
+    ['owner', 'review', 'approve'].forEach(function (w) {
+      if ((!ap[w] || !safeSig(ap[w].sig)) && cap[w] && safeSig(cap[w].sig)) { ap[w] = cap[w]; changed++; }
+    });
+    rec.approvals = ap;
+    if (!(rec.leaderSig && safeSig(rec.leaderSig.sig)) && cur.leaderSig && safeSig(cur.leaderSig.sig)) {
+      rec.leaderSig = cur.leaderSig; changed++;
+    }
+    /* 참석자 서명 — 이름 기준으로 맞추고, 이 기기에 없는 원격 서명은 [새로 서명]일 때만 더한다 */
+    var base = state.baseAtt || {};
+    var out = Array.isArray(rec.attendees) ? rec.attendees.slice() : [];
+    var usedSlot = {};
+    each(out, function (a) { if (a && a.slot != null) usedSlot[Number(a.slot)] = true; });
+    each(Array.isArray(cur.attendees) ? cur.attendees : [], function (ra) {
+      if (!ra || typeof ra !== 'object' || !safeSig(ra.sig)) return;
+      var nm = str(ra.name), at = num(ra.at, 0), li = -1, i, la;
+      for (i = 0; i < out.length; i++) {
+        la = out[i]; if (!la) continue;
+        if (nm && str(la.name) === nm) { li = i; break; }
+        if (!nm && Number(la.slot) === Number(ra.slot)) { li = i; break; }
+      }
+      if (li >= 0) {
+        if (at > num(out[li].at, 0)) { out[li] = ra; changed++; }   /* 더 새 서명으로 교체 */
+        return;
+      }
+      if (base[attBaseKey(ra)]) return;   /* 편집 전에 있던 서명인데 지금 없다 → 이 기기에서 삭제한 것 */
+      var r2 = {}; for (var kk in ra) r2[kk] = ra[kk];
+      var slot = Math.floor(Number(r2.slot));
+      if (!isFinite(slot) || slot < 0 || slot >= MAX_SLOTS) slot = 0;
+      if (usedSlot[slot]) {
+        var free = -1;
+        for (var s = 0; s < MAX_SLOTS; s++) { if (!usedSlot[s]) { free = s; break; } }
+        if (free < 0) return;   /* 40칸이 모두 찼다 */
+        slot = free;
+      }
+      r2.slot = slot; usedSlot[slot] = true; out.push(r2); changed++;
+    });
+    out.sort(function (a, b) { return num(a && a.slot, 0) - num(b && b.slot, 0); });
+    rec.attendees = out;
+    return changed;
+  }
+  function saveMergedLocal(rec) {
+    try {
+      var all = loadAll(); all[rec.key] = rec;
+      state.cache = all; saveAll(all);
+    } catch (_) { }
+    try {
+      if (state.open && state.rec === rec) { renderAttendees(); renderApprovals(); renderLeaderSig(); }
+    } catch (_) { }
+    setBaseAtt(rec.attendees);
+  }
   function remoteWrite(rec) {
     if (TBM_PREVIEW) return null;
     var db = tbmDb(); if (!db) return null;
     try {
-      var payload = {
-        shiftDate: rec.shiftDate, shift: rec.shift, crew: rec.crew, part: rec.part || 'all',
-        dept: rec.dept, leader: rec.leader, leaderSig: rec.leaderSig || null,
-        timeStart: rec.timeStart, timeEnd: rec.timeEnd,
-        workContent: rec.workContent, hazards: rec.hazards, education: rec.education, result: rec.result,
-        preEval: rec.preEval, risks: rec.risks, plan: rec.plan,
-        attendees: rec.attendees, approvals: rec.approvals,
-        updatedAt: rec.updatedAt, updatedBy: rec.updatedBy
+      var buildPayload = function () {
+        return {
+          shiftDate: rec.shiftDate, shift: rec.shift, crew: rec.crew, part: rec.part || 'all',
+          dept: rec.dept, leader: rec.leader, leaderSig: rec.leaderSig || null,
+          timeStart: rec.timeStart, timeEnd: rec.timeEnd,
+          workContent: rec.workContent, hazards: rec.hazards, education: rec.education, result: rec.result,
+          preEval: rec.preEval, risks: rec.risks, plan: rec.plan,
+          attendees: rec.attendees, approvals: rec.approvals,
+          updatedAt: rec.updatedAt, updatedBy: rec.updatedBy
+        };
       };
-      return db.ref(ROOT + '/state/tbm_logs/' + rec.key).set(payload);
+      var ref = db.ref(ROOT + '/state/tbm_logs/' + rec.key);
+      if (typeof ref.once !== 'function') {
+        var payload = buildPayload();
+        return db.ref(ROOT + '/state/tbm_logs/' + rec.key).set(payload);
+      }
+      /* 2026-12-23 C-07 — 쓰기 직전 서버 최신 값과 병합한 뒤 조건 저장한다 */
+      return ref.once('value').then(function (snap) {
+        var cur = snap && snap.val ? snap.val() : null;
+        var changed = 0;
+        try { changed = mergeProtectedSig(cur, rec); } catch (_) { changed = 0; }
+        var payload = buildPayload();
+        return db.ref(ROOT + '/state/tbm_logs/' + rec.key).set(payload).then(function (res) {
+          if (changed) saveMergedLocal(rec); else setBaseAtt(rec.attendees);
+          return res;
+        });
+      });
     } catch (_) { return null; }
   }
   /* ── RTDB 실시간 구독 — 지연 로드·비인증 거부·늦은 로그인에도 다시 붙인다 ─────
@@ -51242,6 +51337,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       if (all[k2]) {
         state.rec = normalizeRec(all[k2], state.shiftDate, state.shift, state.crew, state.part);
         state.isNew = false;
+        setBaseAtt(state.rec.attendees);   /* 2026-12-23 C-07 — 원격으로 채워진 서명을 편집 기준으로 잡는다 */
         fillForm(state.rec);            /* 열려 있는 모달(참석자 서명표 포함) 즉시 갱신 */
         setSaveState('저장됨 · ' + clockOf(state.rec.updatedAt), false);
       }
@@ -51644,6 +51740,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     if (!rec.dept) rec.dept = lastDept();
     if (!str(rec.workContent).trim()) rec.workContent = autoWorkText(state.shiftDate, state.part);
     state.rec = rec; state.dirty = false;
+    setBaseAtt(rec.attendees);   /* 2026-12-23 C-07 — 편집 전 서명 기준 */
     fillForm(rec);
     renderPhotoSection();
     renderCrewTabs();

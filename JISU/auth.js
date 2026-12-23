@@ -57,16 +57,18 @@
     g.setAttribute('role', 'dialog');
     g.setAttribute('aria-label', '로그인');
     g.innerHTML =
-      '<form class="jag-box" id="jisuAuthForm" autocomplete="on">' +
+      '<div class="jag-box">' +
         '<h2 id="jisuAuthTitle">지수 관제 로그인</h2>' +
         '<p class="jag-sub" id="jisuAuthSub">사번과 비밀번호를 입력하세요.</p>' +
-        '<label for="jisuAuthId">사번</label>' +
-        '<input id="jisuAuthId" name="username" type="text" inputmode="numeric" autocomplete="username" required>' +
-        '<label for="jisuAuthPw">비밀번호</label>' +
-        '<input id="jisuAuthPw" name="password" type="password" autocomplete="current-password" required>' +
-        '<button type="submit" class="jag-btn" id="jisuAuthOk">로그인</button>' +
-        '<p class="jag-err" id="jisuAuthErr" role="alert"></p>' +
-      '</form>';
+        '<form id="jisuAuthForm" autocomplete="on">' +
+          '<label for="jisuAuthId">사번</label>' +
+          '<input id="jisuAuthId" name="username" type="text" inputmode="numeric" autocomplete="username" required>' +
+          '<label for="jisuAuthPw">비밀번호</label>' +
+          '<input id="jisuAuthPw" name="password" type="password" autocomplete="current-password" required>' +
+          '<button type="submit" class="jag-btn" id="jisuAuthOk">로그인</button>' +
+          '<p class="jag-err" id="jisuAuthErr" role="alert"></p>' +
+        '</form>' +
+      '</div>';
     document.body.appendChild(g);
     return g;
   }
