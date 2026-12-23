@@ -75,6 +75,7 @@ async function load(opt) {
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
       w.alert = () => { }; w.confirm = () => true;
+      if (opt.applyTime) { try { w.JISU_SCHEDULE_APPLY_TIME = opt.applyTime; } catch (_) { } }
       w.matchMedia = q => mm(w, q);
       w.ResizeObserver = w.ResizeObserver || class { observe() { } unobserve() { } disconnect() { } };
       w.IntersectionObserver = w.IntersectionObserver || class { observe() { } unobserve() { } disconnect() { } };
@@ -225,7 +226,7 @@ test('② 실서비스 — preview=false · RTDB 구독 · 저장 시 jisu/state
   fake.setServer('jisu/state/tbm_logs/' + key, remoteRec);
   await sleep(500);
   const cnt = [...d.querySelectorAll('#shiftCrewBadge .scb-crew-btn')].find(b => b.getAttribute('data-crew') === crew);
-  assert.equal(cnt.querySelector('.scb-cnt').textContent, '1', 'RTDB 실시간 병합이 배지 카운트에 반영되지 않았다');
+  assert.equal(cnt.querySelector('.scb-cnt').textContent, '1/2', 'RTDB 실시간 병합이 배지 카운트(서명/명단)에 반영되지 않았다');
   const merged = JSON.parse(w.localStorage.getItem('jisu-tbm-logs-v1') || '{}')[key];
   assert.equal(merged.updatedAt, remoteRec.updatedAt, 'RTDB 최신 기록이 로컬 캐시로 병합되지 않았다');
   assert.equal(merged.attendees[0].name, '박지수');
@@ -234,22 +235,48 @@ test('② 실서비스 — preview=false · RTDB 구독 · 저장 시 jisu/state
   assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
 });
 
-/* ── ③ 작업자 ?zone= 화면 상단 TBM 서명 필 버튼 ────────────────────────── */
-test('③ 작업자 화면 — 상단 TBM 바(주간/야간 + 근무 조 필 버튼) · 헤더 바로 아래 · 클릭 시 모달 · 카운트/야간 갱신', async () => {
+/* ── ③ 일반 작업자 ?zone= 화면 — TBM 버튼·서명 바 미노출(관리자 전용) ─────── */
+test('③ 일반 작업자 ?zone= 화면 — #workerTbmBar 생성 안 됨 · 사이드바 TBM 버튼 없음 · TBM API 열기 차단', async () => {
   const shiftConfig = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
   const { w, d, errors } = await load({
     url: 'https://jisu.test/POSCO-M/JISU/index.html?zone=production-e',
     width: 412, worker: WORKER, users: WORKER_USERS, userName: '김민서', shiftConfig, admin: false
   });
   assert.ok(d.body.classList.contains('worker-zone-only'), '작업자 ?zone= 화면이 worker-zone-only 가 아니다');
+  assert.equal(w.JISU_TBM.isAdmin(), false, '일반 작업자를 관리자로 판정한다');
+  assert.equal(d.getElementById('workerTbmBar'), null, '일반 작업자 화면에 TBM 서명 바가 만들어졌다');
+  assert.equal(d.querySelectorAll('#workerTbmBar .wtbm-crew-btn').length, 0, '작업자 화면에 TBM 조 버튼이 있다');
+  assert.equal(d.querySelectorAll('#shiftCrewBadge .scb-crew-btn').length, 0, '일반 작업자 사이드바 배지에 TBM 버튼이 있다');
+  const badge = d.getElementById('shiftCrewBadge');
+  assert.ok(badge && badge.textContent.includes('근무') && !badge.textContent.includes('TBM'), '비관리자 배지 폴백 문구가 바르지 않다: ' + (badge && badge.textContent));
+  /* API 직접 호출로도 모달이 열리지 않는다 */
+  w.JISU_TBM.open({ shiftDate: '2026-12-23', shift: 'day', crew: '3조' });
+  await sleep(80);
+  assert.equal(d.getElementById('tbmModal').hidden, true, '비관리자가 API 로 TBM 모달을 열었다');
+  /* 교대 변경·배지 갱신 후에도 TBM 바는 생기지 않는다 */
+  w.JISU_SHIFT.saveConfig({ pattern: '주주야야휴휴', anchorDate: '2026-12-23', offsets: { '1조': 2, '2조': 3, '3조': 0, '4조': 1 } }, { localOnly: true });
+  w.JISU_SHIFT.refreshBadge(new Date('2026-12-23T19:00:00+09:00'));
+  await sleep(120);
+  assert.equal(d.getElementById('workerTbmBar'), null, '교대 갱신 후 일반 작업자 화면에 TBM 바가 생겼다');
+  assert.equal(d.querySelectorAll('#shiftCrewBadge .scb-crew-btn').length, 0, '교대 갱신 후 비관리자 배지에 TBM 버튼이 생겼다');
+  assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
 
+/* ── ③-b 관리자 ?zone= 화면 — 상단 TBM 서명 바 노출 · 클릭 시 모달 ───────── */
+test('③-b 관리자 ?zone= 화면 — 상단 TBM 바(주간/야간 + 근무 조 0/2) · 헤더 바로 아래 · 클릭 시 모달 · 야간 갱신 · 로그아웃 시 제거', async () => {
+  const shiftConfig = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
+  const { w, d, errors } = await load({
+    url: 'https://jisu.test/POSCO-M/JISU/index.html?zone=production-e',
+    width: 412, worker: WORKER, users: WORKER_USERS, userName: '김민서', shiftConfig, admin: true
+  });
+  assert.ok(d.body.classList.contains('worker-zone-only'), '관리자 ?zone= 화면이 worker-zone-only 가 아니다');
+  assert.equal(w.JISU_TBM.isAdmin(), true, '관리자 세션을 관리자로 판정하지 않는다');
   const bar = d.getElementById('workerTbmBar');
-  assert.ok(bar, '작업자 화면 상단 TBM 바(#workerTbmBar)가 없다');
+  assert.ok(bar, '관리자 ?zone= 화면 상단 TBM 바(#workerTbmBar)가 없다');
   const card = d.querySelector('body.worker-zone-only .hotspot-wrapper.is-worker-zone > .expand-card');
   const hdr = card.querySelector('.enscape-header');
   assert.equal(bar.previousElementSibling, hdr, 'TBM 바가 구역 헤더 바로 아래에 있지 않다');
   assert.equal(bar.getAttribute('role'), 'region');
-
   const ctx = w.JISU_SHIFT.context(new Date());
   const working = Array.from(w.JISU_SHIFT.workingCrews(new Date()));
   assert.deepEqual(Array.from(bar.querySelectorAll('.wtbm-crew-btn')).map(b => b.getAttribute('data-wtbm-crew')), working, '근무 조 버튼이 현재 근무 조와 다르다');
@@ -260,9 +287,8 @@ test('③ 작업자 화면 — 상단 TBM 바(주간/야간 + 근무 조 필 버
   working.forEach(cr => {
     const b = bar.querySelector('.wtbm-crew-btn[data-wtbm-crew="' + cr + '"]');
     assert.ok(b && b.textContent.includes(cr) && b.textContent.includes('TBM'), '조 필 버튼 문구가 없다: ' + cr);
-    assert.equal(b.querySelector('.wtbm-cnt').textContent, '0');
+    assert.equal(b.querySelector('.wtbm-cnt').textContent, '0/2');
   });
-
   /* 저장된 서명이 있으면 버튼 카운트에 표시 */
   const firstCrew = working[0];
   const key = ctx.shiftDate + '_' + ctx.shift + '_' + firstCrew;
@@ -271,12 +297,11 @@ test('③ 작업자 화면 — 상단 TBM 바(주간/야간 + 근무 조 필 버
   w.dispatchEvent(new w.StorageEvent('storage', { key: 'jisu-tbm-logs-v1' }));
   await sleep(80);
   const b0 = d.querySelector('#workerTbmBar .wtbm-crew-btn[data-wtbm-crew="' + firstCrew + '"]');
-  assert.equal(b0.querySelector('.wtbm-cnt').textContent, '1', '작업자 바 카운트가 저장 기록을 반영하지 않는다');
-
+  assert.equal(b0.querySelector('.wtbm-cnt').textContent, '1/2', '작업자 바 카운트가 저장 기록을 반영하지 않는다');
   /* 버튼 클릭 → 그 조 모달 열림 */
   b0.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await sleep(120);
-  assert.equal(d.getElementById('tbmModal').hidden, false, '작업자 바 버튼으로 모달이 열리지 않았다');
+  assert.equal(d.getElementById('tbmModal').hidden, false, '관리자 바 버튼으로 모달이 열리지 않았다');
   assert.equal(w.JISU_TBM.state().crew, firstCrew);
   assert.equal(w.JISU_TBM.state().shift, ctx.shift);
   assert.equal(w.JISU_TBM.state().shiftDate, ctx.shiftDate);
@@ -284,13 +309,10 @@ test('③ 작업자 화면 — 상단 TBM 바(주간/야간 + 근무 조 필 버
   assert.equal(d.getElementById('tbmDateInput').value, Number(mmdd[0]) + '년 ' + Number(mmdd[1]) + '월 ' + Number(mmdd[2]) + '일');
   assert.equal(d.getElementById('tbmDept').value, '한성', '부서명 기본값이 한성이 아니다');
   assert.ok(d.getElementById('tbmTbSub').textContent.includes(firstCrew));
-
-  /* 조 전환 탭(같은 교대 다른 조)도 근무 조 기준 */
   const tabs = Array.from(d.querySelectorAll('.tbm-crew-tab')).map(x => x.getAttribute('data-tbm-crew-tab'));
   assert.deepEqual(tabs, working, '모달 조 전환 탭이 근무 조와 다르다');
   d.getElementById('tbmCloseBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
   await sleep(80);
-
   /* 야간 교대 전환 → 바도 야간 톤 · 야간 근무 조(1조, 2조)로 갱신 */
   w.JISU_SHIFT.saveConfig({ pattern: '주주야야휴휴', anchorDate: '2026-12-23', offsets: { '1조': 2, '2조': 3, '3조': 0, '4조': 1 } }, { localOnly: true });
   w.JISU_SHIFT.refreshBadge(new Date('2026-12-23T19:00:00+09:00'));
@@ -299,8 +321,11 @@ test('③ 작업자 화면 — 상단 TBM 바(주간/야간 + 근무 조 필 버
   assert.equal(bar2.getAttribute('data-shift'), 'night');
   assert.equal(bar2.querySelector('.wtbm-shift').textContent, '야간');
   assert.deepEqual(Array.from(bar2.querySelectorAll('.wtbm-crew-btn')).map(b => b.getAttribute('data-wtbm-crew')), ['1조', '2조']);
-
-  /* 일반 화면(비 worker-zone)에는 작업자 바를 만들지 않는다 */
+  /* 관리자 세션이 사라지면(로그아웃) 바가 제거된다 */
+  w.localStorage.removeItem('jisu-admin-session-v1');
+  w.JISU_SHIFT.refreshBadge(new Date('2026-12-23T19:00:00+09:00'));
+  await sleep(120);
+  assert.equal(d.getElementById('workerTbmBar'), null, '관리자 세션이 사라진 뒤에도 TBM 바가 남아 있다');
   assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
 });
 
@@ -315,4 +340,248 @@ test('④ 일반 화면 — 작업자 전용 바 없음 · 사이드바 배지 �
     assert.equal(b.getAttribute('data-tbm-crew-btn'), '1');
   });
   assert.equal(w.JISU_TBM.preview, false);
+});
+
+/* ── ⑤~⑧ 2026-12-23 추가: 고정 성명 명단 · 달력 예약 연동 · 파트 분리 · 1열 표 ── */
+const SHIFT_CFG = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
+
+test('⑤ 고정 성명 명단 — 초기 윤성용·김민서 · 1열 표 · 서명/배지 0/2→1/2→2/2 · 명단 관리 추가/삭제 · RTDB 동기화', async () => {
+  const { w, d, errors, fake } = await load({ admin: true, shiftConfig: SHIFT_CFG });
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  assert.ok(btn, '사이드바 조 버튼이 없다');
+  const crew = btn.getAttribute('data-crew');
+  const shiftDate = btn.getAttribute('data-shift-date');
+  const shift = btn.getAttribute('data-shift');
+
+  /* 초기 기본 명단 — 저장된 명단이 없을 때만 시드 */
+  assert.deepEqual(Array.from(w.JISU_TBM.roster(crew)), ['윤성용', '김민서'], '초기 기본 고정 명단이 윤성용·김민서가 아니다');
+  assert.deepEqual(Array.from(w.JISU_TBM.defaultRoster), ['윤성용', '김민서']);
+  assert.equal(btn.querySelector('.scb-cnt').textContent, '0/2', '초기 배지가 0/2 형태가 아니다');
+
+  /* 모달 열기 → 고정 명단 2명 + 빈 추가 2칸만 화면에 표시(1열) */
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  assert.equal(d.getElementById('tbmModal').hidden, false, 'TBM 모달이 열리지 않았다');
+  assert.equal(d.querySelectorAll('#tbmAttGrid .tbm-slot').length, 40, '참석자 서명표 40칸 DOM 이 아니다');
+  const vis = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.equal(vis.length, 4, '화면에는 고정 명단 2 + 빈 추가 칸 2개만 보여야 한다: ' + vis.length);
+  assert.equal(vis[0].querySelector('.tbm-slot-name').textContent, '윤성용');
+  assert.equal(vis[1].querySelector('.tbm-slot-name').textContent, '김민서');
+  assert.ok(vis[0].classList.contains('is-fixed') && vis[1].classList.contains('is-fixed'));
+  assert.equal(vis[0].querySelector('.tbm-sig-cta').textContent, '서명', '고정 명단 미서명 칸에 서명 버튼이 없다');
+  assert.ok(vis[2].querySelector('.tbm-plus'), '빈 추가 칸이 없다');
+  const cols = d.querySelectorAll('#tbmAttGrid .tbm-paircol');
+  assert.equal(cols.length, 4, '인쇄용 4쌍 컬럼 구조가 아니다');
+  assert.equal(w.getComputedStyle(d.getElementById('tbmAttGrid')).display, 'block', '서명표 화면 레이아웃이 1열(block)이 아니다');
+  assert.equal(w.getComputedStyle(cols[1].querySelector('.tbm-pair-h')).display, 'none', '두 번째 쌍 헤더가 화면에 보인다');
+  assert.equal(w.getComputedStyle(vis[0]).display, 'grid');
+  assert.equal(w.getComputedStyle(d.querySelector('#tbmAttGrid .tbm-slot.is-tail')).display, 'none', '초과 빈칸이 화면에 보인다');
+
+  /* 고정 명단 칸 클릭 → 패드 성명 읽기 전용, 새 이름 칸 → 입력 가능 + 명단에 고정 기본 ON */
+  vis[0].querySelector('.tbm-slot-sig').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(80);
+  assert.equal(d.getElementById('tbmPad').hidden, false);
+  assert.equal(d.getElementById('tbmPadName').value, '윤성용');
+  assert.equal(d.getElementById('tbmPadName').readOnly, true, '고정 성명 칸의 패드 성명이 수정 가능하다');
+  assert.equal(d.getElementById('tbmPadFixWrap').hidden, true);
+  d.getElementById('tbmPadCancel').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  vis[2].querySelector('.tbm-slot-sig').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(80);
+  assert.equal(d.getElementById('tbmPadName').readOnly, false);
+  assert.equal(d.getElementById('tbmPadFixWrap').hidden, false, '새 이름 서명에서 명단에 고정 체크박스가 보이지 않는다');
+  assert.equal(d.getElementById('tbmPadFix').checked, true, '명단에 고정 체크박스가 기본 ON 이 아니다');
+  d.getElementById('tbmPadCancel').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+
+  /* [명단 관리] — 추가(엔터) · 삭제(×) · 저장 → 로컬 + RTDB + 표 즉시 반영 */
+  assert.ok(d.getElementById('tbmRosterOpen'), '[명단 관리] 버튼이 없다');
+  d.getElementById('tbmRosterOpen').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.equal(d.getElementById('tbmRoster').hidden, false, '명단 관리 팝업이 열리지 않았다');
+  assert.equal(d.querySelectorAll('#tbmRosterList .tbm-roster-row').length, 2);
+  assert.ok(d.getElementById('tbmRosterList').textContent.includes('윤성용'));
+  const inp = d.getElementById('tbmRosterName');
+  inp.value = '박지수';
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await sleep(40);
+  assert.equal(d.querySelectorAll('#tbmRosterList .tbm-roster-row').length, 3, '엔터로 성명이 추가되지 않았다');
+  d.querySelector('#tbmRosterList .tbm-roster-del').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(40);
+  assert.equal(d.querySelectorAll('#tbmRosterList .tbm-roster-row').length, 2, '× 삭제가 동작하지 않았다');
+  d.getElementById('tbmRosterSave').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  assert.equal(d.getElementById('tbmRoster').hidden, true);
+  assert.deepEqual(Array.from(w.JISU_TBM.roster(crew)), ['김민서', '박지수'], '명단 저장 결과가 다르다');
+  const savedRoster = JSON.parse(w.localStorage.getItem('jisu-tbm-roster-v1') || '{}');
+  assert.deepEqual(savedRoster[crew].names, ['김민서', '박지수']);
+  assert.ok(fake.state.log.some(x => x.op === 'set' && x.path === 'jisu/state/tbm_roster/' + crew), 'RTDB jisu/state/tbm_roster/{crew} 쓰기가 없다');
+  const srvRoster = fake.getServer('jisu/state/tbm_roster/' + crew);
+  assert.deepEqual(srvRoster.names, ['김민서', '박지수']);
+  assert.ok(srvRoster.updatedAt > 0);
+  const vis2 = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.equal(vis2[0].querySelector('.tbm-slot-name').textContent, '김민서');
+  assert.equal(vis2[1].querySelector('.tbm-slot-name').textContent, '박지수');
+  assert.ok(d.getElementById('tbmToast').textContent.includes('고정 명단이 저장되었습니다'));
+
+  /* 서명 기록 매칭 · 배지 1/2 → 2/2 녹색 */
+  const key = shiftDate + '_' + shift + '_' + crew;
+  const mkRec = (names) => ({ key, shiftDate, shift, crew, dept: '한성', updatedAt: Date.now(), attendees: names.map((nm, i) => ({ name: nm, sig: PNG, at: Date.now(), atText: '10:30', uid: 'w_qa_1', slot: i })) });
+  w.localStorage.setItem('jisu-tbm-logs-v1', JSON.stringify({ [key]: mkRec(['김민서']) }));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'jisu-tbm-logs-v1' }));
+  await sleep(100);
+  const b1 = [...d.querySelectorAll('#shiftCrewBadge .scb-crew-btn')].find(b => b.getAttribute('data-crew') === crew);
+  assert.equal(b1.querySelector('.scb-cnt').textContent, '1/2', '서명 1명 배지가 1/2 가 아니다');
+  assert.notEqual(b1.querySelector('.scb-cnt').getAttribute('data-done'), '1');
+  w.localStorage.setItem('jisu-tbm-logs-v1', JSON.stringify({ [key]: mkRec(['김민서', '박지수']) }));
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'jisu-tbm-logs-v1' }));
+  await sleep(100);
+  const b2 = [...d.querySelectorAll('#shiftCrewBadge .scb-crew-btn')].find(b => b.getAttribute('data-crew') === crew);
+  assert.equal(b2.querySelector('.scb-cnt').textContent, '2/2');
+  assert.equal(b2.querySelector('.scb-cnt').getAttribute('data-done'), '1', '명단 완료 배지가 녹색 강조(data-done)가 아니다');
+  w.JISU_TBM.close(true); await sleep(60);
+  w.JISU_TBM.open({ shiftDate, shift, crew }); await sleep(120);
+  const vis3 = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.equal(vis3[0].querySelector('.tbm-slot-name').textContent, '김민서');
+  assert.ok(vis3[0].querySelector('img.tbm-sig-img'), '고정 명단 성명에 서명 이미지가 매칭되지 않았다');
+  assert.ok(vis3[1].querySelector('img.tbm-sig-img'));
+  assert.equal(vis3[0].querySelector('.tbm-sig-cta'), null);
+
+  /* 날짜·교대가 바뀌어도 성명은 고정, 서명은 비어 있음 */
+  w.JISU_TBM.close(true); await sleep(60);
+  const nextDate = '2026-12-25';
+  w.JISU_TBM.open({ shiftDate: nextDate, shift: 'night', crew }); await sleep(120);
+  const vis4 = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.equal(vis4[0].querySelector('.tbm-slot-name').textContent, '김민서', '날짜·교대가 바뀌면 고정 성명이 사라진다');
+  assert.equal(vis4[1].querySelector('.tbm-slot-name').textContent, '박지수');
+  assert.ok(vis4[0].querySelector('.tbm-sig-cta'));
+
+  /* 명단보다 서명이 많으면 기존 숫자만 유지 */
+  const overKey = nextDate + '_night_' + crew;
+  w.localStorage.setItem('jisu-tbm-logs-v1', JSON.stringify({ [overKey]: { key: overKey, shiftDate: nextDate, shift: 'night', crew, dept: '한성', updatedAt: Date.now(), attendees: ['김민서', '박지수', '최현수'].map((nm, i) => ({ name: nm, sig: PNG, at: Date.now(), atText: '19:00', uid: 'w', slot: i })) } }));
+  w.JISU_TBM.close(true); await sleep(60);
+  w.dispatchEvent(new w.StorageEvent('storage', { key: 'jisu-tbm-logs-v1' }));
+  await sleep(60);
+  w.JISU_TBM.renderBadge(d.getElementById('shiftCrewBadge'), { shift: 'night', shiftDate: nextDate, today: nextDate }, [crew]);
+  await sleep(60);
+  assert.equal(d.querySelector('#shiftCrewBadge .scb-crew-btn .scb-cnt').textContent, '3', '명단보다 서명이 많을 때 기존 숫자만 유지해야 한다');
+
+  /* RTDB 실시간 명단 병합 (다른 기기가 더 새 updatedAt 으로 쓴 것으로 시뮬레이션) */
+  await w.firebase.database().ref('jisu/state/tbm_roster/' + crew).set({ names: ['이현수'], updatedAt: Date.now() + 100000, updatedBy: 'w_other' });
+  await sleep(250);
+  assert.deepEqual(Array.from(w.JISU_TBM.roster(crew)), ['이현수'], 'RTDB 고정 명단 실시간 병합이 반영되지 않았다');
+  assert.ok(fake.state.listeners.some(l => l.path === 'jisu/state/tbm_roster'), 'RTDB tbm_roster 구독이 없다');
+  assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
+test('⑥ 금일작업내용 — 달력 예약(jisu-schedule-v1) 연동 · applied/closed/done/notice 제외 · 중복 제거 · 파트 분리(생산/포장/입출하/피치/전체)', async () => {
+  const cmds = [
+    { id: 'c1', target: 'production-a', kind: 'instruction', text: '생산A 75 TON 배차', at: '08:10', day: '2026-12-23' },
+    { id: 'c2', target: 'packaging', kind: 'instruction', text: '2동 포장 12 LOT', at: '08:15', day: '2026-12-23' },
+    { id: 'c3', target: 'packaging-d', kind: 'instruction', text: '창고 출고분 포장', at: '08:20', day: '2026-12-23' },
+    { id: 'c4', target: 'outbound:L1', kind: 'instruction', text: 'L1 120 TON 상차', at: '08:25', day: '2026-12-23' },
+    { id: 'c5', target: 'pitch', kind: 'instruction', text: '피치 3호기 투입', at: '08:30', day: '2026-12-23' },
+    { id: 'c6', target: 'production-b', kind: 'notice', text: '생산B 공지 문구', at: '08:35', day: '2026-12-23' },
+    { id: 'c7', target: 'production-c', kind: 'instruction', text: '완료된 생산C', closed: true, day: '2026-12-23' }
+  ];
+  const sch = [
+    { id: 's1', date: '2026-12-23', target: 'inbound', kind: 'instruction', text: '입고 60 TON 하차' },
+    { id: 's2', date: '2026-12-23', target: 'production-a', kind: 'instruction', text: '생산A 75 TON 배차' },
+    { id: 's3', date: '2026-12-23', target: 'inbound', kind: 'instruction', text: '이미 반영된 입고', applied: true },
+    { id: 's4', date: '2026-12-23', target: 'outbound', kind: 'instruction', text: '종료된 출고', closed: true },
+    { id: 's5', date: '2026-12-23', target: 'packaging', kind: 'notice', text: '포장 공지' },
+    { id: 's6', date: '2026-12-23', target: 'pitch', kind: 'instruction', text: '완료된 피치', done: true },
+    { id: 's7', date: '2026-12-24', target: 'pitch', kind: 'instruction', text: '내일 피치 작업' },
+    { id: 's8', date: '2026-12-23', target: 'environment', kind: 'instruction', text: '환경 정리' }
+  ];
+  const { w, d, errors, fake } = await load({ admin: true, shiftConfig: SHIFT_CFG, applyTime: { hour: 99, minute: 0 }, storage: { 'jisu-commands-v1': cmds, 'jisu-schedule-v1': sch } });
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  assert.ok(btn);
+  const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');
+  assert.equal(shiftDate, '2026-12-23');
+
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  const work = d.getElementById('tbmWork').value;
+  assert.ok(work.startsWith('[생산]\n[생산A] 생산A 75 TON 배차'), '전체 보기 첫 섹션이 생산이 아니다: ' + JSON.stringify(work));
+  assert.ok(work.includes('[포장]\n[포장] 2동 포장 12 LOT\n[포장(3동)] 창고 출고분 포장'), work);
+  assert.ok(work.includes('[입출하]'), work);
+  assert.ok(work.includes('L1 120 TON 상차') && work.includes('[입고] 입고 60 TON 하차'), work);
+  assert.ok(work.includes('[피치]\n[피치] 피치 3호기 투입'), work);
+  assert.ok(work.includes('[기타]\n[환경] 환경 정리'), work);
+  assert.ok(!work.includes('이미 반영된 입고'), 'applied 예약이 포함됐다');
+  assert.ok(!work.includes('종료된 출고'), 'closed 예약이 포함됐다');
+  assert.ok(!work.includes('포장 공지'), 'notice 예약이 포함됐다');
+  assert.ok(!work.includes('완료된 피치'), 'done 예약이 포함됐다');
+  assert.ok(!work.includes('내일 피치 작업'), '다른 날짜 예약이 포함됐다');
+  assert.ok(!work.includes('생산B 공지 문구') && !work.includes('완료된 생산C'), '공지/종료 작업이 포함됐다');
+  assert.equal(work.split('생산A 75 TON 배차').length - 1, 1, '금일작업+달력 예약 같은 내용이 중복됐다');
+
+  /* 파트 탭 5개 + 탭 전환 시 해당 파트 작업내용만 */
+  assert.deepEqual([...d.querySelectorAll('#tbmPartTabs [data-tbm-part-tab]')].map(b => b.textContent), ['전체', '생산', '포장', '입출하', '피치']);
+  assert.equal(d.querySelector('#tbmPartTabs [aria-selected="true"]').getAttribute('data-tbm-part-tab'), 'all');
+  d.querySelector('[data-tbm-part-tab="production"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(80);
+  assert.equal(w.JISU_TBM.state().part, 'production');
+  assert.equal(w.JISU_TBM.state().key, shiftDate + '_' + shift + '_' + crew + '_production', '생산 파트 저장 키가 다르다');
+  assert.equal(d.getElementById('tbmWork').value, '[생산A] 생산A 75 TON 배차');
+  d.querySelector('[data-tbm-part-tab="packaging"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.equal(d.getElementById('tbmWork').value, '[포장] 2동 포장 12 LOT\n[포장(3동)] 창고 출고분 포장');
+  d.querySelector('[data-tbm-part-tab="inout"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.equal(d.getElementById('tbmWork').value, 'L1 120 TON 상차\n[입고] 입고 60 TON 하차');
+  d.querySelector('[data-tbm-part-tab="pitch"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.equal(d.getElementById('tbmWork').value, '[피치] 피치 3호기 투입');
+
+  /* 피치 파트 편집 → 전체 탭 전환 시 파트별 별도 키로 저장, 전체 내용은 따로 유지 */
+  d.getElementById('tbmWork').value = '[피치] 피치 3호기 투입\n추가 지시';
+  d.getElementById('tbmWork').dispatchEvent(new w.Event('input', { bubbles: true }));
+  d.querySelector('[data-tbm-part-tab="all"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(80);
+  const cached = JSON.parse(w.localStorage.getItem('jisu-tbm-logs-v1') || '{}');
+  assert.ok(cached[shiftDate + '_' + shift + '_' + crew + '_pitch'], '피치 파트가 별도 키({날짜}_{교대}_{조}_pitch)로 저장되지 않았다');
+  assert.ok(cached[shiftDate + '_' + shift + '_' + crew + '_pitch'].workContent.includes('추가 지시'));
+  assert.ok(d.getElementById('tbmWork').value.startsWith('[생산]'), '전체 탭 내용이 파트와 따로 유지되지 않는다');
+  d.querySelector('[data-tbm-part-tab="pitch"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.ok(d.getElementById('tbmWork').value.includes('추가 지시'), '파트별 저장 내용이 다시 불러와지지 않았다');
+  d.getElementById('tbmSaveBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(200);
+  assert.ok(fake.state.log.some(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + shiftDate + '_' + shift + '_' + crew + '_pitch'), '파트별 RTDB 저장 경로가 다르다');
+  assert.equal(w.JISU_TBM.autoWorkText(shiftDate, 'pitch'), '[피치] 피치 3호기 투입');
+  assert.ok(w.JISU_TBM.autoWorkText(shiftDate, 'all').includes('[생산]'));
+  assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
+test('⑧ 정적 — 고정 명단 기본값·명단 관리 UI·1열 서명표(인쇄 4쌍×10행)·파트 탭 마크업', () => {
+  assert.ok(INDEX.includes("var TBM_ROSTER_KEY = 'jisu-tbm-roster-v1'"), '명단 localStorage 키가 없다');
+  assert.ok(INDEX.includes("var DEFAULT_ROSTER = ['윤성용', '김민서'];"), '초기 기본 명단이 윤성용·김민서가 아니다');
+  assert.ok(INDEX.includes("db.ref(ROOT + '/state/tbm_roster/' + crew).set(payload)"), 'RTDB 명단 쓰기 경로가 없다');
+  assert.ok(INDEX.includes("db.ref(ROOT + '/state/tbm_roster').on('value'"), 'RTDB 명단 실시간 구독이 없다');
+  assert.ok(INDEX.includes('id="tbmRosterOpen"') && INDEX.includes('id="tbmRoster"') && INDEX.includes('id="tbmRosterSave"'), '명단 관리 UI 가 없다');
+  assert.ok(INDEX.includes('id="tbmPadFixWrap"') && INDEX.includes('id="tbmPadFix"'), '명단에 고정 체크박스가 없다');
+  assert.ok(INDEX.includes('.tbm-att-grid{display:block;border:1.6px solid #111827;}'), '화면 1열 서명표 스타일이 없다');
+  assert.ok(INDEX.includes('.tbm-paircol + .tbm-paircol .tbm-pair-h{display:none;}'), '2번째 쌍 헤더 숨김 스타일이 없다');
+  assert.ok(INDEX.includes('.tbm-slot.is-tail{display:none;}'), '꼬리 빈칸 숨김 스타일이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-att-grid{display:grid !important;grid-template-columns:repeat(4,1fr) !important;}'), '인쇄 4쌍 복원 스타일이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-slot.is-tail{display:grid !important;}'), '인쇄 꼬리 빈칸 포함 스타일이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-sig-cta{display:none !important;}'), '인쇄에서 서명 안내 숨김 스타일이 없다');
+  assert.ok(INDEX.includes('id="tbmPartTabs"'), '파트 탭 컨테이너가 없다');
+  assert.ok(INDEX.includes('var TBM_PARTS = ['), 'TBM_PARTS 정의가 없다');
+  ['production', 'packaging', 'inout', 'pitch'].forEach(k => assert.ok(INDEX.includes("key: '" + k + "'"), '파트 정의 누락: ' + k));
+  assert.ok(INDEX.includes("toast('고정 명단이 저장되었습니다."), '명단 저장 토스트가 없다');
+  assert.ok(INDEX.includes('b.textContent = nm'), '명단 성명이 textContent 로 렌더되지 않는다');
+  /* <style> / 스크립트 문법은 ① 에서 확인 */
+  assert.ok(INDEX.includes('.tbm-slot-name,.tbm-slot-sig{border:0;'), '기존 서명 칸 스타일이 보존되지 않았다');
+});
+
+/* Node 18.4(node:test 에 after 가 없음)에서도 창을 정리해 프로세스가 끝나도록 */
+test('ⓩ 테스트 창 정리', async () => {
+  opened.forEach(w => { try { w.__jisuClosed = true; } catch (_) { } });
+  opened.forEach(w => { try { (w.__jisuTimers || new Set()).forEach(id => { try { w.clearTimeout(id); w.clearInterval(id); } catch (_) { } }); } catch (_) { } });
+  await sleep(60);
+  opened.forEach(w => { try { w.close(); } catch (_) { } });
+  opened.length = 0;
 });
