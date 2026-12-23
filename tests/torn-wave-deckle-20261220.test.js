@@ -116,8 +116,8 @@ test('④ CSS — fill·band filter · band drop-shadow(0 1.5px 2.4px) 변수 ·
   assert.match(css, /\.inb-torn-wave-fill\s*\{\s*filter:\s*url\(#inbDeckleEdge\);\s*\}/, '채움 필터 적용 규칙이 없다');
   assert.match(css, /\.inb-torn-wave-band\s*\{\s*filter:\s*url\(#inbDeckleBand\) drop-shadow\(0 1\.5px 2\.4px var\(--ib-wave-band-shadow, rgba\(0, 0, 0, 0\.34\)\)\);\s*\}/, '밴드 필터/drop-shadow 규칙이 없다');
   assert.match(css, /html\.svg-no-filter body[^{]*\.inb-torn-wave-fill,\s*html\.svg-no-filter body[^{]*\.inb-torn-wave-band\s*\{\s*filter:\s*none !important;\s*\}/s, 'svg-no-filter 폴백이 없다');
-  /* 야간 토큰 — 단면 밝은 회백색 · 본문 딥 블랙 · 밴드 그림자 */
-  assert.match(INDEX, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*#07090d;[^}]*--ib-wave-c2:\s*#06070a;[^}]*--ib-wave-band1:\s*#f1f5f9;[^}]*--ib-wave-band2:\s*#cfd8e3;[^}]*--ib-wave-band-shadow:\s*rgba\(0, 0, 0, 0\.65\);/s, '야간 단면/본문 변수 값이 없다');
+  /* 야간 토큰 — 단면 밝은 회백색 · 본문 투명 글래스(낮은 알파) · 밴드 그림자 */
+  assert.match(INDEX, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*rgba\(7, 9, 13, 0\.20\);[^}]*--ib-wave-c2:\s*rgba\(6, 7, 10, 0\.04\);[^}]*--ib-wave-band1:\s*#f1f5f9;[^}]*--ib-wave-band2:\s*#cfd8e3;[^}]*--ib-wave-band-shadow:\s*rgba\(0, 0, 0, 0\.65\);/s, '야간 단면/본문 변수 값이 없다');
   /* 주간 기본은 CSS 변수 미정의 → fallback #ffffff/#f8f4ea · drop-shadow rgba(0,0,0,0.34) 사용 */
   assert.equal(/html\.pastel-ui\s*\{[^}]*(--ib-wave-band1|--ib-wave-band2|--ib-wave-band-shadow)/s.test(INDEX), false, '주간 전역에 밴드 변수를 새로 정의하면 다른 곳에 샐 수 있다');
 });

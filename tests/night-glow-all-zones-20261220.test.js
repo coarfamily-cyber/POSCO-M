@@ -126,13 +126,16 @@ test('① 정적 — #inbound-night-glow-css 1개 · 모든 규칙 html.pastel-u
     });
   });
   /* 토큰 · 웨이브 변수 */
-  assert.match(css, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*#07090d;[^}]*--ib-wave-c2:\s*#06070a;/s, '야간 웨이브 변수(OLED 딥 블랙)가 없다');
+  /* 2026-12-23 — 찢긴 종이 아래 검정 덩어리 제거: 낮은 알파 투명 톤 */
+  assert.match(css, /html\.pastel-ui\.ib-night-glow\s*\{[^}]*--ib-wave-c1:\s*rgba\(7, 9, 13, 0\.20\);[^}]*--ib-wave-c2:\s*rgba\(6, 7, 10, 0\.04\);/s, '야간 웨이브 변수(투명 글래스 톤)가 없다');
   assert.match(css, /--pv-bg-top:\s*#07090d;/);
   assert.match(css, /--pv-bg-bottom:\s*#06070a;/);
   assert.match(css, /--pv-text:\s*#f1f5f9;/);
   /* 헤더 다크 그라디언트 · 카드 OLED 배경 */
-  assert.match(css, /\.enscape-header\s*\{[^}]*background:\s*linear-gradient\(180deg,\s*#161d2b 0%,\s*#101520 100%\) !important;/s, '야간 헤더 다크 그라디언트가 없다');
-  assert.match(css, /\.expand-card\s*\{[^}]*background:\s*radial-gradient\(circle at 18% 0%,\s*rgba\(45, 62, 92, 0\.20\) 0%,\s*rgba\(10, 12, 17, 0\.99\) 46%,\s*#06070a 100%\) !important;/s, '야간 카드 OLED 배경이 없다');
+  /* 2026-12-23 — 헤더는 찢긴 경계 위에만 남기고 아래는 투명하게 열어 지도가 비치게 한다 */
+  assert.match(css, /\.enscape-header\s*\{[^}]*background:\s*transparent !important;/s, '야간 헤더 투명 배경이 없다');
+  assert.match(css, /\.inb-hdr-brush-wrap\s*\{[^}]*mask-image:\s*linear-gradient\(#000, #000\), url\("data:image\/svg\+xml,/s, '야간 헤더 붓터치 레이어 찢김 경계 마스크가 없다');
+  assert.match(css, /\.expand-card\s*\{[^}]*background:\s*radial-gradient\(circle at 18% 0%,\s*rgba\(45, 62, 92, 0\.30\) 0%,\s*rgba\(10, 12, 17, 0\.56\) 46%,\s*rgba\(6, 7, 10, 0\.76\) 100%\) !important;/s, '야간 카드 투명 글래스 배경이 없다');
   /* 필수 대상 셀렉터 커버리지 */
   ['.enscape-title', '.jg-wname', '.enscape-close-x', '.shift-avatar-pill', '.shift-avatar-item', '.shift-add-btn',
     '.cmd-in-card-h', '.ob-photo-sq-btn', '.ob-stack-card', '.maint-done-btn',

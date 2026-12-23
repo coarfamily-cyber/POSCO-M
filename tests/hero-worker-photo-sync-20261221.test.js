@@ -379,7 +379,12 @@ test('⑤ 수동 갤러리 선택 — 같은 대표 근무자 지문이면 수�
     w.localStorage.removeItem('jisu-zone-hero-photo-v1:pitch:admin:7777');
     fireAuthChanged(w);
     h = heroOf(d, 'pitch');
-    assert.equal(h.src, DEFAULT_SRC, '수동 사진도 없을 때 기본 이미지로 돌아가지 않았다');
+    /* 2026-12-23 — RTDB 원격 동기화(jisu/state/zone_hero_photos)로 다른 기기도 같은 사진을 유지한다 */
+    assert.equal(h.src, MANUAL_WEBP, '원격 동기화 사진이 남아 있어야 한다');
+    w.localStorage.removeItem('jisu-zone-hero-photo-remote-v1');
+    fireAuthChanged(w);
+    h = heroOf(d, 'pitch');
+    assert.equal(h.src, DEFAULT_SRC, '수동·원격 사진도 없을 때 기본 이미지로 돌아가지 않았다');
     assert.equal(h.source, 'default');
     assert.equal(p.errors.length, 0, p.errors.join(' | '));
   } finally { p.w.__jisuClosed = true; }

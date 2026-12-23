@@ -28927,6 +28927,38 @@ paint()})();</script>
       return 'FFE2E8F0';
     }
 
+    /* 2026-12-23 수뽕 님 지시 — 엑셀 시트 탭(tabColor) 색상을 대시보드 달력 상단 범례 배지(.cal-lg .c-*) 색과 1:1 일치
+       출고 #FF8A00 · 입고 #0686EF · 포장 #CBD5E1 · 생산 #EC4899 · 환경 #059669 · 피치 #9A5219
+       특이사항 #7C3AED · 공지 #FBF6D3(연크림) · 일일 요약 #1E293B · 4조_교대_KPI #334155 · TBM #DEFF3B */
+    var SHEET_TAB_COLORS = {
+      '일일 요약': 'FF1E293B',
+      '출고': 'FFFF8A00',
+      '입고': 'FF0686EF',
+      '피치': 'FF9A5219',
+      '포장(2동)': 'FFCBD5E1',
+      '포장(3동)': 'FFCBD5E1',
+      '환경': 'FF059669',
+      '생산A': 'FFEC4899', '생산B': 'FFEC4899', '생산C': 'FFEC4899', '생산D': 'FFEC4899',
+      '생산E': 'FFEC4899', '생산F': 'FFEC4899', '생산G': 'FFEC4899', '생산H': 'FFEC4899',
+      '특이사항': 'FF7C3AED',
+      '공지·예정': 'FFFBF6D3',
+      '4조_교대_KPI': 'FF334155',
+      'TBM': 'FFDEFF3B'
+    };
+    function setSheetTabColorXml(xml, name) {
+      var argb = SHEET_TAB_COLORS[String(name || '')];
+      if (!xml || !argb) return xml;
+      var tab = '<tabColor rgb="' + argb + '"/>';
+      var m = xml.match(/<sheetPr\b([^>]*)>([\s\S]*?)<\/sheetPr>/);
+      if (m) {
+        var inner = /<tabColor\b[^>]*\/>/.test(m[2]) ? m[2].replace(/<tabColor\b[^>]*\/>/, tab) : tab + m[2];
+        return xml.replace(m[0], '<sheetPr' + m[1] + '>' + inner + '</sheetPr>');
+      }
+      var sm = xml.match(/<sheetPr\b([^>]*)\/>/);
+      if (sm) return xml.replace(sm[0], '<sheetPr' + sm[1] + '>' + tab + '<pageSetUpPr fitToPage="true"/></sheetPr>');
+      return xml.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr>' + tab + '</sheetPr>');
+    }
+
     /* --- 0) 쓰지 않는 시트(현장 사진) 제거 --- */
     DROP_SHEETS.forEach(function (name) {
       if (!sheetFile[name]) return;
@@ -29718,6 +29750,7 @@ paint()})();</script>
         var kColsXml = '<col min="1" max="1" width="13" customWidth="1"/><col min="2" max="16" width="7.4" customWidth="1"/><col min="17" max="18" width="10" customWidth="1"/>';
         var kSheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          + '<sheetPr><tabColor rgb="' + (SHEET_TAB_COLORS['4조_교대_KPI'] || 'FF334155') + '"/></sheetPr>'
           + '<dimension ref="A1:R' + KLAST + '"/>'
           + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
           + '<sheetFormatPr defaultRowHeight="15"/>'
@@ -29931,6 +29964,7 @@ paint()})();</script>
         var colsXml = '<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="4" width="12" customWidth="1"/><col min="5" max="5" width="2" customWidth="1"/><col min="6" max="8" width="12" customWidth="1"/><col min="9" max="9" width="2" customWidth="1"/><col min="10" max="12" width="12" customWidth="1"/><col min="13" max="13" width="2" customWidth="1"/>';
         var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
           + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          + '<sheetPr><tabColor rgb="' + (SHEET_TAB_COLORS['TBM'] || 'FFDEFF3B') + '"/></sheetPr>'
           + '<dimension ref="A1:M' + TLAST + '"/>'
           + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
           + '<sheetFormatPr defaultRowHeight="15"/>'
@@ -30205,6 +30239,15 @@ paint()})();</script>
       }
       saveSheet(name, setSheetData(xml, rows, 'G'));
     })();
+
+    /* --- 3-B) 모든 시트 탭 색상 = 대시보드 달력 배지 색 (tabColor) --- */
+    Object.keys(sheetFile).forEach(function (nm) {
+      var p = sheetFile[nm];
+      if (!p || !files.has(p)) return;
+      var sx = utf8Decode(files.get(p));
+      var nx = setSheetTabColorXml(sx, nm);
+      if (nx !== sx) files.set(p, utf8Encode(nx));
+    });
 
     /* --- 4) 파일 마무리 --- */
     files.set('xl/workbook.xml', utf8Encode(wbXml.replace(/<calcPr /, '<calcPr fullCalcOnLoad="1" ')));
@@ -45364,8 +45407,9 @@ html.svg-no-filter body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hots
 
 /* 0) 야간 토큰 · 웨이브 색 (SVG #inbHeroWaveGrad stop-color 가 이 변수를 읽는다) */
 html.pastel-ui.ib-night-glow {
-  --ib-wave-c1: #07090d;
-  --ib-wave-c2: #06070a;
+  /* 2026-12-23 수뽕 님 지시 — 찢어진 종이 아래 검정 덩어리 제거: 웨이브 본문 채움을 하단 본문 글래스처럼 낮은 알파의 투명 톤으로 */
+  --ib-wave-c1: rgba(7, 9, 13, 0.20);
+  --ib-wave-c2: rgba(6, 7, 10, 0.04);
   --ib-wave-band1: #f1f5f9;
   --ib-wave-band2: #cfd8e3;
   --ib-wave-band-shadow: rgba(0, 0, 0, 0.65);
@@ -45415,9 +45459,21 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   transition: background 0.35s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.35s ease;
 }
 
-/* 1) 히어로 헤더 · 큰 S자 물결 (14개 구역 공통) */
+/* 1) 히어로 헤더 · 큰 S자 물결 (14개 구역 공통)
+   2026-12-23 수뽕 님 지시 — 헤더 배경은 찢긴 경계 위쪽에만 남기고, 그 아래는 투명하게 열어
+   카드 글래스 너머 공장 지도가 찢긴 종이 바로 아래부터 하단까지 끊김 없이 비치게 한다. */
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header {
-  background: linear-gradient(180deg, #161d2b 0%, #101520 100%) !important;
+  background: transparent !important;
+}
+html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .inb-hdr-brush-wrap {
+  -webkit-mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% calc(100% - var(--inb-wave-h) + 2px), calc(100% + 20px) var(--inb-wave-h);
+  -webkit-mask-position: 0 0, -10px calc(100% - var(--inb-wave-h) + 1px);
+  mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 80' preserveAspectRatio='none'%3E%3Cpath d='M0,0 H480 V34 C455,22 415,11 380,11 C305,11 220,54 175,64.5 C110,63 55,54 0,38 Z' fill='%23fff'/%3E%3C/svg%3E");
+  mask-repeat: no-repeat;
+  mask-size: 100% calc(100% - var(--inb-wave-h) + 2px), calc(100% + 20px) var(--inb-wave-h);
+  mask-position: 0 0, -10px calc(100% - var(--inb-wave-h) + 1px);
 }
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-title {
   color: #f8fafc !important;
@@ -45464,9 +45520,11 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* 3) 카드 프레임 — OLED 딥 차콜/블랙 그라디언트 */
+/* 3) 카드 프레임 — 야간 다크 글래스(반투명 · 뒤의 공장 지도가 은은하게 비침 · 2026-12-23 투명도 통일) */
 html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] > .expand-card {
-  background: radial-gradient(circle at 18% 0%, rgba(45, 62, 92, 0.20) 0%, rgba(10, 12, 17, 0.99) 46%, #06070a 100%) !important;
+  background: radial-gradient(circle at 18% 0%, rgba(45, 62, 92, 0.30) 0%, rgba(10, 12, 17, 0.56) 46%, rgba(6, 7, 10, 0.76) 100%) !important;
+  backdrop-filter: blur(22px) saturate(145%) brightness(0.95) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) brightness(0.95) !important;
   color: #f1f5f9 !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
@@ -45479,7 +45537,9 @@ html.pastel-ui.ib-night-glow body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz)
   background: #07090d !important;
 }
 html.pastel-ui.ib-night-glow body.worker-zone-only:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] > .expand-card {
-  background: radial-gradient(circle at 18% 0%, rgba(45, 62, 92, 0.20) 0%, rgba(10, 12, 17, 0.99) 46%, #06070a 100%) !important;
+  background: radial-gradient(circle at 18% 0%, rgba(45, 62, 92, 0.30) 0%, rgba(10, 12, 17, 0.56) 46%, rgba(6, 7, 10, 0.76) 100%) !important;
+  backdrop-filter: blur(22px) saturate(145%) brightness(0.95) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) brightness(0.95) !important;
   color: #f1f5f9 !important;
   border: none !important;
   border-radius: 0 !important;
@@ -46128,6 +46188,10 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   var K_ADMIN = 'jisu-admin-session-v1';
   var K_WORKER = 'jisu-worker-session-v1';
   var K_USERS = 'jisu-auth-users-v1';
+  /* 2026-12-23 — 히어로 사진 RTDB 실시간 동기화(jisu/state/zone_hero_photos/{zone}) */
+  var HERO_REMOTE_KEY = 'jisu-zone-hero-photo-remote-v1';  /* 원격 사진 즉시 표시용 로컬 캐시 */
+  var HERO_REMOTE_PATH = '/state/zone_hero_photos';
+  var HERO_MAX_PHOTO_CHARS = Math.floor(120 * 1024 * 4 / 3);  /* dataURL 길이 ≈ 120KB 바이너리 */
 
   function heroReadJson(k) {
     try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (_) { return null; }
@@ -46245,6 +46309,190 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (saved) applyHeroPhoto(e, saved);
   }
 
+  /* ── A-1-b. 원격 동기화 (2026-12-23) — RTDB jisu/state/zone_hero_photos/{zone}
+     · 저장 형식 { src, by, kind, updatedAt, sig } — by=편집자(admin:<id>|workerKey), kind='manual', sig=저장 시점 대표 근무자 지문
+     · localStorage(HERO_REMOTE_KEY) 는 즉시 표시용 로컬 캐시 — 편집 권한이 없는 데스크탑을 포함한
+       모든 기기가 같은 원격 사진을 표시한다. */
+  var heroToastEl = null, heroToastTimer = null;
+  function heroToast(msg) {
+    try {
+      if (!heroToastEl) {
+        heroToastEl = document.createElement('div');
+        heroToastEl.id = 'jisuHeroToast';
+        heroToastEl.setAttribute('role', 'status');
+        heroToastEl.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:2147483641;max-width:88vw;padding:10px 16px;border-radius:999px;background:rgba(15,23,42,.95);border:1px solid rgba(255,255,255,.2);color:#f8fafc;font:800 12px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;';
+        if (document.body) document.body.appendChild(heroToastEl);
+      }
+      heroToastEl.textContent = msg;
+      heroToastEl.style.opacity = '1';
+      heroToastEl.style.transform = 'translateX(-50%) translateY(0)';
+      if (heroToastTimer) clearTimeout(heroToastTimer);
+      heroToastTimer = setTimeout(function () {
+        if (heroToastEl) { heroToastEl.style.opacity = '0'; heroToastEl.style.transform = 'translateX(-50%) translateY(10px)'; }
+      }, 2600);
+    } catch (_) { }
+  }
+  function safeHeroRemoteRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var src = safeHeroPhoto(raw.src);
+    if (!src) return null;
+    return {
+      src: src,
+      by: String(raw.by == null ? '' : raw.by).slice(0, 80),
+      kind: String(raw.kind == null ? 'manual' : raw.kind).slice(0, 24),
+      updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : 0,
+      sig: String(raw.sig == null ? '' : raw.sig).slice(0, 160)
+    };
+  }
+  function loadHeroRemoteMap() {
+    try { var m = JSON.parse(localStorage.getItem(HERO_REMOTE_KEY) || 'null'); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; } catch (_) { return {}; }
+  }
+  function saveHeroRemoteMap(m) {
+    try { localStorage.setItem(HERO_REMOTE_KEY, JSON.stringify(m)); } catch (_) { }
+  }
+  function readHeroRemotePhoto(zone) {
+    if (!zone) return null;
+    var m = loadHeroRemoteMap();
+    return safeHeroRemoteRecord(m[zone]);
+  }
+  function cacheHeroRemotePhoto(zone, rec) {
+    if (!zone) return null;
+    var clean = safeHeroRemoteRecord(rec);
+    if (!clean) return null;
+    var m = loadHeroRemoteMap();
+    var cur = safeHeroRemoteRecord(m[zone]);
+    if (cur && cur.updatedAt > clean.updatedAt) return cur;
+    m[zone] = clean;
+    saveHeroRemoteMap(m);
+    return clean;
+  }
+  function heroFirebaseAuth() {
+    try {
+      if (!window.firebase || typeof window.firebase.auth !== 'function') return null;
+      return window.firebase.auth() || null;
+    } catch (_) { return null; }
+  }
+  function heroHasAuthModule() { return !!heroFirebaseAuth(); }
+  function heroAuthGateOpen() {
+    if (!heroHasAuthModule()) return true;
+    try { var a = heroFirebaseAuth(); return !!(a && a.currentUser); } catch (_) { return true; }
+  }
+  function heroAuthUid() {
+    try { var a = heroFirebaseAuth(); var u = a && a.currentUser; return (u && u.uid) ? String(u.uid) : ''; } catch (_) { return ''; }
+  }
+  function heroDb() {
+    try {
+      if (!window.firebase || typeof window.firebase.database !== 'function') return null;
+      if (!window.firebase.apps || !window.firebase.apps.length) {
+        if (window.JISU_FIREBASE_CONFIG && typeof window.firebase.initializeApp === 'function') {
+          try { window.firebase.initializeApp(window.JISU_FIREBASE_CONFIG); } catch (_) { }
+        }
+      }
+      if (!window.firebase.apps || !window.firebase.apps.length) return null;
+      return window.firebase.database();
+    } catch (_) { return null; }
+  }
+  function heroRemoteWarn(msg, err) {
+    try {
+      if (window.console && console.warn) console.warn('[jisu-hero] ' + msg + ((err && (err.code || err.message)) ? ' (' + (err.code || err.message) + ')' : ''));
+    } catch (_) { }
+  }
+  function remoteWriteHeroPhoto(zone, rec) {
+    var db = heroDb(); if (!db) return null;
+    try {
+      var payload = { src: rec.src, by: rec.by, kind: rec.kind || 'manual', updatedAt: rec.updatedAt };
+      if (rec.sig) payload.sig = rec.sig;
+      return db.ref(ROOT + HERO_REMOTE_PATH + '/' + zone).set(payload);
+    } catch (_) { return null; }
+  }
+  function applyRemoteHeroPhotos(v) {
+    if (!v || typeof v !== 'object') return false;
+    var map = loadHeroRemoteMap(), changed = false, rKey = heroRestoreKey();
+    Object.keys(v).forEach(function (zone) {
+      var rec = safeHeroRemoteRecord(v[zone]);
+      if (!rec) return;
+      var cur = safeHeroRemoteRecord(map[zone]);
+      if (cur && cur.updatedAt > rec.updatedAt) return;
+      if (cur && cur.updatedAt === rec.updatedAt && cur.src === rec.src && cur.sig === rec.sig) return;
+      map[zone] = rec;
+      changed = true;
+      /* 로컬 캐시도 함께 갱신 — 다음 새로고침에서 원격 응답 전에도 즉시 표시 */
+      try { if (rKey) writeHeroPhoto(zone, rec.src, rKey); } catch (_) { }
+      try { if (rKey) writeHeroManualSig(zone, rKey, rec.sig || ''); } catch (_) { }
+    });
+    if (!changed) return false;
+    saveHeroRemoteMap(map);
+    syncAllZoneHeroPhotos();
+    return true;
+  }
+  var heroRemote = { ref: null, cb: null, attached: false, authHooked: false, authUid: null, retryTimer: null, retryTries: 0 };
+  var HERO_RETRY_MS = 600, HERO_RETRY_MAX = 80;
+  function heroRemoteDetach() {
+    if (heroRemote.ref) {
+      try { if (heroRemote.cb) heroRemote.ref.off('value', heroRemote.cb); else heroRemote.ref.off(); } catch (_) { }
+    }
+    heroRemote.ref = null; heroRemote.cb = null; heroRemote.attached = false;
+  }
+  function attachHeroRemoteListener() {
+    if (!heroAuthGateOpen()) return false;
+    var db = heroDb(); if (!db) return false;
+    heroRemoteDetach();
+    try {
+      var ref = db.ref(ROOT + HERO_REMOTE_PATH);
+      var cb = function (snap) { try { applyRemoteHeroPhotos(snap && snap.val ? snap.val() : null); } catch (_) { } };
+      var errCb = function (err) {
+        heroRemote.attached = false; heroRemote.ref = null; heroRemote.cb = null;
+        heroRemoteWarn('zone_hero_photos 구독이 끊겼습니다 — 로그인·연결되면 다시 붙입니다.', err);
+        scheduleHeroRetry();
+      };
+      ref.on('value', cb, errCb);
+      heroRemote.ref = ref; heroRemote.cb = cb; heroRemote.attached = true;
+      return true;
+    } catch (_) { return false; }
+  }
+  function scheduleHeroRetry() {
+    if (heroRemote.retryTimer) return;
+    if (heroRemote.retryTries >= HERO_RETRY_MAX) return;
+    heroRemote.retryTries++;
+    var delay = heroRemote.retryTries <= 4 ? HERO_RETRY_MS : 3000;
+    heroRemote.retryTimer = setTimeout(function () {
+      heroRemote.retryTimer = null;
+      try { ensureHeroRemote(false); } catch (_) { }
+    }, delay);
+  }
+  function hookHeroAuth() {
+    if (heroRemote.authHooked) return;
+    var auth = heroFirebaseAuth();
+    if (!auth || typeof auth.onAuthStateChanged !== 'function') return;
+    heroRemote.authHooked = true;
+    try {
+      auth.onAuthStateChanged(function (u) {
+        var uid = (u && u.uid) ? String(u.uid) : '';
+        if (!uid) {
+          heroRemote.authUid = ''; heroRemoteDetach();
+          return;
+        }
+        var changedUser = uid !== heroRemote.authUid;
+        heroRemote.authUid = uid; heroRemote.retryTries = 0;
+        ensureHeroRemote(changedUser);
+      });
+    } catch (_) { }
+  }
+  function ensureHeroRemote(force) {
+    hookHeroAuth();
+    if (!heroAuthGateOpen()) { scheduleHeroRetry(); return false; }
+    var uid = heroAuthUid();
+    if (uid) {
+      if (force || (heroRemote.authUid && heroRemote.authUid !== uid)) heroRemoteDetach();
+      heroRemote.authUid = uid;
+    }
+    var ok = heroRemote.attached ? true : attachHeroRemoteListener();
+    if (ok) { heroRemote.retryTries = 0; return true; }
+    scheduleHeroRetry();
+    return false;
+  }
+  function heroRemoteInit() { heroRemote.retryTries = 0; ensureHeroRemote(true); }
+
   /* ── A-2. 근무자 프로필 사진 → 구역 히어로 자동 연동 (2026-12-21 · 수뽕 님 "상단 왼쪽위에 사진있잖아 근무자 바뀔때마다 사진도 바뀌나?" → ㅇㅇ) ──
      · 대표 근무자 우선순위 (zoneWorkers 목록 중 이 구역에서 실제로 근무 중이고 사진이 있는 사람만):
          1) 지금 이 화면을 보는 작업자 본인(비관리자 세션)이 이 구역에서 근무 중이고 사진이 있으면 본인
@@ -46329,14 +46577,20 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var rep = zoneHeroRepWorker(zoneKey);
     var rKey = heroRestoreKey();
     var manual = readHeroPhoto(zoneKey, rKey);
+    var remote = readHeroRemotePhoto(zoneKey);
     if (rep && rep.photo) {
       var mSig = readHeroManualSig(zoneKey, rKey);
+      /* 원격 동기화 사진 — 저장 시점 대표 근무자 지문이 같으면 모든 기기에서 우선 표시 */
+      if (remote && remote.sig && remote.sig === rep.sig) {
+        return { src: remote.src, mode: 'manual', rep: rep, key: rep.key };
+      }
       if (manual && mSig && mSig === rep.sig) {
         return { src: manual, mode: 'manual', rep: rep, key: rep.key };
       }
       if (mSig) writeHeroManualSig(zoneKey, rKey, ''); /* 근무자가 바뀌어 수동 우선 해제 — 수동 사진은 폴백으로 남는다 */
       return { src: rep.photo, mode: 'worker', rep: rep, key: rep.key };
     }
+    if (remote) return { src: remote.src, mode: 'manual-fallback', rep: null, key: '' };
     if (manual) return { src: manual, mode: 'manual-fallback', rep: null, key: '' };
     return { src: DEFAULT_SRC, mode: 'default', rep: null, key: '' };
   }
@@ -46412,8 +46666,13 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
             var cx = cv.getContext('2d');
             if (!cx) throw new Error('no canvas');
             cx.drawImage(img, 0, 0, cw, ch);
-            var out = cv.toDataURL('image/webp', 0.86);
-            if (!/^data:image\/webp;base64,/.test(out)) out = cv.toDataURL('image/jpeg', 0.86);
+            /* 480px 리사이즈 유지 · 120KB 초과 시 품질을 단계적으로 낮춰 Firebase 트래픽 절감 */
+            var qs = [0.86, 0.74, 0.64, 0.56, 0.48], out = '';
+            for (var qi = 0; qi < qs.length; qi++) {
+              out = cv.toDataURL('image/webp', qs[qi]);
+              if (!/^data:image\/webp;base64,/.test(out)) out = cv.toDataURL('image/jpeg', qs[qi]);
+              if (out.length <= HERO_MAX_PHOTO_CHARS) break;
+            }
             cb(out);
           } catch (_) { cb(''); }
         };
@@ -46456,7 +46715,21 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         e.img.src = dataUrl;
         writeHeroPhoto(e.zone, dataUrl, editorKey);
         /* 지금 대표 근무자 지문과 함께 저장 — 같은 근무자가 유지되는 동안만 수동 사진이 우선하고, 근무자가 바뀌면 새 근무자 사진으로 전환 */
+        var repSig = heroRepSig(e.zone);
         writeHeroManualSig(e.zone, editorKey, heroRepSig(e.zone));
+        /* RTDB jisu/state/zone_hero_photos/{zone} 로 실시간 동기화 — 실패해도 로컬 저장은 유지하고 토스트로 알린다 */
+        var remoteRec = { src: dataUrl, by: editorKey, kind: 'manual', updatedAt: Date.now(), sig: repSig };
+        cacheHeroRemotePhoto(e.zone, remoteRec);
+        var pendingHero = remoteWriteHeroPhoto(e.zone, remoteRec);
+        if (pendingHero && typeof pendingHero.then === 'function') {
+          pendingHero.then(function () {
+            heroToast('구역 사진이 저장되어 모든 기기에 동기화되었습니다.');
+          }).catch(function () {
+            heroToast('구역 사진은 이 기기에 저장됐지만 DB 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+          });
+        } else {
+          heroToast('구역 사진은 이 기기에 저장됐지만 DB에 연결되지 않아 다른 기기로 전송되지 않았습니다.');
+        }
         e.root.setAttribute('data-hero-source', 'manual');
         reapplyHeroFx(e.img);
         try { e.input.value = ''; } catch (_) {}
@@ -47616,6 +47889,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   function initAll() {
     initZoneHeroes();
     refreshAllHeroPermissions();
+    try { heroRemoteInit(); } catch (_) {}
     syncShiftAdminUI();
     renderZoneAvatars();
     try { shiftInitSync(); renderShiftCrewBadge(); } catch (_) {}
@@ -47646,6 +47920,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   }
   document.addEventListener('jisu-auth-changed', function () {
     try { syncShiftAdminUI(); renderZoneAvatars(); refreshAllHeroPermissions(); } catch (_) {}
+    try { heroRemote.retryTries = 0; ensureHeroRemote(false); } catch (_) {}
   });
   document.addEventListener('jisu-temp-zone-request-changed', function () {
     try { renderZoneAvatars(); } catch (_) {}
@@ -47702,7 +47977,9 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   window.jisuZoneHero = {
     rep: zoneHeroRepWorker,
     resolve: resolveZoneHeroPhoto,
-    sync: syncAllZoneHeroPhotos
+    sync: syncAllZoneHeroPhotos,
+    remote: readHeroRemotePhoto,
+    ensureRemote: ensureHeroRemote
   };
   window.JISU_SHIFT = {
     DEFAULT_CONFIG: DEFAULT_SHIFT_CONFIG,
@@ -49570,10 +49847,13 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 #tbmModal[hidden],#tbmPad[hidden],#tbmSigView[hidden],#tbmRoster[hidden]{display:none !important;}
 html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 
-.tbm-modal{position:fixed;inset:0;z-index:2147483200;background:rgba(2,6,23,.74);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:14px;color:#0f172a;font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-sizing:border-box;}
+/* 2026-12-23 수뽕 님 지시 — TBM 일지 모달 배경을 야간 구역 카드 상단의 어두운 유화 붓터치(inbound-hdr-brush-night.webp) 톤으로 통일.
+   바깥(모달)·쉘·툴바·종이 프레임에 어두운 슬레이트/차콜 유화 질감, 본문 종이는 따뜻한 아이보리 + 밝은 배경 유지
+   → 기존 검은 잉크 서명 PNG·표·입력칸 가독성 100% 보존 · A4 인쇄(@media print)는 흰 종이 그대로. */
+.tbm-modal{position:fixed;inset:0;z-index:2147483200;background:linear-gradient(180deg,rgba(4,7,11,.80) 0%,rgba(2,4,8,.92) 100%),url('./assets/inbound-hdr-brush-night.webp?v=20261220') center/cover no-repeat;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:14px;color:#0f172a;font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-sizing:border-box;}
 .tbm-modal *{box-sizing:border-box;}
-.tbm-shell{width:min(920px,100%);height:min(96vh,100%);display:flex;flex-direction:column;background:rgba(15,23,42,.96);border:1px solid rgba(255,255,255,.16);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;}
-.tbm-toolbar{display:flex;align-items:center;flex-wrap:nowrap;gap:8px 8px;padding:10px 12px;background:linear-gradient(180deg,rgba(30,41,59,.96),rgba(15,23,42,.96));border-bottom:1px solid rgba(255,255,255,.12);color:#f1f5f9;flex-shrink:0;flex-wrap:wrap;}
+.tbm-shell{width:min(920px,100%);height:min(96vh,100%);display:flex;flex-direction:column;background-color:#0c1016;background-image:linear-gradient(180deg,rgba(8,12,18,.26) 0%,rgba(3,6,10,.62) 100%),url('./assets/inbound-hdr-brush-night.webp?v=20261220');background-size:cover;background-position:center top;background-repeat:no-repeat;border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.05) inset;overflow:hidden;}
+.tbm-toolbar{display:flex;align-items:center;flex-wrap:nowrap;gap:8px 8px;padding:10px 12px;background:linear-gradient(180deg,rgba(16,23,33,.64),rgba(6,10,16,.82));border-bottom:1px solid rgba(255,255,255,.10);box-shadow:0 1px 0 rgba(255,255,255,.04) inset;color:#f1f5f9;flex-shrink:0;flex-wrap:wrap;}
 .tbm-tb-left{display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto;overflow:hidden;margin-right:auto;}
 .tbm-tb-title{font-size:13px;font-weight:900;letter-spacing:-.2px;white-space:nowrap;flex-shrink:0;}
 .tbm-tb-sub{font-size:11px;font-weight:700;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
@@ -49592,11 +49872,13 @@ html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 .tbm-tb-btn.primary{background:#DEFF3B;border-color:#DEFF3B;color:#0f172a;font-weight:900;}
 .tbm-tb-btn.primary:hover{background:#ecff7a;}
 .tbm-tb-btn.close{padding:0;width:30px;font-size:13px;color:#cbd5e1;}
-.tbm-modal[data-shift="night"] .tbm-tb-btn.primary{background:#a5b4fc;border-color:#a5b4fc;color:#1e1b4b;}
+/* 2026-12-23 — 저장 버튼은 주간·야간 항상 형광 라임-옐로우(#DEFF3B / hover #ecff7a) */
+.tbm-modal[data-shift="night"] .tbm-tb-btn.primary{background:#DEFF3B;border-color:#DEFF3B;color:#0f172a;}
+.tbm-modal[data-shift="night"] .tbm-tb-btn.primary:hover{background:#ecff7a;}
 
-.tbm-scroll{flex:1 1 auto;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.tbm-scroll{flex:1 1 auto;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:radial-gradient(ellipse at 50% 35%,rgba(0,0,0,0) 42%,rgba(0,0,0,.38) 100%);}
 .tbm-paper-wrap{display:flex;justify-content:center;align-items:flex-start;min-height:0;}
-.tbm-paper{width:794px;flex:0 0 auto;background:#fff;color:#111827;padding:18px 22px 14px;border-radius:4px;box-shadow:0 18px 50px rgba(0,0,0,.5);font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:12px;line-height:1.35;letter-spacing:-.2px;}
+.tbm-paper{width:794px;flex:0 0 auto;color:#111827;padding:18px 22px 14px;border:10px solid transparent;border-radius:14px;background-color:#fbf9f4;background-image:linear-gradient(180deg,#fdfdfb 0%,#f7f4ec 100%),linear-gradient(180deg,rgba(10,14,20,.12) 0%,rgba(3,6,10,.60) 100%),url('./assets/inbound-hdr-brush-night.webp?v=20261220');background-origin:padding-box,border-box,border-box;background-clip:padding-box,border-box,border-box;background-size:auto,auto,cover;background-position:center,center,center top;background-repeat:no-repeat;box-shadow:0 24px 60px rgba(0,0,0,.66),0 0 0 1px rgba(255,255,255,.07),inset 0 0 0 1px rgba(15,23,42,.05);font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:12px;line-height:1.35;letter-spacing:-.2px;}
 
 /* 공통 표 */
 .tbm-tbl{width:100%;border-collapse:collapse;table-layout:fixed;margin:0;}
@@ -49780,8 +50062,9 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
 #tbmModal .tbm-bar-save:hover,#tbmModal .tbm-bar-save:focus-visible{transform:none !important;scale:1 !important;translate:none !important;box-shadow:inset 0 0 0 1px rgba(15,23,42,.16) !important;z-index:auto;}
 #tbmModal .tbm-bar-save:focus{transform:none !important;scale:1 !important;translate:none !important;box-shadow:inset 0 0 0 1px rgba(15,23,42,.16) !important;}
 #tbmModal .tbm-bar-save:active{transform:scale(.97) !important;scale:1 !important;translate:none !important;box-shadow:inset 0 0 0 1px rgba(15,23,42,.16) !important;}
-.tbm-modal[data-shift="night"] .tbm-bar-save{background:#a5b4fc;color:#1e1b4b;}
-.tbm-modal[data-shift="night"] .tbm-bar-save:hover{background:#c7d2fe;}
+/* 2026-12-23 — 하단 저장 버튼도 야간 교대에서도 형광 라임-옐로우 고정(상단 저장과 동일) */
+.tbm-modal[data-shift="night"] .tbm-bar-save{background:#DEFF3B;color:#0f172a;}
+.tbm-modal[data-shift="night"] .tbm-bar-save:hover{background:#ecff7a;}
 .tbm-order{border-top:0;}
 .tbm-order th{height:20px;font-size:11.5px;}
 .tbm-order td{vertical-align:top;padding:3px 7px 5px;font-size:10.8px;font-weight:700;}
@@ -49860,7 +50143,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   .tbm-tb-btn{padding:0 9px;font-size:11px;height:30px;}
   .tbm-tb-btn.primary{padding:0 12px;}
   .tbm-scroll{padding:8px;}
-  .tbm-paper{width:100%;padding:12px 9px 14px;border-radius:10px;font-size:11px;}
+  .tbm-paper{width:100%;padding:12px 9px 14px;border-width:7px;border-radius:12px;font-size:11px;}
   .tbm-head .tbm-doc-title{font-size:14.5px;height:50px;letter-spacing:-.4px;padding:3px 2px;white-space:nowrap;}
   .tbm-head .tbm-app-label{width:18px;font-size:9px;}
   .tbm-head .tbm-app-h{height:22px;width:13.5%;font-size:10px;}
@@ -49945,7 +50228,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   body.tbm-printing #tbmModal #tbmToast{display:none !important;}
   body.tbm-printing #tbmModal .tbm-scroll{overflow:visible !important;padding:0 !important;display:block !important;}
   body.tbm-printing #tbmModal .tbm-paper-wrap{display:block !important;padding:0 !important;height:auto !important;}
-  body.tbm-printing #tbmModal .tbm-paper{width:210mm !important;min-height:297mm !important;height:297mm;transform:none !important;box-shadow:none !important;border-radius:0 !important;padding:8mm 8mm 6mm !important;margin:0 auto !important;overflow:hidden;background:#fff !important;color:#111827 !important;}
+  body.tbm-printing #tbmModal .tbm-paper{width:210mm !important;min-height:297mm !important;height:297mm;transform:none !important;box-shadow:none !important;border:0 !important;border-radius:0 !important;padding:8mm 8mm 6mm !important;margin:0 auto !important;overflow:hidden;background:#fff !important;background-image:none !important;color:#111827 !important;}
   body.tbm-printing #tbmModal .tbm-paper input::placeholder,
   body.tbm-printing #tbmModal .tbm-paper textarea::placeholder{color:transparent !important;}
   body.tbm-printing #tbmModal .tbm-paper *{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
