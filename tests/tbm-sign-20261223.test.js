@@ -959,7 +959,16 @@ test('⑧-3 TBM 순서 바 오른쪽 저장 버튼 — 하단에서 바로 저�
   assert.ok(idxBar > 0 && idxBtn > idxBar && idxOrderTbl > idxBtn, '하단 저장 버튼이 TBM 순서 바 안(TBM 순서 표 위)에 있지 않다');
   /* 정적 — CSS (PC · 모바일 · 야간 · 인쇄) */
   assert.ok(reg.includes('.tbm-bar-order{position:relative;height:26px;padding:0 64px;}'), 'PC TBM 순서 바 상대 위치·높이 스타일이 없다');
-  assert.ok(reg.includes('.tbm-bar-save{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:20px;padding:0 10px;border:0;border-radius:6px;background:#DEFF3B;color:#0f172a;'), '하단 저장 버튼 우측 배치·라임 색상 스타일이 없다');
+  assert.ok(reg.includes('.tbm-bar-save{position:absolute;right:5px;top:0;bottom:0;margin-top:auto;margin-bottom:auto;height:20px;padding:0 10px;border:0;border-radius:6px;background:#DEFF3B;color:#0f172a;'), '하단 저장 버튼 우측 배치·세로 중앙(top/bottom+margin:auto)·라임 색상 스타일이 없다');
+  /* 2026-12-23 위치 고정 — transform:translateY(-50%) 의존 제거 · 전역 버튼 hover/focus/active 규칙을 #tbmModal 로 덮어쓰기 */
+  const barSaveCss = (reg.match(/\.tbm-bar-save[^{}]*\{[^{}]*\}/g) || []).join('\n');
+  assert.ok(barSaveCss.length > 0, '하단 저장 버튼 CSS 규칙이 없다');
+  assert.ok(!/translateY\(-50%\)/.test(barSaveCss), '하단 저장 버튼 CSS 에 translateY(-50%) 의존이 남아 있다');
+  assert.ok(reg.includes('#tbmModal .tbm-bar-save{transition:background-color .16s ease,opacity .16s ease !important;transform:none !important;scale:1 !important;translate:none !important;}'), '하단 저장 버튼 전역 버튼 모션(scale/translate) 무력화·전환 제한 규칙이 없다');
+  assert.ok(reg.includes('#tbmModal .tbm-bar-save:hover,#tbmModal .tbm-bar-save:focus-visible{transform:none !important;scale:1 !important;translate:none !important;box-shadow:inset 0 0 0 1px rgba(15,23,42,.16) !important;z-index:auto;}'), 'hover/focus-visible 위치 고정 규칙이 없다');
+  assert.ok(reg.includes('#tbmModal .tbm-bar-save:focus{transform:none !important;scale:1 !important;translate:none !important;'), ':focus 위치 고정 규칙이 없다');
+  assert.ok(reg.includes('#tbmModal .tbm-bar-save:active{transform:scale(.97) !important;scale:1 !important;translate:none !important;'), ':active 위치 고정(scale .97만) 규칙이 없다');
+  assert.ok(!/\.tbm-bar-save:active\{transform:translateY/.test(reg), '구 :active translateY(-50%) 규칙이 남아 있다');
   assert.ok(reg.includes('.tbm-modal[data-shift="night"] .tbm-bar-save{background:#a5b4fc;color:#1e1b4b;}'), '야간 교대 저장 버튼 색상이 없다');
   assert.ok(reg.includes('.tbm-bar-order{height:36px;padding:0 72px;}') && reg.includes('.tbm-bar-save{right:5px;height:30px;min-width:54px;padding:0 14px;font-size:12px;border-radius:9px;}'), '모바일 412 하단 저장 버튼 터치 영역 스타일이 없다');
   assert.ok(reg.includes('body.tbm-printing #tbmModal .tbm-bar-save{display:none !important;}'), '인쇄에서 하단 저장 버튼 숨김 규칙이 없다');
