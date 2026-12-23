@@ -89,7 +89,7 @@ const noOutside = w => {
 test('① si-v9 패치 8건 앵커·엔진 태그(2026.12.22-si-v9)·v9 기능 6종이 반영되고 기존 v3~v8·보존 규칙이 그대로다', () => {
   const must = [
     /* Patch 1 */
-    [/\/\* 2026-12-22 자가검증 v9 — 스냅샷 이월·잔여 총건수 양방향\(과대\+0건 축소\) 환각 이중 교차검증 \*\//, 'Patch 1 주석'],
+    [/\/\* 2026-12-24 자가검증 v10 — 스냅샷 이월·잔여·완료 총건수 양방향\(과대\+0건 축소\) 환각 교차검증 \*\//, 'Patch 1 주석'],
     [/\(actualCarry === 0 && claimedCarry > 0\) \|\| \(actualCarry > 0 && claimedCarry === 0\) \|\| Math\.abs\(claimedCarry - actualCarry\) >= 3/, 'Patch 1 이월 양방향 조건'],
     [/\(actualRem === 0 && claimedRem > 0\) \|\| \(actualRem > 0 && claimedRem === 0\) \|\| Math\.abs\(claimedRem - actualRem\) >= 4/, 'Patch 1 잔여 양방향 조건'],
     [/score -= \(actualCarry > 0 && claimedCarry === 0\) \? 10 : 8;/, 'Patch 1 이월 -10 감점'],
@@ -98,28 +98,28 @@ test('① si-v9 패치 8건 앵커·엔진 태그(2026.12.22-si-v9)·v9 기능 6
     [/\.replace\(\/백\|포\(\?=\[\\s,\.\)\]\|\$\)\/g, 'bag'\)\.replace\(\/킬로\|키로\/g, 'kg'\)/, 'Patch 2 백/포·킬로/키로 정규화'],
     [/\.replace\(\/롯트\|로트\/g, 'lot'\)\.replace\(\/파렛트\|팔레트\/g, 'plt'\)\.replace\(\/박스\/g, 'box'\)/, 'Patch 2 롯트/파렛트/박스 정규화'],
     /* Patch 3 */
-    [/\/\* 2026-12-22 초지능 v9 — 18:00 마감 시 예상 이월 건수\(projectedCarryCount\) & 오늘의 최우선 확인 1가지\(topCheck\) \*\//, 'Patch 3 주석'],
+    [/\/\* 2026-12-24 초지능 v10 — 현 속도 예상 이월\(projectedCarryCount\) \+ 지원 투입 시 이월 감소폭\(carryReduction\) & 부족 속도\(velocityGap\) \*\//, 'Patch 3 주석'],
     [/var projectedCarryCount = remItems <= 0\.1 \? 0 : Math\.max\(0, Math\.ceil\(remItems - projectedDone\)\);/, 'Patch 3 projectedCarryCount 계산'],
     [/var topCheck = topBottleneck\s*\n\s*\? \('\[' \+ riskLevel \+ '\] ' \+ topBottleneck\.label \+ ' 잔여·이월 우선 점검'/, 'Patch 3 topCheck 계산'],
-    [/projectedCarryCount: projectedCarryCount,\s*\n\s*topCheck: topCheck,/, 'Patch 3 반환 객체 노출'],
+    [/projectedCarryCount: projectedCarryCount,\s*\n\s*projectedCarryAfterAssist: projectedCarryAfterAssist,\s*\n\s*carryReduction: carryReduction,\s*\n\s*velocityGap: velocityGap,\s*\n\s*topCheck: topCheck,/, 'Patch 3 반환 객체 노출'],
     /* Patch 4 */
     [/\/\* ⑱ 2026-12-22 초지능 v9 — 비서실장 이월·잔여 0건 축소 환각 양방향 가드 검증 \*\//, 'Patch 4 ⑱ 블록'],
     [/add\('chief-zero-underreport-guard', urOk,/, 'Patch 4 ⑱ 항목'],
     [/\/\* ⑲ 2026-12-22 초지능 v9 — 예상 이월 건수\(projectedCarryCount\) & 오늘의 최우선 확인 1가지\(topCheck\) 검증 \*\//, 'Patch 4 ⑲ 블록'],
     [/add\('si-v9-projected-carry-and-topcheck', p9Ok,/, 'Patch 4 ⑲ 항목'],
-    [/이월·잔여 건수는 과대 환각뿐 아니라 실제 미완료가 있는데 0건이라 답하는 축소 환각도 양방향 차단한다/, 'Patch 4 교훈 추가'],
+    [/이월·잔여·완료 건수는 과대·축소 환각을 모두 양방향 차단하고 중복 액션은 자동 정리한다/, 'Patch 4 교훈 추가'],
     /* Patch 5 */
-    [/engineVersion: '2026\.12\.22-si-v9'/, 'Patch 5 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.24-si-v10'/, 'Patch 5 엔진 버전 태그'],
     [/v9Features: \['chief-zero-underreport-guard', 'batch-align-full-unit-norm', 'si-projected-carry-and-topcheck', 'chief-auth-401-403-nonstop-fallback', 'debate-self-ai-reject-telemetry', 'self-audit-19-checks'\]/, 'Patch 5 v9 기능 6종'],
     /* Patch 6 */
     [/\/\* 2026-12-22 초지능 v9 — 만료·오입력 API 키\(401\/403\)에서도 에러로 멈추지 않고 실패 기록 후 무중단 자체 초지능으로 즉시 전환 \*\//, 'Patch 6 주석'],
     [/recordFailure\(\{ stage:'chief', type:'auth', model:model, msg:'HTTP ' \+ r\.status \}\)/, 'Patch 6 실패 이력 기록'],
     [/return fallbackSelfAI\(\);/, 'Patch 6 무중단 폴백 전환'],
-    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v9', true\)\);/, 'Patch 6 deepChief 태그 v9'],
-    [/return verifyChief\(nlu, 'super-intel-v9', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v9', true\); \}\);/, 'Patch 6 폴백 태그 v9'],
+    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v10', true\)\);/, 'Patch 6 deepChief 태그 v9'],
+    [/return verifyChief\(nlu, 'super-intel-v10', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v10', true\); \}\);/, 'Patch 6 폴백 태그 v9'],
     /* Patch 7 */
-    [/\/\* 2026-12-22 초지능 v9 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 7 주석'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v9'\)/, 'Patch 7 자유대화 태그 v9'],
+    [/\/\* 2026-12-24 초지능 v10 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 7 주석'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 7 자유대화 태그 v9'],
     /* Patch 8 */
     [/var verifiedSelf = verifyD\(sParsed, selfRes\.engine\);\s*\n\s*if\(verifiedSelf && \(!verifiedSelf\._verification \|\| verifiedSelf\._verification\.score >= 65\)\)\{/, 'Patch 8 65점 게이트'],
     [/stage:'debate-self-ai', type:'sv-reject', model:selfRes\.engine \|\| 'local-llm', msg:'score=' \+ \(verifiedSelf && verifiedSelf\._verification \? verifiedSelf\._verification\.score : 0\)/, 'Patch 8 sv-reject 텔레메트리'],
@@ -233,11 +233,11 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
 
   /* Patch 4 — 자가진단 19종 19/19 */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 19, '자가진단 항목 수가 19가 아니다: ' + audit.total);
+  assert.equal(audit.total, 21, '자가진단 항목 수가 21이 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 19, '자가진단 통과 수가 19가 아니다: ' + audit.passed);
+  assert.equal(audit.passed, 21, '자가진단 통과 수가 21이 아니다: ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
-  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck'];
+  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone'];
   expected.forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids)));
   const c18 = audit.checks.find(c => c.id === 'chief-zero-underreport-guard');
   assert.equal(c18.ok, true, '⑱ 실패: ' + c18.detail);
@@ -245,12 +245,12 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
   const c19 = audit.checks.find(c => c.id === 'si-v9-projected-carry-and-topcheck');
   assert.equal(c19.ok, true, '⑲ 실패: ' + c19.detail);
   assert.match(c19.detail, /projCarry=\d+/, '⑲ 상세가 다르다: ' + c19.detail);
-  assert.ok(audit.lessons.some(l => /축소 환각도 양방향 차단/.test(l)), 'v9 교훈이 없다: ' + JSON.stringify(audit.lessons));
+  assert.ok(audit.lessons.some(l => /축소 환각을 모두 양방향 차단/.test(l)), 'v10 교훈이 없다: ' + JSON.stringify(audit.lessons));
   assert.ok(audit.lessons.some(l => /move_work는 newTarget으로 정규화/.test(l)), 'v8 교훈이 사라졌다');
 
   /* Patch 5 — status() */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.22-si-v9', '엔진 버전이 si-v9 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.24-si-v10', '엔진 버전이 si-v10 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v9Features, ['chief-zero-underreport-guard', 'batch-align-full-unit-norm', 'si-projected-carry-and-topcheck', 'chief-auth-401-403-nonstop-fallback', 'debate-self-ai-reject-telemetry', 'self-audit-19-checks'], 'v9 기능 목록이 다르다: ' + JSON.stringify(st.v9Features));
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
   assert.equal(st.v4Features.length, 5, 'v4Features 유지 실패');
@@ -260,7 +260,7 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
   assert.equal(st.v7Features.length, 5, 'v7Features 유지 실패');
   assert.equal(st.v8Features.length, 5, 'v8Features 유지 실패');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다(패치 5 After 블록 누락 필드 복원)');
-  assert.equal(st.selfVerification.selfAudit.total, 19, 'status() selfAudit total 이 19가 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 21, 'status() selfAudit total 이 21이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);
@@ -288,7 +288,7 @@ test('⑤ 비서실장 callGemini — 만료·오입력 키(401/403)에서도 �
     const txt = String(w.document.getElementById('cbMsgs').textContent || '').replace(/\s+/g, ' ');
     assert.ok(txt.length > 0, 'HTTP ' + status + ' 폴백 답변이 화면에 없다');
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-    assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v9', 'HTTP ' + status + ' 폴백 감사 태그가 super-intel-v9 가 아니다: ' + JSON.stringify(logs.slice(-1)));
+    assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v10', 'HTTP ' + status + ' 폴백 감사 태그가 super-intel-v10 이 아니다: ' + JSON.stringify(logs.slice(-1)));
     noOutside(w);
     quietWindow.stop(w);
   }
@@ -306,7 +306,7 @@ test('⑥ 자유대화 buildLocalFallback 태그 super-intel-v9 · 온디바이�
   const outD = plain(d.buildLocalFallback(state, 'warning'));
   assert.ok(outD && Array.isArray(outD.turns) && outD.turns.length >= 3, '기본 자유대화 폴백 턴이 부족하다');
   const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-  assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v9', '자유대화 감사 태그가 v9 가 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+  assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v10', '자유대화 감사 태그가 v10 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
 
   /* (2) Patch 8 — 온디바이스 LLM 응답이 자가검증 65점 미만 → sv-reject 기록 · 기억 저장 안 함 · 로컬 폴백 */
   const origSelf = sh.callSelfHostedAI;

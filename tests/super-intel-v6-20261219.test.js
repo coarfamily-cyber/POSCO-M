@@ -99,15 +99,15 @@ test('① v6 패치 6건 앵커·엔진 태그(2026.12.19-si-v6)·v6 기능 6종
     /* Patch 3 */
     [/add\('si-reallocation-consistency', reallocOk,/, 'Patch 3 ⑭ 재배치 정합성 자가진단'],
     [/add\('debate-sv-repair', dOk,/, 'Patch 3 ⑮ 자유대화 자가검증 교정 진단'],
-    [/engineVersion: '2026\.12\.22-si-v9'/, 'Patch 3 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.24-si-v10'/, 'Patch 3 엔진 버전 태그'],
     [/v6Features: \['chronic-first-reallocation-order', 'deadline-urgency-tier', 'ripple-affected-count', 'cross-channel-429-sync', 'batch-self-ai-recall-guard', 'self-audit-15-checks'\]/, 'Patch 3 v6 기능 6종'],
     /* Patch 4 */
     [/const localBase=shield\.localBatchItems\(src\);/, 'Patch 4 로컬 기준 목록 선계산'],
     [/stage:'ai-batch-self',type:'low-recall'/, 'Patch 4 저재현율 이력 기록'],
     [/if\(verified&&Array\.isArray\(verified\.items\)&&verified\.items\.length>=Math\.max\(1,Math\.ceil\(\(localBase\?localBase\.length:0\)\*0\.5\)\)\)\{/, 'Patch 4 50% 저재현율 가드'],
     /* Patch 5 */
-    [/\/초지능\|자가검증\|마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|연쇄\|시뮬레이션\|재배치\|병목\|위원회\//, 'Patch 5 ETA 직결 정규식'],
-    [/verifyChief\(nlu, 'super-intel-v6', true\)/, 'Patch 5 초지능 v6 폴백 태그'],
+    [/\/초지능\|자가검증\|마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|연쇄\|시뮬레이션\|재배치\|병목\|위원회\//, 'Patch 5 ETA 직결 정규식'],
+    [/verifyChief\(nlu, 'super-intel-v10', true\)/, 'Patch 5 초지능 v10 폴백 태그'],
     [/stage:'chief-self-ai', type:'sv-reject'/, 'Patch 5 자가검증 탈락 이력 기록'],
     /* Patch 6 */
     [/if\(shield && typeof shield\.mark429 === 'function'\) shield\.mark429\(md\);/, 'Patch 6 429 공용 쿨다운 동기화'],
@@ -253,9 +253,9 @@ test('⑤ selfAudit 15종 15/15 PASS · status() engineVersion 2026.12.19-si-v6 
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 19, '자가진단 항목 수가 19가 아니다(si-v9 확장): ' + audit.total);
+  assert.equal(audit.total, 21, '자가진단 항목 수가 21이 아니다(si-v10 확장): ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 19, '자가진단 통과 수가 19가 아니다(si-v9 확장): ' + audit.passed);
+  assert.equal(audit.passed, 21, '자가진단 통과 수가 21이 아니다(si-v10 확장): ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
   ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair'].forEach(id => {
     assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids));
@@ -267,12 +267,12 @@ test('⑤ selfAudit 15종 15/15 PASS · status() engineVersion 2026.12.19-si-v6 
   assert.ok(audit.lessons.some(l => /429 쿨다운과 자가검증 탈락 이력/.test(l)), 'v6 교훈 2가 없다');
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.22-si-v9', '엔진 버전이 v9 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.24-si-v10', '엔진 버전이 v10 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v6Features, ['chronic-first-reallocation-order', 'deadline-urgency-tier', 'ripple-affected-count', 'cross-channel-429-sync', 'batch-self-ai-recall-guard', 'self-audit-15-checks'], 'v6 기능 목록이 다르다: ' + JSON.stringify(st.v6Features));
   assert.equal(st.v3Features.length, 5);
   assert.equal(st.v4Features.length, 5);
   assert.equal(st.v5Features.length, 10);
-  assert.equal(st.selfVerification.selfAudit.total, 19, 'status() selfAudit total 이 19가 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 21, 'status() selfAudit total 이 21이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   quietWindow.stop(w);
 });
@@ -351,7 +351,7 @@ test('⑦ 비서실장 ETA 질의는 초지능 v6 로 직결되고, 온디바이
   const txt1 = String(w.document.getElementById('cbMsgs').textContent || '').replace(/\s+/g, ' ');
   assert.ok(/마감|예상|완료/.test(txt1), 'ETA 답변이 화면에 없다');
   const logs1 = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.ok(logs1.length >= 1 && logs1[logs1.length - 1].engine === 'super-intel-v6', 'ETA 직결 답변 엔진 태그: ' + JSON.stringify(logs1.slice(-1)));
+  assert.ok(logs1.length >= 1 && logs1[logs1.length - 1].engine === 'super-intel-v10', 'ETA 직결 답변 엔진 태그: ' + JSON.stringify(logs1.slice(-1)));
   assert.equal(selfCalls, 0, 'ETA 질의가 온디바이스 LLM 으로 새어 나갔다: ' + selfCalls);
 
   /* '언제 끝' 표현도 같은 직결 라우팅 */
@@ -359,7 +359,7 @@ test('⑦ 비서실장 ETA 질의는 초지능 v6 로 직결되고, 온디바이
   await sleep(300);
   assert.equal(selfCalls, 0, "'언제 끝' 질의가 온디바이스 LLM 으로 새어 나갔다: " + selfCalls);
   const logs2 = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.equal(logs2[logs2.length - 1].engine, 'super-intel-v6');
+  assert.equal(logs2[logs2.length - 1].engine, 'super-intel-v10');
 
   /* (2) 일반 상담에서 온디바이스 LLM 응답이 자가검증 점수 70 미만 → sv-reject 기록 후 초지능 v6 폴백 */
   assert.equal(await w.jisuChief.ask('지금 상황 알려줘'), true, '일반 상담 폴백 답변에 실패했다');
@@ -371,7 +371,7 @@ test('⑦ 비서실장 ETA 질의는 초지능 v6 로 직결되고, 온디바이
   assert.match(hit.msg, /^score=\d+/, '탈락 점수 상세가 없다: ' + hit.msg);
   assert.ok(Number(String(hit.msg).replace('score=', '')) < 70, '탈락 점수가 70 이상이다: ' + hit.msg);
   const logs3 = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.equal(logs3[logs3.length - 1].engine, 'super-intel-v9', '탈락 후 폴백 엔진 태그가 v9 가 아니다: ' + JSON.stringify(logs3.slice(-1)));
+  assert.equal(logs3[logs3.length - 1].engine, 'super-intel-v10', '탈락 후 폴백 엔진 태그가 v10 이 아니다: ' + JSON.stringify(logs3.slice(-1)));
   const bad = w.__netCalls.filter(u => /firebaseio|ntfy|api\/push/.test(u));
   assert.equal(bad.length, 0, '운영 DB·푸시로 나갔다: ' + JSON.stringify(bad.slice(0, 2)));
   sh.callSelfHostedAI = origSelf;

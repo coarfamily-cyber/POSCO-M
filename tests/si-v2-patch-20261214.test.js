@@ -113,7 +113,7 @@ test('① 패치 8개 앵커가 모두 반영되고 금지 규칙(2버튼·무�
     [/shiftPhase: shiftPhase,/, 'Patch 4-B 근무 위상'],
     [/riskPenalty: riskPenalty,/, 'Patch 4-B 리스크 페널티'],
     [/level: riskLevel,\s*\n\s*consensusScore: consensusScore,/, 'Patch 4-B 위원회 등급·합의안'],
-    [/engineVersion: '2026\.12\.22-si-v9'/, 'Patch 5 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.24-si-v10'/, 'Patch 5 엔진 버전 태그'],
     [/recentRepairs: recentRepairs/, 'Patch 5 최근 수리 로그']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
@@ -375,7 +375,7 @@ test('⑧ status() 가 엔진 버전과 최근 5건 수리 로그를 돌려준�
     sh.verifyAndRepairChief({ reply: '테스트 ' + i, actions: [{ type: 'add_work', target: '포장3동', text: '똥백 ' + i + ' LOT', day: KST }] }, '포장 등록', snap, 'gemini', { strict: false });
   }
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.22-si-v9', '엔진 버전 태그가 없다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.24-si-v10', '엔진 버전 태그가 없다: ' + st.engineVersion);
   const rr = st.selfVerification.recentRepairs;
   assert.ok(Array.isArray(rr), 'recentRepairs 가 배열이 아니다');
   assert.ok(rr.length > 0 && rr.length <= 5, '최근 수리 로그는 1~5건이다: ' + rr.length);
