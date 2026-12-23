@@ -65,13 +65,44 @@ async function load(opt) {
   vc.on('jsdomError', e => { const m = String(e.message || e); if (!envOnly(m)) errors.push('jsdom: ' + m.slice(0, 200)); });
   vc.on('error', (...a) => { const m = a.map(String).join(' '); if (!envOnly(m)) errors.push('error: ' + m.slice(0, 200)); });
   const fidb = require('fake-indexeddb');
-  const fake = makeFakeFirebase();
+  const fake = opt.fake || makeFakeFirebase();
   const dom = new JSDOM(INDEX, {
     url: opt.url || 'https://jisu.test/POSCO-M/JISU/index.html',
     runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, resources: new LocalLoader(),
     beforeParse(w) {
       try { Object.defineProperty(w, 'innerWidth', { value: opt.width || 1440, configurable: true, writable: true }); } catch (_) { }
-      w.firebase = fake.firebase;
+      if (!opt.deferFirebase) w.firebase = fake.firebase;
+      if (opt.canvasStub) {
+        const proto = w.HTMLCanvasElement.prototype;
+        proto.getContext = function () {
+          const cv = this;
+          const base = {
+            getImageData(x, y, ww, hh) {
+              const W = Math.max(1, ww || cv.width || 64), H = Math.max(1, hh || cv.height || 64);
+              const arr = new Uint8ClampedArray(W * H * 4);
+              for (let i = 3; i < arr.length; i += 4) arr[i] = 255;
+              return { data: arr, width: W, height: H };
+            },
+            drawImage() { }, measureText() { return { width: 10 }; },
+            createLinearGradient() { return { addColorStop() { } }; },
+            createRadialGradient() { return { addColorStop() { } }; }
+          };
+          return new Proxy(base, { get(t, k) { if (k in t) return t[k]; return function () { }; }, set(t, k, v) { t[k] = v; return true; } });
+        };
+        proto.toDataURL = function () { return PNG; };
+        proto.getBoundingClientRect = function () { return { x: 0, y: 0, left: 0, top: 0, width: 300, height: 120, right: 300, bottom: 120, toJSON() { } }; };
+      }
+      if (opt.imageStub) {
+        try {
+          w.URL.createObjectURL = () => 'blob:jisu-test';
+          w.URL.revokeObjectURL = () => { };
+          w.Image = class {
+            constructor() { this.naturalWidth = 1600; this.naturalHeight = 1200; this.width = 1600; this.height = 1200; }
+            set src(v) { this._src = v; setTimeout(() => { if (typeof this.onload === 'function') this.onload(); }, 0); }
+            get src() { return this._src; }
+          };
+        } catch (_) { }
+      }
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
       w.alert = () => { }; w.confirm = () => true;
@@ -575,6 +606,344 @@ test('⑧ 정적 — 고정 명단 기본값·명단 관리 UI·1열 서명표(�
   assert.ok(INDEX.includes('b.textContent = nm'), '명단 성명이 textContent 로 렌더되지 않는다');
   /* <style> / 스크립트 문법은 ① 에서 확인 */
   assert.ok(INDEX.includes('.tbm-slot-name,.tbm-slot-sig{border:0;'), '기존 서명 칸 스타일이 보존되지 않았다');
+});
+
+/* ── 2026-12-23 RTDB 실시간 연동 버그 회귀 테스트 ─────────────────────────
+   · 규칙(database.rules.json)을 실제로 강제하는 가짜 Firebase — 비인증 구독은
+     PERMISSION_DENIED 로 리스너가 중단되고, 로그인(claims) 후에만 읽기·쓰기가 허용된다. */
+function makeRuleFake(opts) {
+  opts = opts || {};
+  const state = { tree: {}, listeners: [], log: [], failWrites: false, requireAuth: opts.requireAuth !== false };
+  let currentUser = null;
+  const authCbs = [];
+  const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const parts = p => String(p || '').split('/').filter(Boolean);
+  function getAt(p) { let cur = state.tree; for (const k of parts(p)) { if (!cur || typeof cur !== 'object') return undefined; cur = cur[k]; } return cur; }
+  function setAt(p, v) {
+    const ps = parts(p);
+    if (!ps.length) { state.tree = clone(v) || {}; return; }
+    let cur = state.tree;
+    for (let i = 0; i < ps.length - 1; i++) { if (!cur[ps[i]] || typeof cur[ps[i]] !== 'object') cur[ps[i]] = {}; cur = cur[ps[i]]; }
+    if (v === null || v === undefined) delete cur[ps[ps.length - 1]]; else cur[ps[ps.length - 1]] = clone(v);
+  }
+  function snap(p, v) { const val = clone(v === undefined ? null : v); return { key: parts(p).pop() || null, val: () => clone(val), exists: () => val !== null }; }
+  function allowed(p) {
+    if (!state.requireAuth) return true;
+    const claims = currentUser && currentUser.claims;
+    if (p === 'jisu/state' || p.startsWith('jisu/state/')) return !!claims && (claims.role === 'admin' || claims.approved === true);
+    return true;
+  }
+  const related = (a, b) => { const A = parts(a).join('/'), B = parts(b).join('/'); return A === B || A.startsWith(B + '/') || B.startsWith(A + '/') || !A || !B; };
+  function notify(changed) {
+    state.listeners.slice().forEach(l => {
+      if (related(l.path, changed)) setTimeout(() => { if (state.listeners.indexOf(l) >= 0) l.cb(snap(l.path, getAt(l.path))); }, 0);
+    });
+  }
+  function ref(path) {
+    const p = parts(path).join('/');
+    return {
+      on(ev, cb, errCb) {
+        if (ev !== 'value') return cb;
+        if (!allowed(p)) {
+          state.log.push({ op: 'on-denied', path: p });
+          setTimeout(() => { try { if (errCb) errCb({ code: 'PERMISSION_DENIED' }); } catch (_) { } }, 0);
+          return cb;
+        }
+        state.listeners.push({ path: p, cb, errCb });
+        state.log.push({ op: 'on', path: p });
+        setTimeout(() => { if (state.listeners.some(l => l.cb === cb)) cb(snap(p, getAt(p))); }, 0);
+        return cb;
+      },
+      off(ev, cb) {
+        state.log.push({ op: 'off', path: p, cb: !!cb });
+        for (let i = state.listeners.length - 1; i >= 0; i--) {
+          const l = state.listeners[i];
+          if (l.path === p && (!cb || l.cb === cb)) state.listeners.splice(i, 1);
+        }
+      },
+      set(v) {
+        state.log.push({ op: 'set', path: p });
+        if (state.failWrites || !allowed(p)) return Promise.reject({ code: 'PERMISSION_DENIED' });
+        setAt(p, v); notify(p);
+        return Promise.resolve();
+      }
+    };
+  }
+  const db = { ref };
+  const authApi = {
+    get currentUser() { return currentUser; },
+    onAuthStateChanged(cb) {
+      authCbs.push(cb);
+      setTimeout(() => { try { cb(currentUser); } catch (_) { } }, 0);
+      return () => { const i = authCbs.indexOf(cb); if (i >= 0) authCbs.splice(i, 1); };
+    },
+    signIn(u) { currentUser = u; state.log.push({ op: 'signIn', uid: u && u.uid }); authCbs.slice().forEach(cb => setTimeout(() => cb(u), 0)); },
+    signOut() { currentUser = null; state.log.push({ op: 'signOut' }); authCbs.slice().forEach(cb => setTimeout(() => cb(null), 0)); }
+  };
+  const firebase = { apps: [], initializeApp(cfg) { this.apps.push(cfg); return {}; }, database() { return db; } };
+  if (opts.withAuth !== false) firebase.auth = () => authApi;
+  return {
+    firebase, state, authApi,
+    setServer: (p, v) => { setAt(p, v); notify(p); },
+    getServer: p => clone(getAt(p)),
+    enableAuth() { firebase.auth = () => authApi; },
+    killListeners(path) {
+      state.listeners.filter(l => l.path === path).forEach(l => {
+        const i = state.listeners.indexOf(l); if (i >= 0) state.listeners.splice(i, 1);
+        try { if (l.errCb) l.errCb({ code: 'PERMISSION_DENIED' }); } catch (_) { }
+      });
+    }
+  };
+}
+
+async function drawAndSaveSignature(w, d) {
+  const cv = d.getElementById('tbmPadCanvas');
+  cv.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: 20, clientY: 20, button: 0 }));
+  cv.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX: 160, clientY: 70 }));
+  cv.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true, cancelable: true, clientX: 160, clientY: 70 }));
+  await sleep(30);
+  d.getElementById('tbmPadSave').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(180);
+}
+
+test('⑦ RTDB 재연결 — SDK 지연 로드 · 초기 비인증 PERMISSION_DENIED 뒤 로그인 이벤트로 tbm_logs·tbm_roster 재구독 · 중복 리스너 방지(off→on)', async () => {
+  const fake = makeRuleFake({ withAuth: false, requireAuth: true });
+  const { w, d, errors } = await load({ admin: true, shiftConfig: SHIFT_CFG, fake, deferFirebase: true, wait: 500 });
+  assert.equal(w.firebase, undefined, '지연 로드 시나리오인데 firebase 가 먼저 있다');
+  assert.equal(fake.state.log.filter(x => x.op === 'on').length, 0, 'SDK 로드 전에 구독이 있었다');
+
+  /* SDK 가 나중에 도착 → 재시도 타이머가 앱 초기화 + 비인증 구독 시도(PERMISSION_DENIED) */
+  w.firebase = fake.firebase;
+  await sleep(1400);
+  assert.equal(fake.firebase.apps.length, 1, '지연 로드된 firebase 앱이 초기화되지 않았다');
+  assert.ok(fake.state.log.some(x => x.op === 'on-denied' && x.path === 'jisu/state/tbm_logs'), '비인증 tbm_logs 구독 시도가 없다');
+  assert.ok(fake.state.log.some(x => x.op === 'on-denied' && x.path === 'jisu/state/tbm_roster'), '비인증 tbm_roster 구독 시도가 없다');
+  const lCount = p => fake.state.listeners.filter(l => l.path === p).length;
+  assert.equal(lCount('jisu/state/tbm_logs'), 0, '비인증인데 리스너가 남아 있다');
+  assert.equal(lCount('jisu/state/tbm_roster'), 0, '비인증인데 리스너가 남아 있다');
+
+  /* 로그인 완료(role: admin) + jisu-auth-changed → 재구독 성공 */
+  fake.enableAuth();
+  fake.authApi.signIn({ uid: 'admin:jisu', claims: { role: 'admin', approved: true } });
+  d.dispatchEvent(new w.CustomEvent('jisu-auth-changed'));
+  await sleep(350);
+  assert.equal(lCount('jisu/state/tbm_logs'), 1, '로그인 후 tbm_logs 재구독이 정확히 1개가 아니다');
+  assert.equal(lCount('jisu/state/tbm_roster'), 1, '로그인 후 tbm_roster 재구독이 정확히 1개가 아니다');
+  const logIdx = fake.state.log.findIndex(x => x.op === 'on' && x.path === 'jisu/state/tbm_logs');
+  const deniedIdx = fake.state.log.findIndex(x => x.op === 'on-denied' && x.path === 'jisu/state/tbm_logs');
+  assert.ok(logIdx > deniedIdx && deniedIdx >= 0, 'PERMISSION_DENIED 이후 tbm_logs 재구독 순서가 아니다');
+  assert.ok(fake.state.log.findIndex(x => x.op === 'on' && x.path === 'jisu/state/tbm_roster') > fake.state.log.findIndex(x => x.op === 'on-denied' && x.path === 'jisu/state/tbm_roster'), 'PERMISSION_DENIED 이후 tbm_roster 재구독 순서가 아니다');
+
+  /* 중복 방지 — 같은 로그인에서 이벤트를 여러 번 보내도 리스너는 1개 */
+  for (let i = 0; i < 3; i++) d.dispatchEvent(new w.CustomEvent('jisu-auth-changed'));
+  await sleep(180);
+  assert.equal(lCount('jisu/state/tbm_logs'), 1);
+  assert.equal(lCount('jisu/state/tbm_roster'), 1);
+  assert.equal(fake.state.log.filter(x => x.op === 'on' && x.path === 'jisu/state/tbm_logs').length, 1, '중복 on 이 생겼다');
+
+  /* 로그아웃(onAuthStateChanged null) → off · 다시 로그인(다른 uid) → off→on 재구독 */
+  fake.authApi.signOut();
+  await sleep(180);
+  assert.equal(lCount('jisu/state/tbm_logs'), 0, '로그아웃 시 tbm_logs 구독이 해제되지 않았다');
+  assert.equal(lCount('jisu/state/tbm_roster'), 0, '로그아웃 시 tbm_roster 구독이 해제되지 않았다');
+  assert.ok(fake.state.log.some(x => x.op === 'off' && x.path === 'jisu/state/tbm_logs'), '로그아웃 off 가 없다');
+  const mark = fake.state.log.length;
+  fake.authApi.signIn({ uid: 'admin:jisu2', claims: { role: 'admin', approved: true } });
+  await sleep(300);
+  assert.equal(lCount('jisu/state/tbm_logs'), 1, 'onAuthStateChanged 재로그인 후 tbm_logs 재구독 실패');
+  assert.equal(lCount('jisu/state/tbm_roster'), 1, 'onAuthStateChanged 재로그인 후 tbm_roster 재구독 실패');
+  assert.ok(fake.state.log.slice(mark).some(x => x.op === 'on' && x.path === 'jisu/state/tbm_logs'), '재로그인 on 이 없다');
+
+  /* 리스너가 PERMISSION_DENIED 로 죽은 뒤 jisu-auth-changed → off→on 으로 다시 붙는다 */
+  const beforeKill = fake.state.log.filter(x => x.op === 'on' && x.path === 'jisu/state/tbm_logs').length;
+  fake.killListeners('jisu/state/tbm_logs');
+  assert.equal(lCount('jisu/state/tbm_logs'), 0);
+  d.dispatchEvent(new w.CustomEvent('jisu-auth-changed'));
+  await sleep(300);
+  assert.equal(lCount('jisu/state/tbm_logs'), 1, '끊긴 리스너가 이벤트 후 다시 붙지 않았다');
+  assert.equal(fake.state.log.filter(x => x.op === 'on' && x.path === 'jisu/state/tbm_logs').length, beforeKill + 1);
+
+  /* 로그인 상태에서 타 기기 변경이 실제로 반영된다 */
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  assert.ok(btn, '사이드바 TBM 버튼이 없다');
+  const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');
+  const key = shiftDate + '_' + shift + '_' + crew;
+  fake.setServer('jisu/state/tbm_logs/' + key, { shiftDate, shift, crew, dept: '한성', updatedAt: Date.now() + 5000, updatedBy: 'w_other', attendees: [{ name: '윤성용', sig: PNG, at: Date.now(), atText: '10:30', uid: 'w_other', slot: 0 }] });
+  await sleep(300);
+  const cnt = d.querySelector('#shiftCrewBadge .scb-crew-btn[data-crew="' + crew + '"] .scb-cnt');
+  assert.equal(cnt.textContent, '1/2', '재구독된 tbm_logs 리스너가 타 기기 변경을 배지에 반영하지 않았다');
+  assert.ok(!errors.filter(e => !/firebase|auth/i.test(e)).length, '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
+test('⑦-b 서명 완료 즉시 RTDB 쓰기(remoteWrite) · 실패 시 명확한 토스트 경고 · 로컬 저장 유지', async () => {
+  const fake = makeRuleFake({ withAuth: false, requireAuth: false });
+  const { w, d, errors } = await load({ admin: true, shiftConfig: SHIFT_CFG, fake, canvasStub: true });
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');
+  const key = shiftDate + '_' + shift + '_' + crew;
+
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  d.querySelector('#tbmAttGrid .tbm-slot:not(.is-tail) .tbm-slot-sig').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(100);
+  assert.equal(d.getElementById('tbmPad').hidden, false, '서명 패드가 열리지 않았다');
+  assert.equal(d.getElementById('tbmPadName').value, '윤성용');
+  const setsBefore = fake.state.log.filter(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + key).length;
+  await drawAndSaveSignature(w, d);
+
+  /* 상단 저장 버튼을 따로 누르지 않아도 서명 완료 즉시 RTDB 로 set 된다 */
+  const setsAfter = fake.state.log.filter(x => x.op === 'set' && x.path === 'jisu/state/tbm_logs/' + key);
+  assert.equal(setsAfter.length, setsBefore + 1, '서명 완료 직후 RTDB 쓰기(remoteWrite)가 호출되지 않았다');
+  const srv = fake.getServer('jisu/state/tbm_logs/' + key);
+  assert.ok(srv && Array.isArray(srv.attendees) && srv.attendees.length === 1, '서명자가 RTDB 에 저장되지 않았다');
+  assert.equal(srv.attendees[0].name, '윤성용');
+  assert.ok(/^data:image\/png;base64,/.test(srv.attendees[0].sig));
+  assert.ok(d.getElementById('tbmToast').textContent.includes('윤성용 님 서명이'), '서명 저장 안내 토스트가 없다');
+  assert.ok(!d.getElementById('tbmToast').textContent.includes('DB 저장에 실패'), '성공했는데 실패 토스트가 떴다');
+  assert.ok(d.getElementById('tbmSaveState').textContent.includes('저장됨'), '저장 상태가 저장됨이 아니다');
+
+  /* 쓰기 실패(PERMISSION_DENIED 등) — 로컬 저장은 유지하고 실패 토스트를 분명히 띄운다 */
+  fake.state.failWrites = true;
+  d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail) .tbm-slot-sig')[1].dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(100);
+  assert.equal(d.getElementById('tbmPadName').value, '김민서');
+  await drawAndSaveSignature(w, d);
+  assert.ok(d.getElementById('tbmToast').textContent.includes('DB 저장에 실패했습니다'), '쓰기 실패 토스트가 없다: ' + d.getElementById('tbmToast').textContent);
+  assert.ok(d.getElementById('tbmSaveState').textContent.includes('저장 실패'), '저장 상태에 실패가 표시되지 않았다: ' + d.getElementById('tbmSaveState').textContent);
+  const cached = JSON.parse(w.localStorage.getItem('jisu-tbm-logs-v1') || '{}')[key];
+  assert.equal(cached.attendees.length, 2, '쓰기 실패 시 로컬 저장이 유지되지 않았다');
+  assert.ok(!errors.filter(e => !/firebase|auth/i.test(e)).length, '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
+test('⑦-c 타 기기 변경 수신 — 배지 0/2→1/2 · 열려 있는 모달 즉시 갱신 · 병합 기록 key 보장(rr.key=k)', async () => {
+  const fake = makeRuleFake({ withAuth: false, requireAuth: false });
+  const { w, d, errors } = await load({ admin: true, shiftConfig: SHIFT_CFG, fake });
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');
+  const key = shiftDate + '_' + shift + '_' + crew;
+  assert.equal(btn.querySelector('.scb-cnt').textContent, '0/2', '초기 배지가 0/2 가 아니다');
+
+  /* 모달을 열어 둔 상태 */
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  assert.equal(d.getElementById('tbmModal').hidden, false);
+  assert.ok(d.querySelector('#tbmAttGrid .tbm-slot:not(.is-tail) .tbm-sig-cta'), '처음엔 고정 성명 미서명 상태여야 한다');
+
+  /* RTDB 원본에는 key 필드가 없다(실제 Firebase snap.val() 과 동일) */
+  fake.setServer('jisu/state/tbm_logs/' + key, {
+    shiftDate, shift, crew, dept: '한성', workContent: '타 기기에서 수정한 작업내용',
+    updatedAt: Date.now() + 5000, updatedBy: 'w_other',
+    attendees: [{ name: '윤성용', sig: PNG, at: Date.now(), atText: '10:30', uid: 'w_other', slot: 0 }]
+  });
+  await sleep(400);
+
+  const cnt = d.querySelector('#shiftCrewBadge .scb-crew-btn[data-crew="' + crew + '"] .scb-cnt');
+  assert.equal(cnt.textContent, '1/2', '타 기기 변경이 배지 1/2 로 반영되지 않았다');
+  const merged = JSON.parse(w.localStorage.getItem('jisu-tbm-logs-v1') || '{}')[key];
+  assert.equal(merged.key, key, 'RTDB 병합 기록에 key(rr.key=k)가 보장되지 않았다');
+  assert.equal(merged.attendees[0].name, '윤성용');
+  /* 열려 있는 모달 즉시 갱신 */
+  const vis = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.ok(vis[0].querySelector('img.tbm-sig-img'), '열린 모달의 서명표에 타 기기 서명이 즉시 그려지지 않았다');
+  assert.equal(vis[0].querySelector('.tbm-sig-cta'), null);
+  assert.equal(d.getElementById('tbmWork').value, '타 기기에서 수정한 작업내용', '열린 모달의 작업내용이 즉시 갱신되지 않았다');
+  assert.ok(d.getElementById('tbmSignCount').textContent.includes('서명 1'), '서명 카운트가 갱신되지 않았다');
+
+  /* 원격 고정 명단 변경도 열린 모달에 즉시 반영 */
+  fake.setServer('jisu/state/tbm_roster/' + crew, { names: ['김민서', '박지수'], updatedAt: Date.now() + 9000, updatedBy: 'w_other' });
+  await sleep(300);
+  const vis2 = [...d.querySelectorAll('#tbmAttGrid .tbm-slot:not(.is-tail)')];
+  assert.equal(vis2[0].querySelector('.tbm-slot-name').textContent, '김민서');
+  assert.equal(vis2[1].querySelector('.tbm-slot-name').textContent, '박지수');
+  assert.ok(!errors.filter(e => !/firebase|auth/i.test(e)).length, '예기치 않은 페이지 오류: ' + errors.join(' | '));
+});
+
+test('⑧-2 TBM 현장 사진 — 서명표 아래·TBM 순서 위 배치 · PHOTO/갤러리 버튼 · 추가(압축)→localStorage+RTDB · 실시간 수신 · 갤러리 열기/삭제 · 인쇄 CSS', async () => {
+  /* 정적 사양 */
+  const idxAtt = INDEX.indexOf('id="tbmAttGrid"');
+  const idxPhoto = INDEX.indexOf('id="tbmPhotoSec"');
+  const idxOrder = INDEX.indexOf('<!-- TBM 순서 -->');
+  assert.ok(idxAtt > 0 && idxPhoto > idxAtt && idxOrder > idxPhoto, 'TBM 사진 섹션이 참석자 서명표 아래·TBM 순서 위에 있지 않다');
+  assert.ok(INDEX.includes('id="tbmPhotoCount"') && INDEX.includes('id="tbmPhotoStackBtn"') && INDEX.includes('id="tbmPhotoBtn"'));
+  assert.ok(INDEX.includes('id="tbmPhotoInput" accept="image/*" capture="environment" multiple hidden'), 'PHOTO 파일 입력(capture=environment)이 없다');
+  assert.ok(INDEX.includes('TBM_PHOTO_MAX_W = 1280') && INDEX.includes('TBM_PHOTO_QUALITY = 0.72'), '사진 리사이즈·압축 설정(1280px·0.72)이 없다');
+  assert.ok(INDEX.includes("db.ref(ROOT + '/state/tbm_photos/' + key).set(payload)"), 'tbm_photos RTDB 쓰기 경로가 없다');
+  assert.ok(INDEX.includes("db.ref(ROOT + '/state/tbm_photos').on('value'"), 'tbm_photos 실시간 구독이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-photo-tools{display:none !important;}'), '인쇄에서 촬영/갤러리 버튼 숨김 규칙이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-photo-sec.is-empty{display:none !important;}'), '인쇄에서 빈 사진 섹션 숨김 규칙이 없다');
+  assert.ok(INDEX.includes('body.tbm-printing #tbmModal .tbm-photo-thumb{width:22mm !important;height:16.5mm !important;'), '인쇄 썸네일 규칙이 없다');
+
+  const fake = makeRuleFake({ withAuth: false, requireAuth: false });
+  const { w, d, errors } = await load({ admin: true, shiftConfig: SHIFT_CFG, fake, canvasStub: true, imageStub: true });
+  const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
+  const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');
+  const key = shiftDate + '_' + shift + '_' + crew;
+  btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(150);
+  assert.equal(d.getElementById('tbmPhotoCount').textContent, 'TBM 현장 사진 (0장)');
+  assert.equal(d.getElementById('tbmPhotoSec').classList.contains('is-empty'), true);
+  assert.ok(d.getElementById('tbmPhotoStackBtn').querySelector('.ob-stack-card.c1'), '겹친 사진 스택 아이콘이 없다');
+  assert.equal(d.getElementById('tbmPhotoBtn').textContent, 'PHOTO');
+  assert.equal(d.getElementById('tbmPhotoStrip').hidden, true);
+
+  /* PHOTO 입력(change) → 리사이즈·압축 → localStorage + RTDB jisu/state/tbm_photos/{key} */
+  const input = d.getElementById('tbmPhotoInput');
+  const f1 = new w.File(['fake-image-bytes'], 'tbm1.jpg', { type: 'image/jpeg' });
+  Object.defineProperty(input, 'files', { configurable: true, value: [f1] });
+  input.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await sleep(350);
+  assert.ok(fake.state.log.some(x => x.op === 'set' && x.path === 'jisu/state/tbm_photos/' + key), '사진 추가 시 RTDB jisu/state/tbm_photos/{key} 쓰기가 없다');
+  const srv = fake.getServer('jisu/state/tbm_photos/' + key);
+  assert.equal(srv.photos.length, 1, 'RTDB 에 사진이 1장 저장되지 않았다');
+  assert.equal(srv.photos[0].name, 'tbm1.jpg');
+  assert.ok(/^data:image\/(jpeg|png|webp);base64,/.test(srv.photos[0].data));
+  assert.equal(d.getElementById('tbmPhotoCount').textContent, 'TBM 현장 사진 (1장)');
+  assert.equal(d.getElementById('tbmPhotoSec').classList.contains('is-empty'), false);
+  assert.equal(d.getElementById('tbmPhotoStrip').hidden, false);
+  assert.equal(d.querySelectorAll('#tbmPhotoStrip .tbm-photo-thumb').length, 1);
+  assert.ok(d.querySelector('#tbmPhotoStackBtn .c1 img'), '스택 첫 카드에 최근 사진 미리보기가 없다');
+  assert.ok(d.getElementById('tbmToast').textContent.includes('TBM 현장 사진이 저장되었습니다'), '사진 저장 토스트가 없다');
+  const localMap = JSON.parse(w.localStorage.getItem('jisu-tbm-photos-v1') || '{}');
+  assert.equal(localMap[key].photos.length, 1, 'localStorage 사진 캐시가 없다');
+
+  /* 2장째 추가(API) → 갤러리(라이트박스) 열기 · 다음 · 개별 삭제 */
+  w.JISU_TBM.addPhoto(PNG, 'second.png');
+  await sleep(200);
+  assert.equal(w.JISU_TBM.photos().length, 2);
+  assert.equal(d.querySelectorAll('#tbmPhotoStrip .tbm-photo-thumb').length, 2);
+  d.getElementById('tbmPhotoStackBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(120);
+  const lb = d.getElementById('obLightbox');
+  assert.ok(lb && lb.classList.contains('is-open'), '갤러리 라이트박스가 열리지 않았다');
+  assert.equal(d.getElementById('obLbCount').textContent, '1 / 2');
+  assert.ok(String(d.getElementById('obLbImg').src).startsWith('data:image/'), '라이트박스 이미지가 없다');
+  d.getElementById('obLbNext').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(60);
+  assert.equal(d.getElementById('obLbCount').textContent, '2 / 2');
+  d.getElementById('obLbDel').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(300);
+  assert.equal(w.JISU_TBM.photos().length, 1, '갤러리 개별 삭제가 반영되지 않았다');
+  assert.equal(d.querySelectorAll('#tbmPhotoStrip .tbm-photo-thumb').length, 1);
+  assert.equal(d.getElementById('tbmPhotoCount').textContent, 'TBM 현장 사진 (1장)');
+  assert.ok(lb.classList.contains('is-open') && d.getElementById('obLbCount').textContent === '1 / 1', '삭제 후 라이트박스가 남은 사진으로 갱신되지 않았다');
+  d.getElementById('obLbClose').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await sleep(80);
+  assert.ok(!lb.classList.contains('is-open'), '라이트박스 닫기가 동작하지 않았다');
+
+  /* 타 기기 사진 추가 실시간 수신 */
+  fake.setServer('jisu/state/tbm_photos/' + key, { photos: [{ id: 'p_remote', name: 'remote.jpg', data: PNG, at: Date.now(), atText: '11:00', uid: 'w_other' }], updatedAt: Date.now() + 5000, updatedBy: 'w_other' });
+  await sleep(300);
+  assert.equal(w.JISU_TBM.photos().length, 1, '타 기기 사진 실시간 병합이 반영되지 않았다');
+  assert.equal(w.JISU_TBM.photos()[0].id, 'p_remote');
+  assert.equal(d.querySelector('#tbmPhotoStrip .tbm-photo-thumb img').getAttribute('src'), PNG);
+
+  /* 사진 쓰기 실패 시 실패 토스트 */
+  fake.state.failWrites = true;
+  w.JISU_TBM.addPhoto(PNG, 'fail.png');
+  await sleep(200);
+  assert.ok(d.getElementById('tbmToast').textContent.includes('DB 저장에 실패했습니다'), '사진 쓰기 실패 토스트가 없다: ' + d.getElementById('tbmToast').textContent);
+  assert.equal(w.JISU_TBM.photos().length, 2, '쓰기 실패 시 로컬 사진이 유지되지 않았다');
+  assert.ok(!errors.filter(e => !/firebase|auth/i.test(e)).length, '예기치 않은 페이지 오류: ' + errors.join(' | '));
 });
 
 /* Node 18.4(node:test 에 after 가 없음)에서도 창을 정리해 프로세스가 끝나도록 */
