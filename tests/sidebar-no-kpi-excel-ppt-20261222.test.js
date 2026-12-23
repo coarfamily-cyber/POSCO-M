@@ -169,7 +169,7 @@ print(json.dumps(out,ensure_ascii=False))
     assert.deepEqual(F.bad_xml, [], 'XML 파싱 오류: ' + F.bad_xml.join(', '));
     assert.equal(F.err, '', 'openpyxl 로드 오류: ' + F.err);
     assert.ok(F.sheets.includes('4조_교대_KPI'), '4조_교대_KPI 시트가 없다: ' + F.sheets);
-    assert.equal(F.sheets.length, 17, '시트 17개 구성이 아니다: ' + F.sheets.length);
+    assert.equal(F.sheets.length, 18, '시트 18개 구성이 아니다: ' + F.sheets.length);
     assert.equal(F.dims, 'A1:R38', '4조_교대_KPI 범위: ' + F.dims);
     assert.equal(F.raw_has_nan, false, 'NaN/undefined 문자열이 시트에 남아 있다');
     /* 구역 시트 K~N열 헤더·값 */

@@ -145,7 +145,7 @@ print(json.dumps(out, ensure_ascii=False))
     assert.deepEqual(pyOut.links.map(x => x[1]), ['\'일일 요약\'!A1', '출고!A1', '\'포장(2동)\'!A1', '\'포장(3동)\'!A1', '생산A!A1', '생산H!A1', '\'공지·예정\'!A1'], '내부 하이퍼링크가 다르다');
     /* 조건부 서식 데이터 바 14구역 */
     assert.equal(pyOut.cf.filter(s => s.startsWith('J')).length, 14, '데이터 바 조건부 서식이 14구역이 아니다');
-    assert.equal(pyOut.zones.length, 17, '시트 수가 17개(일일 요약 16 + 4조_교대_KPI)가 아니다');
+    assert.equal(pyOut.zones.length, 18, '시트 수가 18개(일일 요약 16 + 4조_교대_KPI + TBM)가 아니다');
     /* 구역 시트의 목표량(D)·완료량(E) 실제 값이 SUM 범위 안에 들어 있다 */
     assert.equal(rep.model.zones.outbound.tasks[0].goalN, 10.56);
     assert.equal(rep.model.zones.outbound.tasks[0].done, 10.56);

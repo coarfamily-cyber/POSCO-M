@@ -16055,9 +16055,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const filename='POSCO-M_JISU_일일보고서_구역별_'+y+m+d+'.xlsx';
       const ok=await window.jisuConfirmDownload({
         title:'일일 보고서(엑셀)를 다운로드할까요?',
-        desc:'금일 작업지시·입고 중량 기록일지·피치·환경 호기·공지·현장 사진과 4조 교대 KPI를 17개 시트로 만듭니다.\n확인을 누를 때만 저장되고, 취소하면 아무것도 내려받지 않습니다.',
+        desc:'금일 작업지시·입고 중량 기록일지·피치·환경 호기·공지·현장 사진과 4조 교대 KPI, TBM 일지를 18개 시트로 만듭니다.\n확인을 누를 때만 저장되고, 취소하면 아무것도 내려받지 않습니다.',
         filename:filename,
-        meta:reportQuickMeta()||'일간 보고서 · 17개 시트',
+        meta:reportQuickMeta()||'일간 보고서 · 18개 시트',
         okLabel:'다운로드'
       });
       if(!ok) return {format:'cancelled'};
@@ -28496,7 +28496,7 @@ paint()})();</script>
 /* ==========================================================================
    POSCO-M 일일보고서 엑셀 (JISU)
    · 양식: 수뽕 님 지정 일일보고서 (서식·수식·드롭다운·병합·열너비 그대로 사용)
-   · 시트 16개: 일일 요약 / 출고·입고·피치·포장(2동)·포장(3동)·환경 / 생산A~H / 공지·예정
+   · 시트 18개: 일일 요약 / 출고·입고·피치·포장(2동)·포장(3동)·환경 / 생산A~H / 공지·예정 / 4조_교대_KPI / TBM
    · 구역 버튼 시트마다 그 구역의 ① 작업 내역 ② 고유 표(입고 중량일지·피치 현황·환경 호기)
      ③ 구역 특이사항 ④ 구역 현장 사진 을 한 장에 모은다. 별도 시트는 만들지 않는다.
    · 외부 라이브러리 없이 ZIP(무압축 쓰기 / raw DEFLATE 읽기)을 직접 다룬다.
@@ -29746,6 +29746,219 @@ paint()})();</script>
         }
         files.set('xl/styles.xml', utf8Encode(styleXmlNow));
       })();
+
+      /* ── 1-C) TBM 시트 (2026-12-23 수뽕 님 지시 — 데스크탑 일일 엑셀에 TBM 일지·서명·현장 사진) ──
+         · 해당 날짜의 TBM 일지(model.tbm): 교대·조·파트·작업일자·부서명·리더·TBM시간·금일작업내용·
+           주요위험요인·교육내용·실시결과·참석자 명단(성명·서명 이미지)·TBM 현장 사진을 표로 정리한다.
+         · 서명·사진은 attachPhotos 로 xl/media 에 실제 이미지로 넣는다(비율 유지 · 겹침 없이 정렬). */
+      (function () {
+        var TNAME = 'TBM';
+        var TCOLS = 'ABCDEFGHIJKLM';
+        var tbm = model.tbm || {};
+        var recs = Array.isArray(tbm.records) ? tbm.records : [];
+        var phCount = 0, atCount = 0;
+        recs.forEach(function (rc) { phCount += (rc.photos || []).length; atCount += (rc.attendees || []).length; });
+
+        var tTitle = dFont({ b: 1, sz: 15, color: CL.ink });
+        var tSub = dFont({ sz: 9, color: CL.mute });
+        var tBlock = dFont({ b: 1, sz: 11, color: 'FFFFFFFF' });
+        var tLabel = dFont({ b: 1, sz: 9, color: CL.ink2 });
+        var tVal = dFont({ sz: 9, color: CL.ink });
+        var tValB = dFont({ b: 1, sz: 9, color: CL.ink });
+        var tSec = dFont({ b: 1, sz: 9, color: CL.orangeDark });
+        var tBody = dFont({ sz: 9, color: CL.ink2 });
+        var tHead = dFont({ b: 1, sz: 9, color: CL.ink2 });
+        var tEmpty = dFont({ sz: 9, color: CL.mute2 });
+        var tPhotoHead = dFont({ b: 1, sz: 9, color: CL.tealDark });
+
+        var fBlock = dFill('FF1F2937');
+        var fPeach = dFill('FFFDEFE0');
+        var fLabel = dFill('FFF3F4F6');
+        var fPhotoHdr = dFill('FFF0FDFA');
+
+        var bThin = dBorder(CL.line2, { l: 'thin', r: 'thin', t: 'thin', b: 'thin' });
+
+        var S_LABEL = X({ font: tLabel, fill: fLabel, border: bThin, h: 'center', v: 'center', wrap: true });
+        var S_VAL = X({ font: tVal, fill: fWhite, border: bThin, h: 'left', v: 'center', wrap: true, indent: 1 });
+        var S_VALC = X({ font: tValB, fill: fWhite, border: bThin, h: 'center', v: 'center', wrap: true });
+        var S_BLOCK = X({ font: tBlock, fill: fBlock, border: bThin, h: 'left', v: 'center', indent: 1 });
+        var S_SEC = X({ font: tSec, fill: fPeach, border: bThin, h: 'left', v: 'center', indent: 1 });
+        var S_BODY = X({ font: tBody, fill: fWhite, border: bThin, h: 'left', v: 'top', wrap: true, indent: 1 });
+        var S_HEAD = X({ font: tHead, fill: fLabel, border: bThin, h: 'center', v: 'center', wrap: true });
+        var S_CELLC = X({ font: tVal, fill: fWhite, border: bThin, h: 'center', v: 'center', wrap: true });
+        var S_EMPTY = X({ font: tEmpty, fill: fWhite, border: bThin, h: 'left', v: 'center', indent: 1 });
+        var S_PHOTO_H = X({ font: tPhotoHead, fill: fPhotoHdr, border: bThin, h: 'left', v: 'center', indent: 1 });
+        var S_PHOTO_B = X({ font: tEmpty, fill: fWhite, border: bThin, h: 'center', v: 'center' });
+        var S_TITLE = X({ font: tTitle, fill: fWhite, h: 'left', v: 'center', indent: 1 });
+        var S_SUB = X({ font: tSub, fill: fWhite, h: 'left', v: 'center', indent: 1 });
+
+        var ROWS = {}, MERGES = [], TLAST = 1;
+        function TR(r, ht) { var o = ROWS[r] || (ROWS[r] = { ht: ht || 16, cells: {} }); if (ht) o.ht = ht; return o; }
+        function TC(r, col, xml) { (ROWS[r] || TR(r, 16)).cells[col] = xml; }
+        function rowMerged(r, a, b, text, style, ht) {
+          TR(r, ht || 18);
+          var ia = TCOLS.indexOf(a), ib = TCOLS.indexOf(b);
+          TC(r, a, cellText(a + r, style, text));
+          for (var ci = ia + 1; ci <= ib; ci++) TC(r, TCOLS.charAt(ci), cellBlank(TCOLS.charAt(ci) + r, style));
+          MERGES.push(a + r + ':' + b + r);
+          if (r > TLAST) TLAST = r;
+        }
+        function linesOf(t, perLine) {
+          var s = String(t == null ? '' : t);
+          if (!s) return 1;
+          return s.split('\n').reduce(function (n, ln) { return n + Math.max(1, Math.ceil(ln.length / perLine)); }, 0);
+        }
+        var photoRows = [];
+        var r = 1;
+        var wd = '';
+        try { var dt = new Date(day + 'T00:00:00Z'); if (!isNaN(dt.getTime())) wd = ' (' + ['일', '월', '화', '수', '목', '금', '토'][dt.getUTCDay()] + ')'; } catch (e) { }
+
+        rowMerged(r, 'A', 'M', 'TBM 활동·관리감독 일지 — ' + dayTxt + wd, S_TITLE, 26); r++;
+        rowMerged(r, 'A', 'M', 'TBM 일지 ' + recs.length + '건 · 참석 서명 ' + atCount + '명 · TBM 현장 사진 ' + phCount + '장', S_SUB, 16); r++;
+        r++; /* 빈 줄 */
+
+        if (!recs.length) {
+          rowMerged(r, 'A', 'M', '등록된 TBM 일지가 없습니다. (TBM 일지에서 저장하면 다음 보고서부터 자동으로 포함됩니다.)', S_EMPTY, 22); r++;
+        }
+
+        recs.forEach(function (rec, ix) {
+          var sigN = (rec.attendees || []).length;
+          /* 1) 블록 머리글 */
+          rowMerged(r, 'A', 'M', '(' + (ix + 1) + ')  [' + rec.shiftLabel + '] ' + (rec.crew || '-') + ' · ' + (rec.partLabel || '전체') + '  —  ' + rec.shiftDate + wd, S_BLOCK, 22); r++;
+
+          /* 2) 기본 정보 — 작업일자 · 부서명 */
+          TR(r, 20);
+          TC(r, 'A', cellText('A' + r, S_LABEL, '작업일자')); TC(r, 'B', cellBlank('B' + r, S_LABEL)); MERGES.push('A' + r + ':B' + r);
+          TC(r, 'C', cellText('C' + r, S_VAL, rec.shiftDate + wd));
+          TC(r, 'D', cellBlank('D' + r, S_VAL)); TC(r, 'E', cellBlank('E' + r, S_VAL)); TC(r, 'F', cellBlank('F' + r, S_VAL)); MERGES.push('C' + r + ':F' + r);
+          TC(r, 'G', cellText('G' + r, S_LABEL, '부서명')); TC(r, 'H', cellBlank('H' + r, S_LABEL)); MERGES.push('G' + r + ':H' + r);
+          TC(r, 'I', cellText('I' + r, S_VAL, rec.dept || '-')); TC(r, 'J', cellBlank('J' + r, S_VAL)); TC(r, 'K', cellBlank('K' + r, S_VAL)); TC(r, 'L', cellBlank('L' + r, S_VAL)); TC(r, 'M', cellBlank('M' + r, S_VAL)); MERGES.push('I' + r + ':M' + r);
+          r++;
+          /* 교대·조·파트 · TBM시간 */
+          TR(r, 20);
+          TC(r, 'A', cellText('A' + r, S_LABEL, '교대·조·파트')); TC(r, 'B', cellBlank('B' + r, S_LABEL)); MERGES.push('A' + r + ':B' + r);
+          TC(r, 'C', cellText('C' + r, S_VAL, rec.shiftLabel + ' · ' + (rec.crew || '-') + ' · ' + (rec.partLabel || '전체')));
+          TC(r, 'D', cellBlank('D' + r, S_VAL)); TC(r, 'E', cellBlank('E' + r, S_VAL)); TC(r, 'F', cellBlank('F' + r, S_VAL)); MERGES.push('C' + r + ':F' + r);
+          TC(r, 'G', cellText('G' + r, S_LABEL, 'TBM시간')); TC(r, 'H', cellBlank('H' + r, S_LABEL)); MERGES.push('G' + r + ':H' + r);
+          TC(r, 'I', cellText('I' + r, S_VAL, (rec.timeStart || '') + ' ~ ' + (rec.timeEnd || ''))); TC(r, 'J', cellBlank('J' + r, S_VAL)); TC(r, 'K', cellBlank('K' + r, S_VAL)); TC(r, 'L', cellBlank('L' + r, S_VAL)); TC(r, 'M', cellBlank('M' + r, S_VAL)); MERGES.push('I' + r + ':M' + r);
+          r++;
+          /* TBM리더 (+ 서명) · 참석 서명 인원 */
+          TR(r, 32);
+          TC(r, 'A', cellText('A' + r, S_LABEL, 'TBM리더')); TC(r, 'B', cellBlank('B' + r, S_LABEL)); MERGES.push('A' + r + ':B' + r);
+          TC(r, 'C', cellText('C' + r, S_VAL, rec.leader || '-'));
+          TC(r, 'D', cellBlank('D' + r, S_VAL)); TC(r, 'E', cellBlank('E' + r, S_VAL)); TC(r, 'F', cellBlank('F' + r, S_VAL)); MERGES.push('D' + r + ':F' + r);
+          if (rec.leaderSig) photoRows.push({ row: r, col: 3, colOff: 8, rowOff: 4, dataUrl: rec.leaderSig.dataUrl, w: rec.leaderSig.w, h: rec.leaderSig.h, exact: true, label: 'TBM리더 서명' });
+          TC(r, 'G', cellText('G' + r, S_LABEL, '참석 서명')); TC(r, 'H', cellBlank('H' + r, S_LABEL)); MERGES.push('G' + r + ':H' + r);
+          TC(r, 'I', cellText('I' + r, S_VAL, sigN + '명')); TC(r, 'J', cellBlank('J' + r, S_VAL)); TC(r, 'K', cellBlank('K' + r, S_VAL)); TC(r, 'L', cellBlank('L' + r, S_VAL)); TC(r, 'M', cellBlank('M' + r, S_VAL)); MERGES.push('I' + r + ':M' + r);
+          r++;
+
+          function textSection(title, text) {
+            rowMerged(r, 'A', 'M', title, S_SEC, 18); r++;
+            var tx = String(text == null ? '' : text).trim();
+            var ht = Math.min(220, Math.max(22, linesOf(tx, 62) * 13 + 8));
+            rowMerged(r, 'A', 'M', tx || '-', tx ? S_BODY : S_EMPTY, ht); r++;
+          }
+          textSection('금일 작업내용', rec.workContent);
+          textSection('주요위험요인 및 안전대책', rec.hazards);
+          textSection('TBM교육내용', rec.education);
+          textSection('TBM 실시 결과 및 주요사항', rec.result);
+
+          /* 3) 위험성평가 사항 */
+          rowMerged(r, 'A', 'M', '위험성평가 사항', S_SEC, 18); r++;
+          var rl = ['사전 위험성평가 실시: ' + (rec.preEval || '미체크')];
+          (rec.risks || []).forEach(function (rk) {
+            rl.push((rk.ox === 'o' ? '○' : (rk.ox === 'x' ? 'X' : '-')) + '  ' + rk.q + (rk.key ? '  [중점위험]' : '') + (rk.action ? ' — 대책: ' + rk.action : ''));
+          });
+          if (rec.plan) rl.push('미조치사항 조치계획: ' + rec.plan);
+          var rtxt = rl.join('\n');
+          var rht = Math.min(200, Math.max(22, linesOf(rtxt, 62) * 13 + 8));
+          rowMerged(r, 'A', 'M', rtxt, S_BODY, rht); r++;
+
+          /* 4) 참석자 명단 (성명 · 서명 이미지) */
+          rowMerged(r, 'A', 'M', '참석자 명단 (' + sigN + '명)', S_SEC, 18); r++;
+          TR(r, 18);
+          TC(r, 'A', cellText('A' + r, S_HEAD, '번호'));
+          TC(r, 'B', cellText('B' + r, S_HEAD, '성명'));
+          TC(r, 'C', cellText('C' + r, S_HEAD, '서명'));
+          TC(r, 'D', cellText('D' + r, S_HEAD, '서명 시각'));
+          ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach(function (c) { TC(r, c, cellBlank(c + r, S_HEAD)); });
+          MERGES.push('D' + r + ':M' + r);
+          r++;
+          if (!sigN) {
+            rowMerged(r, 'A', 'M', '등록된 참석자 서명이 없습니다.', S_EMPTY, 20); r++;
+          } else {
+            (rec.attendees || []).forEach(function (a, ai) {
+              TR(r, 30);
+              TC(r, 'A', cellText('A' + r, S_CELLC, String(ai + 1)));
+              TC(r, 'B', cellText('B' + r, S_CELLC, a.name || ''));
+              TC(r, 'C', cellBlank('C' + r, S_CELLC));
+              TC(r, 'D', cellText('D' + r, S_CELLC, a.atText || ''));
+              ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach(function (c) { TC(r, c, cellBlank(c + r, S_CELLC)); });
+              MERGES.push('D' + r + ':M' + r);
+              photoRows.push({ row: r, col: 2, colOff: 6, rowOff: 3, dataUrl: a.sig.dataUrl, w: a.sig.w, h: a.sig.h, exact: true, label: '서명 ' + (a.name || '') });
+              r++;
+            });
+          }
+
+          /* 5) TBM 현장 사진 — 3장씩 한 줄, 240×150px 안으로 비율 유지 */
+          var pList = rec.photos || [];
+          rowMerged(r, 'A', 'M', 'TBM 현장 사진 (' + pList.length + '장)', S_PHOTO_H, 18); r++;
+          if (!pList.length) {
+            rowMerged(r, 'A', 'M', '등록된 TBM 현장 사진이 없습니다.', S_EMPTY, 20); r++;
+          } else {
+            for (var pi0 = 0; pi0 < pList.length; pi0 += 3) {
+              TR(r, 124);
+              ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].forEach(function (c) { TC(r, c, cellBlank(c + r, S_PHOTO_B)); });
+              for (var k2 = 0; k2 < 3 && pi0 + k2 < pList.length; k2++) {
+                var pp = pList[pi0 + k2];
+                photoRows.push({ row: r, col: [1, 5, 9][k2], colOff: 8, rowOff: 8, dataUrl: pp.dataUrl, w: pp.w, h: pp.h, exact: true, label: pp.name || 'TBM 현장 사진' });
+              }
+              r++;
+            }
+          }
+          r++; /* 블록 간격 */
+        });
+        if (r > TLAST) TLAST = r;
+
+        var rowsXml = [];
+        for (var ri = 1; ri <= TLAST; ri++) {
+          var ro = ROWS[ri];
+          if (!ro) { rowsXml.push('<row r="' + ri + '" ht="15" customHeight="true" spans="1:13"></row>'); continue; }
+          var cells = [];
+          for (var ci2 = 0; ci2 < TCOLS.length; ci2++) { var cc = TCOLS.charAt(ci2); if (ro.cells[cc]) cells.push(ro.cells[cc]); }
+          rowsXml.push('<row r="' + ri + '" ht="' + (ro.ht || 16) + '" customHeight="true" spans="1:13">' + cells.join('') + '</row>');
+        }
+        var colsXml = '<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="4" width="12" customWidth="1"/><col min="5" max="5" width="2" customWidth="1"/><col min="6" max="8" width="12" customWidth="1"/><col min="9" max="9" width="2" customWidth="1"/><col min="10" max="12" width="12" customWidth="1"/><col min="13" max="13" width="2" customWidth="1"/>';
+        var sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          + '<dimension ref="A1:M' + TLAST + '"/>'
+          + '<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+          + '<sheetFormatPr defaultRowHeight="15"/>'
+          + '<cols>' + colsXml + '</cols>'
+          + '<sheetData>' + rowsXml.join('') + '</sheetData>'
+          + (MERGES.length ? '<mergeCells count="' + MERGES.length + '">' + MERGES.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '')
+          + '</worksheet>';
+
+        var tPath = 'xl/worksheets/sheet18.xml', tNum = 18;
+        while (files.has(tPath)) { tNum++; tPath = 'xl/worksheets/sheet' + tNum + '.xml'; }
+        files.set(tPath, utf8Encode(sheetXml));
+        var tMaxRid = 0;
+        relsXml.replace(/Id="rId(\d+)"/g, function (a, num) { tMaxRid = Math.max(tMaxRid, Number(num)); return a; });
+        var tRid = 'rId' + (tMaxRid + 1);
+        relsXml = relsXml.replace('</Relationships>', '<Relationship Id="' + tRid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/' + tPath.split('/').pop() + '"/></Relationships>');
+        var tMaxSid = 0;
+        wbXml.replace(/<sheet\b[^>]*sheetId="(\d+)"/g, function (a, num) { tMaxSid = Math.max(tMaxSid, Number(num)); return a; });
+        if (wbXml.indexOf('<sheet name="' + TNAME + '"') < 0) {
+          wbXml = wbXml.replace('</sheets>', '<sheet name="' + TNAME + '" sheetId="' + (tMaxSid + 1) + '" state="visible" r:id="' + tRid + '"/></sheets>');
+        }
+        var tCt = utf8Decode(files.get('[Content_Types].xml'));
+        if (tCt.indexOf('PartName="/' + tPath + '"') < 0) {
+          tCt = tCt.replace('</Types>', '<Override PartName="/' + tPath + '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+          files.set('[Content_Types].xml', utf8Encode(tCt));
+        }
+        files.set('xl/styles.xml', utf8Encode(styleXmlNow));
+        if (photoRows.length) photoSkipped += attachPhotos(files, tPath, photoRows, 'tbm');
+      })();
     })();
 
     /* --- 2) 14개 구역 시트: 작업 내역 + (고유 표) + 특이사항 + 현장 사진 --- */
@@ -30026,13 +30239,20 @@ paint()})();</script>
         var rid = 'rIdP' + seq;
         files.set('xl/media/' + fn, bytes);
         drawRels += '<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/' + fn + '"/>';
-        /* 비율 유지 자동 축소: 240×168px 박스 안에 맞춘다(작은 사진은 확대하지 않음) */
+        /* 비율 유지 자동 축소: 240×168px 박스 안에 맞춘다(작은 사진은 확대하지 않음)
+           · exact: 이미 목표 크기로 계산한 그림(서명·TBM 사진)은 그 w×h 를 그대로 쓴다
+           · col/colOff/rowOff: 그림을 넣을 열(0부터)과 여백(px). 기본은 구역 사진처럼 D열·8px */
         var rawW = Math.max(40, Number(p.w) || 300), rawH = Math.max(40, Number(p.h) || 210);
         var scale = Math.min(240 / rawW, 168 / rawH, 1);
         var w = Math.round(rawW * scale), h = Math.round(rawH * scale);
-        anchors += '<xdr:oneCellAnchor><xdr:from><xdr:col>3</xdr:col><xdr:colOff>' + (8 * E) + '</xdr:colOff><xdr:row>' + (p.row - 1) + '</xdr:row><xdr:rowOff>' + (8 * E) + '</xdr:rowOff></xdr:from>'
+        if (p.exact) { w = Math.max(1, Math.round(Number(p.w) || 80)); h = Math.max(1, Math.round(Number(p.h) || 28)); }
+        var fromXml = '<xdr:from><xdr:col>3</xdr:col><xdr:colOff>' + (8 * E) + '</xdr:colOff><xdr:row>' + (p.row - 1) + '</xdr:row><xdr:rowOff>' + (8 * E) + '</xdr:rowOff></xdr:from>';
+        if (p.col != null && isFinite(Number(p.col))) fromXml = fromXml.replace('<xdr:col>3</xdr:col>', '<xdr:col>' + Math.max(0, Math.floor(Number(p.col))) + '</xdr:col>');
+        if (p.colOff != null && isFinite(Number(p.colOff))) fromXml = fromXml.replace(/<xdr:colOff>\d+<\/xdr:colOff>/, '<xdr:colOff>' + (Number(p.colOff) * E) + '</xdr:colOff>');
+        if (p.rowOff != null && isFinite(Number(p.rowOff))) fromXml = fromXml.replace(/<xdr:rowOff>\d+<\/xdr:rowOff>/, '<xdr:rowOff>' + (Number(p.rowOff) * E) + '</xdr:rowOff>');
+        anchors += '<xdr:oneCellAnchor>' + fromXml
           + '<xdr:ext cx="' + (w * E) + '" cy="' + (h * E) + '"/>'
-          + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (seq + 1) + '" name="현장사진 ' + seq + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+          + '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="' + (seq + 1) + '" name="' + xmlEsc(p.label || ('현장사진 ' + seq)) + '"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
           + '<xdr:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
           + '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + (w * E) + '" cy="' + (h * E) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
       } catch (e) {
@@ -30279,6 +30499,136 @@ paint()})();</script>
     });
   }
 
+  /* ── TBM 활동·관리감독 일지 + TBM 현장 사진 (일일 엑셀 TBM 시트용 · 2026-12-23) ──
+     · window.JISU_TBM.exportDay(day) 가 RTDB 실시간 병합 캐시(메모리·localStorage)를 normalizeRec 로 돌려준다.
+     · JISU_TBM 이 없으면 localStorage(jisu-tbm-logs-v1 · jisu-tbm-photos-v1) 를 직접 읽어 같은 모양으로 만든다.
+     · 서명(PNG)은 비율을 유지해 80×28px 안으로, TBM 현장 사진은 240×150px 안으로 축소한다. */
+  function tbmImgOk(u) { return /^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/i.test(String(u || '')); }
+  function dataUrlDim(dataUrl) {
+    try {
+      var m = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)/i.exec(String(dataUrl || ''));
+      if (!m) return null;
+      var kind = m[1].toLowerCase();
+      if (kind === 'webp') return null;
+      var bytes = b64ToBytes(m[2]);
+      if (bytes && bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+        var pw = ((bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]) >>> 0;
+        var ph = ((bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]) >>> 0;
+        if (pw > 0 && ph > 0) return [pw, ph];
+      }
+      if (bytes && bytes.length > 4 && bytes[0] === 0xFF && bytes[1] === 0xD8) {
+        var i = 2;
+        while (i + 9 < bytes.length) {
+          if (bytes[i] !== 0xFF) { i++; continue; }
+          var mk = bytes[i + 1];
+          if (mk === 0xD8 || mk === 0xD9 || (mk >= 0xD0 && mk <= 0xD7)) { i += 2; continue; }
+          var segLen = (bytes[i + 2] << 8) | bytes[i + 3];
+          if (segLen < 2) break;
+          if (mk >= 0xC0 && mk <= 0xCF && mk !== 0xC4 && mk !== 0xC8 && mk !== 0xCC) {
+            var jh = (bytes[i + 5] << 8) | bytes[i + 6], jw = (bytes[i + 7] << 8) | bytes[i + 8];
+            if (jw > 0 && jh > 0) return [jw, jh];
+            break;
+          }
+          i += 2 + segLen;
+        }
+      }
+    } catch (e) { }
+    return null;
+  }
+  function fitDim(dim, maxW, maxH) {
+    var w = Math.max(1, Number(dim && dim[0]) || maxW), h = Math.max(1, Number(dim && dim[1]) || maxH);
+    var sc = Math.min(maxW / w, maxH / h, 1);
+    return [Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))];
+  }
+  async function collectTbm(day) {
+    var PART_LABEL = { all: '전체', production: '생산', packaging: '포장', inout: '입출하', pitch: '피치' };
+    var RISK_Q = ['①근로자의 건강,심리상태는 양호한가?', '②사용 기계.기구.설비의 안전장치,정상작동여부 점검여부', '③작업통로의 확보 및 정리정돈 실시상태는 양호한가?', '④작업내용에 대한 명확한 작업지시 및 안전작업방법 인지여부', '⑤작업에 적합한 안전보호구는 착용하고 있는가?'];
+    var items = [];
+    try {
+      if (root.JISU_TBM && typeof root.JISU_TBM.exportDay === 'function') {
+        items = root.JISU_TBM.exportDay(day) || [];
+      } else {
+        var all = loadLS('jisu-tbm-logs-v1', {});
+        var pm = loadLS('jisu-tbm-photos-v1', {});
+        Object.keys(all && typeof all === 'object' ? all : {}).forEach(function (k) {
+          var r = all[k]; if (!r || typeof r !== 'object') return;
+          var sd = String(r.shiftDate || k.slice(0, 10)).slice(0, 10);
+          if (sd !== day) return;
+          var pe = pm && pm[k];
+          items.push({ key: k, record: Object.assign({ key: k, shiftDate: sd }, r), photos: (pe && Array.isArray(pe.photos)) ? pe.photos : [] });
+        });
+      }
+    } catch (e) { items = []; }
+
+    async function prepPhoto(dataUrl) {
+      if (!tbmImgOk(dataUrl)) return null;
+      var data = String(dataUrl);
+      if (!/^data:image\/(?:jpe?g|png);base64,/i.test(data)) {
+        var jpg = await toJpeg(data);
+        if (!jpg) return null;
+        data = jpg;
+      }
+      var dim = dataUrlDim(data);
+      if (!dim) { try { dim = await imgSize(data); } catch (e) { dim = [300, 210]; } }
+      var fit = fitDim(dim, 240, 150);
+      return { dataUrl: data, w: fit[0], h: fit[1] };
+    }
+    function prepSig(sig) {
+      var s = String(sig || '');
+      if (!/^data:image\/(?:png|jpe?g);base64,[A-Za-z0-9+/=]+$/i.test(s)) return null;
+      var dim = dataUrlDim(s) || [300, 100];
+      var fit = fitDim(dim, 80, 28);
+      return { dataUrl: s, w: fit[0], h: fit[1] };
+    }
+
+    var records = [], photoCount = 0, attendeeCount = 0;
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = items[i] || {}, rc = it.record || {};
+      var shift = rc.shift === 'night' ? 'night' : 'day';
+      var part = PART_LABEL[rc.part] ? rc.part : 'all';
+      var attendees = [];
+      (Array.isArray(rc.attendees) ? rc.attendees : []).slice().sort(function (a, b) { return (Number(a && a.slot) || 0) - (Number(b && b.slot) || 0); }).forEach(function (a) {
+        if (!a || typeof a !== 'object') return;
+        var sg = prepSig(a.sig);
+        if (!sg) return;
+        attendees.push({ name: String(a.name || '').slice(0, 20), sig: sg, atText: String(a.atText || '') });
+      });
+      var photos = [];
+      var rawPhotos = Array.isArray(it.photos) ? it.photos : [];
+      for (var pi = 0; pi < rawPhotos.length; pi++) {
+        var ph = rawPhotos[pi]; if (!ph || typeof ph !== 'object') continue;
+        var pp = await prepPhoto(ph.data);
+        if (!pp) continue;
+        photos.push({ name: String(ph.name || '').slice(0, 60), atText: String(ph.atText || ''), dataUrl: pp.dataUrl, w: pp.w, h: pp.h });
+      }
+      var lsig = rc.leaderSig ? prepSig(rc.leaderSig.sig) : null;
+      var risks = [];
+      (Array.isArray(rc.risks) ? rc.risks : []).forEach(function (r, ix) {
+        if (!r || typeof r !== 'object') return;
+        var action = String(r.action || '').trim();
+        if (!action && !r.ox && !r.key) return;
+        risks.push({ no: ix + 1, q: RISK_Q[ix] || '', action: action, ox: (r.ox === 'o' || r.ox === 'x') ? r.ox : '', key: !!r.key });
+      });
+      records.push({
+        key: it.key || rc.key || '',
+        shift: shift, shiftLabel: shift === 'night' ? '야간' : '주간',
+        crew: String(rc.crew || ''), part: part, partLabel: PART_LABEL[part],
+        shiftDate: String(rc.shiftDate || day).slice(0, 10),
+        dept: String(rc.dept || ''), leader: String(rc.leader || ''),
+        leaderSig: lsig,
+        timeStart: String(rc.timeStart || ''), timeEnd: String(rc.timeEnd || ''),
+        workContent: String(rc.workContent || ''), hazards: String(rc.hazards || ''),
+        education: String(rc.education || ''), result: String(rc.result || ''),
+        preEval: rc.preEval === 'yes' ? '예' : (rc.preEval === 'no' ? '아니오' : '미체크'),
+        risks: risks, plan: String(rc.plan || ''),
+        attendees: attendees, photos: photos
+      });
+      attendeeCount += attendees.length;
+      photoCount += photos.length;
+    }
+    return { records: records, count: records.length, attendeeCount: attendeeCount, photoCount: photoCount };
+  }
+
   async function collect(day) {
     day = day || kstDay();
     var NAMES = namesMap();
@@ -30461,9 +30811,13 @@ paint()})();</script>
       if (zones[p.zone]) zones[p.zone].photos.push(p);
     });
 
+    var tbm = { records: [], count: 0, attendeeCount: 0, photoCount: 0 };
+    try { tbm = await collectTbm(day); } catch (e) { tbm = { records: [], count: 0, attendeeCount: 0, photoCount: 0 }; }
+
     var counts = {};
     Object.keys(zones).forEach(function (k) { counts[k] = zones[k].tasks.length; });
     counts.photos = photos.length;
+    counts.tbm = tbm.count;
     counts.memos = Object.keys(zones).reduce(function (n, k) { return n + zones[k].memos.length; }, 0) + allMemos.length;
 
     return {
@@ -30477,6 +30831,7 @@ paint()})();</script>
       plans: plans,
       memos: allMemos,
       photos: photos,
+      tbm: tbm,
       counts: counts
     };
   }
@@ -49326,8 +49681,6 @@ html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 .tbm-att-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 1px;margin:5px 0 4px;flex-wrap:wrap;}
 .tbm-att-progress{font-size:11px;font-weight:800;color:#475569;white-space:nowrap;}
 .tbm-att-btns{display:flex;align-items:center;gap:6px;flex-shrink:0;}
-.tbm-add-sign{height:32px;padding:0 14px;border-radius:9px;border:1.5px solid #111827;background:#111827;color:#fff;font:inherit;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;box-shadow:0 4px 12px rgba(15,23,42,.18);white-space:nowrap;}
-.tbm-add-sign:hover{background:#1f2937;}
 .tbm-roster-btn{height:32px;padding:0 11px;border-radius:9px;border:1.5px solid #111827;background:#fff;color:#111827;font:inherit;font-size:11.5px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
 .tbm-roster-btn:hover{background:#f3f4f6;}
 /* 2026-12-23 (#59154) — 화면은 '성명 | 서명' 1쌍(1열)만. 4쌍×10행 표는 A4 인쇄(@media print)에서 복원한다. */
@@ -49384,8 +49737,18 @@ html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 .tbm-pad-fix small{font-size:10px;font-weight:700;color:#94a3b8;}
 #tbmPadName[readonly]{background:#e8edf5 !important;color:#334155 !important;-webkit-text-fill-color:#334155 !important;border-color:rgba(148,163,184,.55) !important;cursor:default;}
 
-/* TBM 현장 사진 (2026-12-23 추가) — 참석자 서명표 아래 · TBM 순서 위 */
-.tbm-photo-sec{margin:8px 0 0;padding:8px 10px;border:1.4px solid #111827;border-radius:8px;background:#fafbfc;}
+/* TBM 현장 사진 (2026-12-23 추가) — 참석자 서명표 아래 · TBM 순서 위
+   2026-12-23 보강: 대시보드 모바일 구역 카드 상단의 크림·피치 유화 붓터치(inbound-hdr-brush-day.webp)를
+   연하게 깔아 사진이 0장일 때도 촬영을 깜빡하지 않도록 눈에 띄게 한다. */
+.tbm-photo-sec{position:relative;overflow:hidden;margin:8px 0 0;padding:8px 10px;border:1.4px solid #e4bd93;border-radius:8px;background:#fdf5ea;background-image:radial-gradient(ellipse 68% 98% at 14% 24%,rgba(252,224,198,.78) 0%,rgba(252,224,198,0) 68%),radial-gradient(ellipse 62% 90% at 86% 22%,rgba(238,223,200,.72) 0%,rgba(238,223,200,0) 70%),linear-gradient(128deg,#fdf8ee 0%,#fbeada 42%,#f7e8d5 74%,#fdf9ef 100%);}
+.tbm-photo-sec::before{content:"";position:absolute;inset:0;background:url('./assets/inbound-hdr-brush-day.webp?v=20261220') center/cover no-repeat;opacity:.34;mix-blend-mode:multiply;pointer-events:none;}
+.tbm-photo-sec::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,253,248,.34) 0%,rgba(255,251,245,.12) 48%,rgba(255,248,238,.32) 100%);pointer-events:none;}
+.tbm-photo-sec>.tbm-photo-head,.tbm-photo-sec>.tbm-photo-strip{position:relative;z-index:1;}
+.tbm-photo-sec:not(.is-empty){border-color:#e6c9a9;box-shadow:inset 0 0 0 1.4px #e6c9a9,0 1px 4px rgba(176,108,48,.08);}
+.tbm-photo-sec:not(.is-empty)::before{opacity:.26;}
+.tbm-photo-sec.is-empty{border-color:#e2a468;box-shadow:inset 0 0 0 1.4px #e2a468,0 3px 10px rgba(176,108,48,.14);}
+.tbm-photo-hint{display:none;position:relative;z-index:1;margin:5px 0 0;font-size:10.5px;font-weight:800;color:#9a4f12;letter-spacing:-.1px;line-height:1.3;}
+.tbm-photo-sec.is-empty .tbm-photo-hint{display:block;}
 .tbm-photo-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
 .tbm-photo-title{font-size:12px;font-weight:900;color:#111827;letter-spacing:-.1px;white-space:nowrap;}
 .tbm-photo-tools{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto;}
@@ -49402,6 +49765,13 @@ html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 .tbm-photo-btn{width:54px;height:54px;border-radius:16px;border:0;background:#e9ebee;color:#0f172a;font-family:inherit;font-size:11px;font-weight:900;letter-spacing:.02em;line-height:1;cursor:pointer;box-shadow:0 1px 3px rgba(31,31,29,.10);flex:0 0 auto;-webkit-tap-highlight-color:transparent;}
 .tbm-photo-btn:hover{background:#dfe2e6;}
 .tbm-photo-btn:active{transform:scale(.97);}
+.tbm-photo-sec.is-empty .tbm-photo-btn{background:linear-gradient(180deg,#ffe0b4 0%,#f7bf82 100%);color:#5b2a06;box-shadow:0 2px 8px rgba(174,104,40,.26),inset 0 1px 0 rgba(255,255,255,.7);}
+.tbm-photo-sec.is-empty .tbm-photo-btn:hover{background:linear-gradient(180deg,#ffd9a4 0%,#f2b271 100%);}
+.tbm-photo-sec.is-empty .tbm-photo-stack .ob-stack-card{border-color:#d8b48e;}
+.tbm-photo-sec.is-empty .tbm-photo-stack .ob-stack-card.c1{background:#fdf3e6;}
+.tbm-photo-sec.is-empty .tbm-photo-stack .ob-stack-card.c2{background:#fbeedf;}
+.tbm-photo-sec.is-empty .tbm-photo-stack .ob-stack-card.c3{background:#f9e9d7;}
+.tbm-photo-sec.is-empty .ob-stack-empty-ico{color:#9a5a22;}
 .tbm-photo-strip{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px;}
 .tbm-photo-strip[hidden]{display:none !important;}
 .tbm-photo-thumb{flex:0 0 auto;position:relative;width:66px;height:66px;border-radius:10px;overflow:hidden;border:1px solid #d1d5db;background:#fff;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -49528,7 +49898,6 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   .tbm-rg-plan .tbm-plan-h{font-size:10px;}
   .tbm-rg-plan textarea{min-height:46px;height:46px;font-size:11px;}
   .tbm-att-tools{padding:4px 0;gap:6px;}
-  .tbm-add-sign{height:38px;font-size:12px;padding:0 11px;}
   .tbm-roster-btn{height:38px;font-size:11px;padding:0 10px;}
   .tbm-att-progress{font-size:10.5px;}
   .tbm-slot{height:40px;}
@@ -49609,7 +49978,10 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   body.tbm-printing #tbmModal .tbm-order td{display:table-cell !important;border:1px solid #1f2937 !important;padding:3px 7px 5px !important;}
   body.tbm-printing #tbmModal .tbm-order td::before{display:none !important;}
   /* TBM 현장 사진 — 인쇄에서는 촬영/갤러리 버튼을 숨기고, 사진이 있을 때만 작은 썸네일로 포함(1페이지 유지) */
-  body.tbm-printing #tbmModal .tbm-photo-sec{margin:1.2mm 0 0 !important;padding:.8mm 1.4mm 1mm !important;border:1px solid #1f2937 !important;border-radius:0 !important;background:#fff !important;}
+  body.tbm-printing #tbmModal .tbm-photo-sec{margin:1.2mm 0 0 !important;padding:.8mm 1.4mm 1mm !important;border:1px solid #1f2937 !important;border-radius:0 !important;background:#fff !important;box-shadow:none !important;}
+  body.tbm-printing #tbmModal .tbm-photo-sec::before,
+  body.tbm-printing #tbmModal .tbm-photo-sec::after,
+  body.tbm-printing #tbmModal .tbm-photo-hint{display:none !important;}
   body.tbm-printing #tbmModal .tbm-photo-sec.is-empty{display:none !important;}
   body.tbm-printing #tbmModal .tbm-photo-tools{display:none !important;}
   body.tbm-printing #tbmModal .tbm-photo-title{font-size:7.5pt !important;}
@@ -49767,7 +50139,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
               <span class="tbm-att-progress" id="tbmSignCount">서명 0 / 40명</span>
               <div class="tbm-att-btns">
                 <button type="button" class="tbm-roster-btn" id="tbmRosterOpen" title="조별 고정 성명 명단 관리">👥 명단 관리</button>
-                <button type="button" class="tbm-add-sign" id="tbmAddSign">✍️ + 손가락 서명하기</button>
+
               </div>
             </div>
           </div>
@@ -49787,6 +50159,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
                 <button type="button" class="tbm-photo-btn" id="tbmPhotoBtn" title="TBM 현장 사진 촬영·첨부">PHOTO</button>
               </div>
             </div>
+            <p class="tbm-photo-hint" id="tbmPhotoHint">📷 촬영을 잊지 마세요 — PHOTO 버튼으로 TBM 현장 사진을 남겨 주세요</p>
             <div class="tbm-photo-strip" id="tbmPhotoStrip" hidden></div>
           </div>
 
@@ -51638,7 +52011,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       openPad({ mode: 'leader' });
     });
 
-    els.addSign.addEventListener('click', function () {
+    /* 2026-12-23 수뽕 님 지시 — 서명하기 버튼 제거. 서명은 각 행의 [서명]·빈 [+] 칸을 눌러 한다. */
+    if (els.addSign) els.addSign.addEventListener('click', function () {
       if (!state.rec) return;
       var blank = nextBlankRow();
       if (!blank) { toast('40칸이 모두 찼습니다. 기존 서명을 눌러 수정하거나 삭제하세요.'); return; }
@@ -51825,6 +52199,31 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     counts: function () {
       var all = loadAll(), out = {};
       Object.keys(all).forEach(function (k) { out[k] = signCount(all[k]); });
+      return out;
+    },
+    /* 2026-12-23 — 일일보고서 엑셀 TBM 시트용: 해당 날짜의 TBM 일지(정규화) + TBM 현장 사진을 돌려준다.
+       RTDB 실시간 병합 캐시(applyRemoteLogs/applyRemotePhotos → 메모리·localStorage)를 그대로 읽는다. */
+    exportDay: function (day) {
+      var want = str(day).slice(0, 10);
+      var all = cacheAll(), keys = Object.keys(all), out = [];
+      var partOrder = TBM_PARTS.map(function (p) { return p.key; });
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], raw = all[k];
+        if (!raw || typeof raw !== 'object') continue;
+        var sd = str(raw.shiftDate || k.slice(0, 10)).slice(0, 10);
+        if (want && sd !== want) continue;
+        var nr = normalizeRec(raw, sd, raw.shift, raw.crew, raw.part);
+        nr.key = k;
+        var pe = null;
+        try { pe = photoEntry(k); } catch (_) { pe = null; }
+        out.push({ key: k, record: nr, photos: pe ? pe.photos.slice() : [] });
+      }
+      out.sort(function (a, b) {
+        var ra = a.record, rb = b.record;
+        var sh = (ra.shift === 'night' ? 1 : 0) - (rb.shift === 'night' ? 1 : 0); if (sh) return sh;
+        var cr = str(ra.crew).localeCompare(str(rb.crew), 'ko'); if (cr) return cr;
+        return partOrder.indexOf(ra.part) - partOrder.indexOf(rb.part);
+      });
       return out;
     }
   };
