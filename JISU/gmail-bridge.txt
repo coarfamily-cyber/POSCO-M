@@ -71,7 +71,7 @@ var CFG = {
   /* ── Web Push ─────────────────────────────────────────────────── */
   PUSH_URL: 'https://posco-m.vercel.app/api/push',
   BRIDGE_URL: 'https://posco-m.vercel.app/api/mail-bridge', // DB 읽기·쓰기 통로(서버가 서비스 계정으로 대신 접근)
-  PUSH_TOKEN: '',               // Vercel 에 PUSH_REQUIRE_AUTH 를 켠 경우에만 입력
+  PUSH_TOKEN: '',               // 비워두면 ScriptProperties('PUSH_TOKEN') 자동 사용
   PUSH_ZONE: 'master',          // 지수 주임님(관리자) 기기
   PUSH_LINK: 'https://coarfamily-cyber.github.io/POSCO-M/JISU/',
   PUSH_ON_REVIEW: true,         // 등록 0건(확인필요)일 때도 알림을 보낼지
@@ -946,6 +946,24 @@ var JISU_MAIL_PARSER = (function () {
   /* ◈◇◆ 는 항상, ■▶● 는 뒤에 날짜가 올 때만 끊는다(일반 불릿 보호) */
   var LOT_SPLIT_RE = /\s*(?=[◈◇◆]|[■▶●]\s*\d{1,2}\s*[\/.]\s*\d{1,2})/g;
   var LOT_TAIL_RE = /감사합니다|고맙습니다|\*\s*포스코퓨처엠|본\s*메일과\s*첨부된\s*자료에는|본\s*메일은\s*지정된\s*수신자만|This\s+e-mail/;
+  /* 한 줄로 뭉친 포워딩 메일에서 LOT 번호 뒤에 표 텍스트가 바로 붙는다 —
+     '…01526100063-03구분1주차합계12/1…' 처럼 카드 한 장이 수천 자로 부풀던 문제 (2026-12-23).
+     표/서명 경계 또는 LOT 에 쓸 수 없는 글자 앞에서 끊는다. */
+  var LOT_TABLE_BOUNDARY_RE = /구분\s*\d*\s*주차|합계|LG\s*에너지|삼성\s*SDI|SK\s*(?:ON|온)|Panasonic|GS\s*Yuasa|감사합니다|고맙습니다/i;
+  var LOT_BAD_CHAR_RE = /[^0-9A-Za-z~～,\-\s]/;
+
+  function cutLotTableBoundary_(s) {
+    var t = String(s == null ? '' : s);
+    var m = t.match(LOT_TABLE_BOUNDARY_RE);
+    return m ? t.slice(0, m.index) : t;
+  }
+
+  function sanitizeLotTail_(s) {
+    var t = cutLotTableBoundary_(s);
+    var bad = t.search(LOT_BAD_CHAR_RE);
+    if (bad >= 0) t = t.slice(0, bad);
+    return t.replace(/\s+/g, ' ').trim();
+  }
 
   function cutLotTail_(s) {
     var t = String(s == null ? '' : s);
@@ -1081,26 +1099,31 @@ var JISU_MAIL_PARSER = (function () {
         var looseTon = /\d+(?:\.\d+)?\s*(?:ton|톤|t)(?![A-Za-z가-힣])/i.test(head);
         if (parenTon || (looseTon && mapPlant2Product_(head, curCustomer))) {
           flushPending();
+          var tailLot = tail ? sanitizeLotTail_(tail) : '';
           pending = {
             customer: curCustomer,
             status: curStatus,
             date: curDate,
             head: head,
-            lots: tail ? [tail] : []
+            lots: tailLot ? [tailLot] : []
           };
           skip[i] = 1;
           continue;
         }
       }
 
-      /* 줄바꿈되어 이어진 LOT 번호 (~01226110231A91S, 00052612026672 등) */
-      if (pending && /^[~～]?\s*[A-Z0-9]{6,}[A-Z0-9\-~,\s]*$/i.test(l)) {
-        if (/^[~～]/.test(l) && pending.lots.length) {
-          pending.lots[pending.lots.length - 1] += ' ' + l;
-        } else {
-          pending.lots.push(l);
+      /* 줄바꿈되어 이어진 LOT 번호 (~01226110231A91S, 00052612026672 등) —
+         표 텍스트가 뒤에 붙은 줄('~ 01526100063-03구분1주차합계…')도 경계에서 끊는다 */
+      if (pending) {
+        var lotLine = cutLotTableBoundary_(l).trim();
+        if (/^[~～]?\s*[A-Z0-9]{6,}[A-Z0-9\-~,\s]*$/i.test(lotLine) && !LOT_BAD_CHAR_RE.test(lotLine)) {
+          if (/^[~～]/.test(lotLine) && pending.lots.length) {
+            pending.lots[pending.lots.length - 1] += ' ' + lotLine;
+          } else {
+            pending.lots.push(lotLine);
+          }
+          skip[i] = 1;
         }
-        skip[i] = 1;
       }
     }
     flushPending();
@@ -1567,11 +1590,22 @@ function dbGet_(key) {
   throw new Error('DB 읽기 실패(' + key + '): ' + lastErr);
 }
 
+/* PUSH_TOKEN — CFG 값이 비어 있으면 Apps Script 스크립트 속성('PUSH_TOKEN')에서 읽는다 (2026-12-23).
+   GEMINI_API_KEY 와 같은 방식이며, 속성이 없거나 조회가 실패하면 빈 문자열을 돌려준다. */
+function getPushToken_() {
+  if (CFG.PUSH_TOKEN) return String(CFG.PUSH_TOKEN).trim();
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
 /* 성공 {ok:true} / 충돌(412)은 {ok:false, conflict:true} / 그 밖의 오류는 throw
    DB 규칙이 잠겨 있어 RTDB 직접 접근 대신 서버 통로(api/mail-bridge)로 읽고 쓴다.
-   인증은 푸시와 같은 서버 토큰(CFG.PUSH_TOKEN), ETag 조건부 쓰기는 서버가 전달한다. */
+   인증은 푸시와 같은 서버 토큰(CFG.PUSH_TOKEN 또는 ScriptProperties('PUSH_TOKEN')), ETag 조건부 쓰기는 서버가 전달한다. */
 function bridgeCall_(req) {
-  req.token = CFG.PUSH_TOKEN;
+  req.token = getPushToken_();
   var res = UrlFetchApp.fetch(CFG.BRIDGE_URL, {
     method: 'post',
     contentType: 'application/json; charset=utf-8',
@@ -1606,7 +1640,8 @@ function sendPush_(title, body, tag) {
     badge: 1
   };
   var headers = { 'Content-Type': 'application/json; charset=utf-8' };
-  if (CFG.PUSH_TOKEN) headers['Authorization'] = 'Bearer ' + CFG.PUSH_TOKEN;
+  var pushToken = getPushToken_();
+  if (pushToken) headers['Authorization'] = 'Bearer ' + pushToken;
   try {
     var res = UrlFetchApp.fetch(CFG.PUSH_URL, {
       method: 'post', payload: JSON.stringify(payload), headers: headers, muteHttpExceptions: true
@@ -2194,6 +2229,12 @@ function testAll_() {
   var rBlob = JISU_MAIL_PARSER.parse(sampleLotMailOneLine, '2026-12-14');
   t('한 줄 뭉침 메일 2건·경고 0', rBlob.items.length === 2 && rBlob.warnings.length === 0, JSON.stringify(rBlob.items) + ' / ' + JSON.stringify(rBlob.warnings));
   t('한 줄 뭉침 C3B·L1 LOT 포함', rBlob.items.some(function (c) { return c.date === '2026-12-24' && /C3B 오창 1\.2 TON/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }) && rBlob.items.some(function (c) { return c.date === '2026-12-22' && /L1 PAS-L1 18 TON/.test(c.text) && /01526100059-12~01526100063-03/.test(c.text); }), JSON.stringify(rBlob.items));
+
+  /* 2026-12-23 12:16 메일 — 한 줄로 뭉친 본문에서 LOT 뒤에 표가 붙어('…-03구분1주차합계12/1…') 카드가 부풀던 문제 */
+  var sampleLotMailGlued = 'Subject: FW: (12/21 기준) 음극재 12월 출하 일정 공유 안녕하십니까. 세종음극재공장입니다. ◈ GS Yuasa ◆12/22 포스코인터 CP14G1450kg( 18 ton):015 26100 059 - 12 ~ 015 26100 063 -03구분1주차합계12/1 12/2 12/3 12/4 12/7 12/8 12/9 12/10 12/14 12/15 12/16 12/17 12/18 ◈ LG 에너지솔루션 ◆ 12/22 오창 C3B600kg(1.2ton): 001 2605240 045 B02D - 08~09 감사합니다. 홍관표';
+  var rGlued = JISU_MAIL_PARSER.parse(sampleLotMailGlued, '2026-12-21');
+  t('LOT 뒤 표 텍스트 절단(구분1주차합계)', rGlued.items.some(function (c) { return c.date === '2026-12-22' && c.target === 'outbound:L1' && /\(450 KG · LOT 01526100059-12~01526100063-03\)$/.test(c.text); }) && !rGlued.items.some(function (c) { return /구분|합계/.test(c.text); }), JSON.stringify(rGlued.items));
+  t('PUSH_TOKEN 속성 조회 함수', typeof getPushToken_() === 'string', typeof getPushToken_());
 
   /* 본문 LOT + 인라인 일정표 이미지가 같은 날짜·품목·톤수면 1건으로 병합 (2026-12-14) */
   var mergedCards = mergeLotAndMatrixCards_([
