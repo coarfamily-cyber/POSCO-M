@@ -300,9 +300,17 @@ test('④ TBM 모달 — 야간에도 상단·하단 저장 형광 라임(#DEFF3
   assert.ok(sigBg === 'rgb(255, 255, 255)' || sigBg === 'rgb(250, 250, 250)', '서명칸이 밝은(흰) 배경이 아니다: ' + sigBg);
   assert.equal(w.getComputedStyle(sigCell).color, 'rgb(17, 24, 39)', '서명칸 글자가 진하지 않다');
   const paper = w.getComputedStyle(d.getElementById('tbmPaper'));
-  assert.ok(/inbound-hdr-brush-night\.webp/.test(paper.backgroundImage), '종이 프레임에 야간 유화 이미지가 없다: ' + paper.backgroundImage.slice(0, 120));
-  assert.ok(/inbound-hdr-brush-night\.webp/.test(w.getComputedStyle(d.querySelector('#tbmModal .tbm-shell')).backgroundImage), '모달 쉘에 야간 유화 이미지가 없다');
-  assert.ok(paper.borderTopWidth === '10px' && paper.borderTopStyle === 'solid', '종이 유화 프레임 두께가 10px solid 가 아니다: ' + paper.borderTopWidth + ' ' + paper.borderTopStyle);
+  /* 2026-12-24 17:47 수뽕 님 지시 — TBM 전용 주간·야간 공통 크림 테마 적용으로 화면의 야간 유화 배경은 제거되고
+     크림 그라데이션 + 순백 종이로 바뀌었다. 기존 야간 유화 규칙은 소스에 남아 있고 data-tbm-cream="off" 1줄 롤백 시 복원된다. */
+  assert.equal(paper.backgroundImage, 'none', '크림 테마에서 종이 야간 유화 배경이 제거되지 않았다: ' + paper.backgroundImage.slice(0, 120));
+  const shellBgImg = w.getComputedStyle(d.querySelector('#tbmModal .tbm-shell')).backgroundImage;
+  assert.ok(!/inbound-hdr-brush-night\.webp/.test(shellBgImg) && /linear-gradient/.test(shellBgImg), '모달 쉘이 크림 그라데이션으로 바뀌지 않았다: ' + shellBgImg.slice(0, 120));
+  /* jsdom 은 var() border-color 를 계산하지 못하므로 프레임 두께 규격은 소스로 확인한다(실브라우저 실측은 tbm-cream-20261224-qa.py) */
+  assert.ok(INDEX.includes('.tbm-paper{width:794px;flex:0 0 auto;color:#111827;padding:18px 22px 14px;border:10px solid transparent;'), '종이 프레임 10px solid 규격이 변형됐다');
+  d.getElementById('tbmModal').setAttribute('data-tbm-cream', 'off');
+  assert.ok(/inbound-hdr-brush-night\.webp/.test(w.getComputedStyle(d.getElementById('tbmPaper')).backgroundImage), '롤백(data-tbm-cream=off) 시 종이 프레임 야간 유화가 돌아오지 않는다');
+  assert.ok(/inbound-hdr-brush-night\.webp/.test(w.getComputedStyle(d.querySelector('#tbmModal .tbm-shell')).backgroundImage), '롤백(data-tbm-cream=off) 시 모달 쉘 야간 유화가 돌아오지 않는다');
+  d.getElementById('tbmModal').removeAttribute('data-tbm-cream');
   assert.equal(w.getComputedStyle(d.getElementById('tbmPhotoBtn')).backgroundImage.includes('inbound-hdr-brush-day.webp'), true, 'PHOTO 버튼 크림 유화 톤이 깨졌다');
   assert.equal(w.getComputedStyle(bot).position, 'absolute', '하단 저장 버튼 위치 고정(position:absolute)이 깨졌다');
   assert.deepEqual(errors.filter(e => !/firebase|auth/i.test(e)), [], errors.join(' | '));

@@ -123,6 +123,11 @@ var JISU_MAIL_PARSER = (function () {
   function normText(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
   var BULLETS = /^[`📅📆🗓📌✅✔🔹🔸▪▫■□▶▷►●○◆◇★☆•·※#*\-–—\/]+/;
+  /* 2026-12-24 — 앞머리 상태 태그([취소]·[변경]·[긴급]·[공지]·[특이사항]).
+     '◆`[취소] 12/29 …' 처럼 태그가 날짜 앞에 오면 날짜를 못 읽어 앞 줄 날짜로 떨어지던 문제를 막는다. */
+  var LEAD_TAG_RE = /^(?:\[\s*(긴급|전체\s*공지(?:사항)?|공지(?:사항)?|특이\s*사항|취소|변경)\s*\]|\(\s*(긴급|공지(?:사항)?|취소|변경)\s*\)|【\s*(긴급|공지(?:사항)?|취소|변경)\s*】)\s*/;
+  var END_CANCEL_RE = /\s*(?:\[\s*취소\s*\]|\(\s*취소\s*\)|【\s*취소\s*】)\s*$/;
+  var END_CHANGE_RE = /\s*(?:\[\s*변경\s*\]|\(\s*변경\s*\)|【\s*변경\s*】)\s*$/;
 
   /* 머리 기호·번호·요일 접두 정리 — "1. 12/9 입고 …" 의 '1.' 이 날짜를 깨지 않게 */
   function stripLead(s, withBracket) {
@@ -278,8 +283,9 @@ var JISU_MAIL_PARSER = (function () {
     var m;
     m = s.match(/^(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})\s*일?/);
     if (m) return { y: +m[1], mo: +m[2], d: +m[3], len: m[0].length };
-    /* 2자리 연도 '27.01/07' · '27.01.07' → 2027-01-07 (2026-12-23 메일의 ◆`27.01/07) */
-    m = s.match(/^(\d{2})\s*\.\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?!\d)/);
+    /* 2자리 연도 '27.01/07' · '27-01-07' · '27/01/07' → 2027-01-07 (2026-12-23 메일의 ◆`27.01/07)
+       2026-12-24 — 첫 구분자를 /·- 로 쓴 표기도 같은 두 자리 연도로 읽는다(20~39 만 연도로 인정해 '12-24' 같은 날짜와 구분) */
+    m = s.match(/^([2-3]\d)\s*[.\/-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?!\d)/);
     if (m) return { y: 2000 + (+m[1]), mo: +m[2], d: +m[3], len: m[0].length };
     m = s.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
     if (m) return { y: 0, mo: +m[1], d: +m[2], len: m[0].length };
@@ -372,7 +378,7 @@ var JISU_MAIL_PARSER = (function () {
     var t = String(s == null ? '' : s), m;
     m = t.match(/(\d{4})\s*[년.\-\/]\s*(\d{1,2})\s*[월.\-\/]\s*(\d{1,2})\s*일?/);
     if (m) return dayFromParts(+m[1], +m[2], +m[3], -1, base);
-    m = t.match(/(?:^|[^0-9])(\d{2})\s*\.\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?![0-9])/);
+    m = t.match(/(?:^|[^0-9])([2-3]\d)\s*[.\/-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?![0-9])/);
     if (m) return dayFromParts(2000 + (+m[1]), +m[2], +m[3], -1, base);
     m = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일?/);
     if (m) return dayFromParts(0, +m[1], +m[2], -1, base);
@@ -679,14 +685,22 @@ var JISU_MAIL_PARSER = (function () {
   function parseLine(line) {
     var s = String(line == null ? '' : line).trim();
     if (!s) return null;
-    var kind = 'instruction', urgent = false, m, pass, changed;
+    var kind = 'instruction', urgent = false, canceled = false, modified = false, m, pass, changed;
+    function ret(o) { o.canceled = canceled; o.modified = modified; return o; }
     for (pass = 0; pass < 3; pass++) {
       changed = false;
       if (/^[!！]/.test(s)) { urgent = true; s = s.replace(/^[!！]+\s*/, ''); changed = true; }
       if (/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급(?=[\s:：\/\-]))/.test(s)) { urgent = true; s = s.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|긴급)\s*[:：\/\-]?\s*/, ''); changed = true; }
       if (/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?(?=[\s:：\/\-]|$))/.test(s)) { kind = 'notice'; s = s.replace(/^(?:\[공지(?:사항)?\]|\(공지(?:사항)?\)|【공지(?:사항)?】|공지(?:사항)?)\s*[:：\/\-]?\s*/, ''); changed = true; }
+      /* 2026-12-24 — 취소·변경 태그는 카드 표시로 옮긴다(취소 항목은 등록하지 않고 경고로 남김) */
+      if (/^(?:\[\s*취소\s*\]|\(\s*취소\s*\)|【\s*취소\s*】)/.test(s)) { canceled = true; s = s.replace(/^(?:\[\s*취소\s*\]|\(\s*취소\s*\)|【\s*취소\s*】)\s*[:：\/\-]?\s*/, ''); changed = true; }
+      if (/^(?:\[\s*변경\s*\]|\(\s*변경\s*\)|【\s*변경\s*】)/.test(s)) { modified = true; s = s.replace(/^(?:\[\s*변경\s*\]|\(\s*변경\s*\)|【\s*변경\s*】)\s*[:：\/\-]?\s*/, ''); changed = true; }
       if (!changed) break;
     }
+    if (!s) return null;
+    /* 꼬리 태그 — '오창 C3B 600kg (1.2ton) (취소)' · '… (변경)' */
+    if (END_CANCEL_RE.test(s)) { canceled = true; s = s.replace(END_CANCEL_RE, '').trim(); }
+    if (END_CHANGE_RE.test(s)) { modified = true; s = s.replace(END_CHANGE_RE, '').trim(); }
     if (!s) return null;
 
     /* [출고] 내용 → "출고 내용" */
@@ -727,26 +741,26 @@ var JISU_MAIL_PARSER = (function () {
           break;
         }
       }
-      return { target: mtgt, kind: 'memo', text: stripSentenceTail(rest), urgent: mUrgent };
+      return ret({ target: mtgt, kind: 'memo', text: stripSentenceTail(rest), urgent: mUrgent });
     }
 
     /* 제품 톤수("L1 18t")·똥백 — L1 은 출고·L1 하위 버튼 (2026-12-14) */
-    if (/^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(s)) return { target: (/^L\s*1(?![0-9])/i.test(s) ? 'outbound:L1' : 'outbound'), kind: kind, text: s, urgent: urgent };
-    if (/^똥백(?![가-힣])/.test(s)) return { target: 'packaging', kind: kind, text: s, urgent: urgent };
+    if (/^L\s*\d+\s*[0-9][0-9.,]*\s*(?:TON|톤|t)?$/i.test(s)) return ret({ target: (/^L\s*1(?![0-9])/i.test(s) ? 'outbound:L1' : 'outbound'), kind: kind, text: s, urgent: urgent });
+    if (/^똥백(?![가-힣])/.test(s)) return ret({ target: 'packaging', kind: kind, text: s, urgent: urgent });
 
     /* 공장간 이송 2공장 ↔ 1공장 */
     var tr = s.match(/^(?:([출입]고)\s*)?([12])\s*공장\s*(?:→|->|⇒|=>|⟶|➔|➜)\s*([12])\s*공장(?=\s|$|[^\s])(.*)$/);
     if (tr && tr[2] !== tr[3]) {
       var core = s.slice(tr[1] ? tr[1].length : 0).trim();
       var tgt = tr[2] === '2' ? 'outbound:2공장→1공장' : 'inbound:1공장→2공장';
-      return { target: tgt, kind: kind, text: core, urgent: urgent };
+      return ret({ target: tgt, kind: kind, text: core, urgent: urgent });
     }
     /* 외부 이송 — 세종2공장에서 나가면 출고, 들어오면 입고 */
     if (/^(?:출고\s*[:：\/|\-]?\s*)?(?:세종\s*(?:음극재\s*)?2\s*공장)\s*(?:→|⇒|->|=>|⟶|➔|➜)\s*\S/.test(s)) {
-      return { target: 'outbound', kind: kind, text: s.replace(/^출고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent };
+      return ret({ target: 'outbound', kind: kind, text: s.replace(/^출고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent });
     }
     if (/^(?:입고\s*[:：\/|\-]?\s*)?(?!출고(?:[\s:]|$))[^\s→>-][^→>\n]{0,32}?(?:→|⇒|->|=>|⟶|➔|➜)\s*(?:세종\s*(?:음극재\s*)?2\s*공장)(?=\s|$|[^가-힣0-9])/.test(s)) {
-      return { target: 'inbound', kind: kind, text: s.replace(/^입고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent };
+      return ret({ target: 'inbound', kind: kind, text: s.replace(/^입고\s*[:：\/|\-]?\s*/, '').trim(), urgent: urgent });
     }
 
     /* 2공장 월간 출하 품목 4종 → 출고 하위 버튼 분배, 대시보드(index.html L14853)와 같은 키:
@@ -775,22 +789,22 @@ var JISU_MAIL_PARSER = (function () {
         /* 카드 글자는 품목 코드를 그대로 둔다 — 푸시·보고서·엑셀에는 버튼 이름이 안 보이고 글자만 남는다.
            (대시보드 수동 입력 파서는 앞에 버튼을 보면서 넣으므로 코드를 빼 지만, 메일 카드는 글자만 남으므로 유지) */
         var cleaned = obStrip.replace(/^(?:세종\s*(?:음극재\s*)?)?2\s*공장\s*/, '').trim() || obStrip;
-        return { target: obSub, kind: kind, text: cleaned, urgent: urgent };
+        return ret({ target: obSub, kind: kind, text: cleaned, urgent: urgent });
       }
     }
 
     /* 여러 동 (1, 2동) — 첫 동으로 */
     var mb = s.match(/^([1-4])\s*(?:[,·、~～\/]\s*[1-4]\s*|[1-4]?\s*)동\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/) ||
       s.match(/^([1-4])\s*[,·、~～\/]\s*[1-4]\s*동(?=\s|$)/);
-    if (mb) return { target: mb[1], kind: kind, text: s, urgent: urgent };
+    if (mb) return ret({ target: mb[1], kind: kind, text: s, urgent: urgent });
 
-    if (/^출하\s*준비$/.test(s)) return { target: 'outbound', kind: kind, text: '출하준비', urgent: urgent };
+    if (/^출하\s*준비$/.test(s)) return ret({ target: 'outbound', kind: kind, text: '출하준비', urgent: urgent });
 
     if (/^전체(?=[\s:：\/\-]|$)/.test(s)) {
       var r2 = s.replace(/^전체\s*[:：\/\-]?\s*/, '').replace(/^공지(?:사항)?\s*[:：\/\-]?\s*/, '');
       if (/^[!！]/.test(r2)) { urgent = true; r2 = r2.replace(/^[!！]+\s*/, ''); }
       if (!r2) return null;
-      return { target: '*', kind: 'notice', text: r2, urgent: urgent };
+      return ret({ target: '*', kind: 'notice', text: r2, urgent: urgent });
     }
 
     /* 구역 접두사 */
@@ -811,15 +825,15 @@ var JISU_MAIL_PARSER = (function () {
         urgent = true; restT = restT.replace(/^(?:\[긴급\]|\(긴급\)|【긴급】|[!！]+|긴급)\s*[:：\/\-]?/, '').trim();
       }
       if (!restT) return null;
-      return { target: key, kind: kd, text: restT, urgent: urgent };
+      return ret({ target: key, kind: kd, text: restT, urgent: urgent });
     }
 
     if (kind === 'notice') {
       var rn = s.trim().replace(/^[:：\-\/]\s*/, '');
-      if (rn) return { target: '*', kind: 'notice', text: rn, urgent: urgent };
+      if (rn) return ret({ target: '*', kind: 'notice', text: rn, urgent: urgent });
       return null;
     }
-    return { err: s };
+    return ret({ err: s });
   }
 
   /* 톤수만 적힌 줄 (일정표 5열) — 날짜 표기는 제외 */
@@ -851,6 +865,15 @@ var JISU_MAIL_PARSER = (function () {
     if (!/[0-9A-Za-z\uAC00-\uD7A3]/.test(t)) return;
     if (isBareZoneLine(t)) return;
     if (isOnlyVerbTail(t)) return;
+    /* 2026-12-24 — 취소·변경 표시는 카드 플래그로 옮긴다. 취소 카드는 parseMail 에서 등록 제외 + 경고 */
+    var cancelTag = END_CANCEL_RE.test(t) || /(?:^|\s)[\[\(【]\s*취소\s*[\]\)】]/.test(t);
+    var changeTag = END_CHANGE_RE.test(t) || /(?:^|\s)[\[\(【]\s*변경\s*[\]\)】]/.test(t);
+    var p = null;
+    function pushItem(o) {
+      if (cancelTag || (p && p.canceled)) o.cancel = true;
+      if (changeTag || (p && p.modified)) o.changed = true;
+      items.push(o);
+    }
 
     /* 표의 톤수 칸 — 구역 제목 아래에서는 품목 수량이라 카드로 만들지 않는다.
        단 'L1 18t' 처럼 제품명이 붙은 줄은 품목이므로 그 구역 작업으로 남긴다. */
@@ -858,25 +881,25 @@ var JISU_MAIL_PARSER = (function () {
     if (isTonnageOnly(t) || isProductTon) {
       if (section && !isProductTon) return;
       if (section && isProductTon) {
-        items.push({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
+        pushItem({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
         return;
       }
       var tc = isProductTon ? t : tonnageText(t);
       if (!tc) return;
       /* 'L1 18t' 는 출고·L1 하위 버튼으로 (대시보드 index.html L14818 과 같게, 2026-12-14) */
       var ptTarget = /^L\s*1(?![0-9])/i.test(t) ? 'outbound:L1' : 'outbound';
-      items.push({ date: date, target: ptTarget, kind: 'instruction', text: tc, urgent: false, tonText: tc });
+      pushItem({ date: date, target: ptTarget, kind: 'instruction', text: tc, urgent: false, tonText: tc });
       return;
     }
     /* "출고 | 18" · "출고 52.5" — 구역 낱말 뒤가 톤수면 그대로 톤수 카드 (파싱 전에 처리) */
     var noZoneT = t.replace(/^(?:출고|출하\s*준비|출하)\s*[:：\/|,\-]?\s*/, '');
     if (noZoneT !== t && isTonnageOnly(noZoneT)) {
       var tc2 = tonnageText(noZoneT);
-      if (tc2) { items.push({ date: date, target: 'outbound', kind: 'instruction', text: tc2, urgent: false, tonText: tc2 }); return; }
+      if (tc2) { pushItem({ date: date, target: 'outbound', kind: 'instruction', text: tc2, urgent: false, tonText: tc2 }); return; }
     }
 
     var timeLead = '';
-    var p = parseLine(t);
+    p = parseLine(t);
     if (!p || p.err) {
       var tm = t.match(BATCH_TIME_LEAD);
       if (tm) {
@@ -891,14 +914,14 @@ var JISU_MAIL_PARSER = (function () {
       var tg = p.target;
       if (!tg) tg = section || '';
       if (!tg) { warnings.push('구역을 알 수 없어 건너뜀: ' + t); return; }
-      items.push({
+      pushItem({
         date: date, target: tg, kind: p.kind || 'instruction',
         text: timeLead + (p.text || ''), urgent: !!p.urgent, tonText: ''
       });
       return;
     }
     if (section) {
-      items.push({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
+      pushItem({ date: date, target: section, kind: 'instruction', text: t, urgent: false, tonText: '' });
       return;
     }
     warnings.push('구역 없음(검토 필요): ' + t);
@@ -1183,6 +1206,27 @@ var JISU_MAIL_PARSER = (function () {
     });
     var lotSkip = lotCards._skip || {};
 
+    /* 2026-12-24 — 날짜 뒤 남은 글의 앞 구두점을 걷어내되 상태 태그([취소]·[변경]·[긴급]·[공지])는 살린다.
+       예전에는 맨 앞 '(' '[' 를 지워 '(취소) …' 가 '취소) …' 로 망가졌다. */
+    function cleanLeadRest(s) {
+      var x = String(s == null ? '' : s).replace(/^[\s\-–—·,|:：.]+/, '');
+      var tm = x.match(LEAD_TAG_RE);
+      var tag = '';
+      if (tm) {
+        tag = '[' + String(tm[1] || tm[2] || tm[3] || '').replace(/\s+/g, ' ') + '] ';
+        x = x.slice(tm[0].length);
+      } else {
+        /* '[출고] L1 18톤' · '【입고】 HH 36 TON' — 구역 이름 대괄호는 태그로 살린다(안쪽 ']' 가 남던 문제) */
+        var zm = x.match(/^[\[\(【]([^\]\)】]{1,16})[\]\)】]\s*/);
+        if (zm && (zm[1].replace(/\s+/g, '').toUpperCase() === '전체' || aliasExact(zm[1].replace(/\s+/g, '').toUpperCase()))) {
+          tag = zm[0];
+          x = x.slice(zm[0].length);
+        }
+      }
+      var rest = x.replace(/^[\s\-–—·,|:：()\[\].]+/, '').replace(/^\((?:[월화수목금토일])(?:요일)?\)\s*/, '').trim();
+      return { tag: tag, rest: rest };
+    }
+
     var curDate = null, curDates = null, curSection = '';
 
     for (var i = 0; i < lines.length; i++) {
@@ -1199,6 +1243,16 @@ var JISU_MAIL_PARSER = (function () {
       if (/^\|/.test(line)) line = line.replace(/\|/g, ' ').replace(/\s{2,}/g, ' ').trim();
       if (!line) continue;
       if (!/[0-9A-Za-z\uAC00-\uD7A3]/.test(line)) continue;
+      /* 2026-12-24 — 앞머리 태그([취소]·[변경]·[긴급]·[공지]·[특이사항])가 날짜 앞에 와도 날짜를 읽게 떼었다가
+         내용 앞에 다시 붙인다. ('[취소] 12/28 삼성SDI 천진 4ton' → 12/28 날짜 유지 + 취소 카드) */
+      var preTags = '';
+      for (var pt = 0; pt < 3; pt++) {
+        var ptm = line.match(LEAD_TAG_RE);
+        if (!ptm) break;
+        preTags += '[' + String(ptm[1] || ptm[2] || ptm[3] || '').replace(/\s+/g, ' ') + '] ';
+        line = line.slice(ptm[0].length).trim();
+      }
+      if (!line) continue;
       var lead = stripLead(line, false);
       if (!lead) continue;
       if (isNoiseLine(lead)) continue;
@@ -1206,27 +1260,27 @@ var JISU_MAIL_PARSER = (function () {
       /* 1) 앞머리 날짜 — 날짜만 있으면 이후 줄의 기준일, 날짜+내용이면 그 날짜 작업 */
       var dm = leadDates(lead, base);
       if (dm) {
-        var rest = dm.rest.replace(/^[\s\-–—·,|:：()\[\].]+/, '')
-          .replace(/^\((?:[월화수목금토일])(?:요일)?\)\s*/, '').trim();
+        var lr = cleanLeadRest(dm.rest);
+        var rest = lr.rest, restTag = preTags + lr.tag;
         if (!rest || isTimeOnly(rest)) {
-          curDate = dm.dates.length === 1 ? dm.dates[0] : null;
-          curDates = dm.dates.length > 1 ? dm.dates : null;
-          continue;
+          if (!rest) { curDate = dm.dates.length === 1 ? dm.dates[0] : null;
+            curDates = dm.dates.length > 1 ? dm.dates : null;
+            continue; }
         }
         curDate = dm.dates[dm.dates.length - 1];
         curDates = null;
-        for (var di = 0; di < dm.dates.length; di++) addItem(out.items, out.warnings, dm.dates[di], rest, curSection);
+        for (var di = 0; di < dm.dates.length; di++) addItem(out.items, out.warnings, dm.dates[di], restTag + rest, curSection);
         continue;
       }
 
       /* 1-1) 달력에 없는 날짜(12/32, 2/30 등) — 경고 남기고 뒤쪽 내용은 기준일로 등록 (2026-12-08) */
       var badTok = dateToken(lead);
       if (badTok && !resolveDate(badTok, base)) {
-        var badRest = lead.slice(badTok.len).replace(/^[\s\-–—·,|:：()\[\].]+/, '')
-          .replace(/^\((?:[월화수목금토일])(?:요일)?\)\s*/, '').trim();
+        var br = cleanLeadRest(lead.slice(badTok.len));
+        var badRest = br.rest;
         out.warnings.push('없는 날짜 ' + badTok.mo + '/' + badTok.d + ' 건너뜀' + (badRest ? ' (내용은 기준일로 등록)' : ''));
         curDate = base; curDates = null;
-        if (badRest && !isTimeOnly(badRest)) addItem(out.items, out.warnings, base, badRest, curSection);
+        if (badRest && !isTimeOnly(badRest)) addItem(out.items, out.warnings, base, preTags + br.tag + badRest, curSection);
         continue;
       }
 
@@ -1235,22 +1289,41 @@ var JISU_MAIL_PARSER = (function () {
       if (sec) { curSection = sec; continue; }
 
       /* 3) 일반 작업 줄 */
+      var leadFull = preTags + lead;
       if (curDates && curDates.length) {
-        for (var ci = 0; ci < curDates.length; ci++) addItem(out.items, out.warnings, curDates[ci], lead, curSection);
+        for (var ci = 0; ci < curDates.length; ci++) addItem(out.items, out.warnings, curDates[ci], leadFull, curSection);
       } else {
-        addItem(out.items, out.warnings, curDate || base, lead, curSection);
+        addItem(out.items, out.warnings, curDate || base, leadFull, curSection);
       }
     }
 
-    /* 단위 표기 통일 + 파렛트 288 EA = 1대 환산 (2026-12-08) */
+    /* 단위 표기 통일 + 파렛트 288 EA = 1대 환산 (2026-12-08)
+       2026-12-24 — 취소 표시 카드는 등록 대상에서 빼고 경고로 남긴다. 변경 표시 카드는 글 끝에 (변경) 을 붙인다. */
     out.items.forEach(function (it) {
-      if (it && it.text && it.kind !== 'memo' && it.kind !== 'notice') {
+      if (!it || !it.text) return;
+      var rawT = String(it.text);
+      var isCancel = it.cancel || END_CANCEL_RE.test(rawT) || /(?:^|\s)[\[\(【]\s*취소\s*[\]\)】]/.test(rawT);
+      if (isCancel) {
+        it.cancel = true;
+        out.warnings.push('취소 표시 항목은 등록하지 않음(' + it.date + '): ' + normText(rawT));
+        return;
+      }
+      var isChanged = it.changed || END_CHANGE_RE.test(rawT) || /(?:^|\s)[\[\(【]\s*변경\s*[\]\)】]/.test(rawT);
+      if (it.kind !== 'memo' && it.kind !== 'notice') {
         it.text = cutLotTableBoundary_(it.text, true).trim();
         it.text = normUnitFor(it.text, it.target);
         /* '2026-12-24 | 출고 · C3B …' 의 '출고' 가 구역으로 빠져나가 앞에 '· ' 만 남는 경우 (2026-12-14) */
         it.text = it.text.replace(/^[·•]\s+/, '');
+        if (isChanged) {
+          it.changed = true;
+          it.text = it.text.replace(END_CHANGE_RE, '').replace(/\s*[\[\(【]\s*변경\s*[\]\)】]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!/\(변경\)/.test(it.text)) it.text += ' (변경)';
+        }
+      } else if (isChanged) {
+        it.changed = true;
       }
     });
+    out.items = out.items.filter(function (it) { return it && !it.cancel; });
 
     /* 같은 날짜·구역·내용이 한 메일 안에 두 번 나오면 한 번만 */
     var seen = {}, kept = [];
@@ -1359,15 +1432,34 @@ var JISU_MAIL_PARSER = (function () {
       var d = String(x.day || x.date || x.sched || '');
       have[d + '|' + String(x.target || '') + '|' + String(x.kind || '') + '|' + normText(x.text || '')] = 1;
     });
-    var kept = [], dup = 0, seen = {};
+    function bz(t) { return String(t || '').split(':')[0]; }
+    var kept = [], dup = 0, seen = {}, conflicts = [];
     (incoming || []).forEach(function (c) {
       var d = String(c.day || c.date || '');
       var k = d + '|' + String(c.target || '') + '|' + String(c.kind || '') + '|' + normText(c.text || '');
       if (have[k] || seen[k]) { dup++; return; }
       seen[k] = 1;
+      /* 2026-12-24 — 기존 일정과 대조: 문구만 다른 같은 항목((변경)·LOT 표기 차이)은 중복으로 접고,
+         같은 날짜·구역·품목코드인데 내용이 다르면 변경 의심 경고를 남긴다(기존 기록은 건드리지 않는다). */
+      var sameItem = false, core = itemCore_(c.text), code = prodCode_(c.text);
+      (existing || []).forEach(function (x) {
+        if (!x || typeof x !== 'object') return;
+        var xd = String(x.day || x.date || x.sched || '');
+        if (xd !== d || bz(x.target) !== bz(c.target)) return;
+        var xc = itemCore_(x.text);
+        if (core && xc === core) {
+          if (itemLoose_(x.text) !== itemLoose_(c.text)) {
+            conflicts.push({ date: d, code: code, target: bz(c.target), incoming: normText(c.text), existing: normText(x.text), same: true });
+          }
+          sameItem = true;
+        } else if (code && prodCode_(x.text) === code) {
+          conflicts.push({ date: d, code: code, target: bz(c.target), incoming: normText(c.text), existing: normText(x.text), same: false });
+        }
+      });
+      if (sameItem) { dup++; return; }
       kept.push(c);
     });
-    return { kept: kept, dup: dup };
+    return { kept: kept, dup: dup, conflicts: conflicts };
   }
 
   /* ---------------- 처리 대상 판별 (광고·개인 메일 차단) ------------- */
@@ -1500,10 +1592,11 @@ var JISU_MAIL_PARSER = (function () {
     for (var i = 0; i < rows.length; i++) {
       var dates = [];
       rows[i].forEach(function (c) {
-        var m = c.match(/^(\d{1,2})\/(\d{1,2})$/);
+        /* 2026-12-24 — '12/24(수)' · '12/24 (수)' · '12/24<br>(수)' 처럼 요일이 붙은 날짜 칸도 읽는다 */
+        var m = c.match(/^(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\(?\s*[월화수목금토일](?:요일)?\s*\)?)?$/);
         if (m) dates.push({ mo: +m[1], d: +m[2] });
       });
-      if (dates.length < 5) continue;
+      if (dates.length < 3) continue;
       var vals = null;
       for (var j = i + 1; j <= i + 3 && j < rows.length; j++) {
         var li = -1;
@@ -1512,7 +1605,7 @@ var JISU_MAIL_PARSER = (function () {
         }
         if (li < 0) continue;
         var rest = rows[j].slice(li + 1);
-        var numeric = rest.every(function (c) { return c === '' || /^[\d,]+(\.\d+)?$/.test(c); });
+        var numeric = rest.every(function (c) { return c === '' || c === '-' || c === '–' || /^[\d,]+(\.\d+)?\s*(?:TON|톤|t)?$/i.test(c); });
         if (!numeric) continue;
         if (rest.length === dates.length + 1) rest = rest.slice(0, dates.length);
         if (rest.length !== dates.length) continue;
@@ -1521,9 +1614,10 @@ var JISU_MAIL_PARSER = (function () {
       }
       if (!vals) continue;
       for (var n = 0; n < dates.length; n++) {
-        var raw = String(vals[n] || '').replace(/,/g, '');
+        var raw = String(vals[n] || '').replace(/,/g, '').replace(/\s*(?:TON|톤|t)$/i, '').trim();
+        if (!raw || raw === '-' || raw === '–') continue;
         var v = parseFloat(raw);
-        if (!raw || !(v > 0)) continue;
+        if (!(v > 0)) continue;
         if (today && ymdOf(dates[n].mo, dates[n].d) < today) continue;
         var line = dates[n].mo + '/' + dates[n].d + ' 출하 합계 ' + raw + ' TON';
         if (seen[line]) continue;
@@ -1534,11 +1628,42 @@ var JISU_MAIL_PARSER = (function () {
     return out;
   }
 
+  /* 2026-12-24 — HTML 전용 메일(평문 파트가 비거나 숫자가 없는 메일)의 본문을 줄 텍스트로 바꾼다.
+     표 칸(<td>)은 공백으로, 행(<tr>)·문단은 줄바꿈으로 이어 표 행이 한 줄에 모이게 한다. */
+  function htmlToText(html) {
+    var s = String(html == null ? '' : html);
+    if (!s) return '';
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ');
+    s = s.replace(/<br\s*\/?>/gi, '\n')
+         .replace(/<\/(?:p|div|tr|li|h[1-6]|table|tbody|thead)>/gi, '\n')
+         .replace(/<\/(?:td|th)>/gi, ' ');
+    s = s.replace(/<[^>]+>/g, ' ');
+    s = s.replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+         .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&amp;/gi, '&');
+    return s.split(/\r?\n/).map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); })
+      .filter(Boolean).join('\n');
+  }
+
+  /* 2026-12-24 — 기존 일정과 '같은 날짜·같은 구역·같은 품목' 대조용 키.
+     문구만 다른 같은 항목((변경) 태그·LOT 표기 차이)은 중복으로, 품목은 같은데 톤수·거점이 다르면 변경 의심으로 본다. */
+  function prodCode_(text) {
+    var m = String(text == null ? '' : text).toUpperCase().match(/(?:^|[^A-Z0-9])(C3B|CP3K|CP14G1|PAS-L1|CN19G1|CP1S)(?![A-Z0-9])/);
+    return m ? m[1] : '';
+  }
+  function itemLoose_(text) {
+    return normText(text).replace(/[\[\(【]\s*변경\s*[\]\)】]/g, '').replace(/\s+/g, '').toUpperCase();
+  }
+  function itemCore_(text) {
+    /* LOT 괄호는 빼고 품목·거점·중량으로 핵심을 만든다 */
+    return normText(text).replace(/\([^)]*LOT[^)]*\)/gi, '').replace(/[\[\(【]\s*변경\s*[\]\)】]/g, '').replace(/\s+/g, '').toUpperCase();
+  }
+
   return {
     parse: parseMail,
     build: build,
     withIds: withIds,
     dedupe: dedupe,
+    htmlToText: htmlToText,
     shouldProcess: shouldProcess,
     isSystemBotMail: isSystemBotMail,
     extractScheduleTotals: extractScheduleTotals,
@@ -1655,19 +1780,44 @@ function getPushToken_() {
    인증은 푸시와 같은 서버 토큰(CFG.PUSH_TOKEN 또는 ScriptProperties('PUSH_TOKEN')), ETag 조건부 쓰기는 서버가 전달한다. */
 function bridgeCall_(req) {
   req.token = getPushToken_();
-  var res = UrlFetchApp.fetch(CFG.BRIDGE_URL, {
-    method: 'post',
-    contentType: 'application/json; charset=utf-8',
-    payload: JSON.stringify(req),
-    muteHttpExceptions: true
-  });
-  var code = res.getResponseCode();
-  var out = null;
-  try { out = JSON.parse(res.getContentText() || 'null'); } catch (e) { out = null; }
-  if (code >= 300 || !out) {
-    throw new Error('HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200));
+  var lastErr = null;
+  /* 2026-12-24 — 일시적 서버 오류(5xx·429·네트워크)는 짧은 간격으로 최대 3회 재시도한다.
+     PUT 은 ETag 조건부라 재시도가 겹쳐 성공해도 412 충돌로 돌아와 상위 writeKey 가 다시 읽어 중복을 걸러낸다.
+     401/403(토큰 문제)은 재시도해도 소용없으므로 즉시 원인을 알려 멈춘다. */
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    var res;
+    try {
+      res = UrlFetchApp.fetch(CFG.BRIDGE_URL, {
+        method: 'post',
+        contentType: 'application/json; charset=utf-8',
+        payload: JSON.stringify(req),
+        muteHttpExceptions: true
+      });
+    } catch (netErr) {
+      lastErr = netErr;
+      if (attempt < 3) { try { Utilities.sleep(700 * attempt); } catch (e0) {} continue; }
+      throw netErr;
+    }
+    var code = res.getResponseCode();
+    var text = res.getContentText();
+    if (code === 401 || code === 403) {
+      var authErr = new Error('인증 실패 HTTP ' + code + ' — PUSH_TOKEN(스크립트 속성 또는 CFG.PUSH_TOKEN) 값을 확인하세요');
+      authErr.fatal = true;
+      throw authErr;
+    }
+    if (code >= 500 || code === 429) {
+      lastErr = new Error('HTTP ' + code + ' ' + String(text || '').slice(0, 200));
+      if (attempt < 3) { try { Utilities.sleep(700 * attempt); } catch (e1) {} continue; }
+      throw lastErr;
+    }
+    var out = null;
+    try { out = JSON.parse(text || 'null'); } catch (e) { out = null; }
+    if (code >= 300 || !out) {
+      throw new Error('HTTP ' + code + ' ' + String(text).slice(0, 200));
+    }
+    return out;
   }
-  return out;
+  throw lastErr || new Error('bridge call failed');
 }
 function dbPut_(key, arr, etag) {
   var payload = { by: CFG.WRITER, t: Date.now(), v: JSON.stringify(arr) };
@@ -1717,6 +1867,14 @@ function registerCards_(cards) {
     for (var attempt = 1; attempt <= 4; attempt++) {
       var got = dbGet_(key);
       var d = P.dedupe(got.arr.concat(stale), incoming, '');
+      /* 2026-12-24 — 기존 일정과 같은 날짜·구역·품목인데 문구가 다르거나(변경·취소) 중복인 항목을 경고로 남긴다 */
+      if (d.conflicts && d.conflicts.length) {
+        d.conflicts.slice(0, 3).forEach(function (cf) {
+          var msg = '중복·변경 의심(' + String(cf.date).slice(5) + ' ' + (cf.code || '품목') + (cf.same ? ' 문구·LOT 차이' : ' 내용 차이') + '): 새 "' +
+            String(cf.incoming).slice(0, 48) + '" ↔ 기존 "' + String(cf.existing).slice(0, 48) + '"';
+          if (result.warnings.indexOf(msg) < 0) result.warnings.push(msg);
+        });
+      }
       if (!d.kept.length) return { added: 0, dup: d.dup, records: [] };
       var recs = P.withIds(d.kept.slice(), prefix).map(function (r) {
         var o = {};
@@ -1896,6 +2054,14 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   var body = '';
   try { body = msg.getPlainBody() || ''; } catch (e) { body = msg.getBody() || ''; }
   if (body.length > 30000) body = body.slice(0, 30000);
+  /* 2026-12-24 — 평문 파트가 비었거나 숫자가 없는 HTML 전용 메일은 HTML 본문을 줄 텍스트로 바꿔 읽는다 */
+  if (!/\d/.test(body)) {
+    try {
+      var htmlBody = msg.getBody() || '';
+      var htmlTxt = JISU_MAIL_PARSER.htmlToText ? JISU_MAIL_PARSER.htmlToText(htmlBody) : '';
+      if (htmlTxt && /\d/.test(htmlTxt) && htmlTxt.length > body.length) body = htmlTxt.slice(0, 30000);
+    } catch (eH) { log_('[html] 본문 변환 실패(평문만 파싱): ' + eH); }
+  }
 
   /* 2026-12-22 보안: 광고·스팸·발신자 위조 메일이 HTML 표 추출·Gemini Vision(extractScheduleTotals·
      extractMatrixFromInlineImages_)을 먼저 타지 않도록 shouldProcess 검사를 그 앞에서 수행한다.
@@ -1958,6 +2124,9 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
   }
 
   var out = registerCards_(cards);
+  if (Array.isArray(out.warnings)) {
+    out.warnings.forEach(function (w) { if (parsed.warnings.indexOf(w) < 0) parsed.warnings.push(w); });
+  }
   if (!out.ok) {
     /* DB 오류 — 라벨을 붙이지 않아 다음 5분에 다시 시도한다 */
     log_('[error] 등록 실패: ' + out.errors.join(' / '));
@@ -1979,6 +2148,9 @@ function processMessage_(msg, doneLabel, reviewLabel, hasSrcLabel, srcLabel) {
     var head = cards.slice(0, 2).map(function (c) { return c.text; }).join(' / ');
     var body2 = parts.join(' · ') + (head ? ' — ' + head : '');
     if (cards.length > 2) body2 += ' 외 ' + (cards.length - 2) + '건';
+    /* 2026-12-24 — 취소로 제외했거나 중복·변경 의심 항목이 있으면 푸시에 함께 알린다 */
+    var warnList = (parsed.warnings || []).filter(function (w) { return /취소|의심|확인 필요|건너뜀|구역 없음/.test(String(w)); });
+    if (warnList.length) body2 += ' · ⚠확인 ' + warnList.length + '건 — ' + String(warnList[0]).slice(0, 70);
     sendPush_('📧 메일 자동등록 ' + added + '건', body2, 'jisu-gmail-' + id);
   }
   return { skipped: false, registered: added, detail: out };
@@ -2300,6 +2472,19 @@ function testAll_() {
   ]);
   t('LOT·이미지 중복 병합 2건', mergedCards.length === 2, JSON.stringify(mergedCards));
   t('병합 카드에 변경·LOT 유지', mergedCards.some(function (c) { return c.date === '2026-12-24' && /\(변경\)/.test(c.text) && /0012605240045B02D-08~09/.test(c.text); }), JSON.stringify(mergedCards));
+
+  /* 2026-12-24 고성능 업그레이드 — 취소·변경 태그, 상태 태그가 날짜 앞에 와도 날짜 유지, 요일 붙은 표 날짜, 중복·변경 대조 */
+  var rTag = JISU_MAIL_PARSER.parse('12/24 오창 C3B 600kg (1.2ton) (변경)\n12/28 오창 C3B 600kg (1.2ton) (취소)\n[취소] 12/29 남경 CP3K 10 TON\n12/24 [출고] L1 18톤', '2026-12-23');
+  t('변경 태그 카드 유지 + (변경) 표기', rTag.items.some(function (c) { return c.date === '2026-12-24' && c.target === 'outbound:C3B' && /\(변경\)$/.test(c.text); }), JSON.stringify(rTag.items));
+  t('취소 태그 항목은 등록 제외 + 경고', !rTag.items.some(function (c) { return /12-28|12-29/.test(c.date); }) && rTag.warnings.filter(function (w) { return /취소 표시 항목은 등록하지 않음/.test(w); }).length === 2, JSON.stringify(rTag.warnings));
+  t('날짜 뒤 [출고] 구역 대괄호 유지', rTag.items.some(function (c) { return c.date === '2026-12-24' && c.target === 'outbound:L1' && /L1 18 TON/.test(c.text); }), JSON.stringify(rTag.items));
+  var rWd = JISU_MAIL_PARSER.extractScheduleTotals('<table><tr><td>구분</td><td>12/24(수)</td><td>12/25(목)</td><td>12/26(금)</td></tr><tr><td>합계</td><td>1.2</td><td>-</td><td>5.6</td></tr></table>', '2026-12-23');
+  t('요일 붙은 표 날짜·3열 이상 합계 추출', rWd.length === 2 && rWd[0] === '12/24 출하 합계 1.2 TON' && rWd[1] === '12/26 출하 합계 5.6 TON', JSON.stringify(rWd));
+  var dConf = JISU_MAIL_PARSER.dedupe([{ date: '2026-12-24', target: 'outbound:C3B', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (600 KG · LOT 001)' }], [{ date: '2026-12-24', target: 'outbound:C3B', kind: 'instruction', text: '출고 · C3B 오창 1.2 TON (변경)' }, { date: '2026-12-24', target: 'outbound:C3B', kind: 'instruction', text: '출고 · C3B 오창 2.4 TON' }], '');
+  t('문구만 다른 같은 항목은 중복 처리', dConf.dup === 1 && dConf.kept.length === 1, JSON.stringify(dConf));
+  t('같은 품목 다른 톤수는 변경 의심 경고', (dConf.conflicts || []).some(function (cf) { return cf.code === 'C3B' && cf.same === false; }), JSON.stringify(dConf.conflicts));
+  t('HTML 전용 본문 변환', /12\/24[\s\S]*출고/.test(JISU_MAIL_PARSER.htmlToText('<div>12/24</div><table><tr><td>출고</td><td>20 TON</td></tr></table>')), JISU_MAIL_PARSER.htmlToText('<div>12/24</div>'));
+  t('27-01-07 두 자리 연도 구분자 확장', (function () { var d = JISU_MAIL_PARSER.leadDates('27-01-07 삼성SDI 천진', '2026-12-23'); return !!(d && d.dates[0] === '2027-01-07'); })(), '');
 
   Logger.log('\n===== 테스트 결과 =====');
   cases.forEach(function (c) { Logger.log(c); });

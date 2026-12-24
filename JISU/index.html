@@ -31685,8 +31685,11 @@ paint()})();</script>
               score -= 10;
               return;
             }
-            /* 중복 작업 등록 사전 차단 (자체 엔진 0.85+, 외부 모델 0.92+ 완전 중복 차단) */
-            var existing = (zonesObj[act.target] && zonesObj[act.target].items) || [];
+            /* 중복 작업 등록 사전 차단 (자체 엔진 0.85+, 외부 모델 0.92+ 완전 중복 차단)
+               2026-12-24 — 품목 하위 타겟(outbound:C3B 등)은 스냅샷 구역 키가 상위 구역(outbound)이라
+               zonesObj[act.target] 이 비어 중복 비교를 건너뛰었다. 상위 구역의 기존 작업과 비교한다. */
+            var dupZoneKey = String(act.target || '').split(':')[0];
+            var existing = (zonesObj[dupZoneKey] && zonesObj[dupZoneKey].items) || [];
             var dupCut = strict ? 0.85 : 0.92;
             var isDup = existing.some(function(it){
               return it && it.status !== '완료' && textOverlap(it.text, act.text) >= dupCut;
@@ -31806,10 +31809,20 @@ paint()})();</script>
         }
       }
       /* 2026-12-24 자가검증 v10 — 스냅샷 이월·잔여·완료 총건수 양방향(과대+0건 축소) 환각 교차검증 */
+      /* 2026-12-24 고성능 — 구역별 건수("출고 완료 1건")는 전체 가드에서 제외하고, 역순 표기("5건 완료"·"3건 남았")
+         와 작업중·전체 건수 교차검증을 추가한다 */
       var totChk = sn && sn.totals ? sn.totals : null;
       if(totChk){
+        var replyChk = String(res.reply || '');
+        var zoneScope = function(idx){
+          var pre = replyChk.slice(Math.max(0, idx - 16), idx);
+          var cut = Math.max(pre.lastIndexOf(','), pre.lastIndexOf('·'), pre.lastIndexOf('.'), pre.lastIndexOf('\n'), pre.lastIndexOf('—'), pre.lastIndexOf(':'));
+          if(cut >= 0) pre = pre.slice(cut + 1);
+          return /(?:출고|출하|입고|포장|패키징|피치|환경|생산(?:\s*[A-H])?|창고|[1-4]\s*동)/.test(pre) && !/(?:전체|금일|오늘|총|전\s*구역)/.test(pre);
+        };
+        var doneChecked = false, remChecked = false;
         var mCarry = String(res.reply || '').match(/이월\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
-        if(mCarry){
+        if(mCarry && !zoneScope(mCarry.index)){
           var claimedCarry = Number(mCarry[1]);
           var actualCarry = Number(totChk.carried || 0);
           if(isFinite(claimedCarry) && ((actualCarry === 0 && claimedCarry > 0) || (actualCarry > 0 && claimedCarry === 0) || Math.abs(claimedCarry - actualCarry) >= 3)){
@@ -31818,7 +31831,8 @@ paint()})();</script>
           }
         }
         var mRem = String(res.reply || '').match(/(?:전체\s*)?(?:잔여|미완료|남은)\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
-        if(mRem){
+        if(mRem && !zoneScope(mRem.index)){
+          remChecked = true;
           var claimedRem = Number(mRem[1]);
           var actualRem = Number(totChk.remaining != null ? totChk.remaining : ((totChk.pending || 0) + (totChk.carried || 0) + (totChk.working || 0)));
           if(isFinite(claimedRem) && ((actualRem === 0 && claimedRem > 0) || (actualRem > 0 && claimedRem === 0) || Math.abs(claimedRem - actualRem) >= 4)){
@@ -31827,12 +31841,50 @@ paint()})();</script>
           }
         }
         var mDone = String(res.reply || '').match(/(?:전체\s*)?완료\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
-        if(mDone){
+        if(mDone && !zoneScope(mDone.index)){
+          doneChecked = true;
           var claimedDone = Number(mDone[1]);
           var actualDone = Number(totChk.done || 0);
           if(isFinite(claimedDone) && ((actualDone === 0 && claimedDone > 0) || (actualDone > 0 && claimedDone === 0) || Math.abs(claimedDone - actualDone) >= 3)){
             warnings.push('스냅샷 완료 건수(' + actualDone + '건)와 응답 완료(' + claimedDone + '건) 불일치');
             score -= (actualDone > 0 && claimedDone === 0) ? 8 : 6;
+          }
+        }
+        if(!doneChecked){
+          var mDoneRev = String(res.reply || '').match(/(\d+)\s*건\s*(?:을|를|이|가|은|는)?\s*(?:모두\s*)?(?:작업\s*)?(?:완료|처리\s*완료)/);
+          if(mDoneRev && !zoneScope(mDoneRev.index)){
+            var claimedDoneR = Number(mDoneRev[1]), actualDoneR = Number(totChk.done || 0);
+            if(isFinite(claimedDoneR) && ((actualDoneR === 0 && claimedDoneR > 0) || (actualDoneR > 0 && claimedDoneR === 0) || Math.abs(claimedDoneR - actualDoneR) >= 3)){
+              warnings.push('스냅샷 완료 건수(' + actualDoneR + '건)와 응답 완료(' + claimedDoneR + '건) 불일치');
+              score -= (actualDoneR > 0 && claimedDoneR === 0) ? 8 : 6;
+            }
+          }
+        }
+        if(!remChecked){
+          var mRemRev = String(res.reply || '').match(/(\d+)\s*건\s*(?:이|가|은|는)?\s*(?:아직\s*)?(?:남았|남아|남음|미완료)/);
+          if(mRemRev && !zoneScope(mRemRev.index)){
+            var claimedRemR = Number(mRemRev[1]);
+            var actualRemR = Number(totChk.remaining != null ? totChk.remaining : ((totChk.pending || 0) + (totChk.carried || 0) + (totChk.working || 0)));
+            if(isFinite(claimedRemR) && ((actualRemR === 0 && claimedRemR > 0) || (actualRemR > 0 && claimedRemR === 0) || Math.abs(claimedRemR - actualRemR) >= 3)){
+              warnings.push('스냅샷 잔여 건수(' + actualRemR + '건)와 응답 잔여(' + claimedRemR + '건) 불일치');
+              score -= (actualRemR > 0 && claimedRemR === 0) ? 10 : 8;
+            }
+          }
+        }
+        var mWork = String(res.reply || '').match(/작업\s*중\s*(?:작업|건수)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
+        if(mWork && !zoneScope(mWork.index)){
+          var claimedWork = Number(mWork[1]), actualWork = Number(totChk.working || 0);
+          if(isFinite(claimedWork) && ((actualWork === 0 && claimedWork > 0) || (actualWork > 0 && claimedWork === 0) || Math.abs(claimedWork - actualWork) >= 3)){
+            warnings.push('스냅샷 작업중 건수(' + actualWork + '건)와 응답 작업중(' + claimedWork + '건) 불일치');
+            score -= (actualWork > 0 && claimedWork === 0) ? 8 : 5;
+          }
+        }
+        var mTotal = String(res.reply || '').match(/(?:전체|총)\s*(?:작업|건수|물량)?\s*(?:은|는|이|가|:)?\s*(\d+)\s*건/);
+        if(mTotal && !zoneScope(mTotal.index)){
+          var claimedTot = Number(mTotal[1]), actualTot = Number(totChk.total || 0);
+          if(isFinite(claimedTot) && ((actualTot === 0 && claimedTot > 0) || Math.abs(claimedTot - actualTot) >= 2)){
+            warnings.push('스냅샷 전체 건수(' + actualTot + '건)와 응답 전체(' + claimedTot + '건) 불일치');
+            score -= 4;
           }
         }
       }
@@ -31858,6 +31910,8 @@ paint()})();</script>
           .replace(/톤/g, 'ton').replace(/개/g, 'ea').replace(/롯트|로트/g, 'lot')
           .replace(/파렛트|팔레트|파레트/g, 'plt')
           .replace(/킬로그램|킬로/g, 'kg').replace(/백|포/g, 'bag')
+          /* 2026-12-24 — 드럼/롤/박스도 영문 단위와 같은 키로 묶는다(드럼 4 vs 4 DRUM 준중복 누락 방지) */
+          .replace(/드럼/g, 'drum').replace(/롤/g, 'roll').replace(/박스/g, 'box')
           .replace(/\s+/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
         return String(dt || '') + '|' + String(tgt || '') + '|' + n;
       }
@@ -31943,11 +31997,16 @@ paint()})();</script>
         out.push(clean);
       });
 
-      /* 누락 복구(Recall Audit v3): 날짜(date) + 대상(target) + 텍스트 유사도 동시 대조로 다일 반복 작업 누락 차단 */
+      /* 누락 복구(Recall Audit v3): 날짜(date) + 대상(target) + 텍스트 유사도 동시 대조로 다일 반복 작업 누락 차단
+         2026-12-24 — 대상은 상위 구역(base)으로 비교한다. LLM 이 'outbound' 로 주고 기준 파서가 'outbound:L1' 로
+         읽은 같은 줄을 누락으로 오인해 두 장으로 복구하던 중복 등록을 막는다(세부 대상은 아래 정렬에서 앱 표기로 올린다). */
+      function baseZoneOf(t){ return String(t || '').split(':')[0]; }
       baseline.forEach(function(baseIt){
+        var bBase = baseZoneOf(baseIt.target);
         var covered = out.some(function(o){
           var sameDay = (!baseIt.date || !o.date) ? true : (o.date === baseIt.date);
-          return sameDay && o.target === baseIt.target && (o.text.toLowerCase() === baseIt.text.toLowerCase() || textOverlap(o.text, baseIt.text) >= 0.72);
+          var sameBase = baseZoneOf(o.target) === bBase;
+          return sameDay && sameBase && (o.text.toLowerCase() === baseIt.text.toLowerCase() || textOverlap(o.text, baseIt.text) >= 0.72);
         });
         if(!covered){
           var k = baseIt.date + '|' + baseIt.target + '|' + baseIt.text.toLowerCase();
@@ -32034,6 +32093,13 @@ paint()})();</script>
             if(a && b && (a === b || a.indexOf(b) > -1 || b.indexOf(a) > -1 || textOverlap(f.text, it.text) >= 0.6)){
               used[i] = 1;
               it.text = f.text;         /* 앱 파서 표기 그대로 → 병합 단계에서 '중복'으로 접힌다 */
+              /* 2026-12-24 — 앱 파서가 품목 하위 버튼(outbound:L1 등)까지 지정했고 LLM 은 상위 구역만 줬으면
+                 더 구체적인 앱 표기를 쓴다(세부 버튼 누락 방지) */
+              var fBase = baseZ(f.target), iBase = baseZ(it.target);
+              if(fBase === iBase && String(f.target).indexOf(':') > 0 && String(f.target) !== String(it.target)){
+                it.target = f.target;
+                repairs.push('세부 대상버튼 보정(' + f.target + ')');
+              }
               break;
             }
           }
@@ -32338,7 +32404,28 @@ paint()})();</script>
       var shiftPhase = curHour < 8.0 ? 'pre-shift' : (curHour < 18.0 ? 'active' : 'post-close');
       var elapsedHrs = shiftPhase === 'active' ? Math.max(0.5, curHour - 8.0) : (shiftPhase === 'post-close' ? 10.0 : 0.5);
       var remainHrs = shiftPhase === 'active' ? Math.max(0.25, 18.0 - curHour) : (shiftPhase === 'pre-shift' ? 10.0 : 0.25);
-      var remItems = (tot.pending || 0) + (tot.carried || 0) + (tot.working || 0) * 0.4;
+      /* 2026-12-24 — 실제 스냅샷(buildChiefContextSnapshot)의 pending 에는 이월 항목이 이미 들어 있어
+         pending+carried 로 더하면 이월을 두 번 세게 된다(마감 확률·필요 속도·예상 이월이 과대).
+         합계(total=done+working+pending+carried 여부)와 구역 item 상태로 포함 관계를 판별해 한 번만 센다. */
+      function siEffectivePending(t, zObj){
+        var p = Number(t && t.pending || 0), c = Number(t && t.carried || 0), w = Number(t && t.working || 0), dn = Number(t && t.done || 0), tt = Number(t && t.total || 0);
+        if(!(c > 0)) return p;
+        if(tt > 0 && dn + w + p + c === tt) return p;          /* pending 이 carried 를 뺀 값(합계 일치) */
+        if(tt > 0 && dn + w + p === tt){                        /* pending 이 carried 를 포함한 값(실측 스냅샷) */
+          var openC = 0;
+          if(zObj && Array.isArray(zObj.items)){
+            zObj.items.forEach(function(it){ if(it && it.status !== '완료' && (it.carried || ((Number(it.carryCount || 0) > 0) && it.status === '이월'))) openC++; });
+          } else {
+            Object.keys(zonesObj).forEach(function(zk){
+              ((zonesObj[zk] || {}).items || []).forEach(function(it){ if(it && it.status !== '완료' && (it.carried || ((Number(it.carryCount || 0) > 0) && it.status === '이월'))) openC++; });
+            });
+          }
+          if(!openC) openC = c;
+          return Math.max(0, p - Math.min(p, openC));
+        }
+        return p;
+      }
+      var remItems = siEffectivePending(tot) + (tot.carried || 0) + (tot.working || 0) * 0.4;
       var curVelocity = Number(((tot.done || 0) / elapsedHrs).toFixed(2));
       var effectiveVel = curVelocity > 0.2 ? curVelocity : Math.max(1.2, (tot.total || 1) / 8.5);
       var reqVelocity = Number((remItems / remainHrs).toFixed(2));
@@ -32416,7 +32503,7 @@ paint()})();</script>
         consensusScore: consensusScore,
         votes: { delivery: deliveryScore, process: processScore, safety: safetyScore },
         consensus: consensus,
-        delivery: '출고 잔여 ' + ((outZ.pending || 0) + (outZ.carried || 0)) + '건' + (whToday ? (' · 금일 물량 ' + whToday.flowTon + 't') : '') + ' 기준, 18시 마감 달성 확률 ' + deadlineProb + '% (' + etaCloseKst + ')',
+        delivery: '출고 잔여 ' + (siEffectivePending(outZ, outZ) + (outZ.carried || 0)) + '건' + (whToday ? (' · 금일 물량 ' + whToday.flowTon + 't') : '') + ' 기준, 18시 마감 달성 확률 ' + deadlineProb + '% (' + etaCloseKst + ')',
         process: topBottleneck
           ? ('최대 리스크 ' + topBottleneck.label + '(종합 ' + topBottleneck.totalRisk + '점, 연쇄유입 +' + topBottleneck.rippleIn + ')' + (reallocation ? (' -> ' + reallocation.from.join('·') + ' 지원 시 마감 확률 ' + reallocation.afterProb + '%(+' + reallocation.gainPct + '%p)') : ''))
           : '전 공정 부하 균형 양호',
@@ -33370,14 +33457,30 @@ paint()})();</script>
       };
     }
 
-    function tryParseMatrixBatch(rawLines, fallbackYear){
+    function tryParseMatrixBatch(rawLines, baseYmd){
+      /* 2026-12-24 — 표 머리글 날짜 칸의 요일 표기('12/24(수)')를 허용하고,
+         12월 표에 섞인 1월 날짜(1/4·1/7)가 작년(2026-01-04)으로 떨어지던 해 넘김을 기준일 기준으로 보정한다 */
+      var baseStr = /^\d{4}-\d{2}-\d{2}$/.test(String(baseYmd || '')) ? String(baseYmd) : (String(baseYmd || '').slice(0, 4) || kstYmd(0).slice(0, 4)) + '-01-01';
+      var baseYr = Number(baseStr.slice(0, 4));
+      var MAT_DT_RE = /^(\d{1,2})\s*[./]\s*(\d{1,2})(?:\s*\(?\s*[월화수목금토일](?:요일)?\s*\)?)?$/;
+      function matrixYmd(mo, da){
+        if(!(mo >= 1 && mo <= 12 && da >= 1 && da <= 31)) return '';
+        var y = baseYr;
+        var t = Date.UTC(y, mo - 1, da), b = Date.parse(baseStr + 'T00:00:00Z');
+        if(isFinite(t) && isFinite(b)){
+          var diff = (t - b) / 86400000;
+          if(diff < -180) y += 1; else if(diff > 180) y -= 1;
+        }
+        var ymdOut = y + '-' + String(mo).padStart(2,'0') + '-' + String(da).padStart(2,'0');
+        return isValidYmd(ymdOut) ? ymdOut : '';
+      }
       var sep = null, headerIdx = -1;
       for(var i = 0; i < rawLines.length; i++){
         var ln = rawLines[i];
         var candSep = ln.indexOf('\t') !== -1 ? '\t' : (ln.indexOf('|') !== -1 ? '|' : (ln.split(',').length >= 5 ? ',' : null));
         if(!candSep) continue;
         var cols = ln.split(candSep).map(function(c){ return c.trim(); });
-        var dateCnt = cols.filter(function(c){ return /^\d{1,2}[./]\d{1,2}$/.test(c); }).length;
+        var dateCnt = cols.filter(function(c){ var mm = c.match(MAT_DT_RE); return !!(mm && matrixYmd(Number(mm[1]), Number(mm[2]))); }).length;
         if(dateCnt >= 2){ sep = candSep; headerIdx = i; break; }
       }
       if(headerIdx === -1) return null;
@@ -33385,12 +33488,10 @@ paint()})();</script>
       var hCols = rawLines[headerIdx].split(sep).map(function(c){ return c.trim(); });
       var dateCols = [];
       hCols.forEach(function(col, idx){
-        var dm = col.match(/^(\d{1,2})[./](\d{1,2})$/);
+        var dm = col.match(MAT_DT_RE);
         if(dm){
-          var mo = Number(dm[1]), da = Number(dm[2]);
-          if(mo >= 1 && mo <= 12 && da >= 1 && da <= 31){
-            dateCols.push({ idx: idx, ymd: fallbackYear + '-' + String(mo).padStart(2,'0') + '-' + String(da).padStart(2,'0') });
-          }
+          var ymd = matrixYmd(Number(dm[1]), Number(dm[2]));
+          if(ymd) dateCols.push({ idx: idx, ymd: ymd });
         }
       });
       if(!dateCols.length) return null;
@@ -33431,12 +33532,15 @@ paint()})();</script>
 
       var rawLines = String(rawText || '').split(/\r?\n/).map(function(l){
         /* 카카오톡 복붙 타임스탬프 제거: [홍길동] [오전 10:23] 내용 */
-        return l.replace(/^\[[^\]]+\]\s*\[(?:오전|오후)\s*\d{1,2}:\d{2}\]\s*/, '').trim();
+        var x = l.replace(/^\[[^\]]+\]\s*\[(?:오전|오후)\s*\d{1,2}:\d{2}\]\s*/, '').trim();
+        /* 2026-12-24 — 표를 파이프(|)째 복사한 줄은 파이프를 공백으로 펴서 칸 내용을 읽는다 ('12/24 | 출고 | 52.5') */
+        if(/^\s*\|/.test(x) || (x.match(/\|/g) || []).length >= 2) x = x.replace(/\|/g, ' ').replace(/\s{2,}/g, ' ').trim();
+        return x;
       }).filter(Boolean);
 
       var curDate = kstYmd(0);
       var curDates = [curDate];
-      var matrixItems = tryParseMatrixBatch(rawLines, curDate.slice(0, 4));
+      var matrixItems = tryParseMatrixBatch(rawLines, curDate);
       if(matrixItems) return matrixItems;
 
       /* 2026-12-20: 기간 범위 헤더 전개(12/21~12/23, 12/29~1/2 연말 해넘김, 12월 21일~23일 · 최대 14일 상한) */
@@ -33608,6 +33712,25 @@ paint()})();</script>
             .filter(function(x){ return x.length >= 2; });
         }
 
+        /* 2026-12-24 — 한 줄에 붙은 여러 작업("오전 입고 HH 36톤 오후 출고 L1 18톤" · "20톤이랑 사각박스 576개")을
+           메인 파서(parseBatch)처럼 작업 단위로 나눈다. 예전에는 한 건으로 합쳐져 마지막 구역으로만 남았다. */
+        var subPieces = [];
+        subParts.forEach(function(sp0){
+          if(rawLine.indexOf('\t') !== -1){ subPieces.push(sp0); return; }
+          var QTY_T = '(?<=\\d\\s*(?:TON|톤|t|EA|LOT|로트|롯트|KG|kg|PLT|BAG|백|박스|개|대|SET|set))';
+          var ps = sp0.split(new RegExp(QTY_T + '\\s+(?=(?:오전|오후)\\s*(?:입고|출고|출하|포장|피치|환경|생산|C3B|CP3K|RAS-?2|PAS-?L1|L1|SH|HH|[A-Za-z0-9가-힣]))', 'i'));
+          if(ps.length < 2) ps = sp0.split(new RegExp(QTY_T + '\\s*(?:이랑|랑|하고|\\s+및\\s+|[,，]\\s*|[\\/＋+]\\s*)(?=(?:\\[긴급\\]\\s*)?(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|특이사항|공지|오전|오후))', 'i'));
+          if(ps.length < 2) ps = sp0.split(new RegExp(QTY_T + '\\s*(?:이랑|랑|하고)\\s*', 'i'));
+          var hzm = ps.length >= 2 ? String(ps[0] || '').match(/^(?:\[긴급\]\s*)?(입고|출고|출하|패키징\s*3동|패키징|포장|피치|환경|창고)\s+/) : null;
+          ps.forEach(function(pc, pi){
+            var v = String(pc || '').trim();
+            if(!v) return;
+            if(pi > 0 && hzm && !/^(?:\[긴급\]\s*)?(?:입고|출고|출하|패키징|포장|피치|환경|생산|창고|특이사항|공지|오전|오후)/.test(v)) v = hzm[0] + v;
+            subPieces.push(v);
+          });
+        });
+        subParts = subPieces;
+
         subParts.forEach(function(ln){
           if(/(입고|출고|작업|물량)\s*(없음|없을\s*예정)/.test(ln)) return;
           var explicitItemDate = parseKoreanDate(ln.replace(/^[◆❖•]\s*/, ''), null);
@@ -33639,6 +33762,10 @@ paint()})();</script>
 
           if(!clean || clean.length < 2) return;
 
+          /* 2026-12-24 — '출고 52.5' 처럼 구역 이름 뒤가 숫자만(표 5열 톤수)이면 출고 톤수 카드로 메인 파서와 맞춘다 */
+          var zBareTon = clean.match(/^(?:출고|출하\s*준비|출하)\s*[:：\/|\-]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)$/);
+          if(zBareTon && Number(String(zBareTon[1]).replace(/,/g, '')) > 0) clean = String(zBareTon[1]).replace(/,/g, '') + ' TON';
+
           var tonText = '';
           var tonM = clean.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*TON/i);
           if(tonM){
@@ -33652,9 +33779,19 @@ paint()})();</script>
           }
 
           if(pendingHold){ clean = '[품질대기] ' + clean; pendingHold = false; }
-          var urg = /긴급|급함|급해|최우선|^[!！]/.test(clean);
+          var tagUrg = /^(?:\[\s*긴급\s*\]|\(\s*긴급\s*\)|【\s*긴급\s*】)/.test(clean);
+          var urg = tagUrg || /긴급|급함|급해|최우선|^[!！]/.test(clean);
           var cls = classifyBatchSegment(clean, defTarget, sectionCtx);
+          if(zBareTon && (!cls || cls.unmatched || !cls.target)) cls = { target:'outbound', kind:'instruction' };
           if(!cls || cls.unmatched || !cls.target) return;
+          /* 2026-12-24 — 메인 파서처럼 공지·특이사항·긴급 머리표는 본문에서 걷어낸다(유형·긴급 플래그로 옮김) */
+          if(cls.kind === 'notice'){
+            clean = clean.replace(/^(?:\[\s*(?:전체\s*)?공지(?:사항)?\s*\]|\(\s*(?:전체\s*)?공지(?:사항)?\s*\)|【\s*(?:전체\s*)?공지(?:사항)?\s*】|(?:전체\s*)?공지(?:사항)?\s*[:：\-\/])\s*/, '').trim();
+          } else if(cls.kind === 'memo'){
+            clean = clean.replace(/^(?:\[\s*특이\s*사항\s*\]|\(\s*특이\s*사항\s*\)|【\s*특이\s*사항\s*】|특이\s*사항\s*[:：\-\/])\s*/, '').trim();
+          }
+          clean = clean.replace(/^(?:\[\s*긴급\s*\]|\(\s*긴급\s*\)|【\s*긴급\s*】)\s*[:：\-\/]?\s*/, '').trim();
+          if(!clean || clean.length < 2) return;
 
           targetDates.forEach(function(itemDate){
             var dupKey = itemDate + '|' + cls.target + '|' + clean.toLowerCase();
@@ -50382,6 +50519,112 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   body.tbm-printing #tbmModal .tbm-paper{padding:6mm 7mm 4mm !important;}
 }
 
+
+/* =========================================================
+   2026-12-24 수뽕 님 첨부 「Jisu Tbm Cream Theme Guide 20261224」 — TBM 화면 전용 주간·야간 공통 크림 테마
+   · 적용 범위: #tbmModal(일지 모달) · #tbmPad(서명 패드) · #tbmSigView(서명 보기) · #tbmRoster(고정 명단) 안쪽만
+   · 전역 body·다른 탭·INBOUND 에는 닿지 않는다 · 화면(@media screen) 전용이라 A4 인쇄(@media print)는 기존 흰 종이 그대로
+   · 1줄 롤백: 요소에 data-tbm-cream="off" (예: document.getElementById('tbmModal').setAttribute('data-tbm-cream','off'))
+   · 형광 라임 저장 버튼(#DEFF3B · #tbmSaveBtn / #tbmOrderSaveBtn)과 오렌지 포인트·배지 내부 글자색은 예외로 보호 */
+:root{
+  --tbm-bg-top:#faf7e6;
+  --tbm-bg-bottom:#f9f8e6;
+  --tbm-surface:#ffffff;
+  --tbm-border:#e8e3cd;
+  --tbm-text:#1f1d1a;
+  --tbm-text-muted:#4a453c;
+  --tbm-badge-lavender:#eadcf5;
+  --tbm-shadow-card:0 2px 10px rgba(31,29,26,.05);
+}
+@media screen{
+  /* 1) 루트 공통 — 라이트 스킴 고정(야간에 폼·스크롤바 반전 차단) */
+  #tbmModal:not([data-tbm-cream="off"]),
+  #tbmPad:not([data-tbm-cream="off"]),
+  #tbmSigView:not([data-tbm-cream="off"]),
+  #tbmRoster:not([data-tbm-cream="off"]){ color-scheme:light !important; color:var(--tbm-text) !important; }
+  /* 2) 일지 모달 캔버스·쉘·툴바 */
+  #tbmModal:not([data-tbm-cream="off"]){ background:linear-gradient(180deg,var(--tbm-bg-top) 0%,var(--tbm-bg-bottom) 100%) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-shell{ background-color:var(--tbm-bg-top) !important; background-image:linear-gradient(180deg,var(--tbm-bg-top) 0%,var(--tbm-bg-bottom) 100%) !important; border:1px solid var(--tbm-border) !important; box-shadow:0 24px 60px rgba(31,29,26,.16) !important; color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-toolbar{ background:var(--tbm-bg-top) !important; background-image:none !important; border-bottom:1px solid var(--tbm-border) !important; box-shadow:none !important; color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-title{ color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-sub,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-save-state{ color:var(--tbm-text-muted) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-save-state.is-dirty{ color:#b45309 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-crew-tab{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-crew-tab:hover{ background:#fffdf3 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-crew-tab[aria-selected="true"]{ background:#DEFF3B !important; border-color:#DEFF3B !important; color:#0f172a !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-btn{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-btn:hover{ background:#fffdf3 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-btn.close{ color:var(--tbm-text) !important; }
+  /* 형광 라임 저장 버튼 — 주·야간 그대로 */
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-btn.primary{ background:#DEFF3B !important; border-color:#DEFF3B !important; color:#0f172a !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-tb-btn.primary:hover{ background:#ecff7a !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-shift-pill{ background:#DEFF3B !important; color:#0f172a !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-scroll{ background:linear-gradient(180deg,var(--tbm-bg-top) 0%,var(--tbm-bg-bottom) 100%) !important; }
+  /* 3) 양식 종이 — 순백 표면 + 크림 보더(야간 유화 배경 제거) */
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-paper{ background-color:var(--tbm-surface) !important; background-image:none !important; border-color:var(--tbm-border) !important; color:var(--tbm-text) !important; box-shadow:0 18px 42px rgba(31,29,26,.14) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-part-tab{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-part-tab:hover{ background:#fffdf3 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-part-tab[aria-selected="true"]{ background:#DEFF3B !important; border-color:#DEFF3B !important; color:#0f172a !important; }
+  /* 4) 본문 텍스트 고정(야간 흰 글씨 누수 차단) — 오렌지·파랑 강조 클래스와 버튼/배지 내부 글자는 예외 */
+  #tbmModal:not([data-tbm-cream="off"]) :is(h1,h2,h3,h4,h5,h6,p,label,legend,dt,dd,li,th,td,strong,small):not(.tbm-red):not(.tbm-blue){ color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-red{ color:#dc2626 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-blue{ color:#1d4ed8 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) :is(button,.btn,.badge,[class*="primary"],[class*="tbm-tb-btn"]) :is(span,strong){ color:inherit !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-photo-title,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-photo-count{ color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-foot-note,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-att-progress,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-risk-note,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-app-ph,
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-plus{ color:var(--tbm-text-muted) !important; }
+  /* 5) 입력칸 — 순백 표면·진한 글자·caret (종이 안 칸은 테두리 없는 표 양식 유지) */
+  #tbmModal:not([data-tbm-cream="off"]) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){ background-color:var(--tbm-surface) !important; color:var(--tbm-text) !important; -webkit-text-fill-color:var(--tbm-text) !important; caret-color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) :is(input,textarea)::placeholder{ color:var(--tbm-text-muted) !important; opacity:.85 !important; }
+  #tbmModal:not([data-tbm-cream="off"]) :is(input,textarea,select):-webkit-autofill{ -webkit-box-shadow:0 0 0 1000px var(--tbm-surface) inset !important; -webkit-text-fill-color:var(--tbm-text) !important; }
+  #tbmModal:not([data-tbm-cream="off"]) .tbm-photo-sec{ background:var(--tbm-surface) !important; box-shadow:inset 0 0 0 1.4px var(--tbm-border) !important; }
+  /* 6) 서명 패드 · 서명 보기 · 고정 명단 (body 직하 오버레이) */
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-sheet,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-sheet,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-view-sheet{ background-color:var(--tbm-bg-top) !important; background-image:linear-gradient(180deg,var(--tbm-bg-top) 0%,var(--tbm-bg-bottom) 100%) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; box-shadow:0 24px 60px rgba(31,29,26,.26) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-head strong,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-head strong,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-pad-head strong{ color:var(--tbm-text) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-sub,
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-name,
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-fix,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-sub,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-view-meta{ color:var(--tbm-text-muted) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-x,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-x,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-pad-x{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-canvas-wrap{ background:var(--tbm-surface) !important; border:1.5px dashed var(--tbm-border) !important; touch-action:none; overscroll-behavior:contain; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-guide{ color:var(--tbm-text-muted) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-err,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-err{ color:#b91c1c !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-actions button,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-actions button,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-view-actions button{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) .tbm-pad-actions button.primary,
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-pad-actions button.primary,
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-view-actions .primary{ background:#DEFF3B !important; border-color:#DEFF3B !important; color:#0f172a !important; }
+  #tbmSigView:not([data-tbm-cream="off"]) .tbm-view-actions .danger{ background:#fef2f2 !important; border-color:#fca5a5 !important; color:#b91c1c !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-list{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-row + .tbm-roster-row{ border-top:1px solid var(--tbm-border) !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-row b{ color:var(--tbm-text) !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-idx{ background:var(--tbm-badge-lavender) !important; color:var(--tbm-text) !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-del{ background:#fef2f2 !important; border-color:#fca5a5 !important; color:#b91c1c !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-empty{ color:var(--tbm-text-muted) !important; }
+  #tbmRoster:not([data-tbm-cream="off"]) .tbm-roster-addrow button{ background:#DEFF3B !important; border-color:#DEFF3B !important; color:#0f172a !important; }
+  #tbmPad:not([data-tbm-cream="off"]) #tbmPadName,
+  #tbmRoster:not([data-tbm-cream="off"]) #tbmRosterName{ background:var(--tbm-surface) !important; border:1px solid var(--tbm-border) !important; color:var(--tbm-text) !important; -webkit-text-fill-color:var(--tbm-text) !important; }
+  #tbmPad:not([data-tbm-cream="off"]) #tbmPadName[readonly]{ background:#f4f1e3 !important; color:var(--tbm-text) !important; -webkit-text-fill-color:var(--tbm-text) !important; }
+  /* 7) 키보드 포커스 대비 */
+  #tbmModal:not([data-tbm-cream="off"]) :is(button,input,textarea,select,[tabindex]):focus-visible,
+  #tbmPad:not([data-tbm-cream="off"]) :is(button,input,canvas):focus-visible,
+  #tbmRoster:not([data-tbm-cream="off"]) :is(button,input):focus-visible,
+  #tbmSigView:not([data-tbm-cream="off"]) :is(button):focus-visible{ outline:2px solid #2563eb !important; outline-offset:2px; }
+}
 </style>
 <!-- 2026-12-23 POSCO-M JISU · TBM 활동·관리감독 일지 + 모바일 손가락 서명 패드 -->
 <div id="tbmModal" class="tbm-modal" hidden aria-hidden="true" data-shift="day">
@@ -50617,6 +50860,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     </div>
     <div class="tbm-pad-err" id="tbmPadErr" role="alert" aria-live="assertive"></div>
     <div class="tbm-pad-actions">
+      <button type="button" id="tbmPadUndo" title="마지막 획을 지웁니다">되돌리기</button>
       <button type="button" id="tbmPadClear">지우기</button>
       <button type="button" id="tbmPadCancel">취소</button>
       <button type="button" id="tbmPadSave" class="primary">서명 저장</button>
@@ -50742,6 +50986,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   };
   var els = {};
   var padCtx = null, padDpr = 1, padDrawing = false, padInk = false, padLast = null, padLastMid = null;
+  var padUndoStack = [];   /* 2026-12-24 — 획 단위 실행취소용 캔버스 스냅샷(최대 20획) */
+  var pendingRemoteRec = null, pendingRemoteTimer = null, pendingRemoteTries = 0;   /* 2026-12-24 — DB 저장 실패 시 자동 재시도 */
   var toastTimer = null;
 
   function $(id) { return document.getElementById(id); }
@@ -51918,6 +52164,14 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     var all = loadAll(); all[rec.key] = rec; state.cache = all;
     var ok = saveAll(all);
     try { if (rec.dept) localStorage.setItem(TBM_DEPT_KEY, rec.dept); } catch (_) { }
+    /* 2026-12-24 — 로컬 저장(localStorage 용량 초과) 실패를 성공으로 넘기지 않는다.
+       DB 로 함께 저장하지 않는 호출(조 탭·파트 이동 전 자동 저장)이면 저장 실패를 알리고 dirty 를 유지한다. */
+    if (!ok && (!opts.remote || TBM_PREVIEW)) {
+      state.dirty = true;
+      setSaveState('로컬 저장 실패 — 저장 공간 부족', true);
+      refreshBadge();
+      return { ok: false, remote: 'none', storage: false };
+    }
     state.dirty = false;
     var rmode = 'none';
     if (opts.remote) {
@@ -51926,21 +52180,27 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
         setSaveState('저장됨 · ' + clockOf(), false);
         if (opts.toast) toast('저장되었습니다.');
       } else {
+        pendingRemoteRec = null; pendingRemoteTries = 0;
         var p = remoteWrite(rec);
         if (p && p.then) {
           rmode = 'pending';
-          setSaveState('DB 저장 중…', false);
+          setSaveState(ok ? 'DB 저장 중…' : '로컬 저장 실패 · DB 저장 중…', false);
           p.then(function () {
+            pendingRemoteRec = null; pendingRemoteTries = 0;
             setSaveState('저장됨 · ' + clockOf(), false);
             if (opts.toast) toast('TBM 일지가 저장되었습니다.');
           }).catch(function () {
-            setSaveState('로컬 저장됨 · DB 저장 실패', false);
-            toast(opts.failToast || '로컬에는 저장됐지만 DB 저장에 실패했습니다.');
+            pendingRemoteRec = rec;
+            setSaveState(ok ? '로컬 저장됨 · DB 저장 실패' : '저장 실패 — 용량·연결 확인', !ok);
+            schedulePendingRemote();
+            toast(opts.failToast || (ok ? '로컬에는 저장됐지만 DB 저장에 실패했습니다. 잠시 후 자동으로 다시 시도합니다.' : '저장 공간이 부족하고 DB 저장에도 실패했습니다. 사진을 줄이거나 연결 후 다시 저장해 주세요.'));
           });
         } else {
           rmode = 'offline';
-          setSaveState('로컬 저장됨 · DB 연결 안 됨', false);
-          toast(opts.failToast || '로컬에는 저장됐지만 DB에 연결되지 않아 다른 기기로 전송되지 않았습니다.');
+          pendingRemoteRec = rec;
+          setSaveState(ok ? '로컬 저장됨 · DB 연결 안 됨' : '저장 실패 — 용량·연결 확인', !ok);
+          schedulePendingRemote();
+          toast(opts.failToast || (ok ? '로컬에는 저장됐지만 DB에 연결되지 않아 다른 기기로 전송되지 않았습니다. 연결되면 자동으로 다시 저장합니다.' : '저장 공간이 부족하고 DB에도 연결되지 않았습니다. 사진을 줄인 뒤 다시 저장해 주세요.'));
         }
       }
     } else {
@@ -51948,6 +52208,31 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     }
     refreshBadge();
     return { ok: ok, remote: rmode };
+  }
+
+  /* 2026-12-24 — DB 저장 실패·오프라인으로 남은 일지를 짧은 간격으로 다시 올린다(최대 8회, 온라인 복귀 시 즉시). */
+  function flushPendingRemote() {
+    if (!pendingRemoteRec || TBM_PREVIEW) return;
+    var rec = pendingRemoteRec;
+    var p = null; try { p = remoteWrite(rec); } catch (_) { p = null; }
+    if (p && p.then) {
+      p.then(function () {
+        if (pendingRemoteRec === rec) {
+          pendingRemoteRec = null; pendingRemoteTries = 0;
+          setSaveState('저장됨 · ' + clockOf(), false);
+          toast('보류된 TBM 일지가 DB에 저장되었습니다.');
+        }
+      }).catch(function () { schedulePendingRemote(); });
+    } else { schedulePendingRemote(); }
+  }
+  function schedulePendingRemote() {
+    if (pendingRemoteTimer || !pendingRemoteRec) return;
+    if (pendingRemoteTries >= 8) {
+      setSaveState('로컬 저장됨 · DB 저장 실패(재시도 멈춤)', true);
+      return;
+    }
+    pendingRemoteTries++;
+    pendingRemoteTimer = setTimeout(function () { pendingRemoteTimer = null; flushPendingRemote(); }, 4000 + pendingRemoteTries * 1500);
   }
 
   /* ── 결재 · TBM리더 서명 표시 ─────────────────────────────── */
@@ -52196,7 +52481,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     padCtx.lineCap = 'round'; padCtx.lineJoin = 'round';
     padCtx.strokeStyle = '#0b1220';
     padCtx.lineWidth = 2.8 * padDpr;
-    padDrawing = false; padInk = false; padLast = null; padLastMid = null;
+    padDrawing = false; padInk = false; padLast = null; padLastMid = null; padUndoStack = [];
   }
 
   function padPoint(e) {
@@ -52208,6 +52493,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     if (e.pointerType === 'mouse' && e.button != null && e.button !== 0) return;
     if (e.isPrimary === false) return;
     var cv = els.padCanvas;
+    /* 2026-12-24 — 새 획을 긋기 전에 캔버스를 찍어 두어 [되돌리기]로 직전 획을 지울 수 있게 한다 */
+    try { if (padCtx.getImageData) { padUndoStack.push(padCtx.getImageData(0, 0, cv.width, cv.height)); if (padUndoStack.length > 20) padUndoStack.shift(); } } catch (_) { }
     padDrawing = true; padInk = true;
     var p = padPoint(e); padLast = p; padLastMid = p;
     padCtx.beginPath(); padCtx.moveTo(p.x, p.y); padCtx.lineTo(p.x + 0.01, p.y); padCtx.stroke();
@@ -52237,8 +52524,18 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   function clearPad() {
     if (!els.padCanvas) return;
     if (padCtx) padCtx.clearRect(0, 0, els.padCanvas.width, els.padCanvas.height);
-    padInk = false; padDrawing = false; padLast = null; padLastMid = null;
+    padInk = false; padDrawing = false; padLast = null; padLastMid = null; padUndoStack = [];
     els.padGuide.classList.remove('is-off');
+    els.padErr.textContent = '';
+  }
+  /* 2026-12-24 — 마지막 획 실행취소. 스냅샷이 없으면 전체 지우기와 같다. */
+  function undoPad() {
+    if (!els.padCanvas || !padCtx) return;
+    if (!padUndoStack.length) { clearPad(); return; }
+    try { padCtx.putImageData(padUndoStack.pop(), 0, 0); } catch (_) { clearPad(); return; }
+    padDrawing = false; padLast = null; padLastMid = null;
+    padInk = padUndoStack.length > 0;
+    if (els.padGuide) els.padGuide.classList.toggle('is-off', padInk);
     els.padErr.textContent = '';
   }
 
@@ -52421,7 +52718,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       if (tab && state.open) {
         var cr = tab.getAttribute('data-tbm-crew-tab');
         if (cr === state.crew) return;
-        if (state.dirty) commit({ remote: false });
+        if (state.dirty) { var scC = commit({ remote: false }); if (!scC || scC.ok === false) { toast('저장 공간이 부족해 현재 일지를 저장하지 못했습니다. 사진을 줄이거나 [저장]으로 DB에 저장한 뒤 이동해 주세요.'); return; } }
         state.crew = cr; state.key = tbmRecordKey(state.shiftDate, state.shift, cr, state.part);
         loadRecordIntoForm(); els.scroll.scrollTop = 0; applyPaperFit();
         return;
@@ -52432,7 +52729,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
         var okPart = false;
         for (var pq = 0; pq < TBM_PARTS.length; pq++) if (TBM_PARTS[pq].key === pk) okPart = true;
         if (!okPart || pk === state.part) return;
-        if (state.dirty) commit({ remote: false });
+        if (state.dirty) { var scP = commit({ remote: false }); if (!scP || scP.ok === false) { toast('저장 공간이 부족해 현재 일지를 저장하지 못했습니다. 사진을 줄이거나 [저장]으로 DB에 저장한 뒤 이동해 주세요.'); return; } }
         state.part = pk;
         state.key = tbmRecordKey(state.shiftDate, state.shift, state.crew, state.part);
         loadRecordIntoForm(); els.scroll.scrollTop = 0; applyPaperFit();
@@ -52564,6 +52861,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     }
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+    if (els.padUndo) els.padUndo.addEventListener('click', undoPad);
     els.padClear.addEventListener('click', clearPad);
     els.padCancel.addEventListener('click', function () { closePad(false); });
     els.padClose.addEventListener('click', function () { closePad(false); });
@@ -52598,6 +52896,12 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     window.addEventListener('afterprint', function () {
       document.body.classList.remove('tbm-printing'); applyPaperFit();
     });
+    window.addEventListener('online', function () {
+      if (!pendingRemoteRec) return;
+      pendingRemoteTries = 0;
+      if (pendingRemoteTimer) { clearTimeout(pendingRemoteTimer); pendingRemoteTimer = null; }
+      flushPendingRemote();
+    });
     window.addEventListener('storage', function (ev) {
       if (ev && ev.key === TBM_KEY) { state.cache = null; refreshBadge(); }
       if (ev && ev.key === TBM_PHOTO_KEY) { photoMem = null; if (state.open) renderPhotoSection(); }
@@ -52624,7 +52928,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     els.signCount = $('tbmSignCount'); els.addSign = $('tbmAddSign'); els.attGrid = $('tbmAttGrid');
     els.pad = $('tbmPad'); els.padTitle = $('tbmPadTitle'); els.padSub = $('tbmPadSub'); els.padName = $('tbmPadName');
     els.padCanvas = $('tbmPadCanvas'); els.padGuide = $('tbmPadGuide'); els.padErr = $('tbmPadErr');
-    els.padClear = $('tbmPadClear'); els.padCancel = $('tbmPadCancel'); els.padClose = $('tbmPadClose'); els.padSave = $('tbmPadSave');
+    els.padUndo = $('tbmPadUndo'); els.padClear = $('tbmPadClear'); els.padCancel = $('tbmPadCancel'); els.padClose = $('tbmPadClose'); els.padSave = $('tbmPadSave');
     els.sigView = $('tbmSigView'); els.viewTitle = $('tbmViewTitle'); els.viewImg = $('tbmViewImg'); els.viewMeta = $('tbmViewMeta');
     els.viewDelete = $('tbmViewDelete'); els.viewResign = $('tbmViewResign');
     els.partTabs = $('tbmPartTabs');
@@ -52671,7 +52975,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       var okp = false;
       for (var i = 0; i < TBM_PARTS.length; i++) if (TBM_PARTS[i].key === part) okp = true;
       if (!okp || !state.open) return false;
-      if (state.dirty) commit({ remote: false });
+      if (state.dirty) { var scS = commit({ remote: false }); if (!scS || scS.ok === false) return false; }
       state.part = part;
       state.key = tbmRecordKey(state.shiftDate, state.shift, state.crew, state.part);
       loadRecordIntoForm(); applyPaperFit(); renderPartTabs();
