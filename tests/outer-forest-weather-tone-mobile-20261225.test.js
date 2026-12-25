@@ -148,7 +148,7 @@ test('⑥ 보호 파일·기준 무변경 — 운영 DB 쓰기/푸시 경로 수
   for (const pat of ['/api/push', 'ntfy.sh', 'firebaseio.com']) {
     assert.equal(INDEX.split(pat).length, oldIndex.split(pat).length, pat + ' 호출 수가 달라졌다');
   }
-  // 바뀐 파일은 JISU/index.html 뿐(이 테스트 파일 제외)
-  const changed = git(['diff', '--name-only', BASE]).trim().split('\n').filter(Boolean);
-  assert.deepEqual(changed, ['JISU/index.html'], '기준 커밋 대비 바뀐 파일이 index.html 하나가 아니다: ' + changed.join(', '));
+  // 코드 변경은 JISU/index.html 하나뿐(이 테스트 파일·테스트 폴더 제외)
+  const changed = git(['diff', '--name-only', BASE]).trim().split('\n').filter(Boolean).filter((f) => !f.startsWith('tests/'));
+  assert.deepEqual(changed, ['JISU/index.html'], '기준 커밋 대비 바뀐 코드 파일이 index.html 하나가 아니다: ' + changed.join(', '));
 });
