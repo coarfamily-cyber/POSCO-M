@@ -6941,6 +6941,68 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   }
 }
 </style>
+<style id="outer-forest-weather-tone-css">
+/* ═══ PC(>900px) 바깥 숲 배경 — 눈·비 날씨 톤 연동 (2026-12-25) ═══════════════════════════════════
+   지도 카드(#mapStage) 안쪽은 이미 날씨(눈 쌓임·성에 / 비 조명·빗줄기)가 적용돼 있는데,
+   그 바깥쪽 큰 숲 배경(body 배경 판 · body::before 톤 판)은 1안(마법공학)에서 초록 숲 그대로라
+   눈·비일 때 지도 테두리에서 톤이 끊겨 보였다.
+   → 날씨가 눈(snow)·비(rain)일 때만 **배경 레이어(body::before)에만** 톤을 입힌다.
+     · 사이드바·헤더·검색창·버튼에는 filter 를 걸지 않는다(글씨 선명도 유지 — filter 는 body::before 에만).
+     · 맑음(clear)은 이 규칙이 아예 걸리지 않아 기존 모습 그대로.
+     · 폰(≤900px)·키오스크(html.kiosk)·작업자 구역(html.worker-zone-only)은 제외.
+     · 눈: 채도 낮춘 차분한 겨울 숲 + 상단·좌우 서리/안개(블루-화이트) + 1안은 지도 픽셀 분석으로 만든
+       바깥 숲 수관 눈 텍스처(jisu-snow-outer-s1.webp)를 같은 판에 겹쳐 지도 안 나무 눈 쌓임과 잇는다.
+     · 비: 명도 소폭 하향 + 채도 조정 + 차가운 딥 슬레이트-블루 비네팅/안개.
+     · 롤백: html/body/#mapStage 에 data-snow-disabled="true" 를 주면 눈 톤·바깥 겨울 오버레이가 꺼지고
+       기존(12-17) 톤 판으로 돌아간다(이 규칙이 적용되지 않아 앞의 옛 규칙이 그대로 보인다). */
+@media (min-width:901px){
+  /* ── 눈(1안 마법공학 숲) — 겨울 톤 + 바깥 수관 눈 텍스처 + 서리/안개 ─────────── */
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"])::before{
+    background-image:
+      linear-gradient(180deg, rgba(226,241,255,.16) 0%, rgba(210,231,252,.08) 9%, rgba(204,226,250,.03) 18%, rgba(204,226,250,0) 27%, rgba(110,140,180,.05) 60%, rgba(48,72,108,.30) 100%),
+      radial-gradient(115% 34% at 50% 0%, rgba(240,248,255,.18) 0%, rgba(240,248,255,.05) 48%, rgba(240,248,255,0) 100%),
+      url('./assets/jisu-snow-outer-s1.webp?v=20261225'),
+      url('./assets/forest-bg-hextech.webp?v=202612161040');
+    background-position: 50% 50%, 50% 50%, 50% 50%, 50% 50%;
+    background-size: 100% 100%, 100% 100%, cover, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+    filter: blur(3.5px) brightness(1.03) contrast(.98) saturate(.32) hue-rotate(-10deg);
+  }
+  /* ── 눈(2안 실사 숲) — 이미 눈 덮인 숲 사진(forest-bg-snow)에 같은 겨울 톤·서리 ── */
+  html[data-map-style="2"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"])::before{
+    background-image:
+      linear-gradient(180deg, rgba(226,241,255,.16) 0%, rgba(210,231,252,.08) 9%, rgba(204,226,250,.03) 18%, rgba(204,226,250,0) 27%, rgba(110,140,180,.05) 60%, rgba(48,72,108,.30) 100%),
+      radial-gradient(115% 34% at 50% 0%, rgba(240,248,255,.18) 0%, rgba(240,248,255,.05) 48%, rgba(240,248,255,0) 100%),
+      url('./assets/forest-bg-snow.jpg?v=202612161040');
+    background-position: 50% 50%, 50% 50%, 50% 50%;
+    background-size: 100% 100%, 100% 100%, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    filter: blur(3.5px) brightness(1.02) contrast(.97) saturate(.74) hue-rotate(-8deg);
+  }
+  /* ── 비(1안 마법공학 숲) — 젖고 어두운 깊은 숲 + 차가운 딥 슬레이트-블루 비네팅/안개 ── */
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
+      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
+      url('./assets/forest-bg-hextech.webp?v=202612161040');
+    background-position: 50% 50%, 50% 50%, 50% 50%;
+    background-size: 100% 100%, 100% 100%, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    filter: blur(5px) brightness(.70) contrast(1.05) saturate(.76) hue-rotate(-8deg);
+  }
+  /* ── 비(2안 실사 숲) — 비 내리는 숲 사진(forest-bg-rain)에 같은 비네팅/안개 ── */
+  html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
+    background-image:
+      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
+      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
+      url('./assets/forest-bg-rain.jpg?v=202612161040');
+    background-position: 50% 50%, 50% 50%, 50% 50%;
+    background-size: 100% 100%, 100% 100%, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    filter: blur(5px) brightness(.88) contrast(1.05) saturate(.80) hue-rotate(-8deg);
+  }
+}
+</style>
 <style id="veh-lights-css">
 /* ── 차량 불빛 연출 (11-22) ─────────────────────────────────────────────
    조감도 위(z 1, 사진 다음 순서)·날씨 캔버스(z 2)와 버튼 아래. 클릭을 가로막지 않는다.
@@ -28342,6 +28404,8 @@ paint()})();</script>
     if(docEl){
       docEl.classList.toggle('weather-rain', next==='rain');
       docEl.classList.toggle('weather-snow', next==='snow');
+      /* [2026-12-25] 바깥 숲 날씨 톤(outer-forest-weather-tone-css)이 html 속성로도 상태를 읽게 동기화 */
+      docEl.setAttribute('data-weather', next);
     }
     if(next!=='rain' && flashEl){ flashEl.style.opacity='0'; }
     if(next!=='rain') nextFlash=0;
@@ -28474,7 +28538,7 @@ paint()})();</script>
   (function preloadForestWeather(){
     try{
       if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
-      ['forest-bg-rain','forest-bg-snow'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n+'.jpg?v=202612161040'; });
+      ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040','jisu-snow-outer-s1.webp?v=20261225'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
     }catch(_){}
   })();
   /* 지도 전환 버튼(#jisuMapStyleBtn)이 부르는 핸들 — 지금 날씨 상태에 맞는 사진으로 즉시 바꾼다 */

@@ -488,3 +488,83 @@ test('⑩ 실시간 날씨(met.no 눈 symbol_code + precipitation_amount) → Ji
   assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
   quietWindow.stop(w); w.close();
 });
+
+test('⑫ PC 바깥 숲 눈·비 톤 — 배경 레이어(body::before) 전용 · 텍스처 · data-weather 동기화 · 롤백 · clear 무영향', async () => {
+  const OUTER_CSS = cssBlock('outer-forest-weather-tone-css');
+  assert.ok(OUTER_CSS.length > 1500, 'outer-forest-weather-tone-css 스타일 블록이 없다');
+  // 위치: 1안 숲 규칙(forest-hextech-1an-css) 뒤 → 더 높은 선택자로 이긴다
+  assert.ok(html.indexOf('id="outer-forest-weather-tone-css"') > html.indexOf('id="forest-hextech-1an-css"'), '바깥 숲 톤 CSS 가 1안 숲 규칙 뒤에 있다');
+  // 데스크탑 미디어 쿼리 안에서만 · 폰/키오스크/작업자 구역 제외
+  const rm = OUTER_CSS.indexOf('@media (min-width:901px){');
+  assert.ok(rm >= 0, '데스크탑(min-width:901px) 미디어 쿼리 안에 있지 않다');
+  assert.ok(!/@media\s*\(max-width/.test(OUTER_CSS), '모바일 미디어 쿼리가 섞였다');
+  // 규칙 셀렉터는 전부 ::before(배경 레이어)에만 — 사이드바/헤더/버튼에 filter 가 걸리지 않는다
+  const SEL_CSS = OUTER_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const sels = [...SEL_CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@media'));
+  assert.equal(sels.length, 4, '바깥 숲 톤 규칙이 4개(눈 1안·2안 / 비 1안·2안)가 아니다: ' + sels.length);
+  for (const s of sels) {
+    assert.match(s, /::before$/, '배경 레이어(body::before)가 아닌 선택자가 있다: ' + s.slice(0, 80));
+    assert.match(s, /:not\(\.kiosk\)/, '키오스크 제외가 없다');
+    assert.match(s, /:not\(\.worker-zone-only\)/, '작업자 구역 제외가 없다');
+  }
+  const snowSels = sels.filter((s) => /\.weather-snow/.test(s));
+  const rainSels = sels.filter((s) => /\.weather-rain/.test(s));
+  assert.equal(snowSels.length, 2, '눈 규칙이 1안·2안 2개가 아니다');
+  assert.equal(rainSels.length, 2, '비 규칙이 1안·2안 2개가 아니다');
+  // 맑음(clear)은 이 블록이 건드리지 않는다
+  assert.ok(!/weather-clear|data-weather="clear"/.test(OUTER_CSS), '맑음 상태를 건드리는 규칙이 있다');
+  // 1안 눈: 겨울 필터(채도 낮춤·서리/안개 그라데이션) + 바깥 수관 눈 텍스처 + 1안 숲 판
+  const s1 = snowSels.find((s) => s.includes('data-map-style="1"'));
+  assert.ok(s1, '1안 눈 규칙이 없다');
+  assert.match(s1, /:not\(\[data-snow-disabled="true"\]\)/, 'html data-snow-disabled 롤백이 없다');
+  assert.match(s1, /body:not\(\.worker-zone-only\):not\(\[data-snow-disabled="true"\]\)::before/, 'body data-snow-disabled 롤백이 없다');
+  assert.match(s1, /:not\(:has\(#mapStage\[data-snow-disabled="true"\]\)\)/, '#mapStage data-snow-disabled 롤백(:has)이 없다');
+  const s1body = (SEL_CSS.match(new RegExp(s1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  assert.match(s1body, /radial-gradient\(115% 34% at 50% 0%, rgba\(240,248,255,\.18\)/, '상단 서리/안개 그라데이션이 없다');
+  assert.match(s1body, /url\('\.\/assets\/jisu-snow-outer-s1\.webp\?v=20261225'\)/, '바깥 숲 눈 텍스처가 1안 눈 규칙에 없다');
+  assert.match(s1body, /url\('\.\/assets\/forest-bg-hextech\.webp\?v=202612161040'\)/, '1안 숲 판이 없다');
+  assert.match(s1body, /filter: blur\(3\.5px\) brightness\(1\.03\) contrast\(\.98\) saturate\(\.32\) hue-rotate\(-10deg\);/, '1안 눈 필터(겨울 톤)가 다르다');
+  // 2안 눈: 이미 눈 덮인 실사 숲 사진 + 같은 서리
+  const s2 = snowSels.find((s) => s.includes('data-map-style="2"'));
+  assert.ok(s2, '2안 눈 규칙이 없다');
+  const s2body = (SEL_CSS.match(new RegExp(s2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  assert.match(s2body, /url\('\.\/assets\/forest-bg-snow\.jpg\?v=202612161040'\)/, '2안 눈 숲 판이 없다');
+  assert.match(s2body, /saturate\(\.74\)/, '2안 눈 채도 조정이 없다');
+  // 비 1안·2안: 어두운 슬레이트-블루 비네팅/안개
+  const r1 = rainSels.find((s) => s.includes('data-map-style="1"'));
+  const r2 = rainSels.find((s) => s.includes('data-map-style="2"'));
+  assert.ok(r1 && r2, '비 1안/2안 규칙이 없다');
+  const r1body = (SEL_CSS.match(new RegExp(r1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  const r2body = (SEL_CSS.match(new RegExp(r2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  assert.match(r1body, /radial-gradient\(120% 120% at 50% 44%, rgba\(8,18,34,0\) 46%, rgba\(4,10,24,\.58\) 100%\)/, '비 딥 슬레이트-블루 비네팅이 없다');
+  assert.match(r1body, /url\('\.\/assets\/forest-bg-hextech\.webp\?v=202612161040'\)/, '비 1안 숲 판이 없다');
+  assert.match(r1body, /brightness\(\.70\) contrast\(1\.05\) saturate\(\.76\)/, '비 1안 필터가 다르다');
+  assert.match(r2body, /url\('\.\/assets\/forest-bg-rain\.jpg\?v=202612161040'\)/, '비 2안 숲 판이 없다');
+  // 텍스처 에셋 — 실제 파일 · WebP · 가볍게(160KB 미만)
+  const asset = path.join(ROOT, 'assets', 'jisu-snow-outer-s1.webp');
+  assert.ok(fs.existsSync(asset), '바깥 숲 눈 텍스처가 없다');
+  const buf = fs.readFileSync(asset);
+  assert.equal(buf.slice(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(buf.slice(8, 12).toString('ascii'), 'WEBP');
+  assert.ok(buf.length > 20000 && buf.length < 160000, '바깥 숲 눈 텍스처 용량이 비정상: ' + buf.length);
+  // 날씨 스크립트: html data-weather 동기화 + 미리 받기
+  assert.match(WEATHER_JS, /docEl\.setAttribute\('data-weather', next\);/, 'apply() 가 html data-weather 를 동기화하지 않는다');
+  assert.match(WEATHER_JS, /docEl\.classList\.toggle\('weather-snow', next==='snow'\);/, '기존 weather-snow 클래스 토글이 사라졌다');
+  assert.match(WEATHER_JS, /'jisu-snow-outer-s1\.webp\?v=20261225'/, '바깥 숲 눈 텍스처를 미리 받지 않는다');
+  // 통합 — snow / rain / clear 각각 html·body 속성 일치, clear 는 날씨 클래스 없음
+  const T = 1766640000000;
+  for (const [w, cls] of [['snow', 'weather-snow'], ['rain', 'weather-rain'], ['clear', null]]) {
+    const page = makePage({ now: T, query: '?weather=' + w, saved: { level: 0, override: 'auto', updatedAt: T } });
+    liveDoms.push(page.dom);
+    const win = page.dom.window;
+    await sleep(1200);
+    const h = win.document.documentElement, b = win.document.body;
+    assert.equal(h.getAttribute('data-weather'), w, w + ': html data-weather 불일치');
+    assert.equal(win.document.getElementById('mapStage').getAttribute('data-weather'), w, w + ': #mapStage data-weather 불일치');
+    assert.equal(h.classList.contains('weather-snow'), w === 'snow', w + ': weather-snow 클래스');
+    assert.equal(h.classList.contains('weather-rain'), w === 'rain', w + ': weather-rain 클래스');
+    if (cls) assert.ok(h.classList.contains(cls), w + ': ' + cls + ' 클래스 누락');
+    assert.equal(page.errs.length, 0, w + ' 페이지 오류: ' + page.errs.join(' | '));
+    quietWindow.stop(win); win.close();
+  }
+});
