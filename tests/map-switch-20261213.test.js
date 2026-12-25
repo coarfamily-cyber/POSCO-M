@@ -200,14 +200,21 @@ test('⑦ 새로고침해도 고른 지도가 유지된다 — 저장값 2안이
   }
 });
 
-test('⑧ 날씨 연동 — 1안은 비·눈에도 마법공학 한 장(효과는 캔버스) · 2안은 기존 비·눈 사진', async () => {
+test('⑧ 날씨 연동 — 1안은 날씨별 진짜 그림(설경·빗속) · 2안은 기존 비·눈 사진', async () => {
   const a = await loadPage({ url: 'https://jisu.test/POSCO-M/JISU/index.html?weather=snow' });
   try {
     assert.deepEqual(a.errors, [], 'JS 오류(1안 눈): ' + a.errors.join(' | '));
     assert.equal(a.w.jisuWeatherFx.state(), 'snow');
-    assert.ok(mapSrc(a.w).includes('plant-map-hextech.webp?v=' + BUILD), '1안 눈인데 마법공학 지도가 아니다: ' + mapSrc(a.w));
+    assert.ok(mapSrc(a.w).includes('plant-map-hextech-snow.webp?v=20261225snow'), '1안 눈인데 진짜 설경 지도가 아니다: ' + mapSrc(a.w));
     assert.ok(a.w.document.getElementById('mapStage').classList.contains('weather-snow'), '눈 효과 클래스가 없다');
   } finally { quietWindow.stop(a.w); }
+
+  const ar = await loadPage({ url: 'https://jisu.test/POSCO-M/JISU/index.html?weather=rain' });
+  try {
+    assert.deepEqual(ar.errors, [], 'JS 오류(1안 비): ' + ar.errors.join(' | '));
+    assert.equal(ar.w.jisuWeatherFx.state(), 'rain');
+    assert.ok(mapSrc(ar.w).includes('plant-map-hextech-rain.webp?v=20261225rain'), '1안 비인데 진짜 빗속 지도가 아니다: ' + mapSrc(ar.w));
+  } finally { quietWindow.stop(ar.w); }
 
   const b = await loadPage({ seed: { [KEY]: '2' }, url: 'https://jisu.test/POSCO-M/JISU/index.html?weather=snow' });
   try {

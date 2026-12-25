@@ -4968,11 +4968,13 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* 톤은 1안(마법공학 한 장)에만 — 2안은 이미 비·눈 전용 조감도(plant-map-rain/snow)라 톤을 또 얹으면 뿌옇게 죽는다.
        2안은 사진 자체 + 대기 비네팅 + 캔버스만으로 충분하다. */
     #mapStage > img.map-bg{ transition: filter .6s ease; }
+    /* 2026-12-25 1안도 날씨별 '진짜 그림'(plant-map-hextech-rain/snow.webp)으로 교체 — 색을 죽이던 톤 필터는 최소화하고
+       비는 조금 어둡고 차분하게(따뜻한 조명·창문 불빛이 돋보이도록), 눈은 원본 설경 톤 그대로 밝게 둔다. */
     html[data-map-style="1"] #mapStage[data-weather="rain"] > img.map-bg{
-      filter: brightness(.70) contrast(1.14) saturate(.96);
+      filter: brightness(.80) contrast(1.06) saturate(.98);
     }
     html[data-map-style="1"] #mapStage[data-weather="snow"] > img.map-bg{
-      filter: brightness(1.06) contrast(.95) saturate(.72);
+      filter: brightness(1.01) contrast(1.01) saturate(1.02);
     }
     html[data-map-style="1"] #mapStage[data-weather="clear"] > img.map-bg{ filter: none; }
     @media (prefers-reduced-motion: reduce){
@@ -5069,18 +5071,19 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     body[data-snow-disabled="true"] #mapStage > .jisu-snow-layer,
     #mapStage[data-snow-disabled="true"] > .jisu-snow-layer{ display:none !important; }
     /* ── 2026-12-25 3차: 주변 나무 수관(#jisuSnowTrees) · 건물 지붕/채광창(#jisuSnowRoofs) 적설 ─────────
-       실제 지도 픽셀(색·명암·위치)을 분석해 만든 정밀 RGBA 눈 텍스처(에셋 4장, 총 ~187KB)를 오버레이 안 <image> 로 얹는다.
+       실제 지도 픽셀(색·명암·위치)을 분석해 만든 정밀 RGBA 눈 텍스처(2안용 2장)를 오버레이 안 <image> 로 얹는다.
+       · 2026-12-25 4차: 1안은 진짜 설경 지도 이미지(plant-map-hextech-snow.webp) 자체에 눈이 그려져 있어
+         아래 규칙으로 SVG 적설 레이어(#jisuSnowOverlay)를 1안에서 완전히 숨긴다. 2안은 이 레이어를 그대로 쓴다.
        · 나무: 초록 잎 윗면·하이라이트에만 눈 — 어두운 가지 틈·그림자는 그대로.
        · 지붕: 밝은 평면·처마에 소복이, 배관·덕트·환풍기 윤곽은 은은히 비침. 파란 유리·태양광은 얇은 서리 + 가장자리 눈가루.
-       · 적설량(--snow-level)에 함께 연결되고, 바닥보다 살짝 늦게 차오르도록 --snow-deep(level 0.22부터)로 지연.
-       · 지도 1안(마법공학)·2안(기존) 각각 그 지도에서 추출한 눈 텍스처만 data-map-style 로 골라 표시. */
+       · 적설량(--snow-level)에 함께 연결되고, 바닥보다 살짝 늦게 차오르도록 --snow-deep(level 0.22부터)로 지연. */
     #mapStage .jisu-snow-trees{ opacity:calc(0.64 + 0.36 * var(--snow-deep, 0)); transition: opacity 1.6s ease; }
     #mapStage .jisu-snow-roofs{ opacity:calc(0.56 + 0.44 * var(--snow-deep, 0)); transition: opacity 1.6s ease; }
     #mapStage .jisu-snow-trees image,
     #mapStage .jisu-snow-roofs image{ pointer-events:none; }
-    #jisuSnowOverlay .jisu-snow-for-2{ display:none; }
-    html[data-map-style="2"] #jisuSnowOverlay .jisu-snow-for-1{ display:none; }
-    html[data-map-style="2"] #jisuSnowOverlay .jisu-snow-for-2{ display:inline; }
+    /* ── 2026-12-25 4차(진짜 설경·빗속 1안) — 1안은 지도 이미지 자체에 눈·비가 그려져 있어
+       SVG 덧칠(바닥·나무·지붕) 레이어를 1안에서는 완전히 숨긴다. 2안(실사 지도 3종)은 기존 적설 SVG 를 그대로 쓴다. */
+    html[data-map-style="1"] #mapStage > #jisuSnowOverlay{ display:none !important; }
     /* 접근성: 움직임 최소화 선호 — 전환·애니메이션 없음 (기존 눈발 캔버스는 기존 reduce 처리 그대로) */
     @media (prefers-reduced-motion: reduce){
       #mapStage > .jisu-snow-layer,
@@ -6908,14 +6911,31 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   html[data-map-style="1"]:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
     background-image:url('./assets/forest-bg-hextech.webp?v=202612161040') !important;
   }
-  /* 비·눈: 위 기본 규칙과 날씨 판(forest-bg-rain/snow)보다 선택자가 세고 뒤에 있다 → 1안 숲이 이긴다 */
+  /* 비·눈: 위 기본 규칙과 날씨 판(forest-bg-rain/snow)보다 선택자가 세고 뒤에 있다 → 1안 숲이 이긴다
+     [2026-12-25] 1안도 날씨별 '진짜 그림'으로 교체 — 비=forest-bg-hextech-rain.webp · 눈=forest-bg-hextech-snow.webp */
   html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only),
-  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only),
-  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only),
-  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:url('./assets/forest-bg-hextech-rain.webp?v=20261225rain') !important;
+  }
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])),
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"]){
+    background-image:url('./assets/forest-bg-hextech-snow.webp?v=20261225snow') !important;
+  }
+  /* 롤백(data-snow-disabled="true"): 눈일 때도 맑은 1안 숲·지도가 보이게 — 설경 숲·겨울 톤 판을 끈다 */
+  html[data-map-style="1"].weather-snow[data-snow-disabled="true"]:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow[data-snow-disabled="true"]:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow:has(#mapStage[data-snow-disabled="true"]):not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow:has(#mapStage[data-snow-disabled="true"]):not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only),
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only) body[data-snow-disabled="true"]{
     background-image:url('./assets/forest-bg-hextech.webp?v=202612161040') !important;
   }
-  /* 톤 판(body::before)도 같은 1안 숲으로 — 비는 어둡게·눈은 뽀얗게(2안과 같은 결, 지도와 같은 방향) */
+  html[data-map-style="1"].weather-snow[data-snow-disabled="true"] body:not(.worker-zone-only)::before,
+  html[data-map-style="1"].weather-snow:has(#mapStage[data-snow-disabled="true"]) body:not(.worker-zone-only)::before,
+  html[data-map-style="1"].weather-snow body[data-snow-disabled="true"]::before{
+    content:none !important; display:none !important;
+  }
+  /* 톤 판(body::before)은 12-17 옛 톤 — outer-forest-weather-tone-css(뒤)가 눈·비 모두 새 그림으로 덮는다.
+     롤백(위)에서는 content:none 으로 이 판도 꺼진다. */
   html[data-map-style="1"].weather-rain:not(.kiosk) body:not(.worker-zone-only)::before{
     background-image:
       linear-gradient(180deg, rgba(8,16,30,.16) 0%, rgba(6,12,24,.40) 100%),
@@ -6950,23 +6970,22 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
      · 사이드바·헤더·검색창·버튼에는 filter 를 걸지 않는다(글씨 선명도 유지 — filter 는 body::before 에만).
      · 맑음(clear)은 이 규칙이 아예 걸리지 않아 기존 모습 그대로.
      · 폰(≤900px)·키오스크(html.kiosk)·작업자 구역(html.worker-zone-only)은 제외.
-     · 눈: 채도 낮춘 차분한 겨울 숲 + 상단·좌우 서리/안개(블루-화이트) + 1안은 지도 픽셀 분석으로 만든
-       바깥 숲 수관 눈 텍스처(jisu-snow-outer-s1.webp)를 같은 판에 겹쳐 지도 안 나무 눈 쌓임과 잇는다.
-     · 비: 명도 소폭 하향 + 채도 조정 + 차가운 딥 슬레이트-블루 비네팅/안개.
-     · 롤백: html/body/#mapStage 에 data-snow-disabled="true" 를 주면 눈 톤·바깥 겨울 오버레이가 꺼지고
-       기존(12-17) 톤 판으로 돌아간다(이 규칙이 적용되지 않아 앞의 옛 규칙이 그대로 보인다). */
+     · 눈 1안: 2026-12-25 진짜 설경 숲(forest-bg-hextech-snow.webp)을 거의 원본 그대로(blur 1px·채도 유지) + 옅은 서리 그라데이션.
+     · 눈 2안: 이미 눈 덮인 실사 숲 사진(forest-bg-snow.jpg) + 같은 서리.
+     · 비 1안: 진짜 빗속 숲(forest-bg-hextech-rain.webp)을 조금 어둡게(brightness .80) + 차가운 슬레이트-블루 비네팅.
+     · 비 2안: 비 내리는 숲 사진(forest-bg-rain.jpg) + 같은 비네팅.
+     · 롤백: html/body/#mapStage 에 data-snow-disabled="true" 를 주면 1안 눈 규칙이 꺼지고
+       forest-hextech-1an-css 의 롤백 규칙이 맑은 1안 숲(forest-bg-hextech.webp)으로 되돌린다. */
 @media (min-width:901px){
-  /* ── 눈(1안 마법공학 숲) — 겨울 톤 + 바깥 수관 눈 텍스처 + 서리/안개 ─────────── */
+  /* ── 눈(1안 마법공학 숲) — 진짜 설경 숲 + 옅은 서리 ─────────────────────── */
   html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"])::before{
     background-image:
-      linear-gradient(180deg, rgba(226,241,255,.16) 0%, rgba(210,231,252,.08) 9%, rgba(204,226,250,.03) 18%, rgba(204,226,250,0) 27%, rgba(110,140,180,.05) 60%, rgba(48,72,108,.30) 100%),
-      radial-gradient(115% 34% at 50% 0%, rgba(240,248,255,.18) 0%, rgba(240,248,255,.05) 48%, rgba(240,248,255,0) 100%),
-      url('./assets/jisu-snow-outer-s1.webp?v=20261225'),
-      url('./assets/forest-bg-hextech.webp?v=202612161040');
-    background-position: 50% 50%, 50% 50%, 50% 50%, 50% 50%;
-    background-size: 100% 100%, 100% 100%, cover, cover;
-    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
-    filter: blur(3.5px) brightness(1.03) contrast(.98) saturate(.32) hue-rotate(-10deg);
+      linear-gradient(180deg, rgba(232,245,255,.08) 0%, rgba(214,234,252,.03) 24%, rgba(214,234,252,0) 46%, rgba(34,58,92,.14) 100%),
+      url('./assets/forest-bg-hextech-snow.webp?v=20261225snow');
+    background-position: 50% 50%, 50% 50%;
+    background-size: 100% 100%, cover;
+    background-repeat: no-repeat, no-repeat;
+    filter: blur(1px) brightness(1.01) contrast(1.01) saturate(1.02);
   }
   /* ── 눈(2안 실사 숲) — 이미 눈 덮인 숲 사진(forest-bg-snow)에 같은 겨울 톤·서리 ── */
   html[data-map-style="2"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"])::before{
@@ -6982,13 +7001,13 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   /* ── 비(1안 마법공학 숲) — 젖고 어두운 깊은 숲 + 차가운 딥 슬레이트-블루 비네팅/안개 ── */
   html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
     background-image:
-      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
-      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
-      url('./assets/forest-bg-hextech.webp?v=202612161040');
+      linear-gradient(180deg, rgba(72,104,148,.16) 0%, rgba(20,36,62,.10) 18%, rgba(8,18,36,.20) 55%, rgba(3,9,20,.46) 100%),
+      radial-gradient(125% 125% at 50% 46%, rgba(8,18,34,0) 42%, rgba(3,8,18,.52) 100%),
+      url('./assets/forest-bg-hextech-rain.webp?v=20261225rain');
     background-position: 50% 50%, 50% 50%, 50% 50%;
     background-size: 100% 100%, 100% 100%, cover;
     background-repeat: no-repeat, no-repeat, no-repeat;
-    filter: blur(5px) brightness(.70) contrast(1.05) saturate(.76) hue-rotate(-8deg);
+    filter: blur(1px) brightness(.80) contrast(1.06) saturate(.94);
   }
   /* ── 비(2안 실사 숲) — 비 내리는 숲 사진(forest-bg-rain)에 같은 비네팅/안개 ── */
   html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
@@ -12622,14 +12641,13 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         <rect class="jisu-snow-grain" x="0" y="0" width="2048" height="1143" mask="url(#jisuSnowGroundMask)" filter="url(#jisuSnowGrainFx)" fill="#ffffff"/>
         <!-- 2026-12-25 3차: 주변 나무 수관 눈(#jisuSnowTrees) + 건물 지붕·유리 채광창 눈(#jisuSnowRoofs).
              지도 픽셀(색·명암·위치) 분석으로 만든 정밀 RGBA 텍스처 — 초록 잎 윗면/지붕 평면·처마에만 눈이 얹히고
-             어두운 가지 틈·배관 그림자·파란 유리 격자는 아래로 비친다. 지도 1안·2안 각각의 텍스처를 data-map-style 로 하나만 표시. -->
+             어두운 가지 틈·배관 그림자·파란 유리 격자는 아래로 비친다. 2026-12-25 4차: 1안은 진짜 설경 지도 이미지
+             자체에 눈이 그려져 있어 CSS 로 이 레이어 전체를 숨기고, 2안 전용 텍스처 2장만 남긴다. -->
         <g id="jisuSnowTrees" class="jisu-snow-trees" aria-hidden="true">
-          <image class="jisu-snow-for-1" href="./assets/jisu-snow-trees-s1.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
-          <image class="jisu-snow-for-2" href="./assets/jisu-snow-trees-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+          <image href="./assets/jisu-snow-trees-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
         </g>
         <g id="jisuSnowRoofs" class="jisu-snow-roofs" aria-hidden="true">
-          <image class="jisu-snow-for-1" href="./assets/jisu-snow-roofs-s1.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
-          <image class="jisu-snow-for-2" href="./assets/jisu-snow-roofs-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+          <image href="./assets/jisu-snow-roofs-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
         </g>
       </svg>
       <!-- 스텝6 탄성 함몰(중력 우물) SVG 필터 — 데스크톱·크롬 지도 1안 전용 (2026-12-22)
@@ -18458,11 +18476,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       m=s.match(/^(\d{1,2})\s*([\/.\-])\s*(\d{1,2})(?![0-9])(\s*)(?:[\(\uFF08]\s*[월화수목금토일](?:요일)?\s*[\)\uFF09])?(.*)$/);
       if(m){
         const mo=parseInt(m[1],10), sep=m[2], da=parseInt(m[3],10), rest=(m[4]||'')+(m[5]||'');
-        /* 분수·설비 표기(1/2호기, 16.5 TON, 3/4라인)는 날짜가 아니다.
+        /* 2026-12-25 보강 — [1/2]·(3/4) 대괄호/괄호 분수 및 LOT·로트·파렛트·포대·t 분수 수량 차단 */
+        if(sep==='/' && /^[\)\]】]/.test(rest.trim()) && mo<da && mo<=4 && da<=6 && /^[\(\[【]/.test(String(line||'').trim())) return null;
+        /* 분수·설비 표기(1/2호기, 16.5 TON, 3/4라인, 1/2 LOT, 3/4 파렛트)는 날짜가 아니다.
            단 슬래시(/) 구분의 '13/45 입고 20톤'·'0/5 피치 5톤' 처럼 명백히 없는 날짜(월 0 또는 13~31)는
            경고를 띄우고 본문만 오늘 날짜로 복구한다 (2026-12-16). */
         if(rest && !/^[\s:：|\-]/.test(rest) && !/^일/.test(rest)) return null;
-        if(/^(?:호기|라인|동|톤|TON|KG|EA|개|대|박스|백|BAG|PLT|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
+        if(/^(?:호기|라인|동|톤|TON|t(?![A-Za-z가-힣])|KG|키로|EA|개|대|박스|BOX|백|BAG|포대?|PLT|파렛트|파레트|팔레트|LOT|로트|롯트|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
         if(mo<1||mo>12){
           if(sep!=='/' || mo>31 || da<1 || da>45) return null;
           return {y:inferBatchYear(12),mo,d:da,trailing:rest.replace(/^일\.?/,'').replace(/^[\s:：|\-]+/,'')};
@@ -18609,8 +18629,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const mo=parseInt(m[1],10), sep=m[2], da=parseInt(m[3],10), rest=m[4]||'';
         /* 숫자 뒤가 바로 숫자면(예: 소수점/버전) 거부 */
         if(/^\d/.test(rest)) return null;
-        /* 분수·설비 단위 뒤따름 차단: 1/2호기, 3/4라인, 1/2톤, 1/2개, 1/2대, 1/2박스, 1/2차, 1/2EA, 1/2KG, 1/2PLT */
-        if(/^(?:호기|라인|동|톤|TON|KG|EA|개|대|박스|백|BAG|PLT|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
+        /* 2026-12-25 보강 — [1/2]·(3/4) 대괄호/괄호 분수 오탐 차단 */
+        if(sep==='/' && /^[\)\]】]/.test(rest.trim()) && mo<da && mo<=4 && da<=6 && /^[\(\[【]/.test(String(line||'').trim())) return null;
+        /* 분수·설비 단위 뒤따름 차단: 1/2호기, 3/4라인, 1/2톤, 1/2 LOT, 3/4 파렛트, 1/2 t 등 */
+        if(/^(?:호기|라인|동|톤|TON|t(?![A-Za-z가-힣])|KG|키로|EA|개|대|박스|BOX|백|BAG|포대?|PLT|파렛트|파레트|팔레트|LOT|로트|롯트|P|SET|차|회|층|조|반|번)/i.test(rest.trim())) return null;
         /* M.D 뒤에 아무 구분자 없이 한글이 바로 붙으면(예: 1.5배) 차단 — 단 "일"은 허용 */
         if(sep==='.' && /^[가-힣]/.test(rest) && !/^일/.test(rest)) return null;
         const cleanRest=rest.replace(/^일\.?/,'').replace(/^[.\/|:：\-]+\s*/,'');
@@ -18956,7 +18978,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 2026-12-16/22 — 카톡 복붙 시스템 안내 문구·단독 시각·읽음 표시는 작업 카드가 아니다 */
         /^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)(?:[을를]\s*보냈습니다)?[.!~]*$/,
         /^(?:오전|오후)\s*\d{1,2}:\d{2}$/,
-        /^(?:안)?읽음\s*\d+$/
+        /^(?:안)?읽음\s*\d+$/,
+        /* 2026-12-25 보강 — 카톡 PC/모바일 복붙 단독 발신자+시각 헤더 및 톡게시판·투표 안내 */
+        /^[가-힣A-Za-z0-9_\s]{1,20}\s+\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?\s*(?:오전|오후)\s*\d{1,2}:\d{2}$/,
+        /^(?:톡게시판|투표|일정)(?:[을를]\s*(?:만들었습니다|공유했습니다|보냈습니다))?[.!~]*$/
       ];
       /* 비입고·비출고 안내 줄 (2026-12-01 수뽕 님 지시) — "알루미늄 파우치백은 12월9일은 입고 없을 예정입니다."
          처럼 바로 위 날짜의 작업으로 잡히면 안 되는 안내 문구. 숫자·단위(16kg)가 섞여 있어도 버린다(아래 단위 가드와 무관). */
@@ -19385,10 +19410,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 2026-12-12 AGI 4단계 — 요일 날짜("금요일 출고 10톤"·"다음주 월요일 포장 2LOT").
            stripBatchLead 가 요일을 먼저 지우기 전에 여기서 날짜로 잡는다. 오늘을 포함해 앞으로 오는 그 요일. */
         /* 2026-12-16 — 요일 범위('다음주 월~수 포장2동 100EA', '이번주 화-목 출고 20톤') 날짜 묶음 확장 */
-        const wdRange=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        /* 2026-12-25 보강 — 요일 앞 불릿·원문자(• · ①) 제거 후 요일 범위/단일 요일 인식 + 대괄호/초성/별표 긴급 허용 */
+        const wdSrc=String(line||'').replace(/^(?:[•·▶▷►●○■□◆◇★☆※①-⑳➀-➉\-*]+|\d{1,2}[.)])\s*/u,'');
+        const WD_BODY_RE=/^(?:(?:\[긴급\]|\(긴급\)|【긴급】|[★☆!！]+\s*(?:긴급)?|※)\s*)*(?:[\[\(【]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|특이\s*사항|(?:전체\s*)?공지(?:사항)?|패키징|ㅊㄱ|ㅇㄱ|ㅍㅈ|ㅎㄱ|ㅍㅊ|ㅅㅅ)/;
+        const wdRange=wdSrc.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(?:요일)?\s*[~\-–]\s*(월|화|수|목|금|토|일)(?:요일)?(?:\s*까지|\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
         if(wdRange && !memoMode){
           const restR=String(wdRange[4]||'').trim();
-          const wdRangeOk=!restR||HAS_QTY.test(restR)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restR);
+          const wdRangeOk=!restR||HAS_QTY.test(restR)||WD_BODY_RE.test(restR);
           if(wdRangeOk){
             const dKstR=kstToday();
             const dowMapR={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
@@ -19420,10 +19448,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             continue;
           }
         }
-        const wdDay=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(요일)?(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
+        const wdDay=wdSrc.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)(요일)?(?:\s*에|\s*은|\s*는)?[\s,·:：\-]*(.*)$/u);
         if(wdDay && !memoMode && (wdDay[1] || wdDay[3])){
           const restW=String(wdDay[4]||'').trim();
-          const wdHeadOk=!restW||HAS_QTY.test(restW)||/^(?:\[긴급\]\s*)?(?:입고|출고|출하|포장|피치|환경|생산|창고|특이사항|공지|패키징)/.test(restW);
+          const wdHeadOk=!restW||HAS_QTY.test(restW)||WD_BODY_RE.test(restW);
           if(wdHeadOk){
             const dKstW=kstToday();
             const dowMapW={일:0,월:1,화:2,수:3,목:4,금:5,토:6};
@@ -28197,7 +28225,9 @@ paint()})();</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
-     지도 1안(기본·마법공학)  ./assets/plant-map-hextech.webp?v=202612161040  (비·눈에도 이 한 장 — 효과는 캔버스만)
+     지도 1안(기본·마법공학)  clear ./assets/plant-map-hextech.webp?v=202612161040
+                              rain  ./assets/plant-map-hextech-rain.webp?v=20261225rain   (진짜 빗속 1안 그림 + 기존 조명·빗줄기)
+                              snow  ./assets/plant-map-hextech-snow.webp?v=20261225snow   (진짜 설경 1안 그림 + 캔버스 눈발)
      지도 2안(기존) clear ./assets/plant-map.webp?v=202612161040        (효과 없음·애니메이션 정지 = CPU 0)
                    rain  ./assets/plant-map-rain.webp?v=202612161040   (빗줄기 3겹 + 물웅덩이 물방울 파문)
                    snow  ./assets/plant-map-snow.webp?v=202612161040   (눈송이 다중 크기 + 구역 버튼 캡슐)
@@ -28217,11 +28247,30 @@ paint()})();</script>
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
   var PHOTO={ clear:'./assets/plant-map.webp?v=202612161040', rain:'./assets/plant-map-rain.webp?v=202612161040', snow:'./assets/plant-map-snow.webp?v=202612161040' };
-  /* 1안(기본) 마법공학 지도 — 비·눈에도 이 한 장을 쓴다(2안은 위 기존 날씨 3종 그대로). */
+  /* 1안(기본) 마법공학 지도 — [2026-12-25] 날씨별 '진짜 그림'으로 교체(2안은 위 기존 날씨 3종 그대로).
+     맑음·비·눈 3장 모두 2048×1152 동일 구도. 1줄 롤백(data-snow-disabled="true")이면 눈도 맑은 그림으로. */
   var HEX='./assets/plant-map-hextech.webp?v=202612161040';
+  var HEX_SNOW='./assets/plant-map-hextech-snow.webp?v=20261225snow';
+  var HEX_RAIN='./assets/plant-map-hextech-rain.webp?v=20261225rain';
   /* 지도 선택: localStorage['jisu-map-style'] '1'(기본·마법공학) | '2'(기존). 새로고침·재접속 뒤에도 그대로다. */
   function mapMode(){ try{ return localStorage.getItem('jisu-map-style')==='2'?'2':'1'; }catch(_){ return '1'; } }
-  function photoOf(mode,st){ return mode==='1'?HEX:(PHOTO[st]||PHOTO.clear); }
+  /* 1줄 롤백: html·body·#mapStage 어디에든 data-snow-disabled="true" → 눈일 때도 맑은 지도·숲 */
+  function snowDisabled(){
+    try{
+      if(document.documentElement.getAttribute('data-snow-disabled')==='true') return true;
+      if(document.body && document.body.getAttribute('data-snow-disabled')==='true') return true;
+      if(stage.getAttribute('data-snow-disabled')==='true') return true;
+    }catch(_){}
+    return false;
+  }
+  function photoOf(mode,st){
+    if(mode==='1'){
+      if(st==='snow') return snowDisabled()?HEX:HEX_SNOW;
+      if(st==='rain') return HEX_RAIN;
+      return HEX;
+    }
+    return PHOTO[st]||PHOTO.clear;
+  }
   /* wttr.in(WorldWeatherOnline) 코드·설명 — met.no 가 눈/비라고 하면 쓰지 않고, 맑음·실패일 때 교차확인용으로 함께 본다 */
   var WTTR='https://wttr.in/36.7140,127.1998?format=j1';
   /* 1순위: met.no(노르웨이 기상청·무료·키 없음·CORS 허용) 지점 예보 — 기상청 동네예보(소정면)와 일치함을 확인.
@@ -28527,7 +28576,10 @@ paint()})();</script>
     try{
       var cn=navigator.connection||{};
       if(cn.saveData) return;
-      if(mapMode()==='1') return;   /* 1안은 한 장이라 미리 받을 날씨 사진이 없다 */
+      if(mapMode()==='1'){   /* 1안 날씨 그림(설경·빗속) 미리 받기 */
+        [HEX_SNOW,HEX_RAIN].forEach(function(src){ var im=new Image(); im.decoding='async'; im.src=src; });
+        return;
+      }
       [PHOTO.rain,PHOTO.snow].forEach(function(src){ var im=new Image(); im.decoding='async'; im.src=src; });
     }catch(_){}
   }
@@ -28538,12 +28590,22 @@ paint()})();</script>
   (function preloadForestWeather(){
     try{
       if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
-      ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040','jisu-snow-outer-s1.webp?v=20261225'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
+      ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040','forest-bg-hextech-snow.webp?v=20261225snow','forest-bg-hextech-rain.webp?v=20261225rain','plant-map-hextech-snow.webp?v=20261225snow','plant-map-hextech-rain.webp?v=20261225rain'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
     }catch(_){}
   })();
   /* 지도 전환 버튼(#jisuMapStyleBtn)이 부르는 핸들 — 지금 날씨 상태에 맞는 사진으로 즉시 바꾼다 */
   window.jisuMapStyle={ get:mapMode, photo:function(){ return photoOf(mapMode(),state||'clear'); },
     apply:function(){ var want=photoOf(mapMode(),state||'clear'); if(bg.getAttribute('src')!==want) bg.setAttribute('src',want); } };
+  /* [2026-12-25] 롤백(data-snow-disabled="true") 속성이 나중에 붙거나 떨어져도 눈 지도 사진을 즉시 맞춘다 */
+  try{
+    if(window.MutationObserver){
+      var syncSnowRollback=function(){ if(state==='snow'){ var want=photoOf(mapMode(),'snow'); if(bg.getAttribute('src')!==want) bg.setAttribute('src',want); } };
+      var rollbackMO=new MutationObserver(syncSnowRollback);
+      rollbackMO.observe(document.documentElement,{attributes:true,attributeFilter:['data-snow-disabled']});
+      if(document.body) rollbackMO.observe(document.body,{attributes:true,attributeFilter:['data-snow-disabled']});
+      rollbackMO.observe(stage,{attributes:true,attributeFilter:['data-snow-disabled']});
+    }
+  }catch(_){}
 })();
 </script>
 <script id="jisu-map-style-js">
@@ -28583,14 +28645,20 @@ paint()})();</script>
     var img=document.querySelector('#mapStage > img.map-bg');
     if(img) img.setAttribute('src', mode==='1'?HEX:OLD);
   }
-  /* 배경 숲 판도 같이 바뀌므로(1안=forest-bg-hextech.webp) 반대 판을 미리 받아 둔다 —
-     버튼을 누를 때 배경이 하얗게 비지 않게. 데스크탑에서 화면이 뜬 뒤 한 번만, 실패는 무시. */
-  var BG_OTHER={ '1':'./assets/forest-bg.jpg?v=202612161040',              /* 1안 보는 중 → 다음은 2안 숲 사진 */
-                 '2':'./assets/forest-bg-hextech.webp?v=202612161040' };  /* 2안 보는 중 → 다음은 1안 숲 그림 */
+  /* 배경 숲 판도 같이 바뀌므로(1안=forest-bg-hextech*.webp) 반대 판을 미리 받아 둔다 —
+     버튼을 누를 때 배경이 하얗게 비지 않게. 날씨(눈·비)면 그 날씨 숲을 고른다(2026-12-25 1안 설경·빗속 숲 포함). */
+  var BG_OTHER={
+    '1':{ clear:'./assets/forest-bg.jpg?v=202612161040', rain:'./assets/forest-bg-rain.jpg?v=202612161040', snow:'./assets/forest-bg-snow.jpg?v=202612161040' },
+    '2':{ clear:'./assets/forest-bg-hextech.webp?v=202612161040', rain:'./assets/forest-bg-hextech-rain.webp?v=20261225rain', snow:'./assets/forest-bg-hextech-snow.webp?v=20261225snow' }
+  };
   function preloadOtherBg(mode){
     try{
       if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
-      setTimeout(function(){ try{ var im=new Image(); im.src=BG_OTHER[mode]; }catch(_){} }, 2500);
+      var st='clear';
+      try{ if(window.jisuWeatherFx && window.jisuWeatherFx.state) st=window.jisuWeatherFx.state()||'clear'; }catch(_){}
+      var set=BG_OTHER[mode]||BG_OTHER['1'];
+      var src=set[st]||set.clear;
+      setTimeout(function(){ try{ var im=new Image(); im.src=src; }catch(_){} }, 2500);
     }catch(_){}
   }
   function paint(mode){

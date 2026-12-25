@@ -109,8 +109,9 @@ function assertNoNet(w) {
 /* ─────────────── ① 소스 사양 — 이번 패치 4곳 + 복원 1줄 + 기존 영역 보존 ─────────────── */
 test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 시스템 문구·[공지]/[특이사항] 접두사 반영 · 톤 정규화 복원 · 기존 패치 보존', () => {
   const must = [
-    [String.raw`const wdRange=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)`, '요일 범위 접두사 확장(다다음주·금주·차주)'],
-    [String.raw`const wdDay=line.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)`, '요일 단일 접두사 확장'],
+    [String.raw`const wdSrc=String(line||'').replace(/^(?:[•·▶▷►●○■□◆◇★☆※①-⑳➀-➉\-*]+|\d{1,2}[.)])\s*/u,'');`, '요일 앞 불릿·원문자 제거(2026-12-25 보강)'],
+    [String.raw`const wdRange=wdSrc.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)`, '요일 범위 접두사 확장(다다음주·금주·차주)'],
+    [String.raw`const wdDay=wdSrc.match(/^(다다음\s*주\s*|이번\s*주\s*|금\s*주\s*|다음\s*주\s*|차\s*주\s*)?(월|화|수|목|금|토|일)`, '요일 단일 접두사 확장'],
     [String.raw`const wkR=String(wdRange[1]||'').replace(/\s+/g,'');`, '요일 범위 주 접두사 공백 정리'],
     [String.raw`if(wkR==='다다음주' || wkR==='다음주' || wkR==='차주'){`, '요일 범위 차주·다다음주 판정'],
     [String.raw`startDelta=daysToNextMon+(wkR==='다다음주'?7:0)+sOff;`, '요일 범위 다다음주 +7일'],

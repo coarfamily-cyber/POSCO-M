@@ -86,7 +86,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'met:cloudy:0.0', wttr: 'wttr:332:Moderate snow:0.2' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('1 met.no clear + wttr Moderate snow(332, 0.2mm) → snow', () => assert.equal(fx.state(), 'snow'));
-    ok('1 눈 · 1안(기본)은 마법공학 지도 한 장', () => assert.ok(/plant-map-hextech\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('1 눈 · 1안(기본)은 진짜 설경 지도(plant-map-hextech-snow.webp)', () => assert.ok(/plant-map-hextech-snow\.webp\?v=20261225snow/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('1 눈이면 조감도 판에 weather-snow 캡슐 클래스', () => {
       const stage = w.document.getElementById('mapStage');
       assert.ok(stage.classList.contains('weather-snow'), 'class=' + stage.className);
@@ -127,7 +127,7 @@ function ok(name, fn) {
     const p = await loadPage({ weather: 'metfail', wttr: 'wttr:296:Light rain:0.5' });
     const w = p.w, fx = w.jisuWeatherFx;
     ok('4 met.no 실패 + wttr Light rain(296, 0.5mm) → rain', () => assert.equal(fx.state(), 'rain'));
-    ok('4 비 · 1안(기본)은 마법공학 지도 한 장', () => assert.ok(/plant-map-hextech\.webp/.test(fx.photo()), 'photo=' + fx.photo()));
+    ok('4 비 · 1안(기본)은 진짜 빗속 지도(plant-map-hextech-rain.webp)', () => assert.ok(/plant-map-hextech-rain\.webp\?v=20261225rain/.test(fx.photo()), 'photo=' + fx.photo()));
     ok('4 JS 오류 0', () => assert.deepEqual(p.errors, []));
     quietWindow.stop(p.dom.window);
   }

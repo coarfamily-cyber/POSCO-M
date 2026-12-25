@@ -3,8 +3,10 @@
 //  ① 정적 사양 — #mapStage 안 SVG 적설 레이어(지도 사진 바로 다음 · z 2 · pointer-events:none) ·
 //     바닥(야드·도로·주차장·통로) 패치 · 바퀴 자국 마스크 · Night 톤 보정 ·
 //     data-snow-disabled 롤백 · reduced-motion 전환 없음 · 작업자 구역 숨김
-//  ①-b 주변 나무(#jisuSnowTrees) · 건물 지붕/채광창(#jisuSnowRoofs) 적설 — 지도 픽셀 분석 정밀 RGBA 텍스처(에셋 4장, 가벼움) ·
-//     적설량(--snow-deep) 지연 연동 · 지도 1안·2안 각각 정렬 · 롤백/override 연동
+//  ①-b 주변 나무(#jisuSnowTrees) · 건물 지붕/채광창(#jisuSnowRoofs) 적설 — 2안용 정밀 RGBA 텍스처(에셋 2장) ·
+//     적설량(--snow-deep) 지연 연동 · 1안은 진짜 설경 지도 이미지로 대체(SVG 레이어 숨김) · 롤백/override 연동
+//  ①-c 2026-12-25 4차 — 1안 진짜 설경·빗속 교체: photoOf 1안 snow/rain/clear · 바깥 숲 4장 · preload ·
+//     data-snow-disabled 롤백(맑은 1안 지도·숲) · 2안 기존 3종 유지 · 비 연출(조명·색온도·비네팅·번개·빗줄기) 유지
 //  ② 레이어 계층 — 지도(1) < 적설(2) < 비 조명(3) < 날씨 캔버스(4) < 동 표시(15)·구역 버튼(25), 범례(30/데스크탑 5)보다 아래
 //  ③ window.JisuSnow 상태 머신 — 쌓임(25분·snowRate) / 녹음(45분) / override 4단계 / localStorage / 새로고침 해빙 /
 //     hidden 절전 / reduced-motion / 기존 updateSnowParticles 훅
@@ -337,71 +339,90 @@ function makePage(opts) {
 const liveDoms = [];
 
 
-test('⑨ ?weather=snow — JisuSnow 에 확인된 눈 상태 전달 + 지도 1안↔2안 전환 뒤에도 적설 유지', async () => {
+test('⑨ ?weather=snow — 1안 진짜 설경 지도·JisuSnow 상태 전달·2안 전환 유지·data-snow-disabled 롤백', async () => {
   const T = 1766640000000;
   const page = makePage({ now: T, query: '?weather=snow', saved: { level: 0, override: 'auto', updatedAt: T } });
   liveDoms.push(page.dom);
   const w = page.dom.window;
-  await sleep(1600);
-  const doc = w.document;
-  const stage = doc.getElementById('mapStage');
-  assert.equal(stage.getAttribute('data-weather'), 'snow', '?weather=snow 가 적용되지 않았다');
-  assert.ok(stage.classList.contains('weather-snow'), 'weather-snow 클래스가 없다');
-  const S = w.JisuSnow;
-  assert.ok(S && S.setWeather, 'window.JisuSnow 가 없다');
-  const st = S.getState();
-  assert.equal(st.isSnowing, true, '날씨 스크립트가 JisuSnow.setWeather(isSnowing:true) 를 호출하지 않았다');
-  assert.ok(Math.abs(st.snowRate - 0.7) < 1e-6, 'override 강제 눈의 기본 강도(0.7)가 아니다: ' + st.snowRate);
-  assert.equal(st.phase, 'accumulating');
-  assert.equal(stage.dataset.snowPhase, 'accumulating');
-  // 적설 레이어 SVG 는 지도 사진 바로 다음 · 지도 전환 뒤에도 같은 자리
-  const svg1 = stage.querySelector(':scope > svg.jisu-snow-layer#jisuSnowOverlay');
-  assert.ok(svg1, '#mapStage 직계 자식 적설 SVG 가 없다');
-  assert.equal(svg1.previousElementSibling.tagName, 'IMG', '적설 SVG 가 지도 사진 바로 다음이 아니다');
-  // 적설량 override 유지 확인용
-  S.setOverride('0.7');
-  // 지도 1안 → 2안 전환
-  const btn = doc.getElementById('jisuMapStyleBtn');
-  if (btn) {
+  try {
+    await sleep(1600);
+    const doc = w.document;
+    const stage = doc.getElementById('mapStage');
+    assert.equal(stage.getAttribute('data-weather'), 'snow', '?weather=snow 가 적용되지 않았다');
+    assert.ok(stage.classList.contains('weather-snow'), 'weather-snow 클래스가 없다');
+    const S = w.JisuSnow;
+    assert.ok(S && S.setWeather, 'window.JisuSnow 가 없다');
+    const st = S.getState();
+    assert.equal(st.isSnowing, true, '날씨 스크립트가 JisuSnow.setWeather(isSnowing:true) 를 호출하지 않았다');
+    assert.ok(Math.abs(st.snowRate - 0.7) < 1e-6, 'override 강제 눈의 기본 강도(0.7)가 아니다: ' + st.snowRate);
+    assert.equal(st.phase, 'accumulating');
+    assert.equal(stage.dataset.snowPhase, 'accumulating');
+    // 1안 눈 = 진짜 설경 지도 이미지 (2026-12-25 4차)
+    const img1 = stage.querySelector(':scope > img.map-bg');
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech-snow.webp?v=20261225snow',
+      '1안 눈 지도가 진짜 설경 이미지가 아니다: ' + img1.getAttribute('src'));
+    // 적설 SVG 는 2안 용도로 DOM 에 남아 있고(지도 사진 바로 다음), 1안에서는 CSS 로 숨긴다
+    const svg1 = stage.querySelector(':scope > svg.jisu-snow-layer#jisuSnowOverlay');
+    assert.ok(svg1, '#mapStage 직계 자식 적설 SVG 가 없다');
+    assert.equal(svg1.previousElementSibling.tagName, 'IMG', '적설 SVG 가 지도 사진 바로 다음이 아니다');
+    assert.match(SNOW_CSS, /html\[data-map-style="1"\] #mapStage > #jisuSnowOverlay\{ display:none !important; \}/,
+      '1안에서 SVG 적설 레이어를 숨기지 않는다');
+    // 적설량 override 유지 확인용
+    S.setOverride('0.7');
+    // 지도 1안 → 2안 전환: 기존 실사 눈 지도 + 적설 SVG 그대로
+    const btn = doc.getElementById('jisuMapStyleBtn');
+    assert.ok(btn, '지도 전환 버튼이 없다');
     btn.click();
-    await sleep(120);
+    await sleep(200);
     assert.equal(doc.documentElement.getAttribute('data-map-style'), '2', '지도 2안 전환이 안 됐다');
-    const img = stage.querySelector(':scope > img.map-bg');
-    assert.ok(/plant-map-snow\.webp/.test(img.getAttribute('src')), '2안·눈 날씨 사진이 아니다: ' + img.getAttribute('src'));
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-snow.webp?v=202612161040', '2안·눈 날씨 사진이 아니다: ' + img1.getAttribute('src'));
     const svg2 = stage.querySelector(':scope > svg.jisu-snow-layer#jisuSnowOverlay');
     assert.ok(svg2 && svg2 === svg1, '지도 전환 뒤 적설 SVG 가 사라지거나 바뀌었다');
-    assert.equal(svg2.previousElementSibling.tagName, 'IMG');
     assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700', '지도 전환 뒤 적설량이 초기화됐다');
-    // 2안 → 1안 복귀
+    // 2안 → 1안 복귀: 다시 진짜 설경 지도
     btn.click();
-    await sleep(80);
+    await sleep(150);
     assert.equal(doc.documentElement.getAttribute('data-map-style'), '1');
-    assert.ok(/plant-map-hextech\.webp/.test(stage.querySelector(':scope > img.map-bg').getAttribute('src')));
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech-snow.webp?v=20261225snow', '1안 복귀 뒤 설경 지도가 아니다');
     assert.ok(stage.querySelector(':scope > svg.jisu-snow-layer#jisuSnowOverlay') === svg1);
+    // 1줄 롤백: data-snow-disabled="true" → 눈일 때도 맑은 1안 지도 (스테이지·html 두 위치)
+    stage.setAttribute('data-snow-disabled', 'true');
+    await sleep(120);
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech.webp?v=202612161040', '롤백(스테이지)인데 맑은 1안 지도가 아니다: ' + img1.getAttribute('src'));
+    stage.removeAttribute('data-snow-disabled');
+    await sleep(120);
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech-snow.webp?v=20261225snow', '롤백 해제 뒤 설경 지도로 돌아오지 않았다');
+    doc.documentElement.setAttribute('data-snow-disabled', 'true');
+    await sleep(120);
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech.webp?v=202612161040', '롤백(html)인데 맑은 1안 지도가 아니다');
+    doc.documentElement.removeAttribute('data-snow-disabled');
+    await sleep(120);
+    assert.equal(img1.getAttribute('src'), './assets/plant-map-hextech-snow.webp?v=20261225snow', '롤백(html) 해제 뒤 설경 지도로 돌아오지 않았다');
+    assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
+  } finally {
+    quietWindow.stop(w); w.close();
   }
-  assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
-  quietWindow.stop(w); w.close();
 });
 
-test('⑪ 주변 나무(#jisuSnowTrees)·지붕/채광창(#jisuSnowRoofs) 적설 — 텍스처 에셋·level 연동·1안/2안·롤백/override', async () => {
-  // ① 같은 오버레이 안, 바닥 그룹 뒤에 두 그룹이 있다
+test('⑪ 2안 주변 나무·지붕 적설 SVG · 1안은 진짜 설경 이미지로 대체 · 임시 1안 마스크 정리', async () => {
+  // ① 2안용 나무·지붕 그룹이 오버레이 안 바닥 그룹 뒤에 순서대로 있고, 1안용(s1) 마스크는 제거됐다
   const iTrees = SNOW_SVG.indexOf('<g id="jisuSnowTrees" class="jisu-snow-trees" aria-hidden="true">');
   const iRoofs = SNOW_SVG.indexOf('<g id="jisuSnowRoofs" class="jisu-snow-roofs" aria-hidden="true">');
   const iGrain = SNOW_SVG.indexOf('class="jisu-snow-grain"');
   assert.ok(iTrees > iGrain && iRoofs > iTrees, '나무·지붕 그룹이 바닥 적설 그룹 뒤에 순서대로 없다');
   assert.ok(SNOW_SVG.indexOf('</svg>') > iRoofs, '나무·지붕 그룹이 #jisuSnowOverlay 바깥에 있다');
-  // ② 각 그룹: 지도 1안·2안용 <image> 두 장 — viewBox(2048×1143) 꽉 채움 · 장식(aria-hidden 상속) · 클릭 통과
+  assert.ok(!/jisu-snow-(trees|roofs)-s1/.test(SNOW_SVG), '1안용 임시 마스크 참조가 SVG 에 남아 있다');
   const treeGroup = (SNOW_SVG.match(/<g id="jisuSnowTrees"[\s\S]*?<\/g>/) || [])[0] || '';
   const roofGroup = (SNOW_SVG.match(/<g id="jisuSnowRoofs"[\s\S]*?<\/g>/) || [])[0] || '';
   for (const [label, g, base] of [['나무', treeGroup, 'jisu-snow-trees'], ['지붕', roofGroup, 'jisu-snow-roofs']]) {
-    assert.equal((g.match(/<image /g) || []).length, 2, label + ' 그룹에 지도 1안·2안 이미지 2장이 아니다');
-    assert.match(g, new RegExp('class="jisu-snow-for-1" href="\\./assets/' + base + '-s1\\.webp\\?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"'), label + ' 1안 이미지 경로·크기·채움 속성');
-    assert.match(g, new RegExp('class="jisu-snow-for-2" href="\\./assets/' + base + '-s2\\.webp\\?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"'), label + ' 2안 이미지 경로·크기·채움 속성');
+    assert.equal((g.match(/<image /g) || []).length, 1, label + ' 그룹에 2안 텍스처 이미지 1장이 아니다');
+    assert.match(g, new RegExp('<image href="\\./assets/' + base + '-s2\\.webp\\?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>'),
+      label + ' 2안 이미지 경로·크기·채움 속성');
   }
-  // ③ 에셋 4장: 실제 파일 · WebP · 가볍게(각 130KB 미만 · 합 300KB 미만)
+  // ② 에셋 2장(2안용): 실제 파일 · WebP · 가볍게(각 130KB 미만 · 합 300KB 미만) / 1안용 s1·바깥 숲 텍스처는 삭제
   const assetsDir = path.join(ROOT, 'assets');
   let total = 0;
-  for (const f of ['jisu-snow-trees-s1.webp', 'jisu-snow-roofs-s1.webp', 'jisu-snow-trees-s2.webp', 'jisu-snow-roofs-s2.webp']) {
+  for (const f of ['jisu-snow-trees-s2.webp', 'jisu-snow-roofs-s2.webp']) {
     const p = path.join(assetsDir, f);
     assert.ok(fs.existsSync(p), '눈 텍스처 에셋 누락: ' + f);
     const buf = fs.readFileSync(p);
@@ -411,57 +432,63 @@ test('⑪ 주변 나무(#jisuSnowTrees)·지붕/채광창(#jisuSnowRoofs) 적설
     total += buf.length;
   }
   assert.ok(total < 300000, '눈 텍스처 에셋 합계가 너무 크다: ' + total);
-  // ④ CSS — level 연동(외곽 레이어 opacity 는 기존 --snow-level, 나무/지붕은 --snow-deep 로 약간 늦게) · 1안/2안 전환 · reduced-motion · 롤백은 레이어 숨김 상속
+  for (const gone of ['jisu-snow-trees-s1.webp', 'jisu-snow-roofs-s1.webp', 'jisu-snow-outer-s1.webp']) {
+    assert.ok(!fs.existsSync(path.join(assetsDir, gone)), '안 쓰는 임시 마스크가 남아 있다: ' + gone);
+    assert.ok(!html.includes(gone.slice(0, -'.webp'.length)), '안 쓰는 임시 마스크 참조가 남아 있다: ' + gone);
+  }
+  // ③ CSS — level 연동(나무/지붕은 --snow-deep) · 1안 SVG 숨김 · reduced-motion · 롤백은 레이어 숨김 상속
   assert.match(SNOW_CSS, /#mapStage \.jisu-snow-trees\{ opacity:calc\(0\.64 \+ 0\.36 \* var\(--snow-deep, 0\)\); transition: opacity 1\.6s ease; \}/, '나무 적설 opacity 가 --snow-deep(level) 와 연결되지 않았다');
   assert.match(SNOW_CSS, /#mapStage \.jisu-snow-roofs\{ opacity:calc\(0\.56 \+ 0\.44 \* var\(--snow-deep, 0\)\); transition: opacity 1\.6s ease; \}/, '지붕 적설 opacity 가 --snow-deep(level) 와 연결되지 않았다');
   assert.match(SNOW_CSS, /#mapStage \.jisu-snow-trees image,\n    #mapStage \.jisu-snow-roofs image\{ pointer-events:none; \}/, '나무/지붕 이미지가 클릭을 받는다');
-  assert.match(SNOW_CSS, /#jisuSnowOverlay \.jisu-snow-for-2\{ display:none; \}/, '기본(1안)에서 2안 텍스처가 숨겨지지 않는다');
-  assert.match(SNOW_CSS, /html\[data-map-style="2"\] #jisuSnowOverlay \.jisu-snow-for-1\{ display:none; \}/, '2안에서 1안 텍스처가 숨겨지지 않는다');
-  assert.match(SNOW_CSS, /html\[data-map-style="2"\] #jisuSnowOverlay \.jisu-snow-for-2\{ display:inline; \}/, '2안 텍스처가 다시 보이지 않는다');
+  assert.match(SNOW_CSS, /html\[data-map-style="1"\] #mapStage > #jisuSnowOverlay\{ display:none !important; \}/, '1안에서 SVG 적설 레이어를 숨기지 않는다');
+  assert.ok(!/jisu-snow-for-/.test(SNOW_CSS), '1안·2안 전환용 옛 이미지 토글 규칙이 남아 있다');
   assert.match(SNOW_CSS, /#mapStage > \.jisu-snow-layer,\n      #mapStage \.jisu-snow-trees,\n      #mapStage \.jisu-snow-roofs,\n      #mapStage \.jisu-snow-cap,/, 'reduced-motion 에서 나무/지붕 전환이 꺼지지 않는다');
-  // ⑤ 롤백(롤백 셀렉터)과 override(level) — 나무/지붕은 레이어의 자식이라 레이어 숨김·opacity·Night 필터를 그대로 상속
   assert.match(SNOW_CSS, /#mapStage\[data-snow-disabled="true"\] > \.jisu-snow-layer\{ display:none !important; \}/, '롤백이 레이어 전체(나무/지붕 포함)를 숨기지 않는다');
+  // ④ override·level 상태 머신은 그대로 (1안에서도 JisuSnow 는 무해하게 유지)
   const T = 1766640000000;
   const c = loadController({ now: T, saved: { level: 0, override: 'auto', updatedAt: T } });
-  for (const v of ['0', '0.35', '0.7', '1']) {
-    c.w.JisuSnow.setOverride(v);
-    const deep = Math.max(0, Math.min(1, (Number(v) - 0.22) / 0.78)).toFixed(3);
-    assert.equal(c.stage.style.getPropertyValue('--snow-level'), Number(v).toFixed(3), 'override ' + v + ' --snow-level');
-    assert.equal(c.stage.style.getPropertyValue('--snow-deep'), deep, 'override ' + v + ' --snow-deep');
-  }
-  stopCtrl(c);
-  // ⑥ 실제 페이지 통합 — ?weather=snow · override 0.7 에서 두 그룹·이미지 4장이 있고 지도 1안↔2안 전환 뒤에도 유지
+  try {
+    for (const v of ['0', '0.35', '0.7', '1']) {
+      c.w.JisuSnow.setOverride(v);
+      const deep = Math.max(0, Math.min(1, (Number(v) - 0.22) / 0.78)).toFixed(3);
+      assert.equal(c.stage.style.getPropertyValue('--snow-level'), Number(v).toFixed(3), 'override ' + v + ' --snow-level');
+      assert.equal(c.stage.style.getPropertyValue('--snow-deep'), deep, 'override ' + v + ' --snow-deep');
+      assert.equal(c.stage.dataset.snowPhase, 'manual');
+    }
+  } finally { stopCtrl(c); }
+  // ⑤ 실제 페이지 통합 — override 0.7 · 1안↔2안 전환 · 롤백 속성
   const page = makePage({ now: T, query: '?weather=snow', saved: { level: 0, override: '0.7', updatedAt: T } });
   liveDoms.push(page.dom);
   const w = page.dom.window;
-  await sleep(1500);
-  const doc = w.document;
-  const stage = doc.getElementById('mapStage');
-  const overlay = doc.getElementById('jisuSnowOverlay');
-  assert.ok(overlay.querySelector('#jisuSnowTrees.jisu-snow-trees'), '페이지에 #jisuSnowTrees 그룹이 없다');
-  assert.ok(overlay.querySelector('#jisuSnowRoofs.jisu-snow-roofs'), '페이지에 #jisuSnowRoofs 그룹이 없다');
-  assert.equal(overlay.querySelectorAll('g image').length, 4, '눈 텍스처 이미지가 4장(나무·지붕 × 1안·2안)이 아니다');
-  assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700');
-  assert.equal(stage.style.getPropertyValue('--snow-deep'), '0.615');
-  // override 0 → 적설 없음(레이어 opacity 0), 롤백 속성은 한 줄로 레이어 전체를 숨긴다
-  w.JisuSnow.setOverride('0');
-  assert.equal(stage.style.getPropertyValue('--snow-level'), '0.000');
-  stage.setAttribute('data-snow-disabled', 'true');
-  assert.equal(stage.getAttribute('data-snow-disabled'), 'true');
-  stage.removeAttribute('data-snow-disabled');
-  w.JisuSnow.setOverride('0.7');
-  const btn = doc.getElementById('jisuMapStyleBtn');
-  if (btn) {
-    btn.click(); await sleep(100);
+  try {
+    await sleep(1500);
+    const doc = w.document;
+    const stage = doc.getElementById('mapStage');
+    const overlay = doc.getElementById('jisuSnowOverlay');
+    assert.ok(overlay.querySelector('#jisuSnowTrees.jisu-snow-trees'), '페이지에 #jisuSnowTrees 그룹이 없다');
+    assert.ok(overlay.querySelector('#jisuSnowRoofs.jisu-snow-roofs'), '페이지에 #jisuSnowRoofs 그룹이 없다');
+    assert.equal(overlay.querySelectorAll('g image').length, 2, '2안 눈 텍스처 이미지가 2장(나무·지붕)이 아니다');
+    assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700');
+    assert.equal(stage.style.getPropertyValue('--snow-deep'), '0.615');
+    w.JisuSnow.setOverride('0');
+    assert.equal(stage.style.getPropertyValue('--snow-level'), '0.000');
+    stage.setAttribute('data-snow-disabled', 'true');
+    assert.equal(stage.getAttribute('data-snow-disabled'), 'true');
+    stage.removeAttribute('data-snow-disabled');
+    w.JisuSnow.setOverride('0.7');
+    const btn = doc.getElementById('jisuMapStyleBtn');
+    assert.ok(btn, '지도 전환 버튼이 없다');
+    btn.click(); await sleep(200);
     assert.equal(doc.documentElement.getAttribute('data-map-style'), '2', '지도 2안 전환 실패');
     assert.ok(overlay.querySelector('#jisuSnowTrees') && overlay.querySelector('#jisuSnowRoofs'), '지도 전환 뒤 나무/지붕 그룹이 사라졌다');
-    assert.equal(overlay.querySelectorAll('g image').length, 4, '지도 전환 뒤 텍스처 이미지가 바뀌었다');
+    assert.equal(overlay.querySelectorAll('g image').length, 2, '지도 전환 뒤 텍스처 이미지가 바뀌었다');
     assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700', '지도 전환 뒤 적설량이 초기화됐다');
-    btn.click(); await sleep(80);
+    btn.click(); await sleep(150);
     assert.equal(doc.documentElement.getAttribute('data-map-style'), '1');
+    assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
+  } finally {
+    quietWindow.stop(w); w.close();
   }
-  assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
-  quietWindow.stop(w); w.close();
 });
 
 test('⑩ 실시간 날씨(met.no 눈 symbol_code + precipitation_amount) → JisuSnow snowRate', async () => {
@@ -489,16 +516,14 @@ test('⑩ 실시간 날씨(met.no 눈 symbol_code + precipitation_amount) → Ji
   quietWindow.stop(w); w.close();
 });
 
-test('⑫ PC 바깥 숲 눈·비 톤 — 배경 레이어(body::before) 전용 · 텍스처 · data-weather 동기화 · 롤백 · clear 무영향', async () => {
+test('⑫ PC 바깥 숲·지도 1안 진짜 설경·빗속 교체 — body::before 전용 · 4장 에셋 · preload · data-weather · 롤백 · 비 연출 유지', async () => {
   const OUTER_CSS = cssBlock('outer-forest-weather-tone-css');
+  const FOREST_CSS = cssBlock('forest-hextech-1an-css');
   assert.ok(OUTER_CSS.length > 1500, 'outer-forest-weather-tone-css 스타일 블록이 없다');
-  // 위치: 1안 숲 규칙(forest-hextech-1an-css) 뒤 → 더 높은 선택자로 이긴다
   assert.ok(html.indexOf('id="outer-forest-weather-tone-css"') > html.indexOf('id="forest-hextech-1an-css"'), '바깥 숲 톤 CSS 가 1안 숲 규칙 뒤에 있다');
-  // 데스크탑 미디어 쿼리 안에서만 · 폰/키오스크/작업자 구역 제외
   const rm = OUTER_CSS.indexOf('@media (min-width:901px){');
   assert.ok(rm >= 0, '데스크탑(min-width:901px) 미디어 쿼리 안에 있지 않다');
   assert.ok(!/@media\s*\(max-width/.test(OUTER_CSS), '모바일 미디어 쿼리가 섞였다');
-  // 규칙 셀렉터는 전부 ::before(배경 레이어)에만 — 사이드바/헤더/버튼에 filter 가 걸리지 않는다
   const SEL_CSS = OUTER_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
   const sels = [...SEL_CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@media'));
   assert.equal(sels.length, 4, '바깥 숲 톤 규칙이 4개(눈 1안·2안 / 비 1안·2안)가 아니다: ' + sels.length);
@@ -511,60 +536,127 @@ test('⑫ PC 바깥 숲 눈·비 톤 — 배경 레이어(body::before) 전용 �
   const rainSels = sels.filter((s) => /\.weather-rain/.test(s));
   assert.equal(snowSels.length, 2, '눈 규칙이 1안·2안 2개가 아니다');
   assert.equal(rainSels.length, 2, '비 규칙이 1안·2안 2개가 아니다');
-  // 맑음(clear)은 이 블록이 건드리지 않는다
   assert.ok(!/weather-clear|data-weather="clear"/.test(OUTER_CSS), '맑음 상태를 건드리는 규칙이 있다');
-  // 1안 눈: 겨울 필터(채도 낮춤·서리/안개 그라데이션) + 바깥 수관 눈 텍스처 + 1안 숲 판
+  const bodyOf = (sel) => (SEL_CSS.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  // 1안 눈: 진짜 설경 숲 원본(blur 1px·채도 유지) + 옅은 서리 + 롤백 3위치
   const s1 = snowSels.find((s) => s.includes('data-map-style="1"'));
   assert.ok(s1, '1안 눈 규칙이 없다');
   assert.match(s1, /:not\(\[data-snow-disabled="true"\]\)/, 'html data-snow-disabled 롤백이 없다');
   assert.match(s1, /body:not\(\.worker-zone-only\):not\(\[data-snow-disabled="true"\]\)::before/, 'body data-snow-disabled 롤백이 없다');
   assert.match(s1, /:not\(:has\(#mapStage\[data-snow-disabled="true"\]\)\)/, '#mapStage data-snow-disabled 롤백(:has)이 없다');
-  const s1body = (SEL_CSS.match(new RegExp(s1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
-  assert.match(s1body, /radial-gradient\(115% 34% at 50% 0%, rgba\(240,248,255,\.18\)/, '상단 서리/안개 그라데이션이 없다');
-  assert.match(s1body, /url\('\.\/assets\/jisu-snow-outer-s1\.webp\?v=20261225'\)/, '바깥 숲 눈 텍스처가 1안 눈 규칙에 없다');
-  assert.match(s1body, /url\('\.\/assets\/forest-bg-hextech\.webp\?v=202612161040'\)/, '1안 숲 판이 없다');
-  assert.match(s1body, /filter: blur\(3\.5px\) brightness\(1\.03\) contrast\(\.98\) saturate\(\.32\) hue-rotate\(-10deg\);/, '1안 눈 필터(겨울 톤)가 다르다');
-  // 2안 눈: 이미 눈 덮인 실사 숲 사진 + 같은 서리
+  const s1body = bodyOf(s1);
+  assert.match(s1body, /linear-gradient\(180deg, rgba\(232,245,255,\.08\)/, '옅은 서리 그라데이션이 없다');
+  assert.match(s1body, /url\('\.\/assets\/forest-bg-hextech-snow\.webp\?v=20261225snow'\)/, '1안 눈 규칙이 진짜 설경 숲 이미지를 쓰지 않는다');
+  assert.ok(!/jisu-snow-outer-s1|saturate\(\.32\)|blur\(3\.5px\)/.test(s1body), '1안 눈 규칙에 옛 회색 필터/임시 텍스처가 남아 있다');
+  assert.match(s1body, /filter: blur\(1px\) brightness\(1\.01\) contrast\(1\.01\) saturate\(1\.02\);/, '1안 눈 필터가 원본 설경 톤을 살리지 못한다');
+  // 2안 눈: 기존 실사 눈 숲 사진 + 같은 서리
   const s2 = snowSels.find((s) => s.includes('data-map-style="2"'));
   assert.ok(s2, '2안 눈 규칙이 없다');
-  const s2body = (SEL_CSS.match(new RegExp(s2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
+  const s2body = bodyOf(s2);
   assert.match(s2body, /url\('\.\/assets\/forest-bg-snow\.jpg\?v=202612161040'\)/, '2안 눈 숲 판이 없다');
   assert.match(s2body, /saturate\(\.74\)/, '2안 눈 채도 조정이 없다');
-  // 비 1안·2안: 어두운 슬레이트-블루 비네팅/안개
+  // 비 1안: 진짜 빗속 숲 + 조금 어둡게(brightness .80 · contrast 1.06) + 슬레이트-블루 비네팅
   const r1 = rainSels.find((s) => s.includes('data-map-style="1"'));
   const r2 = rainSels.find((s) => s.includes('data-map-style="2"'));
   assert.ok(r1 && r2, '비 1안/2안 규칙이 없다');
-  const r1body = (SEL_CSS.match(new RegExp(r1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
-  const r2body = (SEL_CSS.match(new RegExp(r2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[\\s\\S]*?\\}')) || [])[0] || '';
-  assert.match(r1body, /radial-gradient\(120% 120% at 50% 44%, rgba\(8,18,34,0\) 46%, rgba\(4,10,24,\.58\) 100%\)/, '비 딥 슬레이트-블루 비네팅이 없다');
-  assert.match(r1body, /url\('\.\/assets\/forest-bg-hextech\.webp\?v=202612161040'\)/, '비 1안 숲 판이 없다');
-  assert.match(r1body, /brightness\(\.70\) contrast\(1\.05\) saturate\(\.76\)/, '비 1안 필터가 다르다');
+  const r1body = bodyOf(r1);
+  const r2body = bodyOf(r2);
+  assert.match(r1body, /url\('\.\/assets\/forest-bg-hextech-rain\.webp\?v=20261225rain'\)/, '비 1안 규칙이 진짜 빗속 숲 이미지를 쓰지 않는다');
+  assert.match(r1body, /filter: blur\(1px\) brightness\(\.80\) contrast\(1\.06\) saturate\(\.94\);/, '비 1안 필터(어둡게·대비)가 다르다');
+  assert.ok(!/blur\(5px\)|brightness\(\.70\)/.test(r1body), '비 1안에 옛 과한 블러/어두운 필터가 남아 있다');
   assert.match(r2body, /url\('\.\/assets\/forest-bg-rain\.jpg\?v=202612161040'\)/, '비 2안 숲 판이 없다');
-  // 텍스처 에셋 — 실제 파일 · WebP · 가볍게(160KB 미만)
-  const asset = path.join(ROOT, 'assets', 'jisu-snow-outer-s1.webp');
-  assert.ok(fs.existsSync(asset), '바깥 숲 눈 텍스처가 없다');
-  const buf = fs.readFileSync(asset);
-  assert.equal(buf.slice(0, 4).toString('ascii'), 'RIFF');
-  assert.equal(buf.slice(8, 12).toString('ascii'), 'WEBP');
-  assert.ok(buf.length > 20000 && buf.length < 160000, '바깥 숲 눈 텍스처 용량이 비정상: ' + buf.length);
-  // 날씨 스크립트: html data-weather 동기화 + 미리 받기
+  assert.match(r2body, /brightness\(\.88\) contrast\(1\.05\) saturate\(\.80\)/, '비 2안 필터(8b34897)가 바뀌었다');
+  // forest-hextech-1an-css: 1안 직접 body 배경도 날씨별 진짜 그림 + 눈 롤백은 맑은 1안 숲
+  assert.match(FOREST_CSS, /weather-rain:not\(\.kiosk\):not\(\.worker-zone-only\)[\s\S]{0,200}?forest-bg-hextech-rain\.webp\?v=20261225rain/, '1안 비 직접 배경이 빗속 숲이 아니다');
+  assert.match(FOREST_CSS, /weather-snow[\s\S]{0,400}?forest-bg-hextech-snow\.webp\?v=20261225snow/, '1안 눈 직접 배경이 설경 숲이 아니다');
+  assert.match(FOREST_CSS, /data-snow-disabled="true"[\s\S]{0,500}?forest-bg-hextech\.webp\?v=202612161040/, '1안 눈 롤백 규칙이 맑은 1안 숲으로 되돌리지 않는다');
+  // 지도 1안 필터: 비는 조금 어둡게(밝기 .80 · 대비 1.06), 눈은 원본 톤 유지
+  assert.match(html, /html\[data-map-style="1"\] #mapStage\[data-weather="rain"\] > img\.map-bg\{\s*filter: brightness\(\.80\) contrast\(1\.06\) saturate\(\.98\);/, '1안 비 지도 필터가 다르다');
+  assert.match(html, /html\[data-map-style="1"\] #mapStage\[data-weather="snow"\] > img\.map-bg\{\s*filter: brightness\(1\.01\) contrast\(1\.01\) saturate\(1\.02\);/, '1안 눈 지도 필터가 다르다');
+  assert.match(html, /html\[data-map-style="1"\] #mapStage\[data-weather="clear"\] > img\.map-bg\{ filter: none; \}/, '맑음 필터 규칙이 사라졌다');
+  // 기존 비 연출(색온도·조명·비네팅·번개·빗줄기)은 그대로 1안 비에서 켜진다
+  assert.match(html, /html\[data-map-style="1"\] #mapStage\[data-weather="rain"\] > \.rain-tint-overlay\{ opacity: 1; \}/, '비 색온도 판 규칙이 사라졌다');
+  assert.match(html, /html\[data-map-style="1"\] #mapStage\[data-weather="rain"\] > \.rain-lighting-overlay\{ opacity: 1; \}/, '비 조명 레이어 규칙이 사라졌다');
+  const iStage = html.indexOf('class="map-stage" id="mapStage"');
+  const iAtmo = html.indexOf('class="atmo-overlay"', iStage);
+  const iTint = html.indexOf('class="rain-tint-overlay"', iStage);
+  const iLight = html.indexOf('class="rain-lighting-overlay"', iStage);
+  const iFlash = html.indexOf('class="lightning-flash"', iStage);
+  const iFx = html.indexOf('class="weather-fx"', iStage);
+  assert.ok(iStage > 0 && iAtmo > iStage && iTint > iAtmo && iLight > iTint && iFlash > iLight && iFx > iFlash, '비 비네팅·색온도·조명·번개·빗줄기 캔버스가 지도 안에 순서대로 없다');
+  // 에셋 4장 — 실제 파일 · WebP · 해상도(2048×1152 / 1920×1200) · 용량 균형
+  function webpSize(buf) {
+    if (buf.slice(12, 16).toString() === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+    if (buf.slice(12, 16).toString() === 'VP8X') return { w: 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16)), h: 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16)) };
+    if (buf.slice(12, 16).toString() === 'VP8L') { const bits = buf.readUInt32LE(21); return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >> 14) & 0x3fff) }; }
+    return null;
+  }
+  for (const [f, w, h] of [
+    ['plant-map-hextech-snow.webp', 2048, 1152], ['plant-map-hextech-rain.webp', 2048, 1152],
+    ['forest-bg-hextech-snow.webp', 1920, 1200], ['forest-bg-hextech-rain.webp', 1920, 1200]
+  ]) {
+    const p = path.join(ROOT, 'assets', f);
+    assert.ok(fs.existsSync(p), '1안 날씨 에셋 누락: ' + f);
+    const buf = fs.readFileSync(p);
+    assert.equal(buf.slice(0, 4).toString('ascii'), 'RIFF', f + ' RIFF 아님');
+    assert.equal(buf.slice(8, 12).toString('ascii'), 'WEBP', f + ' WEBP 아님');
+    const sz = webpSize(buf);
+    assert.ok(sz && sz.w === w && sz.h === h, f + ' 크기가 ' + w + '×' + h + ' 가 아니다: ' + JSON.stringify(sz));
+    assert.ok(buf.length > 250000 && buf.length < 700000, f + ' 용량이 균형(250~700KB)을 벗어났다: ' + buf.length);
+  }
+  // 날씨 스크립트: photoOf · html data-weather 동기화 · 4장 미리 받기 · 롤백 observer
+  assert.match(WEATHER_JS, /function photoOf\(mode,st\)\{/, 'photoOf 가 사라졌다');
+  assert.match(WEATHER_JS, /var HEX_SNOW='\.\/assets\/plant-map-hextech-snow\.webp\?v=20261225snow';/, '1안 설경 지도 경로가 없다');
+  assert.match(WEATHER_JS, /var HEX_RAIN='\.\/assets\/plant-map-hextech-rain\.webp\?v=20261225rain';/, '1안 빗속 지도 경로가 없다');
+  assert.match(WEATHER_JS, /if\(st==='snow'\) return snowDisabled\(\)\?HEX:HEX_SNOW;/, '1안 눈 photoOf 분기가 다르다');
+  assert.match(WEATHER_JS, /if\(st==='rain'\) return HEX_RAIN;/, '1안 비 photoOf 분기가 다르다');
   assert.match(WEATHER_JS, /docEl\.setAttribute\('data-weather', next\);/, 'apply() 가 html data-weather 를 동기화하지 않는다');
   assert.match(WEATHER_JS, /docEl\.classList\.toggle\('weather-snow', next==='snow'\);/, '기존 weather-snow 클래스 토글이 사라졌다');
-  assert.match(WEATHER_JS, /'jisu-snow-outer-s1\.webp\?v=20261225'/, '바깥 숲 눈 텍스처를 미리 받지 않는다');
-  // 통합 — snow / rain / clear 각각 html·body 속성 일치, clear 는 날씨 클래스 없음
+  for (const f of ['plant-map-hextech-snow.webp?v=20261225snow', 'plant-map-hextech-rain.webp?v=20261225rain', 'forest-bg-hextech-snow.webp?v=20261225snow', 'forest-bg-hextech-rain.webp?v=20261225rain']) {
+    assert.ok(WEATHER_JS.includes(f), '1안 날씨 에셋을 미리 받지 않는다: ' + f);
+  }
+  assert.ok(!/jisu-snow-outer-s1/.test(WEATHER_JS), '옛 바깥 숲 텍스처를 미리 받는다');
+  assert.match(WEATHER_JS, /new MutationObserver\(syncSnowRollback\)/, '롤백 속성 변경을 감지하지 않는다');
+  // 통합 — 1안 clear/rain/snow 지도 사진 교체 + html·body 속성 일치 + 비 연출 DOM
   const T = 1766640000000;
-  for (const [w, cls] of [['snow', 'weather-snow'], ['rain', 'weather-rain'], ['clear', null]]) {
+  const expect1 = { snow: './assets/plant-map-hextech-snow.webp?v=20261225snow', rain: './assets/plant-map-hextech-rain.webp?v=20261225rain', clear: './assets/plant-map-hextech.webp?v=202612161040' };
+  for (const w of ['snow', 'rain', 'clear']) {
     const page = makePage({ now: T, query: '?weather=' + w, saved: { level: 0, override: 'auto', updatedAt: T } });
     liveDoms.push(page.dom);
     const win = page.dom.window;
-    await sleep(1200);
-    const h = win.document.documentElement, b = win.document.body;
-    assert.equal(h.getAttribute('data-weather'), w, w + ': html data-weather 불일치');
-    assert.equal(win.document.getElementById('mapStage').getAttribute('data-weather'), w, w + ': #mapStage data-weather 불일치');
-    assert.equal(h.classList.contains('weather-snow'), w === 'snow', w + ': weather-snow 클래스');
-    assert.equal(h.classList.contains('weather-rain'), w === 'rain', w + ': weather-rain 클래스');
-    if (cls) assert.ok(h.classList.contains(cls), w + ': ' + cls + ' 클래스 누락');
-    assert.equal(page.errs.length, 0, w + ' 페이지 오류: ' + page.errs.join(' | '));
-    quietWindow.stop(win); win.close();
+    try {
+      await sleep(1200);
+      const h = win.document.documentElement;
+      const img = win.document.querySelector('#mapStage > img.map-bg');
+      assert.equal(h.getAttribute('data-weather'), w, w + ': html data-weather 불일치');
+      assert.equal(win.document.getElementById('mapStage').getAttribute('data-weather'), w, w + ': #mapStage data-weather 불일치');
+      assert.equal(h.classList.contains('weather-snow'), w === 'snow', w + ': weather-snow 클래스');
+      assert.equal(h.classList.contains('weather-rain'), w === 'rain', w + ': weather-rain 클래스');
+      assert.equal(img.getAttribute('src'), expect1[w], w + ': 1안 지도 사진 불일치: ' + img.getAttribute('src'));
+      assert.equal(page.errs.length, 0, w + ' 페이지 오류: ' + page.errs.join(' | '));
+      if (w === 'rain') {
+        assert.ok(win.document.querySelector('#mapStage > .rain-tint-overlay'), '비 색온도 레이어가 없다');
+        assert.ok(win.document.querySelector('#mapStage > .rain-lighting-overlay'), '비 조명 레이어가 없다');
+        assert.ok(win.document.querySelector('#mapStage > .atmo-overlay'), '대기 비네팅이 없다');
+        assert.ok(win.document.getElementById('weatherFx'), '빗줄기 캔버스가 없다');
+        assert.ok(win.document.getElementById('mapFlash'), '번개 레이어가 없다');
+        assert.equal(win.document.querySelector('#mapStage > .rain-lighting-overlay').children.length > 0, true, '비 조명 요소가 비었다');
+      }
+    } finally { quietWindow.stop(win); win.close(); }
+  }
+  // 2안은 기존 3종 그대로 (눈·비)
+  for (const [w, src] of [['snow', './assets/plant-map-snow.webp?v=202612161040'], ['rain', './assets/plant-map-rain.webp?v=202612161040']]) {
+    const page = makePage({ now: T, query: '?weather=' + w, saved: { level: 0, override: 'auto', updatedAt: T } });
+    liveDoms.push(page.dom);
+    const win = page.dom.window;
+    try {
+      await sleep(1200);
+      const btn = win.document.getElementById('jisuMapStyleBtn');
+      assert.ok(btn, '지도 전환 버튼이 없다');
+      btn.click(); await sleep(200);
+      assert.equal(win.document.documentElement.getAttribute('data-map-style'), '2');
+      assert.equal(win.document.querySelector('#mapStage > img.map-bg').getAttribute('src'), src, '2안 ' + w + ' 지도가 기존 지도가 아니다');
+      assert.equal(page.errs.length, 0, '2안 ' + w + ' 페이지 오류: ' + page.errs.join(' | '));
+    } finally { quietWindow.stop(win); win.close(); }
   }
 });
