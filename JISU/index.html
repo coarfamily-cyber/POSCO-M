@@ -7022,6 +7022,63 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
   }
 }
 </style>
+<style id="outer-forest-weather-tone-mobile-css">
+/* ═══ 폰(≤900px) 바깥 숲 배경 — 눈·비 날씨 톤 연동 (2026-12-25) ═══════════════════════════════════
+   [수뽕 님 "지수대시보드 비오는효과시 지도 말고 주변도 어두워지지 같은색상으로 자연스럽게" → "ㅇㅇ 모바일도 모두 적용해줘"]
+   PC(outer-forest-weather-tone-css)는 body::before 톤 판으로 바깥 숲을 지도와 같은 날씨로 맞췄지만,
+   폰(≤900px)에서는 그 규칙이 @media (min-width:901px) 안이라 지도 카드(#mapStage)만 비·눈이 되고
+   지도 바깥 배경(html·body 의 고정 숲 판)은 맑은 톤 그대로 남아 카드 둘레에서 톤이 뚝 끊겼다.
+   → 폰에서는 html·body 의 **배경 layers(background-image)만** 날씨에 맞춰 바꾼다.
+     · filter 는 쓰지 않는다(body 에 걸면 사이드바·헤더 글씨까지 흐려진다) — 어둡게/서리 효과는 그라데이션 층으로 낸다.
+     · filter 대신 PC 의 brightness(.80) 어둡기를 맑음 톤 위에 어두운 그라데이션 층으로 흉내 낸다.
+     · 맑음(clear)은 이 규칙이 아예 걸리지 않아 기존 모습 그대로.
+     · 키오스크(html.kiosk)·작업자 구역(html.worker-zone-only)은 제외.
+     · 눈 롤백(data-snow-disabled="true")은 PC 와 같은 3위치(html / body / #mapStage)에서 존중 —
+       롤백이면 규칙이 꺼져 맑은 배경(1안 forest-bg-hextech.webp · 2안 forest-side.png)으로 돌아간다.
+     · 1안: 12-25 진짜 그림(forest-bg-hextech-rain.webp · forest-bg-hextech-snow.webp)을 cover center top 그대로.
+     · 2안: 모바일 숲 띠(forest-side.png)에는 날씨 판이 없어, 같은 12-16 실사 날씨 숲 사진(forest-bg-rain/snow.jpg)의
+       **왼쪽 숲 구역만** 보이게 잘라 쓴다(auto 130% · 0% 50%) — 공장 건물이 배경에 비치지 않는다. */
+@media (max-width:900px){
+  /* ── 비(1안 마법공학 숲) — 진짜 빗속 숲 + 슬레이트-블루 비네팅 + 가독성 어두운 톤 ── */
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-image:
+      linear-gradient(180deg, rgba(72,104,148,.16) 0%, rgba(20,36,62,.10) 18%, rgba(8,18,36,.20) 55%, rgba(3,9,20,.46) 100%),
+      radial-gradient(125% 125% at 50% 46%, rgba(8,18,34,0) 42%, rgba(3,8,18,.52) 100%),
+      linear-gradient(180deg, rgba(6,14,24,.30) 0%, rgba(6,14,24,.46) 100%),
+      url('./assets/forest-bg-hextech-rain.webp?v=20261225rain') !important;
+  }
+  /* ── 눈(1안 마법공학 숲) — 진짜 설경 숲 + 옅은 서리 + 가독성 톤 ── */
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])),
+  html[data-map-style="1"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"]){
+    background-image:
+      linear-gradient(180deg, rgba(232,245,255,.08) 0%, rgba(214,234,252,.03) 24%, rgba(214,234,252,0) 46%, rgba(34,58,92,.14) 100%),
+      linear-gradient(180deg, rgba(6,14,24,.26) 0%, rgba(6,14,24,.18) 45%, rgba(6,14,24,.36) 100%),
+      url('./assets/forest-bg-hextech-snow.webp?v=20261225snow') !important;
+  }
+  /* ── 비(2안 실사 숲) — 비 내리는 실사 숲 왼쪽 숲 구역 + 같은 비네팅 ── */
+  html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only),
+  html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-position: 0% 50% !important;
+    background-size: auto 130% !important;
+    background-image:
+      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
+      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
+      linear-gradient(180deg, rgba(6,14,24,.22) 0%, rgba(6,14,24,.34) 100%),
+      url('./assets/forest-bg-rain.jpg?v=202612161040') !important;
+  }
+  /* ── 눈(2안 실사 숲) — 눈 덮인 실사 숲 왼쪽 숲 구역 + 같은 서리 ── */
+  html[data-map-style="2"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])),
+  html[data-map-style="2"].weather-snow:not(.kiosk):not(.worker-zone-only):not([data-snow-disabled="true"]):not(:has(#mapStage[data-snow-disabled="true"])) body:not(.worker-zone-only):not([data-snow-disabled="true"]){
+    background-position: 0% 50% !important;
+    background-size: auto 130% !important;
+    background-image:
+      linear-gradient(180deg, rgba(226,241,255,.16) 0%, rgba(210,231,252,.08) 9%, rgba(204,226,250,.03) 18%, rgba(204,226,250,0) 27%, rgba(110,140,180,.05) 60%, rgba(48,72,108,.30) 100%),
+      radial-gradient(115% 34% at 50% 0%, rgba(240,248,255,.18) 0%, rgba(240,248,255,.05) 48%, rgba(240,248,255,0) 100%),
+      url('./assets/forest-bg-snow.jpg?v=202612161040') !important;
+  }
+}
+</style>
 <style id="veh-lights-css">
 /* ── 차량 불빛 연출 (11-22) ─────────────────────────────────────────────
    조감도 위(z 1, 사진 다음 순서)·날씨 캔버스(z 2)와 버튼 아래. 클릭을 가로막지 않는다.
@@ -28586,11 +28643,18 @@ paint()})();</script>
   if('requestIdleCallback' in window) requestIdleCallback(preload,{timeout:4000}); else setTimeout(preload,1200);
   /* 확인용 핸들(화면에는 아무것도 보이지 않는다) */
   window.jisuWeatherFx={ state:function(){ return state; }, apply:apply, photo:function(){ return bg.getAttribute('src'); } };
-  /* [2026-12-16] 비·눈이면 화면 전체 숲 배경도 같은 날씨 판으로 바뀐다 — 첫 전환에 하얗게 깜박이지 않게 미리 받아 둔다(데스크탑만) */
+  /* [2026-12-16] 비·눈이면 화면 전체 숲 배경도 같은 날씨 판으로 바뀐다 — 첫 전환에 하얗게 깜박이지 않게 미리 받아 둔다
+     [2026-12-25] 폰(≤900px)도 바깥 숲 배경이 날씨 판으로 바뀌므로, 폰에서는 지금 보는 지도(1안/2안)의 날씨 숲 2장만 미리 받는다. */
   (function preloadForestWeather(){
     try{
-      if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
-      ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040','forest-bg-hextech-snow.webp?v=20261225snow','forest-bg-hextech-rain.webp?v=20261225rain','plant-map-hextech-snow.webp?v=20261225snow','plant-map-hextech-rain.webp?v=20261225rain'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
+      if(window.matchMedia && window.matchMedia('(min-width:901px)').matches){
+        ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040','forest-bg-hextech-snow.webp?v=20261225snow','forest-bg-hextech-rain.webp?v=20261225rain','plant-map-hextech-snow.webp?v=20261225snow','plant-map-hextech-rain.webp?v=20261225rain'].forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
+        return;
+      }
+      (mapMode()==='2'
+        ? ['forest-bg-rain.jpg?v=202612161040','forest-bg-snow.jpg?v=202612161040']
+        : ['forest-bg-hextech-snow.webp?v=20261225snow','forest-bg-hextech-rain.webp?v=20261225rain']
+      ).forEach(function(n){ var im=new Image(); im.src='./assets/'+n; });
     }catch(_){}
   })();
   /* 지도 전환 버튼(#jisuMapStyleBtn)이 부르는 핸들 — 지금 날씨 상태에 맞는 사진으로 즉시 바꾼다 */
@@ -28653,7 +28717,7 @@ paint()})();</script>
   };
   function preloadOtherBg(mode){
     try{
-      if(!window.matchMedia || !window.matchMedia('(min-width:901px)').matches) return;
+      /* [2026-12-25] 폰(≤900px)도 1안↔2안 바깥 숲 판이 날씨에 따라 바뀌므로 같은 방식으로 한 장만 미리 받는다 */
       var st='clear';
       try{ if(window.jisuWeatherFx && window.jisuWeatherFx.state) st=window.jisuWeatherFx.state()||'clear'; }catch(_){}
       var set=BG_OTHER[mode]||BG_OTHER['1'];
