@@ -5027,6 +5027,50 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     body:not(#zz) #mapStage.weather-snow .hotspot-pill{ background: rgba(15, 23, 42, 0.62) !important; }
     body:not(#zz) #mapStage.weather-snow .hotspot-pill:hover{ background: rgba(15, 23, 42, 0.74) !important; }
   </style>
+  <style id="jisu-snow-accumulation-css">
+    /* ── 바닥 눈 쌓임(적설) 레이어 — 2026-12-25 수뽕 님 "바닥에 눈쌓이는것만 추가로 적용해줘" ─────────
+       가이드(Jisu Snow Accumulation Guide 20261225) 방식 B(에셋 0장 SVG/CSS 오버레이)를 실제 지도 좌표에 맞춰 적용.
+       · 지붕·채광창 서리는 넣지 않는다 — 공장 바닥(야드·도로·주차장·통로)에만 쌓이고 바퀴 자국은 마스크로 남긴다.
+       · 층 순서: 지도 사진(1) → 바닥 적설 SVG(2) → 대기 비네팅(2, 뒤 DOM) → 비 조명(3) → 빗줄기/눈발 캔버스(4)
+         → 번개(5) → 동 표시(15)·이동 동선(22)·구역 버튼(25)·범례(30/데스크탑 5) → Step 6 함몰·셀 캔버스(9999).
+         (기존 #mapStage 에 isolation 을 새로 주지 않는다 — is-open 핫스팟(z 70)의 사이드바(z 50) 위 겹침을 지키기 위해)
+       · pointer-events:none — 버튼 클릭·호버·함몰 잔상을 가리지 않는다.
+       · 적설량은 #mapStage 의 --snow-level(0~1, JisuSnow 가 주입)로 opacity 0→0.92. */
+    #mapStage > .jisu-snow-layer{
+      position:absolute; inset:0; z-index:2;
+      width:100%; height:100%;
+      pointer-events:none; user-select:none; -webkit-user-select:none;
+      opacity:calc(var(--snow-level, 0) * 0.92);
+      transition: opacity 1.2s ease, filter .8s ease;
+      will-change: opacity;
+      border-radius:16px; overflow:hidden;
+    }
+    #mapStage .jisu-snow-ground{ opacity:1; }
+    #mapStage .jisu-snow-cap{ opacity:var(--snow-deep, calc(var(--snow-level, 0) * 0.9)); transition: opacity 1.2s ease; }
+    #mapStage .jisu-snow-dust{ opacity:var(--snow-dust, 1); transition: opacity 1.2s ease; }
+    html.kiosk #mapStage > .jisu-snow-layer{ border-radius:0; }
+    @media (max-width:900px){
+      html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .jisu-snow-layer{ border-radius:17px; }
+    }
+    /* 작업자 구역 창(?zone=)은 기존 날씨 효과처럼 적설도 숨긴다 */
+    html.worker-zone-only #mapStage > .jisu-snow-layer{ display:none !important; }
+    /* Night 테마(ib-night-glow)에서 눈 밝기가 과하게 뜨지 않도록 미세 톤 보정 */
+    html.ib-night-glow #mapStage > .jisu-snow-layer,
+    html[data-theme="dark"] #mapStage > .jisu-snow-layer,
+    html.theme-night #mapStage > .jisu-snow-layer{
+      filter: brightness(0.84) saturate(0.92);
+    }
+    /* 1줄 롤백: 루트·body·스테이지 어디에 data-snow-disabled="true" 를 줘도 즉시 숨김 */
+    html[data-snow-disabled="true"] #mapStage > .jisu-snow-layer,
+    body[data-snow-disabled="true"] #mapStage > .jisu-snow-layer,
+    #mapStage[data-snow-disabled="true"] > .jisu-snow-layer{ display:none !important; }
+    /* 접근성: 움직임 최소화 선호 — 전환·애니메이션 없음 (기존 눈발 캔버스는 기존 reduce 처리 그대로) */
+    @media (prefers-reduced-motion: reduce){
+      #mapStage > .jisu-snow-layer,
+      #mapStage .jisu-snow-cap,
+      #mapStage .jisu-snow-dust{ transition:none !important; }
+    }
+  </style>
   <style id="rain-lighting-css">
     /* ── 비 오는 날 지도 조명(따뜻한 산업 조명) 레이어 ────────────────────────────
        [2026-12-16 수뽕 님 2차 보정 — 참고 사진(11381…jpg)과 '느낌' 맞추기]
@@ -12371,6 +12415,91 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     <div class="cmd-map-wrap">
     <div class="map-stage" id="mapStage">
       <img src="./assets/plant-map-hextech.webp?v=202612161040" alt="POSCO M 3D 공장 조감도" class="map-bg" />
+      <!-- 바닥 눈 쌓임(적설) SVG 오버레이 — 2026-12-25 방식 B(에셋 0장) · 바닥(야드·도로·주차장·통로)만, 지붕/채광창 없음 -->
+      <svg id="jisuSnowOverlay" class="jisu-snow-layer jisu-snow-svg" viewBox="0 0 2048 1143" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="jisuSnowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#f8fcff" stop-opacity="0.93"/>
+            <stop offset="55%" stop-color="#e2eef9" stop-opacity="0.88"/>
+            <stop offset="100%" stop-color="#c3daee" stop-opacity="0.80"/>
+          </linearGradient>
+          <linearGradient id="jisuSnowCapGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+            <stop offset="100%" stop-color="#e7f2fc" stop-opacity="0.70"/>
+          </linearGradient>
+          <filter id="jisuSnowSoft" x="-3%" y="-6%" width="106%" height="112%"><feGaussianBlur stdDeviation="5.5"/></filter>
+          <filter id="jisuSnowCapBlur" x="-4%" y="-8%" width="108%" height="116%"><feGaussianBlur stdDeviation="10"/></filter>
+          <filter id="jisuSnowDustBlur" x="-10%" y="-25%" width="120%" height="150%"><feGaussianBlur stdDeviation="4.5"/></filter>
+          <filter id="jisuSnowMaskBlur" x="-8%" y="-8%" width="116%" height="116%"><feGaussianBlur stdDeviation="9"/></filter>
+          <mask id="jisuSnowGroundMask" maskUnits="userSpaceOnUse" x="0" y="0" width="2048" height="1143">
+            <rect x="0" y="0" width="2048" height="1143" fill="#ffffff"/>
+            <g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round" filter="url(#jisuSnowMaskBlur)">
+              <path d="M919.6 139.4 C917.8 153.4 920.6 195.6 909.3 222.9 C898.0 250.1 862.5 275.3 852.0 302.9 C841.4 330.5 839.0 361.0 845.8 388.6 C852.7 416.2 886.1 440.1 892.9 468.6 C899.8 497.2 895.7 530.5 886.8 560.1 C877.9 589.6 849.6 615.3 839.7 645.8 C829.8 676.3 827.4 711.5 827.4 743.0 C827.4 774.4 834.9 805.8 839.7 834.4 C844.5 863.0 859.5 889.6 856.1 914.4 C852.7 939.2 828.8 961.1 819.2 983.0 C809.6 1004.9 793.3 1026.8 798.7 1045.8 C804.2 1064.9 843.4 1080.7 852.0 1097.3 C860.5 1113.9 850.3 1137.3 849.9 1145.3" stroke-width="56"/>
+              <path d="M675.8 692.7 C686.1 691.9 718.8 687.7 737.3 688.1 C755.7 688.5 769.4 695.3 786.4 694.9 C803.5 694.6 821.9 693.4 839.7 685.8 C857.4 678.2 884.1 655.3 892.9 649.2" stroke-width="48"/>
+              <path d="M679.9 178.3 C689.5 180.6 718.8 188.2 737.3 192.0 C755.7 195.8 772.1 198.5 790.5 201.2 C809.0 203.8 830.1 213.0 847.9 208.0 C865.6 203.1 888.8 177.5 897.0 171.4" stroke-width="42"/>
+              <path d="M921.6 914.4 C927.7 903.0 942.1 868.7 958.5 845.8 C974.8 823.0 1006.3 800.1 1019.9 777.2 C1033.6 754.4 1037.0 720.1 1040.4 708.7" stroke-width="34"/>
+            </g>
+            <g fill="#8c8c8c" filter="url(#jisuSnowMaskBlur)">
+              <ellipse cx="761.9" cy="331.5" rx="88.1" ry="66.3"/>
+              <ellipse cx="770.0" cy="434.3" rx="90.1" ry="48.0"/>
+              <ellipse cx="942.1" cy="297.2" rx="61.4" ry="52.6"/>
+              <ellipse cx="950.3" cy="485.8" rx="57.3" ry="29.7"/>
+              <ellipse cx="884.7" cy="502.9" rx="45.1" ry="21.7"/>
+              <ellipse cx="737.3" cy="697.2" rx="69.6" ry="57.2"/>
+              <ellipse cx="716.8" cy="828.7" rx="67.6" ry="74.3"/>
+            </g>
+          </mask>
+        </defs>
+        <g class="jisu-snow-ground" mask="url(#jisuSnowGroundMask)" filter="url(#jisuSnowSoft)" fill="url(#jisuSnowGrad)">
+          <path id="jisuSnowGround-bottomLeft" d="M10.2 994.4 C22.9 981.8 48.8 987.9 77.8 987.6 C106.8 987.2 142.7 992.5 184.3 992.1 C226.0 991.7 279.9 985.8 327.7 985.3 C375.5 984.7 428.4 988.5 471.0 988.7 C513.7 988.9 548.9 985.6 583.7 986.4 C618.5 987.2 661.2 986.2 679.9 993.3 C698.7 1000.3 695.6 1015.2 696.3 1028.7 C697.0 1042.2 684.4 1058.4 684.0 1074.4 C683.7 1090.4 719.5 1115.6 694.3 1124.7 C669.0 1133.9 586.8 1129.3 532.5 1129.3 C478.2 1129.3 416.4 1124.5 368.6 1124.7 C320.9 1124.9 290.1 1130.4 245.8 1130.4 C201.4 1130.4 142.0 1125.3 102.4 1124.7 C62.8 1124.1 24.9 1137.3 8.2 1127.0 C-8.5 1116.7 1.7 1085.1 2.0 1063.0 C2.4 1040.9 -2.4 1007.0 10.2 994.4 Z"/>
+          <path id="jisuSnowGround-bottomCenter" d="M690.2 985.3 C709.6 978.6 763.6 989.1 798.7 988.7 C833.9 988.3 870.4 982.8 901.1 983.0 C931.8 983.2 968.0 982.2 983.0 989.8 C998.1 997.5 992.3 1014.6 991.2 1028.7 C990.2 1042.8 976.9 1056.5 976.9 1074.4 C976.9 1092.3 1007.3 1126.2 991.2 1136.1 C975.2 1146.0 917.8 1133.3 880.6 1133.9 C843.4 1134.4 800.8 1140.3 768.0 1139.6 C735.2 1138.8 696.0 1140.1 684.0 1129.3 C672.1 1118.4 696.7 1091.2 696.3 1074.4 C696.0 1057.7 683.0 1043.6 682.0 1028.7 C681.0 1013.8 670.7 991.9 690.2 985.3 Z"/>
+          <path id="jisuSnowGround-bottomRight" d="M1159.2 1023.0 C1171.5 1013.7 1203.5 1018.4 1228.8 1018.4 C1254.1 1018.4 1285.5 1022.8 1310.7 1023.0 C1336.0 1023.2 1367.4 1011.9 1380.4 1019.6 C1393.3 1027.2 1389.2 1051.4 1388.5 1068.7 C1387.9 1086.0 1399.5 1113.5 1376.3 1123.6 C1353.0 1133.7 1284.1 1129.5 1249.3 1129.3 C1214.5 1129.1 1183.1 1131.6 1167.4 1122.4 C1151.7 1113.3 1156.4 1091.0 1155.1 1074.4 C1153.7 1057.8 1146.9 1032.3 1159.2 1023.0 Z"/>
+          <path id="jisuSnowGround-bottomStrip" d="M1376.3 979.6 C1402.5 976.7 1478.7 975.9 1536.0 976.1 C1593.3 976.3 1662.3 980.5 1720.3 980.7 C1778.3 980.9 1832.3 977.5 1884.2 977.3 C1936.0 977.1 2006.7 976.9 2031.6 979.6 C2056.5 982.2 2058.2 991.6 2033.7 993.3 C2009.1 995.0 1936.4 989.6 1884.2 989.8 C1831.9 990.0 1778.3 994.6 1720.3 994.4 C1662.3 994.2 1593.0 988.9 1536.0 988.7 C1479.0 988.5 1404.9 994.8 1378.3 993.3 C1351.7 991.7 1350.0 982.4 1376.3 979.6 Z"/>
+          <path id="jisuSnowGround-leftRoad" d="M12.3 144.0 C19.8 106.7 35.5 122.7 49.2 118.9 C62.8 115.1 85.7 106.7 94.2 121.2 C102.7 135.6 101.7 172.6 100.4 205.7 C99.0 238.9 88.1 281.9 86.0 320.0 C84.0 358.1 89.4 392.4 88.1 434.3 C86.7 476.2 78.5 525.8 77.8 571.5 C77.1 617.2 84.3 662.9 84.0 708.7 C83.6 754.4 75.4 801.1 75.8 845.8 C76.1 890.6 98.0 954.4 86.0 977.3 C74.1 1000.1 18.1 1012.5 4.1 983.0 C-9.9 953.5 1.4 868.7 2.0 800.1 C2.7 731.5 7.9 647.7 8.2 571.5 C8.5 495.3 3.4 414.1 4.1 342.9 C4.8 271.7 4.8 181.4 12.3 144.0 Z"/>
+          <path id="jisuSnowGround-topRoad" d="M92.2 125.7 C110.9 120.2 151.9 113.9 204.8 110.9 C257.7 107.8 341.3 107.3 409.6 107.4 C477.9 107.6 546.1 110.5 614.4 112.0 C682.7 113.5 754.3 115.1 819.2 116.6 C884.1 118.1 962.6 119.8 1003.5 121.2 C1044.5 122.5 1020.6 124.0 1065.0 124.6 C1109.3 125.2 1201.5 124.8 1269.8 124.6 C1338.0 124.4 1406.3 123.4 1474.6 123.4 C1542.8 123.4 1628.8 124.0 1679.4 124.6 C1729.9 125.2 1755.8 124.4 1777.7 126.9 C1799.5 129.3 1807.0 135.8 1810.4 139.4 C1813.8 143.1 1820.0 148.0 1798.1 148.6 C1776.3 149.2 1733.3 143.3 1679.4 142.9 C1625.4 142.5 1542.8 146.5 1474.6 146.3 C1406.3 146.1 1334.6 141.7 1269.8 141.7 C1204.9 141.7 1133.2 144.2 1085.4 146.3 C1037.7 148.4 1027.4 153.9 983.0 154.3 C938.7 154.7 873.8 149.0 819.2 148.6 C764.6 148.2 710.0 152.4 655.4 152.0 C600.7 151.6 546.1 146.9 491.5 146.3 C436.9 145.7 375.5 148.8 327.7 148.6 C279.9 148.4 238.9 144.4 204.8 145.2 C170.7 145.9 141.7 153.4 122.9 153.2 C104.1 153.0 97.3 148.6 92.2 144.0 C87.0 139.4 73.4 131.3 92.2 125.7 Z"/>
+          <path id="jisuSnowGround-rightRoad" d="M1777.7 130.3 C1789.6 113.5 1836.7 69.7 1849.3 128.0 C1862.0 186.3 1856.2 420.6 1853.4 480.1 C1850.7 539.5 1836.0 450.3 1833.0 484.6 C1829.9 518.9 1835.3 629.4 1835.0 685.8 C1834.7 742.2 1829.9 773.8 1830.9 823.0 C1831.9 872.1 1851.4 953.6 1841.2 980.7 C1830.9 1007.7 1781.8 1011.6 1769.5 985.3 C1757.2 959.0 1766.4 872.9 1767.4 823.0 C1768.4 773.0 1776.3 727.7 1775.6 685.8 C1774.9 643.9 1763.7 605.8 1763.3 571.5 C1763.0 537.2 1772.9 518.2 1773.6 480.1 C1774.3 442.0 1766.7 384.8 1767.4 342.9 C1768.1 301.0 1776.0 264.0 1777.7 228.6 C1779.4 193.2 1765.7 147.1 1777.7 130.3 Z"/>
+          <path id="jisuSnowGround-midAlley" d="M1042.4 534.9 C1065.6 525.4 1136.3 531.1 1187.8 531.5 C1239.4 531.9 1293.7 537.0 1351.7 537.2 C1409.7 537.4 1478.0 532.6 1536.0 532.6 C1594.0 532.6 1650.3 536.8 1699.8 537.2 C1749.3 537.6 1809.7 531.5 1833.0 534.9 C1856.2 538.4 1840.1 548.6 1839.1 557.8 C1838.1 566.9 1853.4 585.0 1826.8 589.8 C1800.2 594.6 1731.2 586.0 1679.4 586.4 C1627.5 586.7 1570.1 591.9 1515.5 592.1 C1460.9 592.3 1406.3 587.3 1351.7 587.5 C1297.1 587.7 1238.4 593.0 1187.8 593.2 C1137.3 593.4 1072.8 598.4 1048.6 588.6 C1024.3 578.9 1019.2 544.4 1042.4 534.9 Z"/>
+          <path id="jisuSnowGround-yard" d="M673.8 145.2 C692.2 130.7 740.4 141.5 778.2 141.7 C816.1 141.9 860.2 145.9 901.1 146.3 C942.1 146.7 996.7 143.6 1024.0 144.0 C1051.3 144.4 1057.8 134.5 1065.0 148.6 C1072.1 162.7 1068.0 196.2 1067.0 228.6 C1066.0 261.0 1058.8 304.8 1058.8 342.9 C1058.8 381.0 1067.0 425.6 1067.0 457.2 C1067.0 488.8 1059.2 506.0 1058.8 532.6 C1058.5 559.3 1065.0 587.9 1065.0 617.2 C1065.0 646.6 1058.5 674.4 1058.8 708.7 C1059.2 742.9 1067.3 788.7 1067.0 823.0 C1066.7 857.2 1057.1 888.5 1056.8 914.4 C1056.4 940.3 1075.5 966.6 1065.0 978.4 C1054.4 990.2 1020.6 984.7 993.3 985.3 C966.0 985.8 937.0 981.3 901.1 981.8 C865.3 982.4 815.4 988.7 778.2 988.7 C741.0 988.7 695.6 994.2 677.9 981.8 C660.1 969.5 671.7 944.7 671.7 914.4 C671.7 884.1 678.2 838.2 677.9 800.1 C677.5 762.0 670.0 723.9 669.7 685.8 C669.4 647.7 676.2 609.6 675.8 571.5 C675.5 533.4 667.6 495.3 667.6 457.2 C667.6 419.1 675.8 381.0 675.8 342.9 C675.8 304.8 668.0 261.6 667.6 228.6 C667.3 195.6 655.4 159.6 673.8 145.2 Z"/>
+        </g>
+        <g class="jisu-snow-cap" mask="url(#jisuSnowGroundMask)" filter="url(#jisuSnowCapBlur)" fill="url(#jisuSnowCapGrad)">
+          <ellipse cx="122.9" cy="1049.3" rx="86.0" ry="34.3"/>
+          <ellipse cx="286.7" cy="1068.7" rx="102.4" ry="32.0"/>
+          <ellipse cx="471.0" cy="1042.4" rx="81.9" ry="29.7"/>
+          <ellipse cx="614.4" cy="1074.4" rx="65.5" ry="27.4"/>
+          <ellipse cx="778.2" cy="1057.3" rx="57.3" ry="36.6"/>
+          <ellipse cx="911.4" cy="1085.8" rx="53.2" ry="32.0"/>
+          <ellipse cx="1228.8" cy="1068.7" rx="61.4" ry="29.7"/>
+          <ellipse cx="1321.0" cy="1051.6" rx="49.2" ry="27.4"/>
+          <ellipse cx="708.6" cy="251.5" rx="30.7" ry="45.7"/>
+          <ellipse cx="700.4" cy="537.2" rx="30.7" ry="51.4"/>
+          <ellipse cx="704.5" cy="891.5" rx="28.7" ry="45.7"/>
+          <ellipse cx="1036.3" cy="274.3" rx="30.7" ry="51.4"/>
+          <ellipse cx="1040.4" cy="411.5" rx="28.7" ry="45.7"/>
+          <ellipse cx="1034.2" cy="845.8" rx="30.7" ry="57.2"/>
+          <ellipse cx="798.7" cy="960.1" rx="61.4" ry="22.9"/>
+          <ellipse cx="952.3" cy="954.4" rx="53.2" ry="22.9"/>
+          <ellipse cx="958.5" cy="342.9" rx="36.9" ry="38.9"/>
+          <ellipse cx="778.2" cy="537.2" rx="49.2" ry="29.7"/>
+          <ellipse cx="36.9" cy="274.3" rx="28.7" ry="45.7"/>
+          <ellipse cx="30.7" cy="754.4" rx="24.6" ry="57.2"/>
+          <ellipse cx="512.0" cy="131.4" rx="81.9" ry="11.4"/>
+          <ellipse cx="1228.8" cy="132.6" rx="102.4" ry="10.3"/>
+          <ellipse cx="1597.4" cy="132.6" rx="92.2" ry="10.3"/>
+          <ellipse cx="1515.5" cy="563.5" rx="102.4" ry="11.4"/>
+          <ellipse cx="1228.8" cy="565.8" rx="81.9" ry="11.4"/>
+        </g>
+        <g class="jisu-snow-dust" fill="none" stroke="url(#jisuSnowCapGrad)" stroke-linecap="round" stroke-linejoin="round" filter="url(#jisuSnowDustBlur)">
+          <path d="M847.9 228.6 C845.8 251.5 836.9 320.0 835.6 365.8 C834.2 411.5 839.0 480.1 839.7 502.9" stroke-width="22"/>
+          <path d="M901.1 617.2 C895.7 636.3 873.8 689.6 868.4 731.5 C862.9 773.4 868.4 845.8 868.4 868.7" stroke-width="22"/>
+          <path d="M737.3 342.9 C738.0 371.5 740.7 485.8 741.4 514.4" stroke-width="18"/>
+          <path d="M798.7 685.8 C796.7 712.5 788.5 819.1 786.4 845.8" stroke-width="16"/>
+          <path d="M184.3 1034.4 C228.7 1035.4 406.2 1039.2 450.6 1040.1" stroke-width="16"/>
+          <path d="M1228.8 1040.1 C1249.3 1041.1 1331.2 1044.9 1351.7 1045.8" stroke-width="14"/>
+          <path d="M1146.9 562.4 C1201.5 562.7 1419.9 564.3 1474.6 564.6" stroke-width="14"/>
+          <path d="M41.0 457.2 C41.6 499.1 44.4 666.8 45.1 708.7" stroke-width="12"/>
+          <path d="M266.2 134.9 C324.3 134.5 556.4 133.0 614.4 132.6" stroke-width="12"/>
+        </g>
+      </svg>
       <!-- 스텝6 탄성 함몰(중력 우물) SVG 필터 — 데스크톱·크롬 지도 1안 전용 (2026-12-22)
            지도 이미지(#mapStage > img.map-bg)에 filter:url(#step6DentFilter) 로 잠깐 걸어
            방사형 오목 변위 맵(step6DentImg)으로 피격 지점 주변만 부드럽게 잡아당긴다.
@@ -27700,6 +27829,227 @@ paint()})();</script>
   };
 })();
 </script>
+<script id="jisu-snow-accumulation-js">
+/* ══ JisuSnowAccumulation — POSCO-M JISU 바닥 적설/해빙 상태 머신 (2026-12-25) ══════════════════
+   [수뽕 님 지시 "바닥에 눈쌓이는것만 추가로 적용해줘" · Jisu Snow Accumulation Guide 20261225 3장]
+   · localStorage 'jisu_snow_accumulation_v1' — 마지막 적설량·override·시각 저장(새로고침 뒤 이어짐/해빙).
+   · 실시간 날씨 연동: 아래 날씨 스크립트(met.no + wttr.in 교차확인)의 apply() 가 확인된 상태일 때만
+     window.JisuSnow.setWeather({ isSnowing, snowRate }) 를 호출한다 — 새 강설(눈발) 효과를 만들지 않는다.
+   · 쌓임 기본 25분(눈 보통 기준) · 녹음 기본 45분 · 1초 틱 · document.hidden 탭 절전 · reduced-motion 전환 없음.
+   · 관리자 미리보기: window.JisuSnow.setOverride('auto'|'0'|'0.35'|'0.7'|'1'), getState(), start(), stop().
+   · 1줄 롤백: document.getElementById('mapStage').setAttribute('data-snow-disabled','true'); window.JisuSnow.stop();
+   화면이 절대 깨지지 않도록 전체를 try/catch 로 감싸고, 초기화가 실패하면 아무 일도 하지 않는 스텁을 남긴다. */
+(function (global) {
+  'use strict';
+  var STORAGE_KEY = 'jisu_snow_accumulation_v1';
+  var DEFAULT_CONFIG = { accumulateMinutes: 25, meltMinutes: 45, tickMs: 1000, maxOpacityCrossfade: 0.9 };
+  var VALID_OVERRIDES = { auto: 1, '0': 1, '0.35': 1, '0.7': 1, '1': 1 };
+
+  function safeReadStorage() {
+    try {
+      var raw = global.localStorage ? global.localStorage.getItem(STORAGE_KEY) : null;
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) { return null; }
+  }
+  function safeWriteStorage(data) {
+    try { if (global.localStorage) global.localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+  }
+  function clamp01(v) {
+    if (!isFinite(v)) return 0;
+    return Math.max(0, Math.min(1, v));
+  }
+  function clampRate(v) {
+    v = Number(v);
+    if (!isFinite(v)) return 0.7;
+    return Math.max(0.2, Math.min(2.0, v));
+  }
+
+  function createJisuSnowController(options) {
+    var cfg = { accumulateMinutes: DEFAULT_CONFIG.accumulateMinutes, meltMinutes: DEFAULT_CONFIG.meltMinutes, tickMs: DEFAULT_CONFIG.tickMs, stageId: 'mapStage' };
+    if (options) { for (var k in options) { if (Object.prototype.hasOwnProperty.call(options, k)) cfg[k] = options[k]; } }
+    var doc = global.document;
+    var stageEl = doc ? doc.getElementById(cfg.stageId) : null;
+    if (!stageEl) return null;
+    var reducedMotionMQ = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    var saved = safeReadStorage();
+    var state = {
+      level: saved ? clamp01(Number(saved.level)) : 0,
+      isSnowing: false,
+      snowRate: 0,                                  /* 0.0(약함/없음) ~ 1.5(폭설) — 기존 날씨 확인값에서만 옴 */
+      override: saved && VALID_OVERRIDES[String(saved.override)] ? String(saved.override) : 'auto',
+      lastSnowAt: saved && isFinite(Number(saved.lastSnowAt)) ? Number(saved.lastSnowAt) : 0,
+      updatedAt: saved && isFinite(Number(saved.updatedAt)) ? Number(saved.updatedAt) : Date.now()
+    };
+    var timerId = null;
+
+    /* 새로고침 뒤 경과 시간만큼 잔설 자동 감쇠(해빙) 반영 */
+    function applyElapsedSinceSave() {
+      var now = Date.now();
+      var elapsedSec = Math.max(0, (now - state.updatedAt) / 1000);
+      if (state.override === 'auto' && state.level > 0 && elapsedSec > 1) {
+        var meltPerSec = 1 / Math.max(60, cfg.meltMinutes * 60);
+        state.level = clamp01(state.level - meltPerSec * elapsedSec);
+      }
+      state.updatedAt = now;
+    }
+
+    function getEffectiveLevel() {
+      if (state.override !== 'auto') return clamp01(Number(state.override));
+      return clamp01(state.level);
+    }
+    function getPhase(effective) {
+      if (state.override !== 'auto') return 'manual';
+      if (state.isSnowing) return 'accumulating';
+      return effective > 0.01 ? 'melting' : 'clear';
+    }
+
+    function render() {
+      var effective = getEffectiveLevel();
+      var isReduced = Boolean(reducedMotionMQ && reducedMotionMQ.matches);
+      /* 단계별 적설: 0.22 까지는 바닥 기본 얼룩(--snow-level), 그 위부터 두터운 덧판(cap)이 차오른다 */
+      var deep = clamp01((effective - 0.22) / 0.78);
+      var dust = clamp01(1 - deep * 0.6);
+      var phase = getPhase(effective);
+      try {
+        stageEl.style.setProperty('--snow-level', effective.toFixed(3));
+        stageEl.style.setProperty('--snow-deep', deep.toFixed(3));
+        stageEl.style.setProperty('--snow-dust', dust.toFixed(3));
+        stageEl.dataset.snowPhase = phase;
+        stageEl.dataset.snowLevel = effective.toFixed(3);
+        stageEl.dataset.snowReduced = isReduced ? 'true' : 'false';
+      } catch (_) {}
+      if (typeof cfg.onUpdate === 'function') {
+        try {
+          cfg.onUpdate({
+            snowLevel: effective,
+            isSnowing: state.override === 'auto' ? state.isSnowing : effective > 0.02,
+            snowRate: state.override === 'auto' ? state.snowRate : effective,
+            phase: phase,
+            reducedMotion: isReduced
+          });
+        } catch (_) {}
+      }
+    }
+
+    function persist() {
+      safeWriteStorage({
+        level: Number(state.level.toFixed(4)),
+        override: state.override,
+        lastSnowAt: state.lastSnowAt,
+        updatedAt: state.updatedAt
+      });
+    }
+
+    function step() {
+      /* 탭 비활성화 시 절전: 다음 복귀(visibilitychange) 때 그만큼 보정한다 */
+      if (doc && doc.hidden) return;
+      var now = Date.now();
+      var dtSec = Math.min(120, Math.max(0, (now - state.updatedAt) / 1000));
+      state.updatedAt = now;
+      if (state.override === 'auto') {
+        if (state.isSnowing) {
+          var rate = clampRate(state.snowRate);
+          var accPerSec = (1 / Math.max(60, cfg.accumulateMinutes * 60)) * rate;
+          state.level = clamp01(state.level + accPerSec * dtSec);
+          state.lastSnowAt = now;
+        } else if (state.level > 0) {
+          var meltPerSec = 1 / Math.max(60, cfg.meltMinutes * 60);
+          state.level = clamp01(state.level - meltPerSec * dtSec);
+        }
+      }
+      render();
+      persist();
+    }
+
+    function setWeather(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      state.isSnowing = Boolean(payload.isSnowing);
+      state.snowRate = state.isSnowing ? Math.max(0, Number(payload.snowRate || 0.7)) : 0;
+      if (state.isSnowing) state.lastSnowAt = Date.now();
+      render();
+      persist();
+    }
+
+    function setOverride(value) {
+      var key = String(value);
+      state.override = VALID_OVERRIDES[key] ? key : 'auto';
+      render();
+      persist();
+      return state.override;
+    }
+
+    function start() {
+      if (timerId !== null) { global.clearInterval(timerId); timerId = null; }
+      applyElapsedSinceSave();
+      render();
+      timerId = global.setInterval(step, Math.max(200, cfg.tickMs || 1000));
+    }
+
+    function stop() {
+      if (timerId !== null) { global.clearInterval(timerId); timerId = null; }
+    }
+
+    if (doc && doc.addEventListener) {
+      doc.addEventListener('visibilitychange', function () { if (!doc.hidden) step(); });
+    }
+    if (reducedMotionMQ && reducedMotionMQ.addEventListener) {
+      try { reducedMotionMQ.addEventListener('change', render); } catch (_) {}
+    }
+
+    start();
+
+    return {
+      setWeather: setWeather,
+      setOverride: setOverride,
+      getState: function () {
+        var eff = getEffectiveLevel();
+        return {
+          level: state.level, isSnowing: state.isSnowing, snowRate: state.snowRate,
+          override: state.override, lastSnowAt: state.lastSnowAt, updatedAt: state.updatedAt,
+          effectiveLevel: eff, phase: getPhase(eff)
+        };
+      },
+      start: start,
+      stop: stop
+    };
+  }
+
+  try {
+    var ctl = createJisuSnowController({
+      stageId: 'mapStage',
+      accumulateMinutes: DEFAULT_CONFIG.accumulateMinutes,
+      meltMinutes: DEFAULT_CONFIG.meltMinutes,
+      tickMs: DEFAULT_CONFIG.tickMs,
+      onUpdate: function (info) {
+        /* 기존 눈발 파티클(날씨 스크립트 #weatherFx)과 연결하는 지점 — 새 강설 효과는 만들지 않는다 */
+        if (typeof global.updateSnowParticles === 'function') {
+          global.updateSnowParticles({
+            enabled: info.isSnowing && !info.reducedMotion,
+            intensity: info.isSnowing ? Math.max(0.2, info.snowRate) : 0,
+            accumulation: info.snowLevel
+          });
+        }
+      }
+    });
+    if (!ctl) throw new Error('mapStage missing');
+    global.JisuSnow = ctl;
+  } catch (err) {
+    try { if (global.console && console.warn) console.warn('[JisuSnow] init skipped:', err && err.message); } catch (_) {}
+    if (!global.JisuSnow) {
+      global.JisuSnow = {
+        setWeather: function () {},
+        setOverride: function () { return 'auto'; },
+        getState: function () { return { level: 0, isSnowing: false, snowRate: 0, override: 'auto', lastSnowAt: 0, updatedAt: 0, effectiveLevel: 0, phase: 'clear' }; },
+        start: function () {},
+        stop: function () {}
+      };
+    }
+  }
+})(window);
+</script>
 <script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
@@ -27740,6 +28090,9 @@ paint()})();</script>
   var SNOW_WORD=['snow','sleet','blizzard','flurries','ice pellets'];
   var RAIN_WORD=['rain','drizzle','shower','thunder'];
   var REFRESH_MS=600000;
+  /* [2026-12-25] 바닥 적설(쌓임·녹음) 강도 추정용 — 기존 확인 필드(기호 코드·강수량 mm)만 쓴다. 상태 판별은 stateOfMet/stateOfWwo 그대로. */
+  var lastSnowMm=NaN;
+  function snowRateFromMm(mm){ var v=Number(mm); if(!isFinite(v)) return 0.7; return Math.max(0.3, Math.min(1.5, 0.3+v*0.55)); }
 
   var override=''; try{ var qp=new URLSearchParams(location.search).get('weather'); if(qp==='clear'||qp==='rain'||qp==='snow') override=qp; }catch(_){}
   var state='';
@@ -27888,6 +28241,12 @@ paint()})();</script>
     if(next!=='rain'&&next!=='snow') next='clear';
     var changed=(next!==state);
     state=next;
+    /* [2026-12-25] 바닥 적설 상태 머신에 '확인된' 날씨 상태만 전달 — 새 강설(눈발) 효과를 만들지 않는다 */
+    try{
+      if(window.JisuSnow && typeof window.JisuSnow.setWeather==='function'){
+        window.JisuSnow.setWeather({ isSnowing: next==='snow', snowRate: next==='snow' ? snowRateFromMm(lastSnowMm) : 0 });
+      }
+    }catch(_){}
     var want=photoOf(mapMode(),next);
     if(bg.getAttribute('src')!==want) bg.setAttribute('src',want);
     if(next==='snow') stage.classList.add('weather-snow'); else stage.classList.remove('weather-snow');
@@ -27932,7 +28291,8 @@ paint()})();</script>
        (실측 오탐: 'Patchy heavy snow'(335)·0.3mm 인데 기상청·met.no 는 강수 없음) */
     var nearby=(!d && NEARBY_WWO.indexOf(c)>=0);
     for(i=0;i<NEARBY_WORD.length && !nearby;i++){ if(d.indexOf(NEARBY_WORD[i])>=0) nearby=true; }
-    if(nearby) return (mm>=1)?kind:'clear';
+    if(nearby){ if(mm>=1){ if(kind==='snow') lastSnowMm=mm; return kind; } return 'clear'; }
+    if(kind==='snow') lastSnowMm=mm;          /* 확인된 현재 강수량(mm) — 적설 강도 추정에만 쓴다 */
     return kind;                              /* 'Light snow showers' 처럼 현재 눈/비를 설명하면 표시 */
   }
   /* met.no symbol_code(예: lightsnow_night, rainshowers_day) + 다음 1시간 강수량 → snow/rain/clear
@@ -27947,7 +28307,7 @@ paint()})();</script>
     var code=String(n.summary.symbol_code||'').toLowerCase(), mm=Number(n.details.precipitation_amount);
     if(mm!==mm) return null;
     if(!(mm>0)) return 'clear';
-    if(code.indexOf('snow')>=0||code.indexOf('sleet')>=0) return 'snow';
+    if(code.indexOf('snow')>=0||code.indexOf('sleet')>=0){ lastSnowMm=mm; return 'snow'; }
     if(code.indexOf('rain')>=0) return 'rain';
     return 'clear';
   }
