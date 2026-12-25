@@ -1,6 +1,6 @@
 // 실행: NODE_PATH=/workspace/repos/POSCO-M/node_modules node --test tests/four-crew-shift-20261221.test.js
-// 2026-12-21 POSCO-M — 4조 2교대(주주야야휴휴 · 08:00/18:00) 편성 엔진 · 작업자 소속 조 · 근무조 자동 표시 · 기록 자동 태깅
-//   · 편성 엔진(DEFAULT_SHIFT_CONFIG: pattern '주주야야휴휴', anchorDate '2026-12-21', offsets 1조0/2조2/3조4/4조5)
+// 2026-12-21 POSCO-M — 4조 2교대(주주휴휴야야 · 08:00/18:00) 편성 엔진 · 작업자 소속 조 · 근무조 자동 표시 · 기록 자동 태깅
+//   · 편성 엔진(DEFAULT_SHIFT_CONFIG: pattern '주주휴휴야야', anchorDate '2026-12-21', offsets 1조0/2조2/3조4/4조5)
 //   · KST 08/18시 교대 경계 · 00~08시는 전날 교대일 · 6일 주기 순환
 //   · 관리자 #jgAdmin: 작업자 소속 조 변경 + 4조 2교대 탭(오늘 기준 상태 선택 → anchorDate/offsets 재계산)
 //   · zoneWorkers/zoneHeroRepWorker: 현재 교대에 맞는 조만 표시 · 미지정 기존 작업자/임시 패스 호환
@@ -64,12 +64,14 @@ function kstParts(d) {
   return { y: x.getUTCFullYear(), m: p2(x.getUTCMonth() + 1), d: p2(x.getUTCDate()), hh: x.getUTCHours(), ymd: x.getUTCFullYear() + '-' + p2(x.getUTCMonth() + 1) + '-' + p2(x.getUTCDate()) };
 }
 function addDays(ymd, n) { const d = new Date(Date.parse(ymd + 'T00:00:00Z') + n * 86400000); const p2 = x => String(x).padStart(2, '0'); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
-function curShiftCtx() {
-  const p = kstParts(new Date());
+function curShiftCtx(now) {
+  const p = kstParts(now || FIXED_NOW);
   if (p.hh < 8) return { shiftDate: addDays(p.ymd, -1), shift: 'night', today: p.ymd };
   if (p.hh < 18) return { shiftDate: p.ymd, shift: 'day', today: p.ymd };
   return { shiftDate: p.ymd, shift: 'night', today: p.ymd };
 }
+/* 2026-12-25 — 현재 날짜·시각에 따라 결과가 흔들리지 않게 기준 시각을 고정한다(2026-12-21 10:00 KST = 주간). */
+const FIXED_NOW = new Date('2026-12-21T10:00:00+09:00');
 function kstShiftKey(d) {
   const now = d || new Date();
   const kst = new Date(now.getTime() + 9 * 3600 * 1000);
@@ -95,6 +97,20 @@ async function load(opt) {
     beforeParse(w) {
       try { Object.defineProperty(w, 'innerWidth', { value: opt.width || 1440, configurable: true, writable: true }); } catch (_) { }
       w.firebase = fake.firebase;
+      if (opt.fixedNow != null) {
+        const RealDate = w.Date;
+        const fixedMs = new RealDate(opt.fixedNow).getTime();
+        function FrozenDate(...args) {
+          if (!(this instanceof FrozenDate)) return new RealDate(fixedMs).toString();
+          if (args.length === 0) return new RealDate(fixedMs);
+          return new RealDate(...args);
+        }
+        FrozenDate.prototype = RealDate.prototype;
+        FrozenDate.now = () => fixedMs;
+        FrozenDate.parse = RealDate.parse;
+        FrozenDate.UTC = RealDate.UTC;
+        w.Date = FrozenDate;
+      }
       w.indexedDB = fidb.indexedDB;
       ['IDBKeyRange', 'IDBObjectStore', 'IDBIndex', 'IDBCursor', 'IDBCursorWithValue', 'IDBDatabase', 'IDBTransaction', 'IDBRequest', 'IDBOpenDBRequest', 'IDBFactory', 'IDBVersionChangeEvent'].forEach(n => { if (fidb[n]) w[n] = fidb[n]; });
       w.alert = () => { }; w.confirm = () => true;
@@ -126,7 +142,7 @@ async function load(opt) {
 }
 
 /* ── ① 정적 사양 ─────────────────────────────────────────────────────────── */
-test('① 정적 — 편성 엔진(주주야야휴휴·08/18시·KST) · 관리자 UI · 가입 폼 소속 조 · 기록 자동 태깅 · RTDB 규칙', () => {
+test('① 정적 — 편성 엔진(주주휴휴야야·08/18시·KST) · 관리자 UI · 가입 폼 소속 조 · 기록 자동 태깅 · RTDB 규칙', () => {
   assert.equal(RULES.rules.jisu.shift_config['.write'], "auth != null && auth.token.role === 'admin'");
   assert.ok(String(RULES.rules.jisu.shift_config['.read']).includes("auth != null"));
 
@@ -136,8 +152,8 @@ test('① 정적 — 편성 엔진(주주야야휴휴·08/18시·KST) · 관리�
   [
     "var SHIFT_CONFIG_KEY = 'jisu-shift-config-v1';",
     "var SHIFT_CREWS = ['1조', '2조', '3조', '4조'];",
-    "var SHIFT_STATE_LABELS = ['주1', '주2', '야1', '야2', '휴1', '휴2'];",
-    "var DEFAULT_SHIFT_CONFIG = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };",
+    "var SHIFT_STATE_LABELS = ['주1', '주2', '휴1', '휴2', '야1', '야2'];",
+    "var DEFAULT_SHIFT_CONFIG = { pattern: '주주휴휴야야', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };",
     'function shiftContext(nowDate)',
     'if (p.hh < 8) return { shiftDate: shiftDateAdd(today, -1), shift: \'night\'',
     'if (p.hh < 18) return { shiftDate: today, shift: \'day\'',
@@ -185,7 +201,7 @@ test('① 정적 — 편성 엔진(주주야야휴휴·08/18시·KST) · 관리�
   ].forEach(sig => assert.ok(GATE.includes(sig), 'login-gate 4조 2교대 사양이 없다: ' + sig));
 });
 
-/* ── ② 엔진 단위 계산 — KST 경계 · 주주야야휴휴 6일 순환 · 교대 일치 · 설정 재계산 · RTDB 동기화 ── */
+/* ── ② 엔진 단위 계산 — KST 경계 · 주주휴휴야야 6일 순환 · 교대 일치 · 설정 재계산 · RTDB 동기화 ── */
 test('② 편성 엔진 — KST 08/18시 경계, 00~08시 전날 야간, 6일 주기 순환, day→주/night→야 판정, 오늘 기준 재계산, RTDB 동기화', async () => {
   const { w, errors, fake } = await load({ admin: true });
   const SH = w.JISU_SHIFT;
@@ -206,26 +222,31 @@ test('② 편성 엔진 — KST 08/18시 경계, 00~08시 전날 야간, 6일 �
   c = SH.context(at('2026-12-21T15:00:00Z')); /* 2026-12-22 00:00 KST */
   assert.deepEqual([c.shiftDate, c.shift, c.today], ['2026-12-21', 'night', '2026-12-22']);
 
-  /* 기본 설정: anchor 2026-12-21 — 1조 주1, 2조 야1, 3조 휴1, 4조 휴2 · 1조 6일 순환 */
+  /* 기본 설정(2026-12-25 주주휴휴야야 교체): anchor 2026-12-21 — 1조 주1, 2조 휴1, 3조 야1, 4조 야2 · 1조 6일 순환 */
   const def = JSON.parse(JSON.stringify(SH.getConfig()));
-  assert.deepEqual(def, { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } });
+  assert.deepEqual(def, { pattern: '주주휴휴야야', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } });
   const seq = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'].map(d => SH.stateAt(def, '1조', d).label);
-  assert.deepEqual(seq, ['주1', '주2', '야1', '야2', '휴1', '휴2', '주1']);
-  assert.equal(SH.stateAt(def, '2조', '2026-12-21').label, '야1');
-  assert.equal(SH.stateAt(def, '2조', '2026-12-22').label, '야2');
-  assert.equal(SH.stateAt(def, '3조', '2026-12-21').label, '휴1');
-  assert.equal(SH.stateAt(def, '4조', '2026-12-21').label, '휴2');
+  assert.deepEqual(seq, ['주1', '주2', '휴1', '휴2', '야1', '야2', '주1']);
+  assert.equal(SH.stateAt(def, '2조', '2026-12-21').label, '휴1');
+  assert.equal(SH.stateAt(def, '2조', '2026-12-22').label, '휴2');
+  assert.equal(SH.stateAt(def, '3조', '2026-12-21').label, '야1');
+  assert.equal(SH.stateAt(def, '4조', '2026-12-21').label, '야2');
+  /* 6일 주기에서 주간/야간/휴무 계산 — 휴1·휴2 뒤에 야1·야2가 온다 */
+  assert.equal(SH.stateAt(def, '2조', '2026-12-23').label, '야1');
+  assert.equal(SH.stateAt(def, '2조', '2026-12-25').label, '주1');
 
-  /* 현재 교대 판정: 2026-12-21 주간 → 1조(주1)만 근무 · 야간 → 2조(야1)만 근무 · 휴1/휴2/반대 교대는 제외 */
+  /* 현재 교대 판정: 2026-12-21 주간 → 1조(주1)만 근무 · 야간 → 3조(야1)·4조(야2) 근무 · 휴1/휴2/반대 교대는 제외 */
   const dayNoon = at('2026-12-21T03:00:00Z'); /* 12:00 KST */
   const night = at('2026-12-21T12:00:00Z');   /* 21:00 KST */
   assert.equal(SH.crewStatus('1조', dayNoon).working, true);
   assert.equal(SH.crewStatus('2조', dayNoon).working, false);
   assert.equal(SH.crewStatus('3조', dayNoon).working, false);
   assert.equal(SH.crewStatus('1조', night).working, false);
-  assert.equal(SH.crewStatus('2조', night).working, true);
+  assert.equal(SH.crewStatus('2조', night).working, false);
+  assert.equal(SH.crewStatus('3조', night).working, true);
+  assert.equal(SH.crewStatus('4조', night).working, true);
   assert.deepEqual(Array.from(SH.workingCrews(dayNoon)), ['1조']);
-  assert.deepEqual(Array.from(SH.workingCrews(night)), ['2조']);
+  assert.deepEqual(Array.from(SH.workingCrews(night)), ['3조', '4조']);
   /* 미지정(조 없음) 기존 작업자는 항상 근무 표시(호환) */
   assert.equal(SH.workerOnDuty({ crew: '' }, dayNoon), true);
   assert.equal(SH.workerOnDuty({ crew: '미지정' }, night), true);
@@ -237,9 +258,11 @@ test('② 편성 엔진 — KST 08/18시 경계, 00~08시 전날 야간, 6일 �
   w.firebase.apps.push({}); /* RTDB 핸들 준비(가짜) */
   const saved = JSON.parse(JSON.stringify(SH.saveFromTodayStates({ '1조': '야1', '2조': '휴1', '3조': '주2', '4조': '휴2' }, dayNoon)));
   assert.equal(saved.anchorDate, '2026-12-21');
-  assert.deepEqual(saved.offsets, { '1조': 2, '2조': 4, '3조': 1, '4조': 5 });
+  /* 주주휴휴야야 순서: 주1=0, 주2=1, 휴1=2, 휴2=3, 야1=4, 야2=5 */
+  assert.deepEqual(saved.offsets, { '1조': 4, '2조': 2, '3조': 1, '4조': 3 });
   assert.equal(SH.stateAt(SH.getConfig(), '1조', '2026-12-21').label, '야1');
-  assert.equal(SH.stateAt(SH.getConfig(), '3조', '2026-12-22').label, '야1'); /* 주2 다음날 야1 */
+  assert.equal(SH.stateAt(SH.getConfig(), '3조', '2026-12-22').label, '휴1'); /* 주2 다음날 휴1 */
+  assert.equal(SH.stateAt(SH.getConfig(), '3조', '2026-12-24').label, '야1'); /* 주2 → 휴1 → 휴2 → 야1 */
   assert.deepEqual(JSON.parse(w.localStorage.getItem('jisu-shift-config-v1')), saved);
   /* RTDB(/jisu/shift_config) 동기화 호출 확인 — 가짜 Firebase 로그에 set 기록 */
   await sleep(20);
@@ -256,7 +279,7 @@ test('③ 관리자 창(#jgAdmin) — 작업자 소속 조 확인/변경 저장 
     u_appr: { name: '기존자', zone: 'inbound', photo: PHOTO_B, status: 'approved', at: 2000, approvedAt: 2000 },
     u_appr2: { name: '삼조', zone: 'pitch', crew: '3조', photo: '', status: 'approved', at: 2100, approvedAt: 2100 }
   };
-  const { w, errors, fake } = await load({ admin: true, users });
+  const { w, errors, fake } = await load({ admin: true, users, fixedNow: FIXED_NOW.getTime() });
   const api = w.JISU_LOGIN;
   api.openPanel();
   await sleep(80);
@@ -311,7 +334,7 @@ test('③ 관리자 창(#jgAdmin) — 작업자 소속 조 확인/변경 저장 
   await sleep(120);
   const saved = JSON.parse(w.localStorage.getItem('jisu-shift-config-v1'));
   assert.equal(saved.anchorDate, ctx.shiftDate);
-  assert.deepEqual(saved.offsets, { '1조': 2, '2조': 3, '3조': 4, '4조': 5 });
+  assert.deepEqual(saved.offsets, { '1조': 4, '2조': 5, '3조': 2, '4조': 3 });
   const SH = w.JISU_SHIFT;
   assert.equal(SH.stateAt(saved, '1조', ctx.shiftDate).label, '야1');
   /* 저장 후 실제 현재 교대 기준 근무조 = 선택 상태가 현재 교대와 맞는 조만 */
@@ -368,7 +391,7 @@ test('⑤ 오늘 근무조만 아바타·히어로 표시 — 휴무·반대 교
   const workingLabel2 = ctx.shift === 'day' ? '주2' : '야2';
   const offLabel = ctx.shift === 'day' ? '야1' : '주1';
   const cfg = { pattern: '주주야야휴휴', anchorDate: ctx.shiftDate, offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 1 } }; /* 1조 working, 2조 off, 3조 휴1 off, 4조 working */
-  const sk = kstShiftKey(new Date());
+  const sk = kstShiftKey(FIXED_NOW);
   const passes = { [sk]: { uTemp: { workerKey: 'uTemp', fromZone: 'pitch', toZone: 'outbound', mode: 'cover', grantedBy: 'admin', grantedAt: Date.now() - 1000, expiresAt: Date.now() + 3600000, active: true } } };
   const users = {
     uA: { name: '일조', zone: 'outbound', crew: '1조', photo: PHOTO_A, status: 'approved', at: 1000, approvedAt: 1000 },
@@ -380,7 +403,7 @@ test('⑤ 오늘 근무조만 아바타·히어로 표시 — 휴무·반대 교
     uI2: { name: '입고이조', zone: 'inbound', crew: '2조', photo: PHOTO_C, status: 'approved', at: 5000, approvedAt: 5000 },
     uP: { name: '피치휴무', zone: 'pitch', crew: '3조', photo: PHOTO_A, status: 'approved', at: 6000, approvedAt: 6000 }
   };
-  const { w, errors } = await load({ admin: true, users, passes, shiftConfig: cfg });
+  const { w, errors } = await load({ admin: true, users, passes, shiftConfig: cfg, fixedNow: FIXED_NOW.getTime() });
   await sleep(250);
   const zw = w.jisuZoneWorkers;
   const keys = z => zw(z).map(x => x.key);
@@ -409,7 +432,7 @@ test('⑤ 오늘 근무조만 아바타·히어로 표시 — 휴무·반대 교
   assert.equal(w.jisuZoneHero.rep('pitch'), null);
 
   /* 관리자 설정 변경: 1조 휴1(휴무), 2조 근무 상태, 3조 휴2, 4조 휴2 → 즉시 아바타·히어로 전환 */
-  w.JISU_SHIFT.saveFromTodayStates({ '1조': '휴1', '2조': workingLabel, '3조': '휴2', '4조': '휴2' }, new Date(), { localOnly: true });
+  w.JISU_SHIFT.saveFromTodayStates({ '1조': '휴1', '2조': workingLabel, '3조': '휴2', '4조': '휴2' }, FIXED_NOW, { localOnly: true });
   await sleep(250);
   const out2 = keys('outbound');
   assert.ok(!out2.includes('uA'), '설정 변경 후 휴무가 된 1조가 아바타에 남았다');
@@ -441,7 +464,8 @@ test('⑥ 작업자 세션 소속 조 자동 태깅 — 등록(by/crew)·완료(
     url: 'https://jisu.test/POSCO-M/JISU/index.html?zone=outbound',
     worker, users, userName: '홍길동',
     storage: { 'jisu-commands-v1': seedCmds },
-    shiftConfig: { pattern: '주주야야휴휴', anchorDate: ctx.shiftDate, offsets: { '1조': 0, '2조': 0, '3조': 0, '4조': 0 } }
+    shiftConfig: { pattern: '주주휴휴야야', anchorDate: ctx.shiftDate, offsets: { '1조': 0, '2조': 0, '3조': 0, '4조': 0 } },
+    fixedNow: FIXED_NOW.getTime()
   });
   await sleep(200);
   /* 공용 태그 헬퍼: 세션/사용자 레코드의 crew 를 읽어 by 에 '이름 2조' 로 붙인다 */

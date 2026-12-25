@@ -22144,7 +22144,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         +'<div class="jpr-legend" style="justify-content:space-between;margin-top:16px;box-shadow:inset 0 1px 0 #C8BFAF;padding-top:12px;">'
           +'<span>기간 합계</span><b style="color:#B54E28;">총 '+d.work.length+'건</b><span style="color:#6E675F;">완료 '+d.done+'건 · 이월 '+d.carry+'건 인계 · 긴급 '+ciCrew.urgentSum+'건</span></div>'
         +'</div>',
-        esc('조 정보 = 기록의 crew(1조~4조) 또는 작성자 이름의 1조~4조 표기 · 없으면 미지정 · 교대 상태는 4조 2교대(주주야야휴휴) 기준'));
+        esc('조 정보 = 기록의 crew(1조~4조) 또는 작성자 이름의 1조~4조 표기 · 없으면 미지정 · 교대 상태는 4조 2교대(주주휴휴야야) 기준'));
 
       /* 08 조별 완료율/이월률 균형 */
       const bal=crews.map(c=>({label:c.key,up:pctOf(c.done,c.n),down:c.n?Math.round(c.carry/c.n*1000)/10:0,forest:pctOf(c.done,c.n)>=97}));
@@ -25187,6 +25187,27 @@ paint()})();</script>
     let h=0; for(let i=0;i<str.length;i++) h=((h<<5)-h+str.charCodeAt(i))|0;
     return 'sub_'+Math.abs(h).toString(36);
   }
+  /* 2026-12-25 — ?zone= 링크로 구역 화면을 연 관리자(master) 기기가 구독 zone/role 을 구역으로 덮어
+     master 알림에서 빠지지 않게 보호한다. 순수 계산 함수(네트워크 없음).
+     · role admin/dev(로그인 claims 또는 로컬 관리자 세션) → 항상 master('*', 기존 값이 master 면 유지)
+     · 이 기기가 이미 master('*'/'master')로 구독돼 있으면 ?zone= 값으로 덮지 않는다
+     · 일반 작업자는 자기 구역(claims.zone)만 · 비로그인은 URL ?zone=(없으면 '*') 그대로(기존 동작) */
+  window.jisuPushSubTarget=function(opts){
+    opts=opts||{};
+    const claims=opts.claims||{};
+    const claimRole=String(claims.role||'');
+    const localRole=String(opts.localRole||'');
+    const isAdmin=claimRole==='admin'||claimRole==='dev'||localRole==='admin'||localRole==='dev';
+    const urlZone=String(opts.urlZone||'*').split(':')[0]||'*';
+    const prev=(opts.prev&&typeof opts.prev==='object')?opts.prev:null;
+    const prevZone=prev?String(prev.zone||'').split(':')[0]:'';
+    const prevRole=prev?String(prev.role||''):'';
+    const prevMaster=prevZone==='*'||prevZone==='master'||prevRole==='master'||prevRole==='admin'||prevRole==='dev';
+    if(isAdmin) return {zone:(prevZone==='master')?'master':'*',role:(claimRole==='dev'||(!claimRole&&localRole==='dev'))?'dev':'admin',keepMaster:true};
+    if(prevMaster) return {zone:(prevZone==='master')?'master':'*',role:prevRole||'master',keepMaster:true};
+    if(claims.zone) return {zone:String(claims.zone),role:'worker',keepMaster:false};
+    return {zone:urlZone,role:(claimRole==='worker'?'worker':''),keepMaster:false};
+  };
   window.jisuEnsureWebPushSub=async function(){
     try{
       if(!('Notification' in window)) return {ok:false,reason:'Notification 미지원'};
@@ -25201,14 +25222,31 @@ paint()})();</script>
       }
       if(!sub) return {ok:false,reason:'구독 생성 실패'};
       const json=sub.toJSON();
-      let wz=new URLSearchParams(location.search).get('zone')||'*';
-      const ai=window.jisuAuthInfo?await window.jisuAuthInfo():null;   /* 게이트 꺼짐: null → 기존과 같음 */
-      if(ai&&ai.claims&&ai.claims.role!=='admin'&&ai.claims.zone) wz=ai.claims.zone;   /* 작업자는 자기 구역 알림만 */
       const key=hashSubKey(json.endpoint||'');
-      const res=await fetch(FB_PUSH_BASE+'/'+encodeURIComponent(key)+'.json'+(ai&&ai.token?('?auth='+encodeURIComponent(ai.token)):''),{
+      const ai=window.jisuAuthInfo?await window.jisuAuthInfo():null;   /* 게이트 꺼짐: null → 기존과 같음 */
+      const qs=(ai&&ai.token)?('?auth='+encodeURIComponent(ai.token)):'';
+      /* 기존 구독 레코드 확인 — 읽기는 admin 만 허용(작업자는 403 → prev 없음) */
+      let prev=null;
+      try{
+        const g=await fetch(FB_PUSH_BASE+'/'+encodeURIComponent(key)+'.json'+qs,{method:'GET'});
+        if(g&&g.ok){ const pv=await g.json(); if(pv&&typeof pv==='object') prev=pv; }
+      }catch(_){}
+      let localRole='';
+      try{
+        const s=(window.JISU_LOGIN&&typeof window.JISU_LOGIN.adminSession==='function')?window.JISU_LOGIN.adminSession():null;
+        if(s&&(s.role==='admin'||s.role==='dev')) localRole=s.role;
+      }catch(_){}
+      const urlZone=new URLSearchParams(location.search).get('zone')||'*';
+      const tgt=(typeof window.jisuPushSubTarget==='function')
+        ? window.jisuPushSubTarget({urlZone:urlZone,claims:(ai&&ai.claims)||{},localRole:localRole,prev:prev})
+        : null;
+      const wz=tgt?tgt.zone:urlZone;
+      const payload={sub:json,zone:wz,ua:(navigator.userAgent||'').slice(0,80),at:Date.now()};
+      if(tgt&&tgt.role) payload.role=tgt.role;
+      const res=await fetch(FB_PUSH_BASE+'/'+encodeURIComponent(key)+'.json'+qs,{
         method:'PUT',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({sub:json,zone:wz,ua:(navigator.userAgent||'').slice(0,80),at:Date.now()})
+        body:JSON.stringify(payload)
       });
       if(!res.ok) return {ok:false,reason:'DB저장 HTTP '+res.status};
       return {ok:true,sub:json};
@@ -29734,7 +29772,7 @@ paint()})();</script>
         });
 
         KH(36, 8); KH(37, 18); KH(38, 20);
-        KBlock(37, 37, 'A', 'R', kNote, '※ 완료율 = 완료 ÷ 등록 · 이월률 = 이월 ÷ 등록 · 잔여 = 등록 − 완료(이월·진행중·대기 포함) · 주간 08:00~18:00 / 야간 18:00~08:00 · 교대 상태 = 4조 2교대(주주야야휴휴) 편성 기준', 'txt');
+        KBlock(37, 37, 'A', 'R', kNote, '※ 완료율 = 완료 ÷ 등록 · 이월률 = 이월 ÷ 등록 · 잔여 = 등록 − 완료(이월·진행중·대기 포함) · 주간 08:00~18:00 / 야간 18:00~08:00 · 교대 상태 = 4조 2교대(주주휴휴야야) 편성 기준', 'txt');
         KCell(38, 'A', 'txt', X({ font: FT.chipBlueB, fill: fBlueSoft, border: bChipGray, h: 'center' }), '◀ 일일 요약');
         KLINKS.push('<hyperlink ref="A38" location="' + xmlEsc(LOC('일일 요약')) + '" display="일일 요약"/>');
 
@@ -47050,16 +47088,16 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (hh < 18) return ymdOf(kst) + '_DAY';
     return ymdOf(kst) + '_NIGHT';
   }
-  /* ── 4조 2교대 (주주야야휴휴 · 08:00/18:00) 편성 엔진 (2026-12-21) ──────────
-     · 각 조(1조~4조)는 6일 주기 [주, 주, 야, 야, 휴, 휴] 로 순환한다.
+  /* ── 4조 2교대 (주주휴휴야야 · 08:00/18:00) 편성 엔진 (2026-12-21) ──────────
+     · 각 조(1조~4조)는 6일 주기 [주, 주, 휴, 휴, 야, 야] 로 순환한다.
      · 교대일(shiftDate)과 교대(shift)는 KST 기준 — 08:00~17:59 주간, 18:00~익일 07:59 야간.
        00:00~07:59 는 전날을 shiftDate 로 계산해 밤 근무가 한 교대로 이어진다.
      · 설정은 localStorage(jisu-shift-config-v1)와 RTDB(/jisu/shift_config)에 동기화하되,
        RTDB 규칙이 아직 배포되지 않았거나 오프라인이어도 로컬 값으로 무중단 동작한다. */
   var SHIFT_CONFIG_KEY = 'jisu-shift-config-v1';
   var SHIFT_CREWS = ['1조', '2조', '3조', '4조'];
-  var SHIFT_STATE_LABELS = ['주1', '주2', '야1', '야2', '휴1', '휴2'];
-  var DEFAULT_SHIFT_CONFIG = { pattern: '주주야야휴휴', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
+  var SHIFT_STATE_LABELS = ['주1', '주2', '휴1', '휴2', '야1', '야2'];
+  var DEFAULT_SHIFT_CONFIG = { pattern: '주주휴휴야야', anchorDate: '2026-12-21', offsets: { '1조': 0, '2조': 2, '3조': 4, '4조': 5 } };
   function shiftNormCrew(v) {
     var s = String(v == null ? '' : v).trim().replace(/\s+/g, '');
     return /^[1-4]조$/.test(s) ? s : '';
@@ -50087,7 +50125,7 @@ html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-
 <!-- 2026-12-23 POSCO-M JISU · TBM 활동·관리감독 일지 (실서비스 · Firebase RTDB jisu/state/tbm_logs 실시간 동기화) -->
 <style id="jisu-tbm-css">
 /* ===== 2026-12-23 POSCO-M JISU · TBM 활동·관리감독 일지 ===== */
-#tbmModal[hidden],#tbmPad[hidden],#tbmSigView[hidden],#tbmRoster[hidden]{display:none !important;}
+#tbmModal[hidden],#tbmPad[hidden],#tbmSigView[hidden],#tbmRoster[hidden],#tbmStatus[hidden]{display:none !important;}
 html.tbm-open, html.tbm-open body{overflow:hidden !important;}
 
 /* 2026-12-23 수뽕 님 지시 — TBM 일지 모달 배경을 야간 구역 카드 상단의 어두운 유화 붓터치(inbound-hdr-brush-night.webp) 톤으로 통일.
@@ -50369,6 +50407,52 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
 .tbm-view-actions .primary{background:#DEFF3B;border-color:#DEFF3B;color:#0f172a;}
 .tbm-view-actions .danger{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.5);color:#fecaca;}
 
+/* ── 2026-12-25 TBM 주·월간 서명 현황 (읽기 전용 · 크림 테마 주·야간 공통) ── */
+#tbmStatus .tbm-status-sheet{position:relative;width:min(560px,100%);max-height:min(84vh,780px);display:flex;flex-direction:column;background-color:#faf7e6;background-image:linear-gradient(180deg,#faf7e6 0%,#f9f8e6 100%);border:1px solid #e8e3cd;border-radius:20px;padding:14px 14px 10px;box-shadow:0 24px 60px rgba(31,29,26,.26);color:#1f1d1a;font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;box-sizing:border-box;}
+#tbmStatus .tbm-status-sheet *{box-sizing:border-box;}
+#tbmStatus .tbm-pad-head strong{color:#1f1d1a;font-size:14.5px;font-weight:900;letter-spacing:-.2px;}
+#tbmStatus .tbm-pad-x{background:#ffffff;border:1px solid #e8e3cd;color:#1f1d1a;}
+#tbmStatus .tbm-pad-sub{color:#4a453c;margin:2px 0 8px;font-size:11px;font-weight:700;}
+#tbmStatus .tbm-status-tabs{display:flex;gap:6px;margin-bottom:8px;flex:0 0 auto;}
+#tbmStatus .tbm-status-tab{flex:1 1 0;height:34px;border-radius:10px;border:1px solid #e8e3cd;background:#ffffff;color:#1f1d1a;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;}
+#tbmStatus .tbm-status-tab:hover{background:#fffdf3;}
+#tbmStatus .tbm-status-tab[aria-selected="true"]{background:#DEFF3B;border-color:#DEFF3B;color:#0f172a;}
+#tbmStatus .tbm-status-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 1px 4px;}
+#tbmStatus .tbm-status-range{font-size:11px;font-weight:800;color:#4a453c;margin:0 0 6px;line-height:1.4;}
+#tbmStatus .tbm-status-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px;}
+#tbmStatus .tbm-status-card{background:#ffffff;border:1px solid #e8e3cd;border-radius:12px;padding:8px 8px 7px;min-width:0;box-shadow:0 2px 10px rgba(31,29,26,.05);}
+#tbmStatus .tbm-status-card span{display:block;font-size:10px;font-weight:800;color:#4a453c;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tbmStatus .tbm-status-card b{display:block;font-size:17px;font-weight:900;line-height:1.15;letter-spacing:-.4px;color:#1f1d1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tbmStatus .tbm-status-card small{display:block;font-size:9.5px;font-weight:700;color:#4a453c;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tbmStatus .tbm-status-sec{font-size:11.5px;font-weight:900;color:#1f1d1a;margin:10px 1px 5px;}
+#tbmStatus .tbm-status-table{width:100%;table-layout:fixed;border-collapse:collapse;background:#ffffff;border:1px solid #e8e3cd;border-radius:12px;overflow:hidden;font-size:11px;}
+#tbmStatus .tbm-status-table th,#tbmStatus .tbm-status-table td{padding:6px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1f1d1a;border-bottom:1px solid #e8e3cd;}
+#tbmStatus .tbm-status-table thead th{background:#f4f1e3;font-size:10px;font-weight:900;color:#4a453c;}
+#tbmStatus .tbm-status-table tbody tr:last-child td{border-bottom:0;}
+#tbmStatus .tbm-status-table tbody tr.is-current{background:#f8ffd6;}
+#tbmStatus .tbm-status-table td.is-ok{color:#166534;font-weight:900;}
+#tbmStatus .tbm-status-table td.is-bad{color:#b45309;font-weight:900;}
+#tbmStatus .tbm-status-table th:nth-child(1),#tbmStatus .tbm-status-table td:nth-child(1){width:15%;}
+#tbmStatus .tbm-status-table th:nth-child(2),#tbmStatus .tbm-status-table td:nth-child(2){width:15%;}
+#tbmStatus .tbm-status-table th:nth-child(3),#tbmStatus .tbm-status-table td:nth-child(3){width:22%;}
+#tbmStatus .tbm-status-table th:nth-child(4),#tbmStatus .tbm-status-table td:nth-child(4){width:20%;}
+#tbmStatus .tbm-status-table th:nth-child(5),#tbmStatus .tbm-status-table td:nth-child(5){width:28%;}
+#tbmStatus .tbm-status-miss{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:7px 8px;margin-bottom:5px;background:#ffffff;border:1px solid #e8e3cd;border-radius:10px;font-size:11px;line-height:1.4;color:#1f1d1a;}
+#tbmStatus .tbm-status-miss .d{font-weight:900;white-space:nowrap;}
+#tbmStatus .tbm-status-miss .c{font-weight:900;color:#1d4ed8;white-space:nowrap;}
+#tbmStatus .tbm-status-miss .t{flex:0 0 auto;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:999px;background:#f4f1e3;color:#4a453c;white-space:nowrap;}
+#tbmStatus .tbm-status-miss .n{flex:1 1 100%;min-width:0;font-weight:700;color:#b45309;word-break:break-all;}
+#tbmStatus .tbm-status-empty{padding:12px 8px;text-align:center;font-size:11.5px;font-weight:800;color:#4a453c;background:#ffffff;border:1px dashed #e8e3cd;border-radius:10px;}
+#tbmStatus .tbm-status-note{font-size:10px;line-height:1.45;font-weight:700;color:#4a453c;margin-top:6px;}
+#tbmStatus .tbm-status-actions{display:flex;gap:8px;margin-top:8px;flex:0 0 auto;}
+#tbmStatus .tbm-status-actions button{flex:1 1 auto;height:42px;border-radius:12px;border:1px solid #e8e3cd;background:#ffffff;color:#1f1d1a;font:inherit;font-size:13px;font-weight:900;cursor:pointer;}
+#tbmStatus .tbm-status-actions button.primary{background:#DEFF3B;border-color:#DEFF3B;color:#0f172a;}
+#tbmStatus .tbm-status-actions button:active{transform:scale(.985);}
+#tbmStatus .tbm-status-tab:focus-visible,#tbmStatus .tbm-status-actions button:focus-visible,#tbmStatus .tbm-pad-x:focus-visible{outline:2px solid #2563eb !important;outline-offset:2px;}
+@media (max-width:760px){#tbmStatus .tbm-status-sheet{width:100%;max-width:none;max-height:88vh;border-radius:20px 20px 0 0;border-bottom:0;padding:14px 12px calc(12px + env(safe-area-inset-bottom,0px));}#tbmStatus .tbm-status-card b{font-size:15.5px;}}
+@media (max-width:360px){#tbmStatus .tbm-status-card b{font-size:14px;}#tbmStatus .tbm-status-table{font-size:10px;}#tbmStatus .tbm-status-table th,#tbmStatus .tbm-status-table td{padding:5px 2px;}}
+@media print{body.tbm-printing > #tbmStatus{display:none !important;}}
+
 /* 토스트 */
 #tbmToast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:2147483640;max-width:88vw;padding:10px 16px;border-radius:999px;background:rgba(15,23,42,.95);border:1px solid rgba(255,255,255,.2);color:#f8fafc;font:800 12px/1.3 'Malgun Gothic','Apple SD Gothic Neo',sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;}
 #tbmToast.is-on{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -50638,6 +50722,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
       <div class="tbm-tb-crews" id="tbmCrewTabs" role="tablist" aria-label="같은 교대 조 전환"></div>
       <div class="tbm-tb-actions">
         <span class="tbm-save-state" id="tbmSaveState" role="status" aria-live="polite"></span>
+        <button type="button" class="tbm-tb-btn" id="tbmStatusBtn" title="최근 7일·이번 달 조별 서명 현황 보기">현황</button>
         <button type="button" class="tbm-tb-btn" id="tbmPrintBtn" title="A4 양식만 1장으로 인쇄·PDF 저장">🖨 A4 인쇄 / PDF</button>
         <button type="button" class="tbm-tb-btn primary" id="tbmSaveBtn">저장</button>
         <button type="button" class="tbm-tb-btn close" id="tbmCloseBtn" aria-label="닫기" title="닫기">✕</button>
@@ -50908,6 +50993,26 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   </div>
 </div>
 
+<!-- 2026-12-25 TBM 주·월간 서명 현황 (고정 명단 대비 · 읽기 전용 집계) -->
+<div id="tbmStatus" class="tbm-pad" hidden aria-hidden="true" data-period="week">
+  <div class="tbm-pad-backdrop" data-tbm-status-close="1"></div>
+  <div class="tbm-status-sheet" role="dialog" aria-modal="true" aria-labelledby="tbmStatusTitle">
+    <div class="tbm-pad-head">
+      <strong id="tbmStatusTitle">📊 TBM 서명 현황</strong>
+      <button type="button" class="tbm-pad-x" data-tbm-status-close="1" aria-label="서명 현황 닫기" title="닫기">✕</button>
+    </div>
+    <div class="tbm-pad-sub" id="tbmStatusSub"></div>
+    <div class="tbm-status-tabs" role="tablist" aria-label="현황 기간">
+      <button type="button" class="tbm-status-tab" data-tbm-status-period="week" role="tab" aria-selected="true">최근 7일</button>
+      <button type="button" class="tbm-status-tab" data-tbm-status-period="month" role="tab" aria-selected="false">이번 달</button>
+    </div>
+    <div class="tbm-status-body" id="tbmStatusBody"></div>
+    <div class="tbm-status-actions">
+      <button type="button" class="primary" data-tbm-status-close="1">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div id="tbmToast" role="status" aria-live="polite"></div>
 
 <script id="jisu-tbm-js">
@@ -50982,7 +51087,8 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
   var state = {
     open: false, key: '', shiftDate: '', shift: 'day', crew: '', part: 'all',
     rec: null, dirty: false, cache: null, pad: null, view: null, lastFocus: null, isNew: false,
-    rosterOpen: false, rosterDraft: null, rows: [], photos: [], baseAtt: null
+    rosterOpen: false, rosterDraft: null, rows: [], photos: [], baseAtt: null,
+    statusOpen: false, statusPeriod: 'week'
   };
   var els = {};
   var padCtx = null, padDpr = 1, padDrawing = false, padInk = false, padLast = null, padLastMid = null;
@@ -51086,6 +51192,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     var ok = saveRosterMap(map);
     refreshBadge();
     if (state.open && state.rec) renderAttendees();
+    if (state.open && state.statusOpen) { try { renderStatusPanel(); } catch (_) { } }
     if (opts.remote === false) return ok;
     /* RTDB 쓰기 실패를 조용히 삼키지 않는다 — 호출자(saveRosterDraft)가 실패 토스트를 띄울 수 있게
        결과 {ok:true|false} 로 풀리는 Promise(또는 DB 미연결 시 {ok:false, offline:true})를 돌려준다. */
@@ -51679,6 +51786,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     });
     if (!changed) return;
     state.cache = all; saveAll(all); refreshBadge();
+    try { if (state.open && state.statusOpen) renderStatusPanel(); } catch (_) { }
     if (state.open && !state.dirty) {
       var k2 = state.key;
       if (all[k2]) {
@@ -51746,6 +51854,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     saveRosterMap(map);
     refreshBadge();
     if (state.open && state.rec) renderAttendees();
+    if (state.open && state.statusOpen) { try { renderStatusPanel(); } catch (_) { } }
   }
   function attachRosterListener() {
     if (TBM_PREVIEW) return false;
@@ -52036,7 +52145,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     if (!force && state.dirty) {
       if (!window.confirm('저장하지 않은 변경사항이 있습니다. 저장하지 않고 닫을까요?')) return;
     }
-    closeRosterManager(); closePad(true); closeSigView();
+    closeStatusPanel(); closeRosterManager(); closePad(true); closeSigView();
     els.modal.hidden = true; els.modal.setAttribute('aria-hidden', 'true');
     document.documentElement.classList.remove('tbm-open');
     state.open = false; state.dirty = false;
@@ -52421,6 +52530,193 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     } else {
       toast('고정 명단이 저장되었습니다. (' + draft.length + '명)');
     }
+  }
+
+  /* ── 주·월간 서명 현황 (2026-12-25 · 읽기 전용 집계) ────────────────────────
+     · 고정 명단(tbm_roster → rosterFor) 대비 최근 7일(주간)·이번 달(월간) 서명 현황을
+       로컬/RTDB 실시간 병합 캐시(cacheAll)만 읽어 집계한다 — 운영 DB 추가 쓰기 없음.
+     · 대상 교대: 현재 교대 편성(JISU_SHIFT)에서 그 날짜에 각 조가 주간(주)·야간(야) 근무인 교대.
+       오늘은 이미 시작된 교대만 포함한다(주간 중이면 오늘 야간 교대는 아직 대상 아님). */
+  function tbmYmdAdd(ymd, n) {
+    var p = String(ymd).split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1, p[2]) + Number(n || 0) * 86400000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function tbmShiftCtxNow(now) {
+    try {
+      if (window.JISU_SHIFT && typeof window.JISU_SHIFT.context === 'function') {
+        var c = window.JISU_SHIFT.context(now || new Date());
+        if (c && /^\d{4}-\d{2}-\d{2}$/.test(String(c.shiftDate || ''))) return c;
+      }
+    } catch (_) { }
+    try {
+      var t = (window.jisuKstYmd && window.jisuKstYmd(new Date())) || '';
+      return { shiftDate: t, today: t, shift: 'day' };
+    } catch (_) { }
+    return { shiftDate: '', today: '', shift: 'day' };
+  }
+  function tbmStatusCrews() {
+    try {
+      if (window.JISU_SHIFT && Array.isArray(window.JISU_SHIFT.CREWS) && window.JISU_SHIFT.CREWS.length) return window.JISU_SHIFT.CREWS.slice();
+    } catch (_) { }
+    return ['1조', '2조', '3조', '4조'];
+  }
+  function tbmStatusShiftFor(crew, ymd) {
+    try {
+      var JS = window.JISU_SHIFT;
+      if (JS && typeof JS.stateAt === 'function' && typeof JS.getConfig === 'function') {
+        var st = JS.stateAt(JS.getConfig(), crew, ymd);
+        if (st && st.code === '주') return 'day';
+        if (st && st.code === '야') return 'night';
+        if (st && st.code === '휴') return '';
+      }
+    } catch (_) { }
+    return '';
+  }
+  function tbmStatusRecordsFor(ymd, shift, crew) {
+    var all = cacheAll();
+    var baseKey = ymd + '_' + shift + '_' + crew;
+    var list = [];
+    if (all[baseKey] && typeof all[baseKey] === 'object') list.push(all[baseKey]);
+    else {
+      var prefix = baseKey + '_';
+      Object.keys(all).forEach(function (k) {
+        if (k.indexOf(prefix) === 0 && all[k] && typeof all[k] === 'object') list.push(all[k]);
+      });
+      list.sort(function (a, b) { return num(b && b.updatedAt, 0) - num(a && a.updatedAt, 0); });
+    }
+    return { baseKey: baseKey, list: list, exists: list.length > 0 };
+  }
+  function tbmStatusSignedNames(recs) {
+    var signed = {};
+    each(recs || [], function (rec) {
+      var atts = Array.isArray(rec && rec.attendees) ? rec.attendees : [];
+      each(atts, function (a) {
+        if (!a || typeof a !== 'object' || !safeSig(a.sig)) return;
+        var nm = normName(a.name);
+        if (nm) signed[nm] = true;
+      });
+    });
+    return signed;
+  }
+  function tbmStatusPeriodRange(period, now) {
+    var ctx = tbmShiftCtxNow(now);
+    var today = ctx.today || ctx.shiftDate, end = ctx.shiftDate || today;
+    var start = period === 'month' ? (today.slice(0, 8) + '01') : tbmYmdAdd(end, -6);
+    return { start: start, end: end, ctx: ctx };
+  }
+  function buildTbmStatusData(period, now) {
+    period = period === 'month' ? 'month' : 'week';
+    var rg = tbmStatusPeriodRange(period, now);
+    var ctx = rg.ctx, curShift = ctx.shift === 'night' ? 'night' : 'day';
+    var crews = tbmStatusCrews();
+    var byCrew = {}, missing = [];
+    each(crews, function (cr) {
+      byCrew[cr] = { crew: cr, roster: rosterFor(cr).length, total: 0, signed: 0, missing: 0, shifts: 0, doneShifts: 0 };
+    });
+    var totalSlots = 0, signedSlots = 0, dueShifts = 0, incompleteShifts = 0, days = 0;
+    var start = rg.start, end = rg.end;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && start <= end) {
+      var cur = start, guard = 0;
+      while (cur <= end && guard < 40) {
+        guard++; days++;
+        each(crews, function (cr) {
+          var sh = tbmStatusShiftFor(cr, cur);
+          if (!sh) return;                                    /* 휴무 조 */
+          /* 교대일이 현재 교대일(오늘)이면: 주간 중에는 오늘 야간 교대가 아직 시작 전 */
+          if (cur === end && curShift === 'day' && sh === 'night') return;
+          var roster = rosterFor(cr);
+          if (!roster.length) return;
+          var recs = tbmStatusRecordsFor(cur, sh, cr);
+          var signedMap = tbmStatusSignedNames(recs.list);
+          var matched = [], miss = [];
+          each(roster, function (nm) { if (signedMap[nm]) matched.push(nm); else miss.push(nm); });
+          var st = byCrew[cr];
+          st.shifts++; st.total += roster.length; st.signed += matched.length; st.missing += miss.length;
+          totalSlots += roster.length; signedSlots += matched.length; dueShifts++;
+          if (miss.length) {
+            incompleteShifts++;
+            missing.push({ date: cur, shift: sh, crew: cr, names: miss, noRecord: !recs.exists });
+          } else st.doneShifts++;
+        });
+        cur = tbmYmdAdd(cur, 1);
+      }
+    }
+    missing.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return crews.indexOf(a.crew) - crews.indexOf(b.crew);
+    });
+    var rate = totalSlots ? Math.round(signedSlots / totalSlots * 1000) / 10 : null;
+    return {
+      period: period, start: start, end: end, days: days,
+      today: ctx.today || '', shiftDate: ctx.shiftDate || '', shift: curShift,
+      crews: crews.map(function (cr) { return byCrew[cr]; }),
+      totalSlots: totalSlots, signedSlots: signedSlots, rate: rate,
+      dueShifts: dueShifts, incompleteShifts: incompleteShifts,
+      missing: missing
+    };
+  }
+  function renderStatusPanel() {
+    if (!els.statusBody) return;
+    var period = state.statusPeriod === 'month' ? 'month' : 'week';
+    var d = buildTbmStatusData(period);
+    if (els.status) {
+      els.status.setAttribute('data-period', period);
+      var tabs = els.status.querySelectorAll('[data-tbm-status-period]');
+      each(tabs, function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tbm-status-period') === period)); });
+    }
+    if (els.statusSub) els.statusSub.textContent = '고정 명단 기준 · ' + d.start + ' ~ ' + d.end + ' · 읽기 전용 집계';
+    var h = '';
+    h += '<div class="tbm-status-range">' + (period === 'month' ? '이번 달' : '최근 7일') + ' (' + escHtml(d.start) + ' ~ ' + escHtml(d.end) + ') · 현재 교대 편성 기준 · 대상 ' + d.dueShifts + '교대</div>';
+    h += '<div class="tbm-status-sum">';
+    h += '<div class="tbm-status-card"><span>서명 완료율</span><b>' + (d.rate == null ? '—' : d.rate + '%') + '</b><small>' + d.signedSlots + ' / ' + d.totalSlots + '명분</small></div>';
+    h += '<div class="tbm-status-card"><span>대상 교대</span><b>' + d.dueShifts + '교대</b><small>미완료 ' + d.incompleteShifts + '교대</small></div>';
+    h += '<div class="tbm-status-card"><span>미서명</span><b>' + (d.totalSlots - d.signedSlots) + '명분</b><small>명단 기준</small></div>';
+    h += '</div>';
+    h += '<div class="tbm-status-sec">조별 현황</div>';
+    h += '<table class="tbm-status-table" aria-label="조별 서명 현황"><colgroup><col><col><col><col><col></colgroup>';
+    h += '<thead><tr><th>조</th><th>총원</th><th>서명</th><th>완료율</th><th>누락</th></tr></thead><tbody>';
+    each(d.crews, function (c) {
+      var pct = c.total ? Math.round(c.signed / c.total * 1000) / 10 : null;
+      var cls = pct == null ? '' : (pct >= 100 ? 'is-ok' : 'is-bad');
+      h += '<tr' + (c.crew === state.crew ? ' class="is-current"' : '') + ' data-tbm-status-crew="' + escHtml(c.crew) + '">';
+      h += '<td>' + escHtml(c.crew) + '</td>';
+      h += '<td>' + c.roster + '명</td>';
+      h += '<td>' + c.signed + '/' + c.total + '</td>';
+      h += '<td class="' + cls + '">' + (pct == null ? '—' : pct + '%') + '</td>';
+      h += '<td class="' + (c.missing ? 'is-bad' : (c.total ? 'is-ok' : '')) + '">' + (c.total ? c.missing + '명분' : '—') + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table>';
+    h += '<div class="tbm-status-sec">일자별 미서명자 (' + d.missing.length + '건)</div>';
+    if (!d.missing.length) {
+      h += '<div class="tbm-status-empty">' + (d.dueShifts ? '대상 교대가 모두 서명 완료되었습니다.' : '이 기간에는 대상 교대가 없습니다.') + '</div>';
+    } else {
+      each(d.missing, function (m) {
+        h += '<div class="tbm-status-miss" data-tbm-status-miss="' + escHtml(m.date + '_' + m.shift + '_' + m.crew) + '">';
+        h += '<span class="d">' + escHtml(String(m.date).slice(5)) + ' (' + (m.shift === 'night' ? '야' : '주') + ')</span>';
+        h += '<span class="c">' + escHtml(m.crew) + '</span>';
+        h += '<span class="t">' + (m.noRecord ? '기록 없음' : '서명 누락') + '</span>';
+        h += '<span class="n">미서명: ' + escHtml(m.names.join(', ')) + '</span>';
+        h += '</div>';
+      });
+    }
+    h += '<div class="tbm-status-note">※ 고정 명단(tbm_roster) 기준 · 각 날짜에 그 조가 근무하는 교대(주/야)만 집계 · 오늘은 이미 시작된 교대만 포함 · 현재 편성 기준으로 과거 날짜를 계산합니다.</div>';
+    els.statusBody.innerHTML = h;
+  }
+  function openStatusPanel() {
+    if (!state.open || !els.status) return false;
+    if (!state.statusPeriod) state.statusPeriod = 'week';
+    renderStatusPanel();
+    els.status.hidden = false; els.status.setAttribute('aria-hidden', 'false');
+    state.statusOpen = true;
+    try { var x = els.status.querySelector('.tbm-pad-x'); if (x) x.focus({ preventScroll: true }); } catch (_) { }
+    return true;
+  }
+  function closeStatusPanel() {
+    if (!els.status || els.status.hidden) return;
+    els.status.hidden = true; els.status.setAttribute('aria-hidden', 'true');
+    state.statusOpen = false;
   }
 
   /* ── 손가락 서명 패드 ─────────────────────────────────────── */
@@ -52832,6 +53128,17 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     });
 
     /* 고정 명단 관리 */
+    if (els.statusBtn) els.statusBtn.addEventListener('click', openStatusPanel);
+    if (els.status) {
+      each(els.status.querySelectorAll('[data-tbm-status-close]'), function (b) { b.addEventListener('click', closeStatusPanel); });
+      els.status.addEventListener('click', function (ev) {
+        var tb = ev.target && ev.target.closest ? ev.target.closest('[data-tbm-status-period]') : null;
+        if (!tb) return;
+        var p = tb.getAttribute('data-tbm-status-period') === 'month' ? 'month' : 'week';
+        if (p === state.statusPeriod) return;
+        state.statusPeriod = p; renderStatusPanel();
+      });
+    }
     els.rosterOpen.addEventListener('click', openRosterManager);
     els.rosterClose.addEventListener('click', closeRosterManager);
     els.rosterCancel.addEventListener('click', closeRosterManager);
@@ -52883,6 +53190,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     /* ESC: 패드 → 서명보기 → 모달 순으로 닫기 */
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape') return;
+      if (els.status && !els.status.hidden) { closeStatusPanel(); ev.stopPropagation(); return; }
       if (!els.roster.hidden) { closeRosterManager(); ev.stopPropagation(); return; }
       if (!els.pad.hidden) { closePad(false); ev.stopPropagation(); return; }
       if (!els.sigView.hidden) { closeSigView(); ev.stopPropagation(); return; }
@@ -52940,6 +53248,7 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     els.toast = $('tbmToast');
     els.photoSec = $('tbmPhotoSec'); els.photoCount = $('tbmPhotoCount'); els.photoStackBtn = $('tbmPhotoStackBtn');
     els.photoBtn = $('tbmPhotoBtn'); els.photoInput = $('tbmPhotoInput'); els.photoStrip = $('tbmPhotoStrip');
+    els.status = $('tbmStatus'); els.statusBtn = $('tbmStatusBtn'); els.statusBody = $('tbmStatusBody'); els.statusSub = $('tbmStatusSub');
     bind();
     remoteInit();
     remoteRosterInit();
@@ -52965,6 +53274,10 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
     record: function () { try { return state.rec ? JSON.parse(JSON.stringify(state.rec)) : null; } catch (_) { return null; } },
     roster: function (crew) { return rosterFor(crew || state.crew).slice(); },
     setRoster: function (crew, names) { return setRoster(crew || state.crew, names, { remote: true }); },
+    /* 2026-12-25 — 주·월간 서명 현황(읽기 전용 집계) 공개 API */
+    openStatus: openStatusPanel,
+    closeStatus: closeStatusPanel,
+    statusData: function (period, now) { return JSON.parse(JSON.stringify(buildTbmStatusData(period, now))); },
     photoKey: TBM_PHOTO_KEY,
     photos: function (key) { try { return JSON.parse(JSON.stringify(photoList(key || state.key))); } catch (_) { return []; } },
     addPhoto: function (dataUrl, name) { if (!state.open) return false; var rec = makePhotoRecord(dataUrl, name); if (!rec) return false; return addPhotoRecords([rec]); },

@@ -1,7 +1,7 @@
 // 실행: NODE_PATH=node_modules node tests/kpi-kakao-20261221.test.js
 // 2026-12-22 POSCO-M 무료 KPI 전환 · 비서실장 하루 1개 관리자 점검 · `이월 N회` 배지 가독성 검증
 //   · 유료(카카오 알림톡·Solapi·NHN·Aligo·SMS 폴백) 요소가 저장소에서 전부 제거되었는지
-//   · lib/jisu-notify-core.js — 순수 무료 KPI·4조 2교대(주주야야휴휴) 집계만 유지
+//   · lib/jisu-notify-core.js — 순수 무료 KPI·4조 2교대(주주휴휴야야) 집계만 유지
 //   · api/kpi-rollup.js — 시크릿 인증·dryRun(무쓰기)·mock RTDB PUT/POST(notify_logs 읽기 없음)
 //   · scripts/backfill-kpi-daily.js — 날짜 열거·dry-run(무쓰기) 백필
 //   · JISU/admin-kpi-kakao.html — 무료 관리자 KPI 대시보드(카카오/알림톡/Dry-Run 잔재 0)
@@ -90,11 +90,11 @@ test('2. RBAC 보조 · 시크릿 상수시간 비교 · 수치 델타', () => {
   assert.equal(core.calcDeltaPct(5, 0), null);
 });
 
-test('3. POSCO-M 실제 4조 2교대(주주야야휴휴) — KST 08:00/18:00 경계와 교대일', () => {
+test('3. POSCO-M 실제 4조 2교대(주주휴휴야야) — KST 08:00/18:00 경계와 교대일', () => {
   const atKst = (y, m, d, hh, mm) => Date.UTC(y, m - 1, d, hh, mm) - 9 * 3600000;
   assert.deepEqual(core.crewShiftState('1조', '2026-12-21'), { crew: '1조', code: '주', label: '주1', idx: 0 });
-  assert.deepEqual(core.crewShiftState('2조', '2026-12-21'), { crew: '2조', code: '야', label: '야1', idx: 2 });
-  assert.equal(core.crewShiftState('3조', '2026-12-21').label, '휴1');
+  assert.deepEqual(core.crewShiftState('2조', '2026-12-21'), { crew: '2조', code: '휴', label: '휴1', idx: 2 });
+  assert.equal(core.crewShiftState('3조', '2026-12-21').label, '야1');
   assert.equal(core.crewShiftState('5조', '2026-12-21'), null);
 
   const bDay = core.getKstShiftBucket(atKst(2026, 12, 21, 10, 0));
@@ -113,12 +113,12 @@ test('3. POSCO-M 실제 4조 2교대(주주야야휴휴) — KST 08:00/18:00 경
   assert.equal(bNight.shiftType, 'NIGHT');
   assert.equal(bNight.opDate, '2026-12-21');
   assert.equal(bNight.closingTimeKst, '08:00');
-  assert.deepEqual(bNight.workingCrews, ['2조']);
+  assert.deepEqual(bNight.workingCrews, ['3조', '4조']);
 
   const bAfterMid = core.getKstShiftBucket(atKst(2026, 12, 22, 2, 0));
   assert.equal(bAfterMid.opDate, '2026-12-21');
   assert.equal(bAfterMid.shiftType, 'NIGHT');
-  assert.deepEqual(bAfterMid.workingCrews, ['2조']);
+  assert.deepEqual(bAfterMid.workingCrews, ['3조', '4조']);
 
   const bCron = core.getKstShiftBucket(atKst(2026, 12, 21, 7, 50));
   assert.equal(bCron.opDate, '2026-12-20');

@@ -72,6 +72,20 @@ async function load(opt) {
     beforeParse(w) {
       try { Object.defineProperty(w, 'innerWidth', { value: opt.width || 1440, configurable: true, writable: true }); } catch (_) { }
       if (!opt.deferFirebase) w.firebase = fake.firebase;
+      if (opt.fixedNow != null) {
+        const RealDate = w.Date;
+        const fixedMs = new RealDate(opt.fixedNow).getTime();
+        function FrozenDate(...args) {
+          if (!(this instanceof FrozenDate)) return new RealDate(fixedMs).toString();
+          if (args.length === 0) return new RealDate(fixedMs);
+          return new RealDate(...args);
+        }
+        FrozenDate.prototype = RealDate.prototype;
+        FrozenDate.now = () => fixedMs;
+        FrozenDate.parse = RealDate.parse;
+        FrozenDate.UTC = RealDate.UTC;
+        w.Date = FrozenDate;
+      }
       if (opt.canvasStub) {
         const proto = w.HTMLCanvasElement.prototype;
         proto.getContext = function () {
@@ -255,6 +269,11 @@ test('② 실서비스 — preview=false · RTDB 구독 · 저장 시 jisu/state
   remoteRec.updatedAt = Date.now() + 5000;
   remoteRec.attendees = [{ name: '박지수', sig: PNG, at: Date.now(), atText: '10:30', uid: 'w_x', slot: 0 }];
   fake.setServer('jisu/state/tbm_logs/' + key, remoteRec);
+  /* 가짜 Firebase 의 setServer 는 서버 값만 바꾸고 리스너를 깨우지 않으므로, 다른 기기 쓰기처럼 value 리스너에 알린다 */
+  fake.state.listeners.slice().filter(l => l.path === 'jisu/state/tbm_logs').forEach(l => {
+    const snapVal = fake.getServer(l.path);
+    setTimeout(() => { try { l.cb({ key: 'tbm_logs', val: () => snapVal, exists: () => snapVal != null }); } catch (_) { } }, 0);
+  });
   await sleep(500);
   const cnt = [...d.querySelectorAll('#shiftCrewBadge .scb-crew-btn')].find(b => b.getAttribute('data-crew') === crew);
   assert.equal(cnt.querySelector('.scb-cnt').textContent, '1/2', 'RTDB 실시간 병합이 배지 카운트(서명/명단)에 반영되지 않았다');
@@ -525,7 +544,7 @@ test('⑥ 금일작업내용 — 달력 예약(jisu-schedule-v1) 연동 · appli
     { id: 's7', date: '2026-12-24', target: 'pitch', kind: 'instruction', text: '내일 피치 작업' },
     { id: 's8', date: '2026-12-23', target: 'environment', kind: 'instruction', text: '환경 정리' }
   ];
-  const { w, d, errors, fake } = await load({ admin: true, shiftConfig: SHIFT_CFG, applyTime: { hour: 99, minute: 0 }, storage: { 'jisu-commands-v1': cmds, 'jisu-schedule-v1': sch } });
+  const { w, d, errors, fake } = await load({ admin: true, shiftConfig: SHIFT_CFG, applyTime: { hour: 99, minute: 0 }, fixedNow: new Date('2026-12-23T10:00:00+09:00').getTime(), storage: { 'jisu-commands-v1': cmds, 'jisu-schedule-v1': sch } });
   const btn = d.querySelector('#shiftCrewBadge .scb-crew-btn');
   assert.ok(btn);
   const crew = btn.getAttribute('data-crew'), shiftDate = btn.getAttribute('data-shift-date'), shift = btn.getAttribute('data-shift');

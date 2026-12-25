@@ -207,7 +207,7 @@ runTest('① 정적 — 4대 영역 구현 마커 · 인라인 스크립트 문�
   assert.ok(kpiHtml.includes('const SHIFT_MULT = ['), 'SHIFT_MULT 없음');
   assert.ok(kpiHtml.includes('function currentShiftRows(nowMs, config) {'), 'currentShiftRows 없음');
   assert.ok(kpiHtml.includes('function crewLabelOf(crew, opDate, config) {'), 'crewLabelOf 없음');
-  assert.ok(kpiHtml.includes('주주야야휴휴'), 'KPI 페이지 교대 패턴 표기 없음');
+  assert.ok(kpiHtml.includes('주주휴휴야야'), 'KPI 페이지 교대 패턴 표기 없음');
   ['1조', '2조', '3조', '4조'].forEach(c => assert.ok(kpiHtml.includes("id: '" + c + "'"), 'KPI 교대 목록에 ' + c + ' 없음'));
 
   /* 인라인 스크립트 전체 문법 + <style> 중괄호 균형 */
@@ -510,7 +510,7 @@ runTest('⑥ 4조 2교대 — 사이드바 KPI 제거 · 근무조 배지 유지
   assert.deepEqual(plain(metrics.shiftLabels), expRows, 'KPI 시뮬레이션 차트 라벨: ' + JSON.stringify(metrics.shiftLabels));
   assert.equal(metrics.shiftData.length, 4);
   assert.ok(metrics.shiftData.every(v => Number(v) > 0), '시뮬레이션 교대별 데이터 없음');
-  assert.match(kw.document.getElementById('shift-sub').textContent, /주주야야휴휴/);
+  assert.match(kw.document.getElementById('shift-sub').textContent, /주주휴휴야야/);
   assert.ok(!/A조|B조|C조|D조/.test(kw.document.body.textContent), 'KPI 화면에 A~D조 라벨 잔재');
   /* 교대 필터 선택 시 시뮬레이션 계산이 해당 조로 동작 */
   kw.document.getElementById('filter-shift').value = '1조';

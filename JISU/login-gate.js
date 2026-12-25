@@ -36,7 +36,7 @@
   /* 2026-12-20: 작업자 (+) 초대 요청 → 관리자 창 승인(대근·지원 초대 승인) */
   var K_TZREQ = 'jisu-temp-zone-requests-v1';
   var K_TZPASS = 'jisu-temp-zone-passes-v1';
-  /* 2026-12-21: 4조 2교대(주주야야휴휴) 작업자 소속 조 */
+  /* 2026-12-21: 4조 2교대(주주휴휴야야) 작업자 소속 조 */
   var CREW_OPTS = ['1조', '2조', '3조', '4조'];
 
   var ROOT = String((window.JISU_DB_ROOT || 'jisu')).replace(/^\/+|\/+$/g, '');
@@ -1158,7 +1158,7 @@
         '<div class="jg-field"><label class="jg-lb" for="jgEnrollCrew">소속 조</label>' +
         '<select class="jg-inp jg-sel" id="jgEnrollCrew"><option value="">조 선택 (미지정)</option>' +
         CREW_OPTS.map(function (c) { return '<option value="' + c + '"' + (S.enrollCrew === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
-        '</select><div class="jg-hint">4조 2교대(주주야야휴휴 · 08/18시) 근무조입니다. 승인 후 관리자가 바꿀 수 있습니다.</div></div>' +
+        '</select><div class="jg-hint">4조 2교대(주주휴휴야야 · 08/18시) 근무조입니다. 승인 후 관리자가 바꿀 수 있습니다.</div></div>' +
         '<div class="jg-field"><label class="jg-lb">사진 등록</label>' +
         '<div class="jg-up"><div class="jg-up-thumb" id="jgUpThumb">' + (ep ? '<img src="' + ep + '" alt=""><span class="tick"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>' : '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#93a3b8" stroke-width="1.8"><circle cx="12" cy="9" r="3.4"/><path d="M5 20c1.4-3.6 4-5.4 7-5.4s5.6 1.8 7 5.4"/></svg>') + '</div>' +
         '<div class="jg-up-txt"><div class="t1" id="jgUpT1">' + (ep ? '본인 사진 등록됨' : '본인 사진을 등록해 주세요') + '</div>' +
@@ -2071,7 +2071,7 @@
     var shiftTxt = shCtx.shift === 'day' ? '주간 (08:00~18:00)' : '야간 (18:00~08:00)';
     var h = '<details class="jg-shift-details" open><summary>4조 2교대 편성 · 오늘 기준 ' + esc(shCtx.shiftDate) + ' ' + esc(shiftTxt) + '</summary>' +
       '<div class="jg-shift-head"><div class="t">각 조가 오늘(교대일) 현재 어떤 상태인지 고르고 저장하세요</div>' +
-      '<div class="d">6일 주기 주주야야휴휴(주·주·야·야·휴·휴)로 순환하며, 저장하면 기준일과 조별 시작 위치가 즉시 다시 계산되어 아바타·히어로·근무조 배지에 반영됩니다.</div></div>';
+      '<div class="d">6일 주기 주주휴휴야야(주·주·휴·휴·야·야)로 순환하며, 저장하면 기준일과 조별 시작 위치가 즉시 다시 계산되어 아바타·히어로·근무조 배지에 반영됩니다.</div></div>';
     SH.CREWS.forEach(function (cr) {
       h += '<div class="jg-shift-row" data-crew="' + esc(cr) + '"><div class="jg-shift-crew">' + esc(cr) + '</div><div class="jg-shift-opts">';
       SH.STATE_LABELS.forEach(function (lbl) {
