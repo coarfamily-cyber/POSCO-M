@@ -1,8 +1,10 @@
 // 실행: node --test tests/jisu-snow-accumulation-20261225.test.js
-// 2026-12-25 수뽕 님 "바닥에 눈쌓이는것만 추가로 적용해줘" — Jisu Snow Accumulation Guide 20261225 방식 B(에셋 0장).
+// 2026-12-25 수뽕 님 "바닥에 눈쌓이는것만 추가로 적용해줘" → 같은 날 "지붕에도 적용해야지" + "현실감있게" 범위 확장.
 //  ① 정적 사양 — #mapStage 안 SVG 적설 레이어(지도 사진 바로 다음 · z 2 · pointer-events:none) ·
-//     바닥(야드·도로·주차장·통로) 패치만 있고 지붕/채광창 서리 없음 · 바퀴 자국 마스크 · Night 톤 보정 ·
+//     바닥(야드·도로·주차장·통로) 패치 · 바퀴 자국 마스크 · Night 톤 보정 ·
 //     data-snow-disabled 롤백 · reduced-motion 전환 없음 · 작업자 구역 숨김
+//  ①-b 주변 나무(#jisuSnowTrees) · 건물 지붕/채광창(#jisuSnowRoofs) 적설 — 지도 픽셀 분석 정밀 RGBA 텍스처(에셋 4장, 가벼움) ·
+//     적설량(--snow-deep) 지연 연동 · 지도 1안·2안 각각 정렬 · 롤백/override 연동
 //  ② 레이어 계층 — 지도(1) < 적설(2) < 비 조명(3) < 날씨 캔버스(4) < 동 표시(15)·구역 버튼(25), 범례(30/데스크탑 5)보다 아래
 //  ③ window.JisuSnow 상태 머신 — 쌓임(25분·snowRate) / 녹음(45분) / override 4단계 / localStorage / 새로고침 해빙 /
 //     hidden 절전 / reduced-motion / 기존 updateSnowParticles 훅
@@ -104,7 +106,7 @@ test('① 적설 CSS — z 2 · pointer-events:none · opacity=--snow-level · N
   assert.match(SNOW_CSS, /#mapStage \.jisu-snow-dust\{ opacity:var\(--snow-dust,/, '첫 눈(dust)이 --snow-dust 와 연결되지 않았다');
 });
 
-test('② 적설 SVG — #mapStage 안 지도 사진 바로 다음 · 바닥 패치만(지붕/채광창 없음) · 바퀴 자국 마스크', () => {
+test('② 적설 SVG — #mapStage 안 지도 사진 바로 다음 · 바닥 패치 · 바퀴 자국 마스크 (3차 나무/지붕은 ⑪)', () => {
   assert.ok(SNOW_SVG.length > 3000, 'jisuSnowOverlay SVG 가 없다');
   const stageStart = html.indexOf('<div class="map-stage" id="mapStage">');
   const iImg = html.indexOf('class="map-bg"', stageStart);
@@ -117,9 +119,8 @@ test('② 적설 SVG — #mapStage 안 지도 사진 바로 다음 · 바닥 패
   assert.match(SNOW_SVG, /viewBox="0 0 2048 1143"/, '지도 스테이지 비율(2048/1143) viewBox 가 아니다');
   assert.match(SNOW_SVG, /preserveAspectRatio="none"/, '스테이지에 꽉 채우지 않는다');
   assert.match(SNOW_SVG, /aria-hidden="true"/, '장식 요소에 aria-hidden 이 없다');
-  // 바닥 전용: 가이드의 지붕 능선/채광창 서리 그룹은 넣지 않았다
-  assert.ok(!/jisuRoofEdges|jisuSkylightFrost|roof/i.test(SNOW_SVG), '지붕/채광창 요소가 들어갔다(바닥만 적용 위반)');
-  // 구성 그룹
+  // 구성 그룹 — 3차(2026-12-25)로 나무/지붕 그룹은 #jisuSnowTrees·#jisuSnowRoofs 로 추가됐고 ⑪ 에서 검증한다
+  assert.ok(!/jisuRoofEdges|jisuSkylightFrost/.test(SNOW_SVG), '옛 가이드의 지붕 능선/채광창 서리 그리기 그룹이 그대로 들어갔다');
   assert.match(SNOW_SVG, /<g class="jisu-snow-ground" mask="url\(#jisuSnowGroundMask\)"/, '바닥 기본 적설 그룹이 없다');
   assert.match(SNOW_SVG, /<g class="jisu-snow-cap" mask="url\(#jisuSnowGroundMask\)"/, '두터운 덧판(cap) 그룹이 없다');
   assert.match(SNOW_SVG, /<g class="jisu-snow-dust"/, '첫 눈(dust) 그룹이 없다');
@@ -377,6 +378,87 @@ test('⑨ ?weather=snow — JisuSnow 에 확인된 눈 상태 전달 + 지도 1�
     assert.equal(doc.documentElement.getAttribute('data-map-style'), '1');
     assert.ok(/plant-map-hextech\.webp/.test(stage.querySelector(':scope > img.map-bg').getAttribute('src')));
     assert.ok(stage.querySelector(':scope > svg.jisu-snow-layer#jisuSnowOverlay') === svg1);
+  }
+  assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
+  quietWindow.stop(w); w.close();
+});
+
+test('⑪ 주변 나무(#jisuSnowTrees)·지붕/채광창(#jisuSnowRoofs) 적설 — 텍스처 에셋·level 연동·1안/2안·롤백/override', async () => {
+  // ① 같은 오버레이 안, 바닥 그룹 뒤에 두 그룹이 있다
+  const iTrees = SNOW_SVG.indexOf('<g id="jisuSnowTrees" class="jisu-snow-trees" aria-hidden="true">');
+  const iRoofs = SNOW_SVG.indexOf('<g id="jisuSnowRoofs" class="jisu-snow-roofs" aria-hidden="true">');
+  const iGrain = SNOW_SVG.indexOf('class="jisu-snow-grain"');
+  assert.ok(iTrees > iGrain && iRoofs > iTrees, '나무·지붕 그룹이 바닥 적설 그룹 뒤에 순서대로 없다');
+  assert.ok(SNOW_SVG.indexOf('</svg>') > iRoofs, '나무·지붕 그룹이 #jisuSnowOverlay 바깥에 있다');
+  // ② 각 그룹: 지도 1안·2안용 <image> 두 장 — viewBox(2048×1143) 꽉 채움 · 장식(aria-hidden 상속) · 클릭 통과
+  const treeGroup = (SNOW_SVG.match(/<g id="jisuSnowTrees"[\s\S]*?<\/g>/) || [])[0] || '';
+  const roofGroup = (SNOW_SVG.match(/<g id="jisuSnowRoofs"[\s\S]*?<\/g>/) || [])[0] || '';
+  for (const [label, g, base] of [['나무', treeGroup, 'jisu-snow-trees'], ['지붕', roofGroup, 'jisu-snow-roofs']]) {
+    assert.equal((g.match(/<image /g) || []).length, 2, label + ' 그룹에 지도 1안·2안 이미지 2장이 아니다');
+    assert.match(g, new RegExp('class="jisu-snow-for-1" href="\\./assets/' + base + '-s1\\.webp\\?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"'), label + ' 1안 이미지 경로·크기·채움 속성');
+    assert.match(g, new RegExp('class="jisu-snow-for-2" href="\\./assets/' + base + '-s2\\.webp\\?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"'), label + ' 2안 이미지 경로·크기·채움 속성');
+  }
+  // ③ 에셋 4장: 실제 파일 · WebP · 가볍게(각 130KB 미만 · 합 300KB 미만)
+  const assetsDir = path.join(ROOT, 'assets');
+  let total = 0;
+  for (const f of ['jisu-snow-trees-s1.webp', 'jisu-snow-roofs-s1.webp', 'jisu-snow-trees-s2.webp', 'jisu-snow-roofs-s2.webp']) {
+    const p = path.join(assetsDir, f);
+    assert.ok(fs.existsSync(p), '눈 텍스처 에셋 누락: ' + f);
+    const buf = fs.readFileSync(p);
+    assert.equal(buf.slice(0, 4).toString('ascii'), 'RIFF', f + ' 가 WebP(RIFF) 가 아니다');
+    assert.equal(buf.slice(8, 12).toString('ascii'), 'WEBP', f + ' 가 WebP 가 아니다');
+    assert.ok(buf.length > 5000 && buf.length < 130000, f + ' 용량이 비정상: ' + buf.length);
+    total += buf.length;
+  }
+  assert.ok(total < 300000, '눈 텍스처 에셋 합계가 너무 크다: ' + total);
+  // ④ CSS — level 연동(외곽 레이어 opacity 는 기존 --snow-level, 나무/지붕은 --snow-deep 로 약간 늦게) · 1안/2안 전환 · reduced-motion · 롤백은 레이어 숨김 상속
+  assert.match(SNOW_CSS, /#mapStage \.jisu-snow-trees\{ opacity:calc\(0\.64 \+ 0\.36 \* var\(--snow-deep, 0\)\); transition: opacity 1\.6s ease; \}/, '나무 적설 opacity 가 --snow-deep(level) 와 연결되지 않았다');
+  assert.match(SNOW_CSS, /#mapStage \.jisu-snow-roofs\{ opacity:calc\(0\.56 \+ 0\.44 \* var\(--snow-deep, 0\)\); transition: opacity 1\.6s ease; \}/, '지붕 적설 opacity 가 --snow-deep(level) 와 연결되지 않았다');
+  assert.match(SNOW_CSS, /#mapStage \.jisu-snow-trees image,\n    #mapStage \.jisu-snow-roofs image\{ pointer-events:none; \}/, '나무/지붕 이미지가 클릭을 받는다');
+  assert.match(SNOW_CSS, /#jisuSnowOverlay \.jisu-snow-for-2\{ display:none; \}/, '기본(1안)에서 2안 텍스처가 숨겨지지 않는다');
+  assert.match(SNOW_CSS, /html\[data-map-style="2"\] #jisuSnowOverlay \.jisu-snow-for-1\{ display:none; \}/, '2안에서 1안 텍스처가 숨겨지지 않는다');
+  assert.match(SNOW_CSS, /html\[data-map-style="2"\] #jisuSnowOverlay \.jisu-snow-for-2\{ display:inline; \}/, '2안 텍스처가 다시 보이지 않는다');
+  assert.match(SNOW_CSS, /#mapStage > \.jisu-snow-layer,\n      #mapStage \.jisu-snow-trees,\n      #mapStage \.jisu-snow-roofs,\n      #mapStage \.jisu-snow-cap,/, 'reduced-motion 에서 나무/지붕 전환이 꺼지지 않는다');
+  // ⑤ 롤백(롤백 셀렉터)과 override(level) — 나무/지붕은 레이어의 자식이라 레이어 숨김·opacity·Night 필터를 그대로 상속
+  assert.match(SNOW_CSS, /#mapStage\[data-snow-disabled="true"\] > \.jisu-snow-layer\{ display:none !important; \}/, '롤백이 레이어 전체(나무/지붕 포함)를 숨기지 않는다');
+  const T = 1766640000000;
+  const c = loadController({ now: T, saved: { level: 0, override: 'auto', updatedAt: T } });
+  for (const v of ['0', '0.35', '0.7', '1']) {
+    c.w.JisuSnow.setOverride(v);
+    const deep = Math.max(0, Math.min(1, (Number(v) - 0.22) / 0.78)).toFixed(3);
+    assert.equal(c.stage.style.getPropertyValue('--snow-level'), Number(v).toFixed(3), 'override ' + v + ' --snow-level');
+    assert.equal(c.stage.style.getPropertyValue('--snow-deep'), deep, 'override ' + v + ' --snow-deep');
+  }
+  stopCtrl(c);
+  // ⑥ 실제 페이지 통합 — ?weather=snow · override 0.7 에서 두 그룹·이미지 4장이 있고 지도 1안↔2안 전환 뒤에도 유지
+  const page = makePage({ now: T, query: '?weather=snow', saved: { level: 0, override: '0.7', updatedAt: T } });
+  liveDoms.push(page.dom);
+  const w = page.dom.window;
+  await sleep(1500);
+  const doc = w.document;
+  const stage = doc.getElementById('mapStage');
+  const overlay = doc.getElementById('jisuSnowOverlay');
+  assert.ok(overlay.querySelector('#jisuSnowTrees.jisu-snow-trees'), '페이지에 #jisuSnowTrees 그룹이 없다');
+  assert.ok(overlay.querySelector('#jisuSnowRoofs.jisu-snow-roofs'), '페이지에 #jisuSnowRoofs 그룹이 없다');
+  assert.equal(overlay.querySelectorAll('g image').length, 4, '눈 텍스처 이미지가 4장(나무·지붕 × 1안·2안)이 아니다');
+  assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700');
+  assert.equal(stage.style.getPropertyValue('--snow-deep'), '0.615');
+  // override 0 → 적설 없음(레이어 opacity 0), 롤백 속성은 한 줄로 레이어 전체를 숨긴다
+  w.JisuSnow.setOverride('0');
+  assert.equal(stage.style.getPropertyValue('--snow-level'), '0.000');
+  stage.setAttribute('data-snow-disabled', 'true');
+  assert.equal(stage.getAttribute('data-snow-disabled'), 'true');
+  stage.removeAttribute('data-snow-disabled');
+  w.JisuSnow.setOverride('0.7');
+  const btn = doc.getElementById('jisuMapStyleBtn');
+  if (btn) {
+    btn.click(); await sleep(100);
+    assert.equal(doc.documentElement.getAttribute('data-map-style'), '2', '지도 2안 전환 실패');
+    assert.ok(overlay.querySelector('#jisuSnowTrees') && overlay.querySelector('#jisuSnowRoofs'), '지도 전환 뒤 나무/지붕 그룹이 사라졌다');
+    assert.equal(overlay.querySelectorAll('g image').length, 4, '지도 전환 뒤 텍스처 이미지가 바뀌었다');
+    assert.equal(stage.style.getPropertyValue('--snow-level'), '0.700', '지도 전환 뒤 적설량이 초기화됐다');
+    btn.click(); await sleep(80);
+    assert.equal(doc.documentElement.getAttribute('data-map-style'), '1');
   }
   assert.equal(page.errs.length, 0, '페이지 오류: ' + page.errs.join(' | '));
   quietWindow.stop(w); w.close();

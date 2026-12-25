@@ -5068,9 +5068,24 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     html[data-snow-disabled="true"] #mapStage > .jisu-snow-layer,
     body[data-snow-disabled="true"] #mapStage > .jisu-snow-layer,
     #mapStage[data-snow-disabled="true"] > .jisu-snow-layer{ display:none !important; }
+    /* ── 2026-12-25 3차: 주변 나무 수관(#jisuSnowTrees) · 건물 지붕/채광창(#jisuSnowRoofs) 적설 ─────────
+       실제 지도 픽셀(색·명암·위치)을 분석해 만든 정밀 RGBA 눈 텍스처(에셋 4장, 총 ~187KB)를 오버레이 안 <image> 로 얹는다.
+       · 나무: 초록 잎 윗면·하이라이트에만 눈 — 어두운 가지 틈·그림자는 그대로.
+       · 지붕: 밝은 평면·처마에 소복이, 배관·덕트·환풍기 윤곽은 은은히 비침. 파란 유리·태양광은 얇은 서리 + 가장자리 눈가루.
+       · 적설량(--snow-level)에 함께 연결되고, 바닥보다 살짝 늦게 차오르도록 --snow-deep(level 0.22부터)로 지연.
+       · 지도 1안(마법공학)·2안(기존) 각각 그 지도에서 추출한 눈 텍스처만 data-map-style 로 골라 표시. */
+    #mapStage .jisu-snow-trees{ opacity:calc(0.64 + 0.36 * var(--snow-deep, 0)); transition: opacity 1.6s ease; }
+    #mapStage .jisu-snow-roofs{ opacity:calc(0.56 + 0.44 * var(--snow-deep, 0)); transition: opacity 1.6s ease; }
+    #mapStage .jisu-snow-trees image,
+    #mapStage .jisu-snow-roofs image{ pointer-events:none; }
+    #jisuSnowOverlay .jisu-snow-for-2{ display:none; }
+    html[data-map-style="2"] #jisuSnowOverlay .jisu-snow-for-1{ display:none; }
+    html[data-map-style="2"] #jisuSnowOverlay .jisu-snow-for-2{ display:inline; }
     /* 접근성: 움직임 최소화 선호 — 전환·애니메이션 없음 (기존 눈발 캔버스는 기존 reduce 처리 그대로) */
     @media (prefers-reduced-motion: reduce){
       #mapStage > .jisu-snow-layer,
+      #mapStage .jisu-snow-trees,
+      #mapStage .jisu-snow-roofs,
       #mapStage .jisu-snow-cap,
       #mapStage .jisu-snow-dust,
       #mapStage .jisu-snow-drift{ transition:none !important; }
@@ -12543,6 +12558,17 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
           <path d="M266.2 134.9 C324.3 134.5 556.4 133.0 614.4 132.6" stroke-width="5.4"/>
         </g>
         <rect class="jisu-snow-grain" x="0" y="0" width="2048" height="1143" mask="url(#jisuSnowGroundMask)" filter="url(#jisuSnowGrainFx)" fill="#ffffff"/>
+        <!-- 2026-12-25 3차: 주변 나무 수관 눈(#jisuSnowTrees) + 건물 지붕·유리 채광창 눈(#jisuSnowRoofs).
+             지도 픽셀(색·명암·위치) 분석으로 만든 정밀 RGBA 텍스처 — 초록 잎 윗면/지붕 평면·처마에만 눈이 얹히고
+             어두운 가지 틈·배관 그림자·파란 유리 격자는 아래로 비친다. 지도 1안·2안 각각의 텍스처를 data-map-style 로 하나만 표시. -->
+        <g id="jisuSnowTrees" class="jisu-snow-trees" aria-hidden="true">
+          <image class="jisu-snow-for-1" href="./assets/jisu-snow-trees-s1.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+          <image class="jisu-snow-for-2" href="./assets/jisu-snow-trees-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+        </g>
+        <g id="jisuSnowRoofs" class="jisu-snow-roofs" aria-hidden="true">
+          <image class="jisu-snow-for-1" href="./assets/jisu-snow-roofs-s1.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+          <image class="jisu-snow-for-2" href="./assets/jisu-snow-roofs-s2.webp?v=20261225" x="0" y="0" width="2048" height="1143" preserveAspectRatio="none"/>
+        </g>
       </svg>
       <!-- 스텝6 탄성 함몰(중력 우물) SVG 필터 — 데스크톱·크롬 지도 1안 전용 (2026-12-22)
            지도 이미지(#mapStage > img.map-bg)에 filter:url(#step6DentFilter) 로 잠깐 걸어
