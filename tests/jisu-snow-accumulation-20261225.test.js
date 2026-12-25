@@ -82,14 +82,14 @@ test('① 적설 CSS — z 2 · pointer-events:none · opacity=--snow-level · N
   const layer = (SNOW_CSS.match(/#mapStage > \.jisu-snow-layer\{[\s\S]*?\}/) || [])[0] || '';
   assert.match(layer, /position:absolute; inset:0; z-index:2;/, '레이어가 mapStage 안 absolute z 2 가 아니다');
   assert.match(layer, /pointer-events:none;/, '적설 레이어가 클릭을 받는다');
-  assert.match(layer, /opacity:calc\(var\(--snow-level, 0\) \* 0\.92\);/, '적설량(--snow-level)과 opacity 가 연결되지 않았다');
+  assert.match(layer, /opacity:calc\(var\(--snow-level, 0\) \* 0\.66\);/, '적설량(--snow-level)과 opacity(자연스러운 최대치 0.66)가 연결되지 않았다');
   assert.match(layer, /transition: opacity 1\.2s ease, filter \.8s ease;/, '부드러운 전환(1.2s)이 없다');
   // 이 블록의 모든 z-index 는 2 이하 — 버튼(25)·동 표시(15)·범례(30/5)·Step 6 캔버스보다 아래
   const zs = [...SNOW_CSS.matchAll(/z-index:\s*(-?\d+)/g)].map((m) => Number(m[1]));
   assert.ok(zs.length >= 1 && zs.every((z) => z <= 2), '적설 CSS 에 z-index>2 가 있다: ' + zs.join(','));
   // Night 테마(이 대시보드의 실제 야간 클래스 ib-night-glow) 미세 톤 보정
-  assert.match(SNOW_CSS, /html\.ib-night-glow #mapStage > \.jisu-snow-layer[\s\S]{0,260}?filter: brightness\(0\.84\) saturate\(0\.92\);/,
-    'Night 테마 적설 톤 보정(brightness .84 · saturate .92)이 없다');
+  assert.match(SNOW_CSS, /html\.ib-night-glow #mapStage > \.jisu-snow-layer[\s\S]{0,260}?filter: brightness\(0\.80\) saturate\(0\.86\) hue-rotate\(-10deg\);/,
+    'Night 테마 적설 톤 보정(brightness .80 · saturate .86 · 푸른 기운 hue-rotate -10deg)이 없다');
   // 1줄 롤백 — 루트/body/스테이지
   assert.match(SNOW_CSS, /html\[data-snow-disabled="true"\] #mapStage > \.jisu-snow-layer,/, '루트 롤백 셀렉터가 없다');
   assert.match(SNOW_CSS, /#mapStage\[data-snow-disabled="true"\] > \.jisu-snow-layer\{ display:none !important; \}/, '스테이지 롤백 셀렉터가 없다');
