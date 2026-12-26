@@ -126,7 +126,7 @@ test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 �
     [String.raw`else if(wk === '이번주' || wk === '금주'){`, 'parseKoreanDate 금주 판정'],
     [String.raw`var afterM2 = s.slice((m2.index || 0) + m2raw.length);`, '단위 앞 분수 판별용 뒤 문자열 추출'],
     [String.raw`var qtyFrac = /\//.test(m2raw) && !/월|일/.test(m2raw) && mo < dy && mo <= 4 && dy <= 8`, '분수 수량 날짜 제외 조건'],
-    [String.raw`&& /^\s*(?:톤|ton|t(?![A-Za-z가-힣])|파렛트|파레트|팔레트|plt|lot|롯트|로트|박스|box|백|bag|개|ea|포대?|대|차|kg|키로)/i.test(afterM2);`, '분수 수량 뒤 단위 목록'],
+    [String.raw`&& /^\s*(?:톤|ton|t(?![A-Za-z가-힣])|파렛트|파레트|팔레트|plt|lot|롯트|로트|박스|box|백|bag|개|ea|포(?!장)대?|대|차|kg|키로|교대|분기|팀|조|반|번호?|회차?|차수|주차|단계|호기|라인|버전|ver\.?|v\d)/i.test(afterM2);`, '분수 수량 뒤 단위 목록(si-v12: 포장 오탐 차단·교대/분기 추가)'],
     [String.raw`if(!parenFrac && !qtyFrac){`, '괄호 분수·단위 앞 분수 모두 날짜 제외'],
     [String.raw`if(/^(?:사진|동영상|이모티콘|음성메시지|보이스톡|페이스톡|라이브톡|파일|지도|연락처|샵검색|카카오톡\s*프로필|삭제된\s*메시지(?:입니다)?|메시지가\s*삭제되었습니다)[.!~]*$/.test(line)) return true;`, '카카오톡 시스템 문구 무시'],
     [String.raw`if(/^(?:[\[(【]\s*(?:전체\s*)?공지(?:사항)?\s*[\])】]|(?:전체\s*)?공지(?:사항)?(?=[\s:：\/\-])|[※★]\s*공지)|전\s*구역.*공지|안전모|동파\s*주의|안전수칙|전달사항|안전\s*교육|조회\s*안내|공지\s*(올려|등록)/.test(s)){`, '대괄호·공백 공지 접두사 판별'],
@@ -138,7 +138,7 @@ test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 �
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 이(가) 없다: ' + needle.slice(0, 80)));
   /* 보존 — 12-20 패치·기존 영역 */
   ['2026-12-20: 기간 범위 헤더 전개', '2026-12-20: 천 단위 쉼표', '대괄호 태그',
-    "engineVersion: '2026.12.26-si-v11'", 'function batchNormDedupKey(dt, tgt, txt){',
+    "engineVersion: '2026.12.26-si-v12'", 'function batchNormDedupKey(dt, tgt, txt){',
     'function triggerStep6BlastVfx(', 'meta name="jisu-build" content="202612161040"', 'window.JISU_AUTH_GATE'].forEach(s => {
     assert.ok(html.includes(s), '기존 패치 영역이 사라졌다: ' + s);
   });

@@ -120,19 +120,19 @@ test('① si-v10 패치 8건 앵커·엔진 태그(2026.12.24-si-v10)·v10 기�
     [/이월·잔여·완료 건수는 과대·축소 환각을 모두 양방향 차단하고 중복 액션은 자동 정리한다/, 'Patch 5 교훈 1'],
     [/지원 투입 시 이월 감소폭\(carryReduction\)·필요 속도 격차\(velocityGap\)와 자유대화 primaryZone을 자동 검증한다/, 'Patch 5 교훈 2'],
     /* Patch 6 */
-    [/engineVersion: '2026\.12\.26-si-v11'/, 'Patch 6 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.26-si-v12'/, 'Patch 6 엔진 버전 태그'],
     [/v10Features: \['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'\]/, 'Patch 6 v10 기능 6종'],
     [/selfImprove: \{ learnedRules: \(function\(\)\{ try\{ var o=loadJson\(SELF_IMPROVE_KEY,\{\}\)\|\|\{\}; return Array\.isArray\(o\.learnedZoneRules\)/, 'Patch 6 selfImprove 계약 유지(패치 문서 누락 필드 복원)'],
     /* Patch 7 */
     [/마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|2구역\\s\*지원\|집중\\s\*지원\|연쇄\|시뮬레이션\|재배치\|병목\|위원회/, 'Patch 7 v10 직결 라우팅 정규식'],
-    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v11', true\)\);/, 'Patch 7 nlu 라우팅 태그 v10'],
-    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v11', true\)\);/, 'Patch 7 deepChief 태그 v10'],
-    [/return verifyChief\(nlu, 'super-intel-v11', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v11', true\); \}\);/, 'Patch 7 폴백 태그 v10'],
+    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v12', true\)\);/, 'Patch 7 nlu 라우팅 태그 v10'],
+    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v12', true\)\);/, 'Patch 7 deepChief 태그 v10'],
+    [/return verifyChief\(nlu, 'super-intel-v12', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v12', true\); \}\);/, 'Patch 7 폴백 태그 v10'],
     /* Patch 8 */
     [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 8 주석'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 interject 태그 v10'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 patrol 태그 v10'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 일반 폴백 태그 v10']
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 interject 태그 v10'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 patrol 태그 v10'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 일반 폴백 태그 v10']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.22-si-v9'/.test(html), false, '옛 엔진 버전(si-v9)이 engineVersion 에 남아 있다');
@@ -376,11 +376,11 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
 
   /* Patch 5 — 자가진단 23종 23/23 (si-v11 확장) */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 23, '자가진단 항목 수가 23이 아니다: ' + audit.total);
+  assert.equal(audit.total, 27, '자가진단 항목 수가 23이 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 23, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
+  assert.equal(audit.passed, 27, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
-  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness'];
+  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness', 'chief-multiturn-and-compound', 'batch-multizone-and-serial-guard', 'mail-clean-signals-fingerprint', 'chief-zone-count-and-assist2-surface'];
   expected.forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids)));
   const c20 = audit.checks.find(c => c.id === 'chief-action-dedupe-and-done-guard');
   assert.equal(c20.ok, true, '⑳ 실패: ' + c20.detail);
@@ -394,7 +394,7 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
 
   /* Patch 6 — status() */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.26-si-v11', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.26-si-v12', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v10Features, ['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'], 'v10 기능 목록이 다르다: ' + JSON.stringify(st.v10Features));
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
   assert.equal(st.v4Features.length, 5, 'v4Features 유지 실패');
@@ -406,7 +406,7 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
   assert.equal(st.v9Features.length, 6, 'v9Features 유지 실패');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다');
   assert.ok(st.selfImprove && typeof st.selfImprove.learnedRules === 'number' && typeof st.selfImprove.failures === 'number', 'status().selfImprove 계약이 사라졌다: ' + JSON.stringify(st.selfImprove));
-  assert.equal(st.selfVerification.selfAudit.total, 23, 'status() selfAudit total 이 23이 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 27, 'status() selfAudit total 이 23이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);
@@ -427,7 +427,7 @@ test('⑥ 비서실장 callGemini — 이월 감소·필요 속도 질의 직결
     assert.equal(okAsk, true, '질의 응답이 중단됐다: ' + q);
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1, '비서실장 감사 로그가 없다: ' + q);
-    assert.equal(logs[logs.length - 1].engine, 'super-intel-v11', '비서실장 감사 태그가 v11 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v12', '비서실장 감사 태그가 v11 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
   }
   assert.ok(calls.length >= 1, 'Gemini 호출이 없었다');
   noOutside(w);
@@ -445,7 +445,7 @@ test('⑦ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 �
     const out = plain(d.buildLocalFallback(state, tt));
     assert.ok(out && Array.isArray(out.turns) && out.turns.length >= 3, tt + ' 폴백 턴이 부족하다');
     const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v11', tt + ' 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v12', tt + ' 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
     assert.equal(typeof out.verdict.primaryZone, 'string', tt + ' 폴백 결론 primaryZone 이 없다');
   }
   noOutside(w);
