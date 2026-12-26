@@ -235,7 +235,7 @@ async def main():
               ds.get('share') == 100 and ds.get('strat') == 'focus-single' and isinstance(ds.get('margin'), (int, float))
               and '리스크 집중도 100%' in str(ds.get('topCheck'))
               and dp.get('share') == 53 and dp.get('strat') == 'parallel-split'
-              and dt.get('share') == 0 and dt.get('strat') == 'steady-monitor' and dt.get('margin') == round((dt.get('remainHrs') or 0) * 60),
+              and dt.get('share') == 0 and dt.get('strat') == 'steady-monitor' and abs((dt.get('margin') or 0) - (dt.get('remainHrs') or 0) * 60) <= 3,  # remainHrs 는 소수 1자리 반올림 → ±3분 허용
               {'single': ds, 'split': dp, 'steady': dt})
         check('A-7 감사 태그 통일 — 자유대화 폴백(verifyAndRepairDebate)도 super-intel-v13', b.get('debateTags') == 'super-intel-v13', b.get('debateTags'))
 
