@@ -31905,6 +31905,116 @@ paint()})();</script>
    </div>
   </div>
 
+  <script id="jisu-trace-js">
+  /* ══════════════════════════════════════════════════════════════════════
+     ③ 실행·알림 Trace 로그 (2026-12-27, 기본 OFF) — 팔란티어식 AI 운영 업그레이드 가이드 ③만
+     · window.JISU_FLAGS.enableTraceLog === true 일 때만 동작한다(기본 false → startTrace no-op, 저장 0).
+     · 전용 키 jisu_trace_v1 만 쓴다(운영 데이터 키 무관). 최대 200건 링 버퍼(오래된 것부터 절삭).
+     · UI 변경 0 — 콘솔·진단(window.__jisuTrace.getRecent())에서만 본다.
+     ══════════════════════════════════════════════════════════════════════ */
+  (function(){
+    window.JISU_FLAGS = Object.assign({ enableTraceLog: false }, window.JISU_FLAGS || {});
+    var TRACE_STORAGE_KEY = 'jisu_trace_v1';
+    var TRACE_MAX = 200;
+    var NOOP_TRACE = Object.freeze({
+      traceId: null, operation: null, noop: true,
+      step: function(){ },
+      finish: function(){ return null; }
+    });
+    function createTraceLogger(opts){
+      opts = opts || {};
+      var maxEntries = Math.max(1, Number(opts.maxEntries) || TRACE_MAX);
+      var storageKey = opts.storageKey || TRACE_STORAGE_KEY;
+      var flagReader = (typeof opts.isEnabled === 'function') ? opts.isEnabled : function(){
+        try{ return !!(window.JISU_FLAGS && window.JISU_FLAGS.enableTraceLog === true); }catch(_){ return false; }
+      };
+      var entries = [];
+      var hydrated = false;
+      function enabled(){ try{ return flagReader() === true; }catch(_){ return false; } }
+      function getStore(){
+        try{ if(opts.storage) return opts.storage; return window.localStorage; }catch(_){ return null; }
+      }
+      function hydrate(){
+        if(hydrated) return;
+        hydrated = true;
+        try{
+          var st = getStore(); if(!st) return;
+          var raw = st.getItem(storageKey); if(!raw) return;
+          var arr = JSON.parse(raw);
+          if(Array.isArray(arr)) entries = arr.slice(-maxEntries);
+        }catch(_){ }
+      }
+      function persist(){
+        try{
+          var st = getStore(); if(!st) return;
+          if(entries.length > maxEntries) entries = entries.slice(-maxEntries);
+          st.setItem(storageKey, JSON.stringify(entries));
+        }catch(_){ }
+      }
+      function startTrace(operation, meta){
+        if(!enabled()) return NOOP_TRACE;
+        hydrate();
+        var t0 = Date.now();
+        var record = {
+          traceId: 'tr_' + t0 + '_' + Math.random().toString(36).slice(2, 8),
+          operation: String(operation || 'UNKNOWN'),
+          meta: (meta && typeof meta === 'object') ? meta : {},
+          startedAt: new Date(t0).toISOString(),
+          steps: [],
+          status: 'RUNNING',
+          rationale: null,
+          error: null,
+          totalMs: 0
+        };
+        var closed = false;
+        return {
+          traceId: record.traceId,
+          operation: record.operation,
+          step: function(name, durationMs, detail){
+            if(closed) return;
+            try{
+              record.steps.push({
+                name: String(name == null ? '' : name),
+                durationMs: Math.max(0, Number(durationMs) || 0),
+                detail: (detail && typeof detail === 'object') ? detail : {}
+              });
+            }catch(_){ }
+          },
+          finish: function(status, out){
+            if(closed) return null;
+            closed = true;
+            out = out || {};
+            record.status = String(status || 'OK');
+            record.rationale = (out.rationale == null) ? null : out.rationale;
+            record.error = out.error ? (out.error.message || String(out.error)) : null;
+            record.totalMs = Math.max(0, Date.now() - t0);
+            entries.push(record);
+            if(entries.length > maxEntries) entries = entries.slice(-maxEntries);
+            persist();
+            return record;
+          }
+        };
+      }
+      function getRecent(limit){
+        if(!enabled()) return [];
+        hydrate();
+        var n = Math.max(1, Number(limit) || 30);
+        return entries.slice(-n);
+      }
+      function clear(){
+        entries = [];
+        hydrated = true;
+        if(!enabled()) return false;
+        try{ var st = getStore(); if(st && typeof st.removeItem === 'function') st.removeItem(storageKey); }catch(_){ }
+        return true;
+      }
+      return { startTrace: startTrace, getRecent: getRecent, clear: clear, size: function(){ return entries.length; }, isEnabled: enabled, storageKey: storageKey, maxEntries: maxEntries };
+    }
+    window.createTraceLogger = createTraceLogger;
+    window.__jisuTrace = createTraceLogger({ maxEntries: TRACE_MAX, storageKey: TRACE_STORAGE_KEY });
+  })();
+  </script>
+
   <script id="jisu-quota-shield-js">
   /* ── POSCO-M 지수대시보드 자체 온디바이스 AI + 자가검증(Self-Verification) + 초지능(Super-Intelligence) 엔진 (2026-12-13) ──
      외부 API 가입·키 등록 0개 · 100% 브라우저 자체 구동 아키텍처:
@@ -33681,6 +33791,10 @@ paint()})();</script>
     }
 
     function runSuperIntelligence(snap){
+      /* 2026-12-27 ③ Trace 훅(기본 OFF) — enableTraceLog === true 일 때만 기록, 훅 오류가 본 계산을 막지 않는다 */
+      var __jt = null, __jt0 = Date.now();
+      try{ if(window.JISU_FLAGS && window.JISU_FLAGS.enableTraceLog === true && window.__jisuTrace) __jt = window.__jisuTrace.startTrace('SUPER_INTELLIGENCE', { zones: Object.keys((snap && snap.zones) || {}).length }); }catch(_){ __jt = null; }
+      try{
       var sn = shieldSnapshot(snap);
       var tot = sn.totals || { total:0, done:0, working:0, carried:0, pending:0, remaining:0 };
       var zonesObj = sn.zones;
@@ -33918,7 +34032,7 @@ paint()})();</script>
             + (projectedCarryCount > 0 ? (' · 현 속도 유지 시 18시 예상 이월 약 ' + projectedCarryCount + '건') : ' · 금일 18시 내 마감 가능'))
         : (envRem > 0 ? ('[주의] 환경 구역 미완료 ' + envRem + '건 선점검 필요') : '[정상] 전 구역 균형 양호 · 다음 공정 인계 순서만 확인');
 
-      return {
+      var __jtOut = {
         deadlineProb: deadlineProb,
         deadlineUrgency: deadlineUrgency,
         deadlineMarginMin: deadlineMarginMin,
@@ -33948,6 +34062,17 @@ paint()})();</script>
         learned: learned,
         council: council
       };
+      try{
+        if(__jt){
+          __jt.step('compute', Date.now() - __jt0, { strategy: __jtOut.dispatchStrategy, bottleneckSharePct: __jtOut.bottleneckSharePct, deadlineProb: __jtOut.deadlineProb });
+          __jt.finish('OK', { rationale: 'strategy=' + __jtOut.dispatchStrategy + ' · deadlineProb=' + __jtOut.deadlineProb + '% · share=' + __jtOut.bottleneckSharePct + '%' });
+        }
+      }catch(_){ }
+      return __jtOut;
+      }catch(__e){
+        try{ if(__jt) __jt.finish('ERROR', { error: __e }); }catch(_){ }
+        throw __e;
+      }
     }
 
     /* ══════════════════════════════════════════════════════════════════════
@@ -38279,6 +38404,24 @@ paint()})();</script>
       return obj;
     }
     function fallbackSelfAI(){
+      /* 2026-12-27 ③ Trace 훅(기본 OFF) — 켜졌을 때만 기록, 훅 오류가 본 폴백을 막지 않는다 */
+      var __jt = null, __jt0 = Date.now();
+      try{ if(window.JISU_FLAGS && window.JISU_FLAGS.enableTraceLog === true && window.__jisuTrace) __jt = window.__jisuTrace.startTrace('CHIEF_SELF_AI_FALLBACK', { stage: 'fallbackSelfAI' }); }catch(_){ __jt = null; }
+      function __jtWatch(p){
+        try{
+          if(__jt && p && typeof p.then === 'function'){
+            p.then(function(r){
+              try{
+                var eng = (r && ((r._verification && r._verification.engine) || r.engine)) || 'super-intel';
+                __jt.step('self_reply', Date.now() - __jt0, { engine: eng });
+                __jt.finish('OK', { rationale: 'engine=' + eng + ' · replyLen=' + String((r && r.reply) || '').length });
+              }catch(_){ }
+            }, function(e){ try{ __jt.finish('ERROR', { error: e }); }catch(_){ } });
+          }
+        }catch(_){ }
+        return p;
+      }
+      function __run(){
       if(!shield || typeof shield.localChiefReply !== 'function') return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       /* 초지능 진단·자가검증·실행 액션·예상 마감 시각은 즉시 자체 초지능+자가검증 엔진으로 정확하게 처리한다 */
       var nlu = shield.localChiefReply(text, snap);
@@ -38307,6 +38450,8 @@ paint()})();</script>
         }
         return verifyChief(nlu, 'super-intel-v13', true);
       }).catch(function(){ return verifyChief(nlu, 'super-intel-v13', true); });
+      }
+      try{ return __jtWatch(__run()); }catch(__e){ try{ if(__jt) __jt.finish('ERROR', { error: __e }); }catch(_){ } throw __e; }
     }
     function next(){
       if(!key || i >= order.length) return fallbackSelfAI();
