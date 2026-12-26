@@ -103,7 +103,7 @@ test('① 소스 사양 — 카톡 시스템 문구·단독 시각·읽음 무�
   ];
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 이(가) 없다: ' + needle.slice(0, 90)));
   /* 보존 — 12-21 패치·기존 영역 */
-  ['2026-12-21 — 카카오톡 시스템 문구', '2026-12-18/21 자가검증 보완', '2026-12-20: 기간 범위 헤더 전개',
+  ['2026-12-21 / 2026-12-26 — 카카오톡 시스템 문구', '2026-12-18/21 자가검증 보완', '2026-12-20: 기간 범위 헤더 전개',
     'function parseKoreanDate(text, fallbackYmd){', 'function localBatchItems(rawText, defaultTargetOpt){',
     'function parseBatch(text,defTarget){', 'window.jisuBatchApi', 'window.jisuQuotaShield'].forEach(s => {
     assert.ok(html.includes(s), '기존 패치 영역이 사라졌다: ' + s);

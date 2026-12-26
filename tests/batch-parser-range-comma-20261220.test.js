@@ -90,7 +90,7 @@ test('① 소스 사양 — 일괄파서 기간전개·대괄호 태그·천 단
     ['.replace(/(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s*(?:롯트|로트|lot)/gi, \'$1 LOT\')', 'LOT 단위 정규화'],
     ['.replace(/(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s*(?:백|bag)(?![가-힣A-Za-z])/gi, \'$1 BAG\')', 'BAG 단위 정규화'],
     ['.replace(/(\\d+(?:,\\d{3})*(?:\\.\\d+)?)\\s*(?:plt|파렛트|팔레트)(?![가-힣A-Za-z])/gi, \'$1 PLT\')', 'PLT 단위 정규화'],
-    ['clean = clean.replace(/(파렛트|팔레트)\\s*([\\d,]+)\\s*EA/gi, function(m, pw, numStr){', '파렛트 288 EA 환산 천 단위 쉼표 지원'],
+    ['clean = clean.replace(/(파렛트|파레트|팔레트)\\s*([\\d,]+)\\s*EA/gi, function(m, pw, numStr){', '파렛트 288 EA 환산 천 단위 쉼표 지원'],
     ['var targetDates = explicitItemDate ? [explicitItemDate] : (curDates.length ? curDates : [curDate]);', '기간 전개 날짜별 항목 생성'],
   ];
   must.forEach(([needle, name]) => assert.ok(html.includes(needle), name + ' 가 없다'));

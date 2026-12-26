@@ -142,7 +142,7 @@ test('① 소스 사양 — 금주/차주/다다음주·분수 수량·카톡 �
     'function triggerStep6BlastVfx(', 'meta name="jisu-build" content="202612161040"', 'window.JISU_AUTH_GATE'].forEach(s => {
     assert.ok(html.includes(s), '기존 패치 영역이 사라졌다: ' + s);
   });
-  assert.ok(html.includes('2026-12-21 — 카카오톡 시스템 문구'), '카톡 시스템 문구 마커 주석이 없다');
+  assert.ok(html.includes('2026-12-21 / 2026-12-26 — 카카오톡 시스템 문구'), '카톡 시스템 문구 마커 주석이 없다');
   assert.ok(html.includes('2026-12-21: [공지]'), '공지 접두사 마커 주석이 없다');
   assert.ok(html.includes('2026-12-18/21 자가검증 보완'), '분수 수량 마커 주석이 없다');
 });
