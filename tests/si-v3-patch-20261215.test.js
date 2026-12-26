@@ -120,8 +120,8 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/engineVersion: '2026\.12\.27-si-v13'/, 'Patch 4-C 엔진 버전 태그'],
     [/v3Features: \['date-aware-batch-recall'/, 'Patch 4-C v3 기능 목록'],
     [/classifyDeepIntent\(text\)[\s\S]{0,400}?Number\(deepCls\.score \|\| 0\) >= 4/, 'Patch 5 심층 의도 직결 라우팅'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6 소장 개입 자가검증'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6 정기 순찰 자가검증'],
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6 소장 개입 자가검증'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6 정기 순찰 자가검증'],
     [/if\(resp\.status === 404\)\{ if\(shield && typeof shield\.mark404 === 'function'\) shield\.mark404\(md\); continue; \}/, 'Patch 6-B 404 모델 학습'],
     [/rawParts\.filter\(function\(p\)\{ return p && !p\.thought; \}\)/ , 'Patch 6-B thought 파트 제외']
   ];
@@ -343,7 +343,7 @@ test('⑧ 소장 개입·정기 순찰 대화도 자가검증을 거치고, thou
     assert.equal(out._verification.engine || 'local', 'local');
   });
   const engines = plain(w.jisuQuotaShield.auditLog()).filter(l => l.channel === 'debate').map(l => l.engine);
-  assert.ok(engines.indexOf('super-intel-v12') > -1, '개입·순찰 감사 로그에 v11 엔진 표시가 없다: ' + JSON.stringify(engines));
+  assert.ok(engines.indexOf('super-intel-v13') > -1, '개입·순찰 감사 로그에 v13 엔진 표시가 없다: ' + JSON.stringify(engines));
 
   /* (2) thought 파트를 빼고 JSON 만 읽는다 + 404 모델은 쿨다운 */
   const res = plain(await d.requestDebateOnce(state, 'warning'));

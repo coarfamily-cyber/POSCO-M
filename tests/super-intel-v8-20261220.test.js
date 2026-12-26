@@ -104,9 +104,9 @@ test('① v8 패치 6건 앵커·엔진 태그(2026.12.20-si-v8)·v8 기능 5종
     [/var cleanTxt = String\(t\.text\)\.replace\(\/\\\*\\\*\|__\|`\/g, ''\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)\.slice\(0, 160\);/, 'Patch 3 반응 마크다운 정제'],
     [/반응 마크다운 정제/, 'Patch 3 반응 정제 수리 로그'],
     /* Patch 4 */
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 4 interject 태그'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 4 patrol 태그'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 4 기본 자유대화 태그'],
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 4 interject 태그'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 4 patrol 태그'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 4 기본 자유대화 태그'],
     /* Patch 5 */
     [/\/\* ⑯ 2026-12-20 초지능 v8 — move_work toTarget→newTarget 정규화 및 자기 구역 이동\(No-Op\) 차단 검증 \*\//, 'Patch 5 ⑯ 블록'],
     [/add\('chief-move-noop-and-newtarget', mvOk,/, 'Patch 5 ⑯ 항목'],
@@ -320,7 +320,7 @@ test('⑤ buildLocalFallback 3곳(interject·patrol·기본 자유대화)의 감
   const logs = plain(sh.auditLog()).filter(l => l.channel === 'debate');
   assert.ok(logs.length >= 3, '감사 로그가 3건 미만이다: ' + logs.length);
   const recent = logs.slice(-3).map(l => l.engine);
-  assert.deepEqual(recent, ['super-intel-v12', 'super-intel-v12', 'super-intel-v12'], '감사 태그(interject·patrol·기본 자유대화 v11)가 다르다: ' + JSON.stringify(recent));
+  assert.deepEqual(recent, ['super-intel-v13', 'super-intel-v13', 'super-intel-v13'], '감사 태그(interject·patrol·기본 자유대화 v13)가 다르다: ' + JSON.stringify(recent));
   assert.equal(logs.some(l => l.engine === 'super-intel-v4'), false, '구버전 super-intel-v4 태그가 남았다');
   noOutside(w);
   quietWindow.stop(w);

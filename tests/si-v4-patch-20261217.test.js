@@ -129,9 +129,9 @@ test('① v4 패치 8블록 앵커·엔진 태그(2026.12.17-si-v4)가 반영되
     [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v13', true\)\);/, '패치 6-B 초지능 폴백 태그'],
     [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v13', true\)\);/, '패치 6-B 심층 폴백 태그'],
     /* 패치 6-C */
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, '패치 6-C 소장 개입 태그'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, '패치 6-C 정기 순찰 태그'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, '패치 6-C 자유대화 태그']
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '패치 6-C 소장 개입 태그'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '패치 6-C 정기 순찰 태그'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '패치 6-C 자유대화 태그']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   /* 옛 엔진 태그 잔재 없음 */
@@ -358,7 +358,7 @@ test('⑦ status() v4 노출·폴백 감사 태그 super-intel-v4 — 비서실�
   const dTurns = plain(sh.verifyAndRepairDebate({ turns: [{ zone: 'outbound', text: '출고 L1 상차 지금 바로 시작합니다.' }, { zone: 'packaging', text: '포장 2동 똥백 마무리하고 넘길게.' }, { zone: 'inbound', text: '입고 HH 하차 10분 뒤 붙습니다.' }], verdict: { headline: '출고·포장 순서를 다시 잡아 마감을 맞추겠습니다.', primaryZone: 'outbound', actions: ['1순위: 출고 상차', '2순위: 포장 정리'] } }, state, 'warning', { outbound: { type: '주도형' } }, [], 'gemini'));
   assert.equal(dTurns._verification.repairs.some(r => /턴 상한/.test(r)), false, '3턴 정상 대화에 상한 수리가 붙었다');
   const eng = plain(sh.auditLog()).filter(l => l.channel === 'debate').map(l => l.engine);
-  assert.ok(eng.indexOf('super-intel-v12') > -1, '자유대화 감사 로그에 v11 태그가 없다: ' + JSON.stringify(eng));
+  assert.ok(eng.indexOf('super-intel-v13') > -1, '자유대화 감사 로그에 v13 태그가 없다: ' + JSON.stringify(eng));
 
   /* (3) 일괄처리 자가검증 — 기존 정상 입력이 그대로 통과 */
   const rawB = '오늘 출고 L1 18 TON';

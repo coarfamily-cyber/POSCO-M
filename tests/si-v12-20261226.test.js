@@ -7,7 +7,7 @@
 //   ③ 이메일 읽기: HTML/엔티티/제로폭 정제 · 인용문(>)·이전 스레드·헤더블록·서명·법적 고지 제거 ·
 //              구조화 신호(변경·취소·공지·긴급·TBM·출고요청·일정·품목·톤수·LOT·차량) · 중복 핑거프린트 · 인젝션 격리 ·
 //              일괄처리 파서·비서실장 브리핑 연결 + gmail-bridge.txt(Apps Script) 정제·신호·핑거프린트·testAll_
-//   ④ 공통: selfAudit 27종(→v13 29종) · status() engineVersion si-v13 + v12Features 8종 + v3~v11·llm·selfImprove 유지 · 비서실장 감사 태그 super-intel-v13(자유대화 v12 유지)
+//   ④ 공통: selfAudit 27종(→v13 29종) · status() engineVersion si-v13 + v12Features 8종 + v3~v11·llm·selfImprove 유지 · 감사 태그 super-intel-v13(비서실장·자유대화 통일)
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -127,11 +127,12 @@ test('① si-v12 소스 사양 — engineVersion 2026.12.27-si-v13 · v12Feature
     [/engineVersion: '2026\.12\.27-si-v13'/, 'engineVersion si-v13'],
     [/v12Features: \['chief-multiturn-context-carry', 'chief-compound-question-decompose', 'batch-multizone-list-split', 'batch-fraction-version-falsepositive-guard', 'mail-clean-signals-fingerprint', 'mail-batch-chief-integration', 'unified-v12-audit-tags', 'self-audit-27-checks'\]/, 'v12Features 8종'],
     [/mailRead: \{ clean: cleanMailText, signals: extractMailSignals, fingerprint: mailFingerprint, seenCheck: mailSeenCheck, injection: mailInjectionCheck, parse: mailReadParse, briefing: mailBriefing \}/, 'mailRead 공개 API'],
-    [/'super-intel-v12'/, '감사 태그 super-intel-v12']
+    [/'super-intel-v13'/, '감사 태그 super-intel-v13']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.26-si-v11'/.test(html), false, '옛 엔진 버전(si-v11)이 engineVersion 에 남아 있다');
   assert.equal(/'super-intel-v11'/.test(html), false, '옛 감사 태그(super-intel-v11)가 남아 있다');
+  assert.equal(/'super-intel-v12'/.test(html), false, '옛 감사 태그(super-intel-v12)가 남아 있다');
   /* 기존 계약 유지 */
   [[/v3Features: \['date-aware-batch-recall'/, 'v3Features'], [/v4Features: \['move-work-id-rebind'/, 'v4Features'],
     [/v5Features: \['self-improve-audit'/, 'v5Features'], [/v6Features: \['chronic-first-reallocation-order'/, 'v6Features'],
@@ -525,7 +526,7 @@ test('⑧ selfAudit 29종 29/29 PASS · status() 2026.12.27-si-v13 + v12Features
   quietWindow.stop(w);
 });
 
-test('⑨ 비서실장 폴백 감사 태그 — 401/429 에서도 super-intel-v12 로 무중단 응답한다', async () => {
+test('⑨ 비서실장 폴백 감사 태그 — 401/429 에서도 super-intel-v13 로 무중단 응답한다', async () => {
   const { w, errors } = await load({ 'jisu-chief-gemini-key': 'TEST_KEY' }, (u) => {
     if (/generateContent/.test(u)) return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: { message: 'API key not valid' } }) });
     return Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ error: { message: 'quota' } }) });
@@ -544,7 +545,7 @@ test('⑨ 비서실장 폴백 감사 태그 — 401/429 에서도 super-intel-v1
   for (const tt of ['interject', 'patrol', 'warning']) {
     plain(d.buildLocalFallback(state, tt));
     const lg = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-    assert.equal(lg[lg.length - 1].engine, 'super-intel-v12', tt + ' 감사 태그가 v12 가 아니다');
+    assert.equal(lg[lg.length - 1].engine, 'super-intel-v13', tt + ' 감사 태그가 v13 이 아니다');
   }
   noOutside(w);
   quietWindow.stop(w);

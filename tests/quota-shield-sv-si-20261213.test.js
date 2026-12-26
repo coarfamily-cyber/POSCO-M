@@ -141,7 +141,7 @@ test('② 3대 연결 소스 — 비서실장·일괄처리·구역 자유대화
   assert.match(html, /✨ 자동 분배 완료 \('\+res\.items\.length\+'건\)/, '상태창이 조용한 자동 분배 결과를 보여 주지 않는다');
   assert.match(html, /✨ 일괄 분배 처리 중\.\.\./, '분석 중 안내 문구가 없다');
   /* 구역 자유대화 */
-  assert.match(html, /window\.jisuQuotaShield\.verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, '자유대화 자가검증 연결이 없다');
+  assert.match(html, /window\.jisuQuotaShield\.verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '자유대화 자가검증 연결이 없다');
   assert.match(html, /var models = \(shield && typeof shield\.pickModels === 'function'\) \? shield\.pickModels\(MODELS_FAST\) : MODELS_FAST;/, '자유대화 429 회피가 없다');
   assert.match(html, /return verifyD\(parsed, 'gemini'\);/, '자유대화 턴 검증이 없다');
   /* 구역 캐릭터 자유 반응(추가 시너지) */

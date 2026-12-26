@@ -237,9 +237,9 @@ async def main():
               and dp.get('share') == 53 and dp.get('strat') == 'parallel-split'
               and dt.get('share') == 0 and dt.get('strat') == 'steady-monitor' and dt.get('margin') == round((dt.get('remainHrs') or 0) * 60),
               {'single': ds, 'split': dp, 'steady': dt})
-        check('A-7 감사 태그 유지 — 자유대화 폴백은 super-intel-v12 그대로(이번 패치 범위 밖)', b.get('debateTags') == 'super-intel-v12', b.get('debateTags'))
+        check('A-7 감사 태그 통일 — 자유대화 폴백(verifyAndRepairDebate)도 super-intel-v13', b.get('debateTags') == 'super-intel-v13', b.get('debateTags'))
 
-        shot_pc = os.path.join(OUT, 'posco-m-si-v13-pc-1440-20261227.png')
+        shot_pc = os.path.join(OUT, 'posco-m-si-v13-tags-pc-1440-20261227.png')
         await pg.screenshot(path=shot_pc)
         check('S-1 PC 1440 대시보드 스크린샷 저장', os.path.getsize(shot_pc) > 10000, shot_pc)
         await ctx.close()
@@ -252,7 +252,7 @@ async def main():
         check('B-1 모바일 412 — 엔진 si-v13 · selfAudit 29/29 · 가로 넘침 0 · 2버튼 유지',
               s2.get('engineVersion') == '2026.12.27-si-v13' and au2.get('total') == 29 and au2.get('passed') == 29 and au2.get('failed') == 0
               and s2.get('overflow') == 0 and s2.get('callBtns') == ['cbCallSpk', 'cbCallStart'], s2)
-        shot_m = os.path.join(OUT, 'posco-m-si-v13-mobile-412-20261227.png')
+        shot_m = os.path.join(OUT, 'posco-m-si-v13-tags-mobile-412-20261227.png')
         await pg2.screenshot(path=shot_m)
         check('S-2 모바일 412 스크린샷 저장', os.path.getsize(shot_m) > 10000, shot_m)
         await ctx2.close()

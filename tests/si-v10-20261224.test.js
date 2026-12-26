@@ -130,9 +130,9 @@ test('① si-v10 패치 8건 앵커·엔진 태그(2026.12.24-si-v10)·v10 기�
     [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 7 폴백 태그 v10'],
     /* Patch 8 */
     [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 8 주석'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 interject 태그 v10'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 patrol 태그 v10'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 8 일반 폴백 태그 v10']
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 8 interject 태그 v10'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 8 patrol 태그 v10'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 8 일반 폴백 태그 v10']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.22-si-v9'/.test(html), false, '옛 엔진 버전(si-v9)이 engineVersion 에 남아 있다');
@@ -445,7 +445,7 @@ test('⑦ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 �
     const out = plain(d.buildLocalFallback(state, tt));
     assert.ok(out && Array.isArray(out.turns) && out.turns.length >= 3, tt + ' 폴백 턴이 부족하다');
     const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v12', tt + ' 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v13', tt + ' 감사 태그가 v13 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
     assert.equal(typeof out.verdict.primaryZone, 'string', tt + ' 폴백 결론 primaryZone 이 없다');
   }
   noOutside(w);

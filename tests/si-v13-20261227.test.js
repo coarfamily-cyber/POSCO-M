@@ -8,6 +8,7 @@
 //   ⑤ Patch 4 — selfAudit 29종 29/29 PASS(㉘·㉙ 포함)
 //   ⑥ Patch 5 — status().engineVersion === '2026.12.27-si-v13' · v13Features · 기존 llm·selfImprove 계약 유지
 //   ⑦ Patch 6 — 병목 집중·마감 여유·투입 전략·골든타임 질의 super-intel-v13 직결 라우팅
+//   ⑧ 자유대화 감사 태그 통일 — verifyAndRepairDebate 3곳(interject·patrol·shRaw) super-intel-v13
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -125,7 +126,11 @@ test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v13 · v13Feature
     [/마감\\s\*\(확률\|예측\|시각\|여유\|마진\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|병목\\s\*집중\|투입\\s\*전략\|골든타임\|2구역\\s\*지원/, 'Patch 6 직결 라우팅 정규식'],
     [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v13', true\)\);/, 'Patch 6 nlu 라우팅 태그'],
     [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v13', true\)\);/, 'Patch 6 deepChief 태그'],
-    [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 6 폴백 태그']
+    [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 6 폴백 태그'],
+    /* 2026-12-27 자유대화 감사 태그 통일 — verifyAndRepairDebate 3곳 super-intel-v13 */
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '자유대화 interject 감사 태그 v13'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '자유대화 patrol 감사 태그 v13'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, '자유대화 일반 폴백 감사 태그 v13']
   ];
   /* Patch 2 현장 단위 정규화 3식 — 소스 문자열 그대로 존재 */
   [".replace(/(\\d+(?:[.,]\\d+)?)\\s*포(?=\\s|$|[,/)\\]])/g, '$1 BAG')",
@@ -138,6 +143,8 @@ test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v13 · v13Feature
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.26-si-v12'/.test(html), false, '옛 엔진 버전(si-v12)이 engineVersion 에 남아 있다');
   assert.equal(/engineVersion: '2026\.12\.27-si-v13'/.test(html), true);
+  assert.equal(/'super-intel-v12'/.test(html), false, '옛 자유대화 감사 태그(super-intel-v12)가 남아 있다');
+  assert.equal((html.match(/verifyAndRepairDebate\([^\n]*, 'super-intel-v13'\)/g) || []).length, 3, 'verifyAndRepairDebate v13 감사 태그가 3곳이 아니다');
   /* 기존 계약 유지 */
   [[/v3Features: \['date-aware-batch-recall'/, 'v3Features'], [/v4Features: \['move-work-id-rebind'/, 'v4Features'],
     [/v5Features: \['self-improve-audit'/, 'v5Features'], [/v6Features: \['chronic-first-reallocation-order'/, 'v6Features'],
@@ -418,6 +425,24 @@ test('⑦ 비서실장 fallbackSelfAI v13 — 병목 집중·마감 여유·투�
   await w.jisuChief.ask('안녕 반가워 오늘 기분 어때?');
   await sleep(250);
   assert.ok(selfHosted >= 1, '일반 잡담이 직결 라우팅으로 빠졌다(selfHosted=' + selfHosted + ')');
+  noOutside(w);
+  quietWindow.stop(w);
+});
+
+/* ─────────────── ⑧ 자유대화 감사 태그 v13 통일 ─────────────── */
+test('⑧ 자유대화 verifyAndRepairDebate 감사 태그 — interject·patrol·일반 폴백 모두 super-intel-v13 통일', async () => {
+  const { w, errors } = await load();
+  assert.deepEqual(errors, [], errors.join(' | '));
+  const sh = w.jisuQuotaShield;
+  const d = w.__jisuZoneDebate;
+  const state = d.collectZoneState();
+  for (const tt of ['interject', 'patrol', 'warning']) {
+    const out = plain(d.buildLocalFallback(state, tt));
+    assert.ok(out && Array.isArray(out.turns) && out.turns.length >= 3, tt + ' 폴백 턴이 부족하다');
+    const lg = plain(sh.auditLog()).filter(l => l.channel === 'debate');
+    assert.ok(lg.length >= 1, tt + ' 자유대화 감사 로그가 없다');
+    assert.equal(lg[lg.length - 1].engine, 'super-intel-v13', tt + ' 감사 태그가 v13 이 아니다: ' + JSON.stringify(lg.slice(-1)));
+  }
   noOutside(w);
   quietWindow.stop(w);
 });

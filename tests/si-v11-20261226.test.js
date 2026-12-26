@@ -7,7 +7,7 @@
 //   ⑤ Patch 4 — runSuperIntelligence: 2구역 집중지원 예상 이월(projectedCarryAfterAssist2)·감소폭(carryReduction2) + 통합 운영 준비도(shiftReadiness, 5~100)
 //   ⑥ Patch 5-A/B — selfAudit 23종 23/23 PASS(㉒ chief-followup-and-pct-guard · ㉓ si-v11-assist2-and-readiness) · status() engineVersion si-v11 · v11Features 6종
 //   ⑦ Patch 6-A — 비서실장 fallbackSelfAI: 준비도·건강도·2구역 지원·집중 지원 직결 라우팅 + 감사 태그 super-intel-v13
-//   ⑧ Patch 6-B — 자유대화 buildLocalFallback: interject·patrol·일반 폴백 감사 태그 super-intel-v12
+//   ⑧ Patch 6-B — 자유대화 buildLocalFallback: interject·patrol·일반 폴백 감사 태그 super-intel-v13(2026-12-27 통일)
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -134,9 +134,9 @@ test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.27-si-v13)·v11 �
     [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 6-A 폴백 태그 v11'],
     /* Patch 6-B */
     [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 6-B 주석'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6-B interject 태그 v11'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6-B patrol 태그 v11'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6-B 일반 폴백 태그 v11']
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6-B interject 태그 v11'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6-B patrol 태그 v11'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6-B 일반 폴백 태그 v11']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.24-si-v10'/.test(html), false, '옛 엔진 버전(si-v10)이 engineVersion 에 남아 있다');
@@ -444,7 +444,7 @@ test('⑦ 비서실장 fallbackSelfAI — 준비도·건강도·2구역 지원·
 });
 
 /* ─────────────── ⑧ Patch 6-B ─────────────── */
-test('⑧ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 감사 태그가 모두 super-intel-v12 이다', async () => {
+test('⑧ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 감사 태그가 모두 super-intel-v13 이다', async () => {
   const { w, errors } = await load({ 'jisu-gemini-key': 'TEST_KEY' });
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
@@ -454,7 +454,7 @@ test('⑧ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 �
     const out = plain(d.buildLocalFallback(state, tt));
     assert.ok(out && Array.isArray(out.turns) && out.turns.length >= 3, tt + ' 폴백 턴이 부족하다');
     const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v12', tt + ' 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v13', tt + ' 감사 태그가 v13 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
     assert.equal(typeof out.verdict.primaryZone, 'string', tt + ' 폴백 결론 primaryZone 이 없다');
   }
   noOutside(w);

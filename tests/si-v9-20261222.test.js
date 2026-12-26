@@ -119,7 +119,7 @@ test('① si-v9 패치 8건 앵커·엔진 태그(2026.12.22-si-v9)·v9 기능 6
     [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 6 폴백 태그 v9'],
     /* Patch 7 */
     [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 7 주석'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 7 자유대화 태그 v9'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 7 자유대화 태그 v9'],
     /* Patch 8 */
     [/var verifiedSelf = verifyD\(sParsed, selfRes\.engine\);\s*\n\s*if\(verifiedSelf && \(!verifiedSelf\._verification \|\| verifiedSelf\._verification\.score >= 65\)\)\{/, 'Patch 8 65점 게이트'],
     [/stage:'debate-self-ai', type:'sv-reject', model:selfRes\.engine \|\| 'local-llm', msg:'score=' \+ \(verifiedSelf && verifiedSelf\._verification \? verifiedSelf\._verification\.score : 0\)/, 'Patch 8 sv-reject 텔레메트리'],
@@ -288,7 +288,7 @@ test('⑤ 비서실장 callGemini — 만료·오입력 키(401/403)에서도 �
     const txt = String(w.document.getElementById('cbMsgs').textContent || '').replace(/\s+/g, ' ');
     assert.ok(txt.length > 0, 'HTTP ' + status + ' 폴백 답변이 화면에 없다');
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-    assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v13', 'HTTP ' + status + ' 폴백 감사 태그가 super-intel-v12 이 아니다: ' + JSON.stringify(logs.slice(-1)));
+    assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v13', 'HTTP ' + status + ' 폴백 감사 태그가 super-intel-v13 이 아니다: ' + JSON.stringify(logs.slice(-1)));
     noOutside(w);
     quietWindow.stop(w);
   }
@@ -306,7 +306,7 @@ test('⑥ 자유대화 buildLocalFallback 태그 super-intel-v9 · 온디바이�
   const outD = plain(d.buildLocalFallback(state, 'warning'));
   assert.ok(outD && Array.isArray(outD.turns) && outD.turns.length >= 3, '기본 자유대화 폴백 턴이 부족하다');
   const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-  assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v12', '자유대화 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+  assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v13', '자유대화 감사 태그가 v13 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
 
   /* (2) Patch 8 — 온디바이스 LLM 응답이 자가검증 65점 미만 → sv-reject 기록 · 기억 저장 안 함 · 로컬 폴백 */
   const origSelf = sh.callSelfHostedAI;
