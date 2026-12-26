@@ -87,7 +87,7 @@ const noOutside = w => {
 /* ─────────────── ① 소스 사양 ─────────────── */
 test('① 고성능 업그레이드 마커 — engineVersion(si-v10) 유지·가짜 버전 없음·세 영역 새 코드 반영', () => {
   const must = [
-    [/engineVersion: '2026\.12\.24-si-v10'/, 'engineVersion 유지'],
+    [/engineVersion: '2026\.12\.26-si-v11'/, 'engineVersion 유지'],
     [/function tryParseMatrixBatch\(rawLines, baseYmd\)/, '표 해 넘김 기준일 인자'],
     [/if\(diff < -180\) y \+= 1; else if\(diff > 180\) y -= 1;/, '표 날짜 해 넘김 보정'],
     [/var matrixItems = tryParseMatrixBatch\(rawLines, curDate\);/, '표 파서 호출 기준일'],
@@ -95,7 +95,7 @@ test('① 고성능 업그레이드 마커 — engineVersion(si-v10) 유지·가
     [/var zBareTon = clean\.match/, '폴백 파서 구역+숫자 톤수'],
     [/function baseZoneOf\(t\)\{ return String\(t \|\| ''\)\.split\(':'\)\[0\]; \}/, '일괄처리 상위 구역 비교'],
     [/it\.target = f\.target;/, '세부 대상버튼 보정'],
-    [/\.replace\(\/드럼\/g, 'drum'\)\.replace\(\/롤\/g, 'roll'\)\.replace\(\/박스\/g, 'box'\)/, '드럼/롤/박스 준중복 키'],
+    [/\.replace\(\/드럼\/g, 'drum'\)\.replace\(\/롤\/g, 'roll'\)\s*\.replace\(\/파렛트\|팔레트\/g, 'plt'\)\.replace\(\/박스\|상자\/g, 'box'\)/, '드럼/롤/박스 준중복 키'],
     [/var dupZoneKey = String\(act\.target \|\| ''\)\.split\(':'\)\[0\];/, '비서실장 하위 타겟 중복 비교'],
     [/var zoneScope = function\(idx\)\{/, '구역별 건수 오경고 제외'],
     [/var mDoneRev = String\(res\.reply \|\| ''\)\.match/, '역순 완료 건수 검증'],
@@ -105,7 +105,7 @@ test('① 고성능 업그레이드 마커 — engineVersion(si-v10) 유지·가
     [/var remItems = siEffectivePending\(tot\) \+ \(tot\.carried \|\| 0\) \+ \(tot\.working \|\| 0\) \* 0\.4;/, 'remItems 보정 적용']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
-  assert.equal(/engineVersion: '2026\.12\.24-si-v11'/.test(html), false, '가짜 버전 태그가 생겼다');
+  assert.equal(/engineVersion: '2026\.12\.26-si-v12'/.test(html), false, '가짜 버전 태그가 생겼다');
 
   const bmust = [
     [/htmlToText: htmlToText,/, 'HTML 본문 변환 노출'],

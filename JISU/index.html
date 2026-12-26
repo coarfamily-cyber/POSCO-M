@@ -32469,6 +32469,23 @@ paint()})();</script>
         cleanActions.push(act);
       });
       res.actions = cleanActions;
+      /* 2026-12-26 자가검증 v11 — 후속 추천 질문(followups) 중복·빈값·장문 정제 및 3개 캡 */
+      if(Array.isArray(res.followups) && res.followups.length){
+        var fuSeen = {}, cleanFu = [];
+        res.followups.forEach(function(q){
+          var s = String(q || '').replace(/^[\s\-•▪▶*]+/, '').replace(/\s+/g, ' ').trim();
+          if(s.length < 2) return;
+          if(s.length > 40) s = s.slice(0, 40).trim();
+          var k = s.replace(/\s+/g, '').toLowerCase();
+          if(fuSeen[k]) return;
+          fuSeen[k] = 1;
+          cleanFu.push(s);
+        });
+        if(cleanFu.length !== res.followups.length){
+          repairs.push('후속 질문 중복·형식 정제(' + cleanFu.length + '건)');
+        }
+        res.followups = cleanFu.slice(0, 3);
+      }
       if(strict && (!Array.isArray(res.followups) || !res.followups.length)){
         res.followups = ['초지능 전체 진단해줘', '18시 마감 확률 예측해줘', '병목 구역 분석해줘'];
       }
@@ -32561,6 +32578,16 @@ paint()})();</script>
           if(isFinite(claimedTot) && ((actualTot === 0 && claimedTot > 0) || Math.abs(claimedTot - actualTot) >= 2)){
             warnings.push('스냅샷 전체 건수(' + actualTot + '건)와 응답 전체(' + claimedTot + '건) 불일치');
             score -= 4;
+          }
+        }
+        /* 2026-12-26 자가검증 v11 — 전체 진행률/완료율(%) 15%p 이상 환각 교차검증 */
+        var mPct = String(res.reply || '').match(/(?:전체\s*)?(?:진행률|완료율)\s*(?:은|는|이|가|:)?\s*(\d{1,3})\s*%/);
+        if(mPct && !zoneScope(mPct.index) && Number(totChk.total || 0) > 0){
+          var claimedPct = Number(mPct[1]);
+          var actualPct = Math.round((Number(totChk.done || 0) / Math.max(1, Number(totChk.total || 1))) * 100);
+          if(isFinite(claimedPct) && claimedPct <= 100 && Math.abs(claimedPct - actualPct) >= 15){
+            warnings.push('스냅샷 진행률(' + actualPct + '%)과 응답 진행률(' + claimedPct + '%) 불일치');
+            score -= 6;
           }
         }
       }
@@ -32748,16 +32775,18 @@ paint()})();</script>
             .replace(/백|포(?=[\s,.)]|$)/g, 'bag').replace(/킬로|키로/g, 'kg')
             .replace(/롯트|로트/g, 'lot').replace(/파렛트|팔레트/g, 'plt').replace(/박스/g, 'box')
             .replace(/드럼/g, 'drum').replace(/롤/g, 'roll')
+            .replace(/파렛트|팔레트/g, 'plt').replace(/박스|상자/g, 'box')
+            .replace(/세트|셋/g, 'set').replace(/포대/g, 'bag')
             .replace(/\s+/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
         }
         var used = {};
         out.forEach(function(it){
           /* 2026-12-24 자가검증 v10 — LLM 출력 선행 불릿(-, •, ▪, ▶, ※) 및 연속 공백 정제 */
           if(it && typeof it.text === 'string'){
-            var cleaned = it.text.replace(/^[\s\-•▪▶※*]+/, '').replace(/\s+/g, ' ').trim();
+            var cleaned = it.text.replace(/^[\s\-•▪▶※*]+/, '').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim();
             if(cleaned && cleaned !== it.text){
               it.text = cleaned;
-              repairs.push('항목 선행 기호·공백 정제');
+              repairs.push('항목 선행·말미 기호 및 공백 정제');
             }
           }
           for(var i = 0; i < flat.length; i++){
@@ -32781,7 +32810,15 @@ paint()})();</script>
           }
         });
       })();
-
+      /* 2026-12-26 자가검증 v11 — jisuBatchApi 유무와 무관하게 선행 불릿·말미 구두점·연속 공백 상시 정제 */
+      out.forEach(function(it){
+        if(!it || typeof it.text !== 'string') return;
+        var cleaned = it.text.replace(/^[\s\-•▪▶※*]+/, '').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim();
+        if(cleaned && cleaned !== it.text){
+          it.text = cleaned;
+          repairs.push('항목 선행·말미 기호 및 공백 정제');
+        }
+      });
       var finalScore = Math.max(60, Math.min(100, Math.round(score)));
       var avgEntropy = out.length ? Math.round((entropySum / out.length) * 100) / 100 : 0;
       recordAudit('batch', engine || 'local', finalScore, repairs, warnings, { pb:readPlaybook().length, wh:readWarehouse() ? 1 : 0 });
@@ -32872,6 +32909,32 @@ paint()})();</script>
         });
         if(dedupActs.length !== vd.actions.length) repairs.push('결론 액션 중복·공백 정리');
         vd.actions = dedupActs.slice(0, 4);
+      }
+      /* 2026-12-26 자가검증 v11 — 자유대화 턴 마크다운·양끝 따옴표 정제 및 결론 액션 중복/3개 캡 */
+      cleanTurns = cleanTurns.map(function(t){
+        var rawT = String(t.text || '');
+        var normT = rawT.replace(/\*\*|__|`/g, '').replace(/^["'“”]+|["'“”]+$/g, '').replace(/\s+/g, ' ').trim();
+        if(normT && normT !== rawT){
+          repairs.push('대화 턴 서식 기호 정제');
+          return { zone: t.zone, text: normT };
+        }
+        return t;
+      });
+      if(Array.isArray(vd.actions) && vd.actions.length){
+        var actSeen = {}, normActs = [];
+        vd.actions.forEach(function(a){
+          var s = String(a || '').replace(/^[\s\-•▪▶*]+/, '').replace(/\s+/g, ' ').trim();
+          if(s.length < 3) return;
+          var ak = s.replace(/\s+/g, '').toLowerCase();
+          if(actSeen[ak]) return;
+          actSeen[ak] = 1;
+          normActs.push(s.slice(0, 120));
+        });
+        if(normActs.length !== vd.actions.length){
+          repairs.push('결론 실행안 중복·기호 정제');
+          score -= 2;
+        }
+        vd.actions = normActs.slice(0, 3);
       }
       if(!Array.isArray(vd.actions) || vd.actions.length < 2){
         vd.actions = fallback.verdict.actions;
@@ -33187,13 +33250,18 @@ paint()})();</script>
           + (pbList.length ? (' · 플레이북 ' + pbList.length + '건 기준 감시 중') : '')
       };
 
-      /* 2026-12-24 초지능 v10 — 현 속도 예상 이월(projectedCarryCount) + 지원 투입 시 이월 감소폭(carryReduction) & 부족 속도(velocityGap) */
+      /* 2026-12-26 초지능 v11 — 현 속도 예상 이월 + 1구역/2구역 집중지원 이월 감소폭 & 통합 운영 준비도(shiftReadiness) */
       var projectedDone = Math.floor(effectiveVel * Math.max(0, remainHrs));
       var projectedCarryCount = remItems <= 0.1 ? 0 : Math.max(0, Math.ceil(remItems - projectedDone));
       var assistedDone = Math.floor((effectiveVel * (reallocation ? 1.24 : 1.0)) * Math.max(0, remainHrs));
       var projectedCarryAfterAssist = remItems <= 0.1 ? 0 : Math.max(0, Math.ceil(remItems - assistedDone));
       var carryReduction = Math.max(0, projectedCarryCount - projectedCarryAfterAssist);
+      var assisted2Done = Math.floor((effectiveVel * (reallocation ? 1.38 : 1.15)) * Math.max(0, remainHrs));
+      var projectedCarryAfterAssist2 = remItems <= 0.1 ? 0 : Math.max(0, Math.ceil(remItems - assisted2Done));
+      var carryReduction2 = Math.max(0, projectedCarryCount - projectedCarryAfterAssist2);
       var velocityGap = remItems <= 0.1 ? 0 : Number(Math.max(0, reqVelocity - effectiveVel).toFixed(2));
+      var urgencyPenalty = deadlineUrgency === 'critical' ? 12 : (deadlineUrgency === 'watch' ? 5 : 0);
+      var shiftReadiness = Math.max(5, Math.min(100, Math.round(consensusScore - urgencyPenalty - Math.min(10, rippleAffectedCount * 2))));
       var topCheck = topBottleneck
         ? ('[' + riskLevel + '] ' + topBottleneck.label + ' 잔여·이월 우선 점검'
             + (reallocation ? (' (' + reallocation.from[0] + ' 지원 시 마감확률 ' + reallocation.afterProb + '%' + (carryReduction > 0 ? (', 이월 -' + carryReduction + '건') : '') + ')') : '')
@@ -33203,9 +33271,12 @@ paint()})();</script>
       return {
         deadlineProb: deadlineProb,
         deadlineUrgency: deadlineUrgency,
+        shiftReadiness: shiftReadiness,
         projectedCarryCount: projectedCarryCount,
         projectedCarryAfterAssist: projectedCarryAfterAssist,
         carryReduction: carryReduction,
+        projectedCarryAfterAssist2: projectedCarryAfterAssist2,
+        carryReduction2: carryReduction2,
         velocityGap: velocityGap,
         topCheck: topCheck,
         etaCloseKst: etaCloseKst,
@@ -34922,6 +34993,40 @@ paint()})();</script>
           && pzFix && pzFix.verdict && pzFix.verdict.primaryZone === 'outbound');
         add('si-v10-carry-reduction-and-primary-zone', p10Ok, 'gap=' + (p10 ? p10.velocityGap : -1) + ' / pz=' + (pzFix && pzFix.verdict ? pzFix.verdict.primaryZone : ''));
       }catch(_){ add('si-v10-carry-reduction-and-primary-zone', false, 'error'); }
+      /* ㉒ 2026-12-26 초지능 v11 — 비서실장 후속질문 중복 정제 & 전체 진행률(%) 환각 교차검증 */
+      try{
+        var pctSnap = { totals: { total: 10, done: 2, working: 2, carried: 2, pending: 4, remaining: 8 }, zones: [] };
+        var c11 = verifyAndRepairChief(
+          { reply: '전체 진행률 90%로 순조롭습니다.', actions: [], followups: ['병목 분석해줘', '병목 분석해줘', '- 마감 확률 예측해줘'] },
+          '전체 진행률 알려줘', pctSnap, 'self-audit', { strict: true }
+        );
+        var hasPctWarn = !!(c11 && c11._verification && Array.isArray(c11._verification.warnings)
+          && c11._verification.warnings.some(function(w){ return /진행률/.test(w); }));
+        var fuCleanOk = !!(c11 && Array.isArray(c11.followups) && c11.followups.length === 2 && c11.followups[1] === '마감 확률 예측해줘');
+        add('chief-followup-and-pct-guard', hasPctWarn && fuCleanOk, 'warn=' + hasPctWarn + ', fu=' + (c11 && c11.followups ? c11.followups.length : 0));
+      }catch(_){ add('chief-followup-and-pct-guard', false, 'error'); }
+      /* ㉓ 2026-12-26 초지능 v11 — 2구역 집중지원 이월 감소폭·운영 준비도(shiftReadiness) 및 자유대화 액션 정제 */
+      try{
+        var p11 = runSuperIntelligence({
+          totals: { total: 16, done: 2, working: 1, carried: 4, pending: 9, remaining: 14 },
+          zones: [
+            { key: 'outbound', label: '출고', total: 8, done: 1, working: 0, pending: 3, carried: 4, items: [{ text: 'L1 18 TON', status: '이월', urgent: true, carryCount: 2 }] },
+            { key: 'inbound', label: '입고', total: 4, done: 1, working: 1, pending: 2, carried: 0, items: [] },
+            { key: 'environment', label: '환경', total: 2, done: 0, working: 0, pending: 0, carried: 0, items: [] },
+            { key: 'pitch', label: '피치', total: 2, done: 0, working: 0, pending: 0, carried: 0, items: [] }
+          ]
+        });
+        var d11 = verifyAndRepairDebate(
+          { turns: [{ zone: 'outbound', text: '**출고 이월 물량이 밀려서 바로 지원이 필요합니다**' }, { zone: 'environment', text: '"환경 구역 여유 있으니 지금 바로 지원 들어가겠습니다"' }, { zone: 'outbound', text: '감사합니다, 1번 라인부터 동선 맞춰 진행합시다' }], verdict: { headline: '출고 지원', primaryZone: 'outbound', actions: ['- 1순위: 출고 지원', '- 1순위: 출고 지원', '2순위: 잔여 확인'] } },
+          [{ key: 'outbound', name: '출고', badge: '이월 4건', score: 12 }, { key: 'environment', name: '환경', badge: '정상', score: 0 }],
+          'auto', {}, [], 'self-audit'
+        );
+        var p11Ok = !!(p11 && typeof p11.shiftReadiness === 'number' && p11.shiftReadiness >= 5 && p11.shiftReadiness <= 100
+          && typeof p11.projectedCarryAfterAssist2 === 'number' && typeof p11.carryReduction2 === 'number'
+          && p11.carryReduction2 >= p11.carryReduction
+          && d11 && d11.turns[0].text === '출고 이월 물량이 밀려서 바로 지원이 필요합니다' && d11.verdict.actions.length === 2);
+        add('si-v11-assist2-and-readiness', p11Ok, 'ready=' + (p11 ? p11.shiftReadiness : -1) + ' / red2=' + (p11 ? p11.carryReduction2 : -1));
+      }catch(_){ add('si-v11-assist2-and-readiness', false, 'error'); }
       var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
       var res = {
         at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
@@ -34933,7 +35038,8 @@ paint()})();</script>
           '3대 기능(비서실장·일괄처리·자유대화)의 429 쿨다운과 자가검증 탈락 이력을 통합 동기화한다',
           'move_work는 newTarget으로 정규화하고 동일 구역 No-Op 이동은 자동 차단한다',
           '이월·잔여·완료 건수는 과대·축소 환각을 모두 양방향 차단하고 중복 액션은 자동 정리한다',
-          '지원 투입 시 이월 감소폭(carryReduction)·필요 속도 격차(velocityGap)와 자유대화 primaryZone을 자동 검증한다']
+          '지원 투입 시 이월 감소폭(carryReduction)·필요 속도 격차(velocityGap)와 자유대화 primaryZone을 자동 검증한다',
+          '비서실장 진행률(%) 환각·후속질문 중복과 2구역 집중지원 이월감소(carryReduction2)·운영 준비도(shiftReadiness)를 통합 검증한다']
       };
       try{
         /* 자가진단 결과를 저장할 때 학습 규칙(learnedZoneRules)·실패 기록(failures)은 보존한다 */
@@ -35033,7 +35139,7 @@ paint()})();</script>
           return { ch: l.channel || l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
         });
         return {
-          engineVersion: '2026.12.24-si-v10',
+          engineVersion: '2026.12.26-si-v11',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
           v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
           v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard', 'batch-learning-v2', 'batch-initials-zone', 'batch-date-range-14cap', 'batch-duplicate-cleanup', 'batch-unit-normalize', 'ai-ocr-failure-fallback'],
@@ -35043,6 +35149,7 @@ paint()})();</script>
           v8Features: ['chief-move-newtarget-and-noop-guard', 'batch-bag-kg-near-dupe-and-si-bridge', 'debate-echo-turn-and-reaction-markdown-strip', 'local-debate-v8-audit-tag', 'self-audit-17-checks'],
           v9Features: ['chief-zero-underreport-guard', 'batch-align-full-unit-norm', 'si-projected-carry-and-topcheck', 'chief-auth-401-403-nonstop-fallback', 'debate-self-ai-reject-telemetry', 'self-audit-19-checks'],
           v10Features: ['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'],
+          v11Features: ['chief-followup-dedupe-and-pct-guard', 'batch-pallet-box-set-norm', 'debate-action-norm-and-quote-strip', 'si-assist2-carry-and-shift-readiness', 'unified-v11-audit-tags', 'self-audit-23-checks'],
           llmEnabled: isLocalLlmEnabled(),
           /* 2026-12-22 패치 5 After 블록에 빠진 기존 필드(llm: localLlmState) 복원 — 이전 상태 계약 유지 */
           llm: localLlmState,
@@ -37335,16 +37442,16 @@ paint()})();</script>
       if(!shield || typeof shield.localChiefReply !== 'function') return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       /* 초지능 진단·자가검증·실행 액션·예상 마감 시각은 즉시 자체 초지능+자가검증 엔진으로 정확하게 처리한다 */
       var nlu = shield.localChiefReply(text, snap);
-      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측|시각)|예상\s*마감|언제\s*끝|이월.*줄|속도\s*(부족|격차)|필요\s*속도|연쇄|시뮬레이션|재배치|병목|위원회/.test(String(text || ''))){
-        return Promise.resolve(verifyChief(nlu, 'super-intel-v10', true));
+      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측|시각)|예상\s*마감|언제\s*끝|이월.*줄|속도\s*(부족|격차)|필요\s*속도|준비도|건강도|2구역\s*지원|집중\s*지원|연쇄|시뮬레이션|재배치|병목|위원회/.test(String(text || ''))){
+        return Promise.resolve(verifyChief(nlu, 'super-intel-v11', true));
       }
-      /* 2026-12-24 초지능 v10 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
+      /* 2026-12-26 초지능 v11 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
       if(typeof shield.classifyDeepIntent === 'function' && typeof shield.deepChiefReply === 'function'){
         var deepCls = shield.classifyDeepIntent(text);
         if(deepCls && deepCls.intent !== 'general' && Number(deepCls.score || 0) >= 4){
           var deepOut = shield.deepChiefReply(text, snap, { intent: deepCls.intent });
           if(deepOut && deepOut.reply){
-            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v10', true));
+            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v11', true));
           }
         }
       }
@@ -37358,8 +37465,8 @@ paint()})();</script>
           if(checked && checked._verification && checked._verification.score >= 70) return checked;
           try{ if(window.jisuSelfImprove && typeof window.jisuSelfImprove.recordFailure === 'function') window.jisuSelfImprove.recordFailure({ stage:'chief-self-ai', type:'sv-reject', model:selfRes.engine || 'local-llm', msg:'score=' + (checked && checked._verification ? checked._verification.score : 0) }); }catch(_){}
         }
-        return verifyChief(nlu, 'super-intel-v10', true);
-      }).catch(function(){ return verifyChief(nlu, 'super-intel-v10', true); });
+        return verifyChief(nlu, 'super-intel-v11', true);
+      }).catch(function(){ return verifyChief(nlu, 'super-intel-v11', true); });
     }
     function next(){
       if(!key || i >= order.length) return fallbackSelfAI();
@@ -44180,7 +44287,7 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v10')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v11')
         : interjectOut;
     }
     /* V4 정기 순찰 — 경고가 없어도 현장 점검 대화로 채운다("터지기 직전" 같은 경고 문구를 쓰지 않는다) */
@@ -44202,14 +44309,14 @@ paint()})();</script>
         }
       };
       return (window.jisuQuotaShield && typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v10')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v11')
         : patrolOut;
     }
-    /* 2026-12-24 초지능 v10 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 */
+    /* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 */
     if(window.jisuQuotaShield && typeof window.jisuQuotaShield.localZoneDebate === 'function'){
       var shRaw = window.jisuQuotaShield.localZoneDebate(state, triggerType, ZONE_PERSONA, longOverdueZones(state));
       return (typeof window.jisuQuotaShield.verifyAndRepairDebate === 'function')
-        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v10')
+        ? window.jisuQuotaShield.verifyAndRepairDebate(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones(state), 'super-intel-v11')
         : shRaw;
     }
     var turns = [

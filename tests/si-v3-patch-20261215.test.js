@@ -117,11 +117,11 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/var whatIfMatrix = \{/, 'Patch 4 What-If 매트릭스'],
     [/assist2: \{\s*\n\s*label: reallocation && reallocation\.from\.length > 1/, 'Patch 4 assist2 2구역 집중지원'],
     [/chronicBoost: chronicBoost,\s*\n\s*whatIfMatrix: whatIfMatrix,/, 'Patch 4-B 반환 객체 노출'],
-    [/engineVersion: '2026\.12\.24-si-v10'/, 'Patch 4-C 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.26-si-v11'/, 'Patch 4-C 엔진 버전 태그'],
     [/v3Features: \['date-aware-batch-recall'/, 'Patch 4-C v3 기능 목록'],
     [/classifyDeepIntent\(text\)[\s\S]{0,400}?Number\(deepCls\.score \|\| 0\) >= 4/, 'Patch 5 심층 의도 직결 라우팅'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 6 소장 개입 자가검증'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 6 정기 순찰 자가검증'],
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 6 소장 개입 자가검증'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 6 정기 순찰 자가검증'],
     [/if\(resp\.status === 404\)\{ if\(shield && typeof shield\.mark404 === 'function'\) shield\.mark404\(md\); continue; \}/, 'Patch 6-B 404 모델 학습'],
     [/rawParts\.filter\(function\(p\)\{ return p && !p\.thought; \}\)/ , 'Patch 6-B thought 파트 제외']
   ];
@@ -302,7 +302,7 @@ test('⑦ API 한도·오프라인 폴백에서도 심층 질문은 자체 추�
   const head = deep.replace(/\s+/g, ' ').slice(0, 24);
   assert.ok(txt.indexOf(head) > -1, '심층 코어 답변이 화면에 없다: 화면=' + txt.slice(-160) + ' / 기대=' + head);
   const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
-  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v10', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
+  assert.ok(logs.length >= 1 && logs[logs.length - 1].engine === 'super-intel-v11', '폴백 답변 엔진 표시: ' + JSON.stringify(logs.slice(-1)));
 
   /* 얕은 질문(의도 점수 4 미만)은 심층 코어로 보내지 않는다 */
   const shallow = plain(sh.classifyDeepIntent('일정표 보여줘'));
@@ -343,7 +343,7 @@ test('⑧ 소장 개입·정기 순찰 대화도 자가검증을 거치고, thou
     assert.equal(out._verification.engine || 'local', 'local');
   });
   const engines = plain(w.jisuQuotaShield.auditLog()).filter(l => l.channel === 'debate').map(l => l.engine);
-  assert.ok(engines.indexOf('super-intel-v10') > -1, '개입·순찰 감사 로그에 v10 엔진 표시가 없다: ' + JSON.stringify(engines));
+  assert.ok(engines.indexOf('super-intel-v11') > -1, '개입·순찰 감사 로그에 v11 엔진 표시가 없다: ' + JSON.stringify(engines));
 
   /* (2) thought 파트를 빼고 JSON 만 읽는다 + 404 모델은 쿨다운 */
   const res = plain(await d.requestDebateOnce(state, 'warning'));

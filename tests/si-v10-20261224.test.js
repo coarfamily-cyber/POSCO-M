@@ -99,19 +99,19 @@ test('① si-v10 패치 8건 앵커·엔진 태그(2026.12.24-si-v10)·v10 기�
     /* Patch 2 */
     [/\.replace\(\/드럼\/g, 'drum'\)\.replace\(\/롤\/g, 'roll'\)/, 'Patch 2 드럼/롤 정규화'],
     [/\/\* 2026-12-24 자가검증 v10 — LLM 출력 선행 불릿\(-, •, ▪, ▶, ※\) 및 연속 공백 정제 \*\//, 'Patch 2 불릿 정제 주석'],
-    [/var cleaned = it\.text\.replace\(\/\^\[\\s\\-•▪▶※\*\]\+\/, ''\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\);/, 'Patch 2 불릿 정제 식'],
-    [/repairs\.push\('항목 선행 기호·공백 정제'\);/, 'Patch 2 불릿 정제 기록'],
+    [/var cleaned = it\.text\.replace\(\/\^\[\\s\\-•▪▶※\*\]\+\/, ''\)\.replace\(\/\[.,;\]\+\$\/, ''\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\);/, 'Patch 2 불릿 정제 식'],
+    [/repairs\.push\('항목 선행·말미 기호 및 공백 정제'\);/, 'Patch 2 불릿 정제 기록'],
     /* Patch 3 */
     [/\/\* 2026-12-24 자가검증 v10 — 결론 primaryZone 누락·오타 시 최상위 경고\/첫 발언 구역으로 자동 보정 \*\//, 'Patch 3 주석'],
     [/repairs\.push\('결론 주구역키 자동 보정\(' \+ inferredPz \+ '\)'\);/, 'Patch 3 보정 기록'],
     [/var pzTopAlerts = state \? \(Array\.isArray\(state\.alerts\) \? state\.alerts : \(Array\.isArray\(state\) \? state : \[\]\)\) : \[\];/, 'Patch 3 state 객체/배열 안전 읽기'],
     /* Patch 4 */
-    [/\/\* 2026-12-24 초지능 v10 — 현 속도 예상 이월\(projectedCarryCount\) \+ 지원 투입 시 이월 감소폭\(carryReduction\) & 부족 속도\(velocityGap\) \*\//, 'Patch 4 주석'],
+    [/\/\* 2026-12-26 초지능 v11 — 현 속도 예상 이월 \+ 1구역\/2구역 집중지원 이월 감소폭 & 통합 운영 준비도\(shiftReadiness\) \*\//, 'Patch 4 주석'],
     [/var assistedDone = Math\.floor\(\(effectiveVel \* \(reallocation \? 1\.24 : 1\.0\)\) \* Math\.max\(0, remainHrs\)\);/, 'Patch 4 지원 후 완료 계산'],
     [/var carryReduction = Math\.max\(0, projectedCarryCount - projectedCarryAfterAssist\);/, 'Patch 4 carryReduction'],
     [/var velocityGap = remItems <= 0\.1 \? 0 : Number\(Math\.max\(0, reqVelocity - effectiveVel\)\.toFixed\(2\)\);/, 'Patch 4 velocityGap'],
     [/\(carryReduction > 0 \? \(', 이월 -' \+ carryReduction \+ '건'\) : ''\)/, 'Patch 4 topCheck 반영'],
-    [/projectedCarryAfterAssist: projectedCarryAfterAssist,\s*\n\s*carryReduction: carryReduction,\s*\n\s*velocityGap: velocityGap,/, 'Patch 4 반환 객체 노출'],
+    [/projectedCarryAfterAssist: projectedCarryAfterAssist,\s*\n\s*carryReduction: carryReduction,\s*\n\s*projectedCarryAfterAssist2: projectedCarryAfterAssist2,\s*\n\s*carryReduction2: carryReduction2,\s*\n\s*velocityGap: velocityGap,/, 'Patch 4 반환 객체 노출'],
     /* Patch 5 */
     [/\/\* ⑳ 2026-12-24 초지능 v10 — 비서실장 중복 액션 자동 제거 & 완료 건수 환각 양방향 가드 검증 \*\//, 'Patch 5 ⑳ 블록'],
     [/add\('chief-action-dedupe-and-done-guard', d10Ok,/, 'Patch 5 ⑳ 항목'],
@@ -120,19 +120,19 @@ test('① si-v10 패치 8건 앵커·엔진 태그(2026.12.24-si-v10)·v10 기�
     [/이월·잔여·완료 건수는 과대·축소 환각을 모두 양방향 차단하고 중복 액션은 자동 정리한다/, 'Patch 5 교훈 1'],
     [/지원 투입 시 이월 감소폭\(carryReduction\)·필요 속도 격차\(velocityGap\)와 자유대화 primaryZone을 자동 검증한다/, 'Patch 5 교훈 2'],
     /* Patch 6 */
-    [/engineVersion: '2026\.12\.24-si-v10'/, 'Patch 6 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.26-si-v11'/, 'Patch 6 엔진 버전 태그'],
     [/v10Features: \['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'\]/, 'Patch 6 v10 기능 6종'],
     [/selfImprove: \{ learnedRules: \(function\(\)\{ try\{ var o=loadJson\(SELF_IMPROVE_KEY,\{\}\)\|\|\{\}; return Array\.isArray\(o\.learnedZoneRules\)/, 'Patch 6 selfImprove 계약 유지(패치 문서 누락 필드 복원)'],
     /* Patch 7 */
-    [/마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|연쇄\|시뮬레이션\|재배치\|병목\|위원회/, 'Patch 7 v10 직결 라우팅 정규식'],
-    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v10', true\)\);/, 'Patch 7 nlu 라우팅 태그 v10'],
-    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v10', true\)\);/, 'Patch 7 deepChief 태그 v10'],
-    [/return verifyChief\(nlu, 'super-intel-v10', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v10', true\); \}\);/, 'Patch 7 폴백 태그 v10'],
+    [/마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|2구역\\s\*지원\|집중\\s\*지원\|연쇄\|시뮬레이션\|재배치\|병목\|위원회/, 'Patch 7 v10 직결 라우팅 정규식'],
+    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v11', true\)\);/, 'Patch 7 nlu 라우팅 태그 v10'],
+    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v11', true\)\);/, 'Patch 7 deepChief 태그 v10'],
+    [/return verifyChief\(nlu, 'super-intel-v11', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v11', true\); \}\);/, 'Patch 7 폴백 태그 v10'],
     /* Patch 8 */
-    [/\/\* 2026-12-24 초지능 v10 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 8 주석'],
-    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 8 interject 태그 v10'],
-    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 8 patrol 태그 v10'],
-    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v10'\)/, 'Patch 8 일반 폴백 태그 v10']
+    [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 8 주석'],
+    [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 interject 태그 v10'],
+    [/verifyAndRepairDebate\(patrolOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 patrol 태그 v10'],
+    [/verifyAndRepairDebate\(shRaw, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v11'\)/, 'Patch 8 일반 폴백 태그 v10']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.22-si-v9'/.test(html), false, '옛 엔진 버전(si-v9)이 engineVersion 에 남아 있다');
@@ -244,7 +244,7 @@ test('③ verifyAndRepairBatch — 선행 불릿·연속 공백 정제 + 드럼�
     assert.ok(bTexts.includes('포장 2 LOT'), '불릿/공백 정제 후 포장 표기가 없다: ' + JSON.stringify(bTexts));
     assert.ok(bTexts.every(t => !/^[\s\-•▪▶※*]/.test(t)), '선행 불릿이 남았다: ' + JSON.stringify(bTexts));
     assert.ok(bTexts.every(t => !/\s{2,}/.test(t)), '연속 공백이 남았다: ' + JSON.stringify(bTexts));
-    assert.ok((rBull.verification.repairs || []).some(x => /항목 선행 기호·공백 정제/.test(x)), '불릿 정제 repair 기록이 없다: ' + JSON.stringify(rBull.verification.repairs));
+    assert.ok((rBull.verification.repairs || []).some(x => /항목 선행·말미 기호 및 공백 정제/.test(x)), '불릿 정제 repair 기록이 없다: ' + JSON.stringify(rBull.verification.repairs));
 
     /* (2) 드럼/롤 단위 정규화 — '4드럼'·'2롤' 이 앱 파서의 '4 DRUM'·'2 ROLL' 과 같은 단위로 정렬 */
     w.jisuBatchApi.parse = () => [{ date: KST, items: [
@@ -374,13 +374,13 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
   assert.equal(pIdle.projectedCarryCount, 0); assert.equal(pIdle.projectedCarryAfterAssist, 0);
   assert.equal(pIdle.carryReduction, 0); assert.equal(pIdle.velocityGap, 0);
 
-  /* Patch 5 — 자가진단 21종 21/21 */
+  /* Patch 5 — 자가진단 23종 23/23 (si-v11 확장) */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 21, '자가진단 항목 수가 21이 아니다: ' + audit.total);
+  assert.equal(audit.total, 23, '자가진단 항목 수가 23이 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 21, '자가진단 통과 수가 21이 아니다: ' + audit.passed);
+  assert.equal(audit.passed, 23, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
-  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone'];
+  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness'];
   expected.forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids)));
   const c20 = audit.checks.find(c => c.id === 'chief-action-dedupe-and-done-guard');
   assert.equal(c20.ok, true, '⑳ 실패: ' + c20.detail);
@@ -394,7 +394,7 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
 
   /* Patch 6 — status() */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.24-si-v10', '엔진 버전이 si-v10 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.26-si-v11', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v10Features, ['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'], 'v10 기능 목록이 다르다: ' + JSON.stringify(st.v10Features));
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
   assert.equal(st.v4Features.length, 5, 'v4Features 유지 실패');
@@ -406,7 +406,7 @@ test('⑤ diagnose() 지원 후 예상 이월·감소폭·속도격차 · selfAu
   assert.equal(st.v9Features.length, 6, 'v9Features 유지 실패');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다');
   assert.ok(st.selfImprove && typeof st.selfImprove.learnedRules === 'number' && typeof st.selfImprove.failures === 'number', 'status().selfImprove 계약이 사라졌다: ' + JSON.stringify(st.selfImprove));
-  assert.equal(st.selfVerification.selfAudit.total, 21, 'status() selfAudit total 이 21이 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 23, 'status() selfAudit total 이 23이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);
@@ -427,7 +427,7 @@ test('⑥ 비서실장 callGemini — 이월 감소·필요 속도 질의 직결
     assert.equal(okAsk, true, '질의 응답이 중단됐다: ' + q);
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1, '비서실장 감사 로그가 없다: ' + q);
-    assert.equal(logs[logs.length - 1].engine, 'super-intel-v10', '비서실장 감사 태그가 v10 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v11', '비서실장 감사 태그가 v11 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
   }
   assert.ok(calls.length >= 1, 'Gemini 호출이 없었다');
   noOutside(w);
@@ -445,7 +445,7 @@ test('⑦ 자유대화 buildLocalFallback — interject·patrol·일반 폴백 �
     const out = plain(d.buildLocalFallback(state, tt));
     assert.ok(out && Array.isArray(out.turns) && out.turns.length >= 3, tt + ' 폴백 턴이 부족하다');
     const logsDb = plain(sh.auditLog()).filter(l => l.channel === 'debate');
-    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v10', tt + ' 감사 태그가 v10 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
+    assert.equal(logsDb[logsDb.length - 1].engine, 'super-intel-v11', tt + ' 감사 태그가 v11 이 아니다: ' + JSON.stringify(logsDb.slice(-1)));
     assert.equal(typeof out.verdict.primaryZone, 'string', tt + ' 폴백 결론 primaryZone 이 없다');
   }
   noOutside(w);
