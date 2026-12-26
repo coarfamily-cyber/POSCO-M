@@ -33157,7 +33157,27 @@ paint()})();</script>
                 score -= 6;
               }
             }
+            /* 2026-12-27 자가검증 v13 — 구역별 이월 건수 교차검증 */
+            var mzCar = replyZ.match(new RegExp(escL + '\\s*(?:구역)?\\s*(?:은|는|이|가|:)?\\s*이월\\s*(?:작업|건수)?\\s*(?:은|는|이|가|:)?\\s*(\\d+)\\s*건'));
+            if(mzCar){
+              var cCar = Number(mzCar[1]);
+              if(isFinite(cCar) && ((zCar === 0 && cCar > 0) || (zCar > 0 && cCar === 0) || Math.abs(cCar - zCar) >= 2)){
+                warnings.push('구역 ' + zl + ' 이월 건수(' + zCar + '건)와 응답 이월(' + cCar + '건) 불일치');
+                score -= 7;
+              }
+            }
           });
+          /* 2026-12-27 자가검증 v13 — 미완료/이월이 남아 있는데 "전 구역 완료·남은 작업 없음" 등 허위 낙관 문구 차단 */
+          var actualRemAll = Number(totChk.remaining != null ? totChk.remaining : ((totChk.pending || 0) + (totChk.carried || 0)));
+          var actualCarAll = Number(totChk.carried || 0);
+          if(actualRemAll > 0 && /(?:전\s*구역|전체|모든\s*작업)\s*(?:모두\s*)?(?:완료|마감\s*완료)|남은\s*작업(?:이|은)?\s*(?:전혀\s*)?없/.test(replyZ)){
+            warnings.push('미완료 ' + actualRemAll + '건 잔존 상태에서 전체 완료/잔여 없음 낙관 환각 감지');
+            score -= 10;
+          }
+          if(actualCarAll > 0 && /이월(?:이|은|된\s*작업이)?\s*(?:전혀\s*)?없(?:습니다|어요|음)/.test(replyZ)){
+            warnings.push('실제 이월 ' + actualCarAll + '건 잔존 상태에서 이월 없음 낙관 환각 감지');
+            score -= 10;
+          }
         }catch(_){}
       }
       res._verification = {
@@ -33407,15 +33427,37 @@ paint()})();</script>
           }
         });
       })();
-      /* 2026-12-26 자가검증 v11 — jisuBatchApi 유무와 무관하게 선행 불릿·말미 구두점·연속 공백 상시 정제 */
+      /* 2026-12-26 자가검증 v11 + 2026-12-27 v13 — 선행 불릿·구두점·현장 단위(포/통/캔)·미닫힘 괄호·빈 유령 항목 상시 정제 */
+      var cleanedOut = [];
       out.forEach(function(it){
         if(!it || typeof it.text !== 'string') return;
-        var cleaned = it.text.replace(/^[\s\-•▪▶※*]+/, '').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim();
-        if(cleaned && cleaned !== it.text){
+        var orig = it.text;
+        var cleaned = orig.replace(/^[\s\-•▪▶※*]+/, '').replace(/[.,;]+$/, '').replace(/\s+/g, ' ').trim();
+        var unitNorm = cleaned
+          .replace(/(\d+(?:[.,]\d+)?)\s*포(?=\s|$|[,/)\]])/g, '$1 BAG')
+          .replace(/(\d+(?:[.,]\d+)?)\s*통(?=\s|$|[,/)\]])/g, '$1 DRUM')
+          .replace(/(\d+(?:[.,]\d+)?)\s*캔(?=\s|$|[,/)\]])/g, '$1 CAN');
+        if(unitNorm !== cleaned){
+          cleaned = unitNorm;
+          repairs.push('현장 단위 정규화(포/통/캔)');
+        }
+        var openP = (cleaned.match(/\(/g) || []).length;
+        var closeP = (cleaned.match(/\)/g) || []).length;
+        if(openP > closeP && openP - closeP <= 2){
+          cleaned = cleaned + Array(openP - closeP + 1).join(')');
+          repairs.push('미닫힘 괄호 자동 보정');
+        }
+        if(!cleaned || /^[\d\s\-_/.,()]+$/.test(cleaned)){
+          repairs.push('내용 없는 유령 항목 제거');
+          return;
+        }
+        if(cleaned !== orig){
           it.text = cleaned;
           repairs.push('항목 선행·말미 기호 및 공백 정제');
         }
+        cleanedOut.push(it);
       });
+      out = cleanedOut;
       var finalScore = Math.max(60, Math.min(100, Math.round(score)));
       var avgEntropy = out.length ? Math.round((entropySum / out.length) * 100) / 100 : 0;
       recordAudit('batch', engine || 'local', finalScore, repairs, warnings, { pb:readPlaybook().length, wh:readWarehouse() ? 1 : 0 });
@@ -33859,8 +33901,19 @@ paint()})();</script>
       var velocityGap = remItems <= 0.1 ? 0 : Number(Math.max(0, reqVelocity - effectiveVel).toFixed(2));
       var urgencyPenalty = deadlineUrgency === 'critical' ? 12 : (deadlineUrgency === 'watch' ? 5 : 0);
       var shiftReadiness = Math.max(5, Math.min(100, Math.round(consensusScore - urgencyPenalty - Math.min(10, rippleAffectedCount * 2))));
+      /* 2026-12-27 초지능 v13 — 최상위 병목 집중도(bottleneckSharePct), 18:00 마감 여유/초과 분(deadlineMarginMin), 투입 전략(dispatchStrategy) */
+      var sumTotalRisk = zMetrics.reduce(function(acc, m){ return acc + Math.max(0, Number(m.totalRisk || 0)); }, 0);
+      var bottleneckSharePct = (topBottleneck && sumTotalRisk > 0)
+        ? Math.round((Number(topBottleneck.totalRisk || 0) / sumTotalRisk) * 100)
+        : 0;
+      var deadlineMarginMin = remItems <= 0.1
+        ? Math.round(remainHrs * 60)
+        : Math.round((remainHrs - (remItems / Math.max(0.25, effectiveVel))) * 60);
+      var dispatchStrategy = !topBottleneck
+        ? 'steady-monitor'
+        : (bottleneckSharePct >= 55 ? 'focus-single' : 'parallel-split');
       var topCheck = topBottleneck
-        ? ('[' + riskLevel + '] ' + topBottleneck.label + ' 잔여·이월 우선 점검'
+        ? ('[' + riskLevel + '] ' + topBottleneck.label + ' 잔여·이월 우선 점검(리스크 집중도 ' + bottleneckSharePct + '%)'
             + (reallocation ? (' (' + reallocation.from[0] + ' 지원 시 마감확률 ' + reallocation.afterProb + '%' + (carryReduction > 0 ? (', 이월 -' + carryReduction + '건') : '') + ')') : '')
             + (projectedCarryCount > 0 ? (' · 현 속도 유지 시 18시 예상 이월 약 ' + projectedCarryCount + '건') : ' · 금일 18시 내 마감 가능'))
         : (envRem > 0 ? ('[주의] 환경 구역 미완료 ' + envRem + '건 선점검 필요') : '[정상] 전 구역 균형 양호 · 다음 공정 인계 순서만 확인');
@@ -33868,6 +33921,9 @@ paint()})();</script>
       return {
         deadlineProb: deadlineProb,
         deadlineUrgency: deadlineUrgency,
+        deadlineMarginMin: deadlineMarginMin,
+        bottleneckSharePct: bottleneckSharePct,
+        dispatchStrategy: dispatchStrategy,
         shiftReadiness: shiftReadiness,
         projectedCarryCount: projectedCarryCount,
         projectedCarryAfterAssist: projectedCarryAfterAssist,
@@ -35757,6 +35813,42 @@ paint()})();</script>
         var zcSurf = !!(zcIntel && /운영 준비도/.test(zcIntel.reply) && /2구역 집중지원/.test(zcIntel.reply));
         add('chief-zone-count-and-assist2-surface', zcWarn && zcSurf, 'warn=' + zcWarn + ' / surface=' + zcSurf);
       }catch(_){ add('chief-zone-count-and-assist2-surface', false, 'error'); }
+      /* ㉘ 2026-12-27 초지능 v13 — 구역별 이월 건수 교차검증 & 미완료 잔존 시 전체 완료/이월 없음 낙관 환각 차단 */
+      try{
+        var v13Snap = {
+          totals: { total: 8, done: 2, working: 1, carried: 2, pending: 4, remaining: 6 },
+          zones: [
+            { key: 'outbound', label: '출고', total: 5, done: 1, working: 0, pending: 2, carried: 2, items: [{ text: 'L1 18 TON', status: '이월', urgent: true, carryCount: 2 }] },
+            { key: 'inbound', label: '입고', total: 3, done: 1, working: 1, pending: 2, carried: 0, items: [] }
+          ]
+        };
+        var optFix = verifyAndRepairChief({ reply: '출고 이월 0건이며 전 구역 모두 완료되어 이월이 없습니다.', actions: [] }, '출고 이월 확인', v13Snap, 'self-audit');
+        var optW = (optFix && optFix._verification && optFix._verification.warnings) || [];
+        var hasZoneCar = optW.some(function(w){ return w.indexOf('구역 출고 이월 건수(2건)') > -1; });
+        var hasOptRem = optW.some(function(w){ return w.indexOf('낙관 환각 감지') > -1; });
+        add('chief-zone-carry-and-optimism-guard', hasZoneCar && hasOptRem, 'zoneCar=' + hasZoneCar + ' / opt=' + hasOptRem);
+      }catch(_){ add('chief-zone-carry-and-optimism-guard', false, 'error'); }
+      /* ㉙ 2026-12-27 초지능 v13 — 병목 집중도·마감 마진·투입 전략 & 일괄처리 현장단위(포/통/캔)·유령항목 정제 */
+      try{
+        var si13Snap = {
+          totals: { total: 10, done: 3, working: 1, carried: 2, pending: 4, remaining: 7 },
+          zones: [
+            { key: 'outbound', label: '출고', total: 6, done: 1, working: 0, pending: 3, carried: 2, items: [{ text: 'L1 18 TON', status: '이월', urgent: true, carryCount: 2 }] },
+            { key: 'environment', label: '환경', total: 4, done: 2, working: 0, pending: 0, carried: 0, items: [] }
+          ]
+        };
+        var d13 = runSuperIntelligence(si13Snap);
+        var b13 = verifyAndRepairBatch([
+          { date: today, kind: 'work', target: 'inbound', text: '바인더 5포 (1/2' },
+          { date: today, kind: 'work', target: 'pitch', text: '오일 2통' },
+          { date: today, kind: 'work', target: 'inbound', text: '---' }
+        ], '', 'self-audit');
+        var b13Txts = (b13 && b13.items ? b13.items : []).map(function(x){ return x.text; }).join(' | ');
+        var okSi13 = !!(d13 && typeof d13.bottleneckSharePct === 'number' && d13.bottleneckSharePct >= 55
+          && typeof d13.deadlineMarginMin === 'number' && d13.dispatchStrategy === 'focus-single');
+        var okB13 = !!(b13 && b13.items && b13.items.length === 2 && /5 BAG \(1\/2\)/.test(b13Txts) && /2 DRUM/.test(b13Txts));
+        add('si-v13-concentration-margin-and-batch-clean', okSi13 && okB13, 'share=' + (d13 && d13.bottleneckSharePct) + '% / strat=' + (d13 && d13.dispatchStrategy) + ' / b=' + b13Txts.slice(0, 45));
+      }catch(_){ add('si-v13-concentration-margin-and-batch-clean', false, 'error'); }
       var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
       var res = {
         at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
@@ -35772,7 +35864,8 @@ paint()})();</script>
           '비서실장 진행률(%) 환각·후속질문 중복과 2구역 집중지원 이월감소(carryReduction2)·운영 준비도(shiftReadiness)를 통합 검증한다',
           '멀티턴 참조(거기·아까 그 구역·그때)는 직전 구역·날짜를 계승하고 복합 질문은 나눠 답해 종합한다',
           '메일 본문은 인용문·서명·HTML을 제거하고 변경·취소·긴급·TBM·품목·톤수·LOT 신호와 중복 핑거프린트로 읽는다',
-          '구역별 완료·잔여 건수는 구역 스냅샷과 교차검증하고 2구역 집중지원 감소폭·운영 준비도를 답변에 노출한다']
+          '구역별 완료·잔여·이월 건수는 구역 스냅샷과 교차검증하고 미완료 잔존 시 전체 완료 낙관 환각을 차단한다',
+          '최상위 병목 집중도(bottleneckSharePct)·18시 마감 마진(deadlineMarginMin)으로 단일 집중 vs 분산 투입 전략을 자동 분기한다']
       };
       try{
         /* 자가진단 결과를 저장할 때 학습 규칙(learnedZoneRules)·실패 기록(failures)은 보존한다 */
@@ -35884,7 +35977,7 @@ paint()})();</script>
           return { ch: l.channel || l.ch || '', score: l.score || 0, repairs: (l.repairs || []).slice(0, 3) };
         });
         return {
-          engineVersion: '2026.12.26-si-v12',
+          engineVersion: '2026.12.27-si-v13',
           v3Features: ['date-aware-batch-recall', 'chief-carry-hallucination-guard', 'whatif-3tier-matrix', 'deep-intent-direct-route', 'debate-thought-filter'],
           v4Features: ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'],
           v5Features: ['self-improve-audit', 'auto-precise-batch-analysis', 'next-week-weekday-exact', 'paren-fraction-date-guard', 'batch-learning-v2', 'batch-initials-zone', 'batch-date-range-14cap', 'batch-duplicate-cleanup', 'batch-unit-normalize', 'ai-ocr-failure-fallback'],
@@ -35896,6 +35989,7 @@ paint()})();</script>
           v10Features: ['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'],
           v11Features: ['chief-followup-dedupe-and-pct-guard', 'batch-pallet-box-set-norm', 'debate-action-norm-and-quote-strip', 'si-assist2-carry-and-shift-readiness', 'unified-v11-audit-tags', 'self-audit-23-checks'],
           v12Features: ['chief-multiturn-context-carry', 'chief-compound-question-decompose', 'batch-multizone-list-split', 'batch-fraction-version-falsepositive-guard', 'mail-clean-signals-fingerprint', 'mail-batch-chief-integration', 'unified-v12-audit-tags', 'self-audit-27-checks'],
+          v13Features: ['chief-zone-carry-and-optimism-guard', 'batch-korean-unit-and-ghost-filter', 'si-bottleneck-share-margin-strategy', 'chief-v13-strategy-direct-route', 'unified-v13-audit-tags', 'self-audit-29-checks'],
           llmEnabled: isLocalLlmEnabled(),
           /* 2026-12-22 패치 5 After 블록에 빠진 기존 필드(llm: localLlmState) 복원 — 이전 상태 계약 유지 */
           llm: localLlmState,
@@ -38188,16 +38282,16 @@ paint()})();</script>
       if(!shield || typeof shield.localChiefReply !== 'function') return Promise.reject(new Error(lastErr || 'Gemini 응답 없음'));
       /* 초지능 진단·자가검증·실행 액션·예상 마감 시각은 즉시 자체 초지능+자가검증 엔진으로 정확하게 처리한다 */
       var nlu = shield.localChiefReply(text, snap);
-      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측|시각)|예상\s*마감|언제\s*끝|이월.*줄|속도\s*(부족|격차)|필요\s*속도|준비도|건강도|2구역\s*지원|집중\s*지원|연쇄|시뮬레이션|재배치|병목|위원회/.test(String(text || ''))){
-        return Promise.resolve(verifyChief(nlu, 'super-intel-v12', true));
+      if((nlu && nlu.actions && nlu.actions.length) || /초지능|자가검증|마감\s*(확률|예측|시각|여유|마진)|예상\s*마감|언제\s*끝|이월.*줄|속도\s*(부족|격차)|필요\s*속도|준비도|건강도|병목\s*집중|투입\s*전략|골든타임|2구역\s*지원|집중\s*지원|연쇄|시뮬레이션|재배치|병목|위원회/.test(String(text || ''))){
+        return Promise.resolve(verifyChief(nlu, 'super-intel-v13', true));
       }
-      /* 2026-12-26 초지능 v11 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
+      /* 2026-12-27 초지능 v13 — 원인·구역·브리핑 심층 질문은 deepChiefReply 직결 라우팅 */
       if(typeof shield.classifyDeepIntent === 'function' && typeof shield.deepChiefReply === 'function'){
         var deepCls = shield.classifyDeepIntent(text);
         if(deepCls && deepCls.intent !== 'general' && Number(deepCls.score || 0) >= 4){
           var deepOut = shield.deepChiefReply(text, snap, { intent: deepCls.intent });
           if(deepOut && deepOut.reply){
-            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v12', true));
+            return Promise.resolve(verifyChief({ reply: deepOut.reply, actions: [], followups: deepOut.followups || [] }, 'super-intel-v13', true));
           }
         }
       }
@@ -38211,8 +38305,8 @@ paint()})();</script>
           if(checked && checked._verification && checked._verification.score >= 70) return checked;
           try{ if(window.jisuSelfImprove && typeof window.jisuSelfImprove.recordFailure === 'function') window.jisuSelfImprove.recordFailure({ stage:'chief-self-ai', type:'sv-reject', model:selfRes.engine || 'local-llm', msg:'score=' + (checked && checked._verification ? checked._verification.score : 0) }); }catch(_){}
         }
-        return verifyChief(nlu, 'super-intel-v12', true);
-      }).catch(function(){ return verifyChief(nlu, 'super-intel-v12', true); });
+        return verifyChief(nlu, 'super-intel-v13', true);
+      }).catch(function(){ return verifyChief(nlu, 'super-intel-v13', true); });
     }
     function next(){
       if(!key || i >= order.length) return fallbackSelfAI();

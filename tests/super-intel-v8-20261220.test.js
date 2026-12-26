@@ -114,7 +114,7 @@ test('① v8 패치 6건 앵커·엔진 태그(2026.12.20-si-v8)·v8 기능 5종
     [/add\('batch-bag-kg-near-dupe', bgOk,/, 'Patch 5 ⑰ 항목'],
     [/move_work는 newTarget으로 정규화하고 동일 구역 No-Op 이동은 자동 차단한다/, 'Patch 5 교훈 추가'],
     /* Patch 6 */
-    [/engineVersion: '2026\.12\.26-si-v12'/, 'Patch 6 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.27-si-v13'/, 'Patch 6 엔진 버전 태그'],
     [/v8Features: \['chief-move-newtarget-and-noop-guard', 'batch-bag-kg-near-dupe-and-si-bridge', 'debate-echo-turn-and-reaction-markdown-strip', 'local-debate-v8-audit-tag', 'self-audit-17-checks'\]/, 'Patch 6 v8 기능 5종']
   ];
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
@@ -332,9 +332,9 @@ test('⑥ selfAudit 17종 17/17 PASS(⑯·⑰ 포함) · status() engineVersion 
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 27, '자가진단 항목 수가 23이 아니다(si-v11 확장): ' + audit.total);
+  assert.equal(audit.total, 29, '자가진단 항목 수가 23이 아니다(si-v11 확장): ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 27, '자가진단 통과 수가 23이 아니다(si-v11 확장): ' + audit.passed);
+  assert.equal(audit.passed, 29, '자가진단 통과 수가 23이 아니다(si-v11 확장): ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
   ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe'].forEach(id => {
     assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids));
@@ -348,7 +348,7 @@ test('⑥ selfAudit 17종 17/17 PASS(⑯·⑰ 포함) · status() engineVersion 
   assert.ok(audit.lessons.some(l => /move_work는 newTarget으로 정규화/.test(l)), 'v8 교훈이 없다');
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.26-si-v12', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.27-si-v13', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v8Features, ['chief-move-newtarget-and-noop-guard', 'batch-bag-kg-near-dupe-and-si-bridge', 'debate-echo-turn-and-reaction-markdown-strip', 'local-debate-v8-audit-tag', 'self-audit-17-checks'], 'v8 기능 목록이 다르다: ' + JSON.stringify(st.v8Features));
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
   assert.equal(st.v4Features.length, 5, 'v4Features 유지 실패');
@@ -356,7 +356,7 @@ test('⑥ selfAudit 17종 17/17 PASS(⑯·⑰ 포함) · status() engineVersion 
   assert.deepEqual(st.v6Features, ['chronic-first-reallocation-order', 'deadline-urgency-tier', 'ripple-affected-count', 'cross-channel-429-sync', 'batch-self-ai-recall-guard', 'self-audit-15-checks'], 'v6Features 유지 실패');
   assert.equal(st.v7Upgrade, '2026.12.19-si-v7');
   assert.equal(st.v7Features.length, 5, 'v7Features 유지 실패');
-  assert.equal(st.selfVerification.selfAudit.total, 27, 'status() selfAudit total 이 23이 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 29, 'status() selfAudit total 이 23이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);

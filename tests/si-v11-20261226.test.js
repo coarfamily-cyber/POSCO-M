@@ -1,12 +1,12 @@
 // 실행: NODE_PATH=node_modules node --test tests/si-v11-20261226.test.js
 // 2026-12-26 수뽕 님 첨부 `Posco M Jisu 초지능 자가검증 업데이트 패치 20261226-9f22313a482143e6a910a995a32241b0.md` (si-v11, 9블록) 검증.
-//   ① 소스 사양 — Patch 1-A/1-B/2/3/4/5-A/5-B/6-A/6-B 앵커 + engineVersion '2026.12.26-si-v12' + v11Features 6종 + 기존 v3~v10·llm·selfImprove 유지 + 보존 규칙
+//   ① 소스 사양 — Patch 1-A/1-B/2/3/4/5-A/5-B/6-A/6-B 앵커 + engineVersion '2026.12.27-si-v13' + v11Features 6종 + 기존 v3~v10·llm·selfImprove 유지 + 보존 규칙
 //   ② Patch 1-A/B — verifyAndRepairChief: 후속질문(followups) 중복·선행 불릿·장문 정제 + 3개 캡 / 전체 진행률·완료율(%) 15%p 이상 환각 교차검증(단일 구역 문맥 제외)
 //   ③ Patch 2 — verifyAndRepairBatch: 파렛트·팔레트→plt / 박스·상자→box / 세트·셋→set / 포대→bag 단위 정규화 정렬 + 선행 불릿·말미 구두점(.,;)·연속 공백 상시 정제
 //   ④ Patch 3 — verifyAndRepairDebate: 대화 턴 양끝 따옴표 정제 + 결론 액션 중복·기호 정제 + 최대 3개 캡
 //   ⑤ Patch 4 — runSuperIntelligence: 2구역 집중지원 예상 이월(projectedCarryAfterAssist2)·감소폭(carryReduction2) + 통합 운영 준비도(shiftReadiness, 5~100)
 //   ⑥ Patch 5-A/B — selfAudit 23종 23/23 PASS(㉒ chief-followup-and-pct-guard · ㉓ si-v11-assist2-and-readiness) · status() engineVersion si-v11 · v11Features 6종
-//   ⑦ Patch 6-A — 비서실장 fallbackSelfAI: 준비도·건강도·2구역 지원·집중 지원 직결 라우팅 + 감사 태그 super-intel-v12
+//   ⑦ Patch 6-A — 비서실장 fallbackSelfAI: 준비도·건강도·2구역 지원·집중 지원 직결 라우팅 + 감사 태그 super-intel-v13
 //   ⑧ Patch 6-B — 자유대화 buildLocalFallback: interject·patrol·일반 폴백 감사 태그 super-intel-v12
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
@@ -88,7 +88,7 @@ const noOutside = w => {
 };
 
 /* ─────────────── ① 소스 사양 ─────────────── */
-test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.26-si-v12)·v11 기능 6종이 반영되고 기존 v3~v10·llm·selfImprove·보존 규칙이 그대로다', () => {
+test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.27-si-v13)·v11 기능 6종이 반영되고 기존 v3~v10·llm·selfImprove·보존 규칙이 그대로다', () => {
   const must = [
     /* Patch 1-A */
     [/\/\* 2026-12-26 자가검증 v11 — 후속 추천 질문\(followups\) 중복·빈값·장문 정제 및 3개 캡 \*\//, 'Patch 1-A 주석'],
@@ -104,7 +104,7 @@ test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.26-si-v12)·v11 �
     [/\.replace\(\/파렛트\|팔레트\/g, 'plt'\)\.replace\(\/박스\|상자\/g, 'box'\)\s*\n\s*\.replace\(\/세트\|셋\/g, 'set'\)\.replace\(\/포대\/g, 'bag'\)/, 'Patch 2 현장 단위 정규화 4종'],
     [/var cleaned = it\.text\.replace\(\/\^\[\\s\\-•▪▶※\*\]\+\/, ''\)\.replace\(\/\[.,;\]\+\$\/, ''\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\);/, 'Patch 2 말미 구두점 정제 식'],
     [/repairs\.push\('항목 선행·말미 기호 및 공백 정제'\);/, 'Patch 2 정제 기록'],
-    [/\/\* 2026-12-26 자가검증 v11 — jisuBatchApi 유무와 무관하게 선행 불릿·말미 구두점·연속 공백 상시 정제 \*\//, 'Patch 2 상시 정제 주석'],
+    [/\/\* 2026-12-26 자가검증 v11 \+ 2026-12-27 v13 — 선행 불릿·구두점·현장 단위\(포\/통\/캔\)·미닫힘 괄호·빈 유령 항목 상시 정제 \*\//, 'Patch 2 상시 정제 주석(v13 확장)'],
     /* Patch 3 */
     [/\/\* 2026-12-26 자가검증 v11 — 자유대화 턴 마크다운·양끝 따옴표 정제 및 결론 액션 중복\/3개 캡 \*\//, 'Patch 3 주석'],
     [/repairs\.push\('대화 턴 서식 기호 정제'\);/, 'Patch 3 턴 서식 정제 기록'],
@@ -123,15 +123,15 @@ test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.26-si-v12)·v11 �
     [/add\('si-v11-assist2-and-readiness', p11Ok,/, 'Patch 5-A ㉓ 항목'],
     [/비서실장 진행률\(%\) 환각·후속질문 중복과 2구역 집중지원 이월감소\(carryReduction2\)·운영 준비도\(shiftReadiness\)를 통합 검증한다/, 'Patch 5-A 교훈 추가'],
     /* Patch 5-B */
-    [/engineVersion: '2026\.12\.26-si-v12'/, 'Patch 5-B 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.27-si-v13'/, 'Patch 5-B 엔진 버전 태그'],
     [/v11Features: \['chief-followup-dedupe-and-pct-guard', 'batch-pallet-box-set-norm', 'debate-action-norm-and-quote-strip', 'si-assist2-carry-and-shift-readiness', 'unified-v11-audit-tags', 'self-audit-23-checks'\]/, 'Patch 5-B v11 기능 6종'],
     [/llm: localLlmState,/, 'Patch 5-B status().llm 계약 유지'],
     [/selfImprove: \{ learnedRules: \(function\(\)\{ try\{ var o=loadJson\(SELF_IMPROVE_KEY,\{\}\)\|\|\{\}; return Array\.isArray\(o\.learnedZoneRules\)/, 'Patch 5-B status().selfImprove 계약 유지'],
     /* Patch 6-A */
-    [/마감\\s\*\(확률\|예측\|시각\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|2구역\\s\*지원\|집중\\s\*지원\|연쇄\|시뮬레이션\|재배치\|병목\|위원회/, 'Patch 6-A 직결 라우팅 정규식'],
-    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v12', true\)\);/, 'Patch 6-A nlu 라우팅 태그 v11'],
-    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v12', true\)\);/, 'Patch 6-A deepChief 태그 v11'],
-    [/return verifyChief\(nlu, 'super-intel-v12', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v12', true\); \}\);/, 'Patch 6-A 폴백 태그 v11'],
+    [/마감\\s\*\(확률\|예측\|시각\|여유\|마진\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|병목\\s\*집중\|투입\\s\*전략\|골든타임\|2구역\\s\*지원\|집중\\s\*지원\|연쇄\|시뮬레이션\|재배치\|병목\|위원회/, 'Patch 6-A 직결 라우팅 정규식'],
+    [/return Promise\.resolve\(verifyChief\(nlu, 'super-intel-v13', true\)\);/, 'Patch 6-A nlu 라우팅 태그 v11'],
+    [/return Promise\.resolve\(verifyChief\(\{ reply: deepOut\.reply, actions: \[\], followups: deepOut\.followups \|\| \[\] \}, 'super-intel-v13', true\)\);/, 'Patch 6-A deepChief 태그 v11'],
+    [/return verifyChief\(nlu, 'super-intel-v13', true\);\s*\n\s*\}\)\.catch\(function\(\)\{ return verifyChief\(nlu, 'super-intel-v13', true\); \}\);/, 'Patch 6-A 폴백 태그 v11'],
     /* Patch 6-B */
     [/\/\* 2026-12-26 초지능 v11 — 자체 엔진이 7개 캐릭터 성격·인과 연쇄·플레이북·단일 창고를 반영해 대화를 만든다 \*\//, 'Patch 6-B 주석'],
     [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v12'\)/, 'Patch 6-B interject 태그 v11'],
@@ -141,7 +141,7 @@ test('① si-v11 패치 9블록 앵커·엔진 태그(2026.12.26-si-v12)·v11 �
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.24-si-v10'/.test(html), false, '옛 엔진 버전(si-v10)이 engineVersion 에 남아 있다');
   assert.equal(/'super-intel-v10'/.test(html), false, '옛 감사 태그(super-intel-v10)가 남아 있다');
-  assert.equal(/파렛트\|팔레트\|파레트/.test(html.slice(html.indexOf('2026-12-26 자가검증 v11 — jisuBatchApi'), html.indexOf('2026-12-26 자가검증 v11 — jisuBatchApi') + 400)), false, 'Patch 2 중복 오타 정규식이 남아 있다');
+  assert.equal(/파렛트\|팔레트\|파레트/.test(html.slice(html.indexOf('2026-12-26 자가검증 v11 + 2026-12-27 v13'), html.indexOf('2026-12-26 자가검증 v11 + 2026-12-27 v13') + 600)), false, 'Patch 2 중복 오타 정규식이 남아 있다');
   /* 기존 v3~v10 계약 유지 */
   [[/v3Features: \['date-aware-batch-recall'/, 'v3Features 유지'],
     [/v4Features: \['move-work-id-rebind'/, 'v4Features 유지'],
@@ -378,17 +378,17 @@ test('⑤ diagnose() 2구역 집중지원 예상 이월·감소폭(carryReductio
 });
 
 /* ─────────────── ⑥ Patch 5-A / 5-B ─────────────── */
-test('⑥ selfAudit 23종 23/23 PASS(㉒·㉓) · status() 2026.12.26-si-v12 + v11Features 6종 + v3~v10·llm·selfImprove 유지', async () => {
+test('⑥ selfAudit 23종 23/23 PASS(㉒·㉓) · status() 2026.12.27-si-v13 + v11Features 6종 + v3~v10·llm·selfImprove 유지', async () => {
   const { w, errors } = await load();
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
 
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 27, '자가진단 항목 수가 23이 아니다: ' + audit.total);
+  assert.equal(audit.total, 29, '자가진단 항목 수가 23이 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 27, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
+  assert.equal(audit.passed, 29, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
-  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness', 'chief-multiturn-and-compound', 'batch-multizone-and-serial-guard', 'mail-clean-signals-fingerprint', 'chief-zone-count-and-assist2-surface'];
+  const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness', 'chief-multiturn-and-compound', 'batch-multizone-and-serial-guard', 'mail-clean-signals-fingerprint', 'chief-zone-count-and-assist2-surface', 'chief-zone-carry-and-optimism-guard', 'si-v13-concentration-margin-and-batch-clean'];
   expected.forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids)));
   const c22 = audit.checks.find(c => c.id === 'chief-followup-and-pct-guard');
   assert.equal(c22.ok, true, '㉒ 실패: ' + c22.detail);
@@ -402,7 +402,7 @@ test('⑥ selfAudit 23종 23/23 PASS(㉒·㉓) · status() 2026.12.26-si-v12 + v
   assert.ok(audit.lessons.some(l => /move_work는 newTarget으로 정규화/.test(l)), 'v8 교훈이 사라졌다');
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.26-si-v12', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.27-si-v13', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v11Features, ['chief-followup-dedupe-and-pct-guard', 'batch-pallet-box-set-norm', 'debate-action-norm-and-quote-strip', 'si-assist2-carry-and-shift-readiness', 'unified-v11-audit-tags', 'self-audit-23-checks'], 'v11 기능 목록이 다르다: ' + JSON.stringify(st.v11Features));
   assert.deepEqual(st.v10Features, ['chief-action-dedupe-and-done-guard', 'batch-bullet-strip-and-drum-roll-norm', 'debate-primary-zone-repair', 'si-carry-reduction-and-velocity-gap', 'unified-v10-audit-tags', 'self-audit-21-checks'], 'v10Features 유지 실패');
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
@@ -415,14 +415,14 @@ test('⑥ selfAudit 23종 23/23 PASS(㉒·㉓) · status() 2026.12.26-si-v12 + v
   assert.equal(st.v9Features.length, 6, 'v9Features 유지 실패');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다');
   assert.ok(st.selfImprove && typeof st.selfImprove.learnedRules === 'number' && typeof st.selfImprove.failures === 'number', 'status().selfImprove 계약이 사라졌다: ' + JSON.stringify(st.selfImprove));
-  assert.equal(st.selfVerification.selfAudit.total, 27, 'status() selfAudit total 이 23이 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 29, 'status() selfAudit total 이 23이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);
 });
 
 /* ─────────────── ⑦ Patch 6-A ─────────────── */
-test('⑦ 비서실장 fallbackSelfAI — 준비도·건강도·2구역 지원·집중 지원 직결 라우팅 + 폴백 감사 태그 super-intel-v12', async () => {
+test('⑦ 비서실장 fallbackSelfAI — 준비도·건강도·2구역 지원·집중 지원 직결 라우팅 + 폴백 감사 태그 super-intel-v13', async () => {
   const calls = [];
   const { w, errors } = await load({ 'jisu-chief-gemini-key': 'TEST_KEY' }, (u) => {
     if (/generateContent/.test(u)) { calls.push(u); return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ error: { message: 'API key not valid' } }) }); }
@@ -436,7 +436,7 @@ test('⑦ 비서실장 fallbackSelfAI — 준비도·건강도·2구역 지원·
     assert.equal(okAsk, true, '질의 응답이 중단됐다: ' + q);
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1, '비서실장 감사 로그가 없다: ' + q);
-    assert.equal(logs[logs.length - 1].engine, 'super-intel-v12', '비서실장 감사 태그가 v11 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v13', '비서실장 감사 태그가 v11 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
   }
   assert.ok(calls.length >= 1, 'Gemini 호출이 없었다');
   noOutside(w);

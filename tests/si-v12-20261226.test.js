@@ -7,7 +7,7 @@
 //   ③ 이메일 읽기: HTML/엔티티/제로폭 정제 · 인용문(>)·이전 스레드·헤더블록·서명·법적 고지 제거 ·
 //              구조화 신호(변경·취소·공지·긴급·TBM·출고요청·일정·품목·톤수·LOT·차량) · 중복 핑거프린트 · 인젝션 격리 ·
 //              일괄처리 파서·비서실장 브리핑 연결 + gmail-bridge.txt(Apps Script) 정제·신호·핑거프린트·testAll_
-//   ④ 공통: selfAudit 27종 27/27 · status() engineVersion si-v12 + v12Features 8종 + v3~v11·llm·selfImprove 유지 · 감사 태그 super-intel-v12
+//   ④ 공통: selfAudit 27종(→v13 29종) · status() engineVersion si-v13 + v12Features 8종 + v3~v11·llm·selfImprove 유지 · 비서실장 감사 태그 super-intel-v13(자유대화 v12 유지)
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -91,7 +91,7 @@ const noOutside = w => {
 };
 
 /* ─────────────── ① 소스 사양 ─────────────── */
-test('① si-v12 소스 사양 — engineVersion 2026.12.26-si-v12 · v12Features 8종 · v3~v11·llm·selfImprove·보존 규칙 유지', () => {
+test('① si-v12 소스 사양 — engineVersion 2026.12.27-si-v13 · v12Features 8종 · v3~v11·llm·selfImprove·보존 규칙 유지', () => {
   const must = [
     [/\/\* ══+[\s\S]{0,200}\[2026-12-26 si-v12\] 초지능 v12 — 비서실장 멀티턴 문맥·복합질문·메일 읽기 코어/, 'v12 코어 블록'],
     [/function resolveChiefContext\(text\)\{/, '멀티턴 문맥 해소 함수'],
@@ -124,7 +124,7 @@ test('① si-v12 소스 사양 — engineVersion 2026.12.26-si-v12 · v12Feature
     [/add\('mail-clean-signals-fingerprint', mailOk,/, 'selfAudit ㉖ 항목'],
     [/\/\* ㉗ 2026-12-26 초지능 v12 — 구역별 완료 건수 교차검증 & 운영 준비도·2구역 집중지원 응답 노출 \*\//, 'selfAudit ㉗'],
     [/add\('chief-zone-count-and-assist2-surface', zcWarn && zcSurf,/, 'selfAudit ㉗ 항목'],
-    [/engineVersion: '2026\.12\.26-si-v12'/, 'engineVersion si-v12'],
+    [/engineVersion: '2026\.12\.27-si-v13'/, 'engineVersion si-v13'],
     [/v12Features: \['chief-multiturn-context-carry', 'chief-compound-question-decompose', 'batch-multizone-list-split', 'batch-fraction-version-falsepositive-guard', 'mail-clean-signals-fingerprint', 'mail-batch-chief-integration', 'unified-v12-audit-tags', 'self-audit-27-checks'\]/, 'v12Features 8종'],
     [/mailRead: \{ clean: cleanMailText, signals: extractMailSignals, fingerprint: mailFingerprint, seenCheck: mailSeenCheck, injection: mailInjectionCheck, parse: mailReadParse, briefing: mailBriefing \}/, 'mailRead 공개 API'],
     [/'super-intel-v12'/, '감사 태그 super-intel-v12']
@@ -489,14 +489,14 @@ test('⑦ gmail-bridge.txt(Apps Script) — 정제·신호·핑거프린트·인
 });
 
 /* ─────────────── ⑧ selfAudit 27종 + status + 감사 태그 ─────────────── */
-test('⑧ selfAudit 27종 27/27 PASS · status() 2026.12.26-si-v12 + v12Features 8종 + v11 이하 유지 · 폴백 감사 태그 super-intel-v12', async () => {
+test('⑧ selfAudit 29종 29/29 PASS · status() 2026.12.27-si-v13 + v12Features 8종 + v11 이하 유지', async () => {
   const { w, errors } = await load();
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 27, '자가진단 항목 수가 27이 아니다: ' + audit.total);
+  assert.equal(audit.total, 29, '자가진단 항목 수가 29가 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 27);
+  assert.equal(audit.passed, 29);
   const ids = audit.checks.map(c => c.id);
   ['chief-multiturn-and-compound', 'batch-multizone-and-serial-guard', 'mail-clean-signals-fingerprint', 'chief-zone-count-and-assist2-surface'].forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id));
   const m24 = audit.checks.find(c => c.id === 'chief-multiturn-and-compound');
@@ -507,11 +507,11 @@ test('⑧ selfAudit 27종 27/27 PASS · status() 2026.12.26-si-v12 + v12Features
   assert.match(m26.detail, /q=1 s=\d+ dup=true/, m26.detail);
   assert.ok(audit.lessons.some(l => /멀티턴 참조.*복합 질문/.test(l)), 'v12 교훈(멀티턴) 누락');
   assert.ok(audit.lessons.some(l => /메일 본문은 인용문·서명·HTML을 제거/.test(l)), 'v12 교훈(메일) 누락');
-  assert.ok(audit.lessons.some(l => /구역별 완료·잔여 건수/.test(l)), 'v12 교훈(구역별) 누락');
+  assert.ok(audit.lessons.some(l => /구역별 완료·잔여·이월 건수/.test(l)), 'v12 교훈(구역별) 누락');
   assert.ok(audit.lessons.some(l => /carryReduction2.*shiftReadiness/.test(l)), 'v11 교훈 유지 실패');
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.26-si-v12');
+  assert.equal(st.engineVersion, '2026.12.27-si-v13');
   assert.deepEqual(st.v12Features, ['chief-multiturn-context-carry', 'chief-compound-question-decompose', 'batch-multizone-list-split', 'batch-fraction-version-falsepositive-guard', 'mail-clean-signals-fingerprint', 'mail-batch-chief-integration', 'unified-v12-audit-tags', 'self-audit-27-checks']);
   assert.equal(st.v11Features.length, 6); assert.equal(st.v10Features.length, 6); assert.equal(st.v9Features.length, 6);
   assert.equal(st.v8Features.length, 5); assert.equal(st.v7Features.length, 5); assert.equal(st.v6Features.length, 6);
@@ -519,7 +519,7 @@ test('⑧ selfAudit 27종 27/27 PASS · status() 2026.12.26-si-v12 + v12Features
   assert.equal(st.v7Upgrade, '2026.12.19-si-v7');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다');
   assert.ok(st.selfImprove && typeof st.selfImprove.learnedRules === 'number' && typeof st.selfImprove.failures === 'number');
-  assert.equal(st.selfVerification.selfAudit.total, 27);
+  assert.equal(st.selfVerification.selfAudit.total, 29);
   assert.equal(st.selfVerification.selfAudit.failed, 0);
   noOutside(w);
   quietWindow.stop(w);
@@ -538,7 +538,7 @@ test('⑨ 비서실장 폴백 감사 태그 — 401/429 에서도 super-intel-v1
     assert.equal(okAsk, true, '질의 응답이 중단됐다: ' + q);
     const logs = plain(sh.auditLog()).filter(l => l.channel === 'chief');
     assert.ok(logs.length >= 1);
-    assert.equal(logs[logs.length - 1].engine, 'super-intel-v12', '비서실장 감사 태그가 v12 가 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
+    assert.equal(logs[logs.length - 1].engine, 'super-intel-v13', '비서실장 감사 태그가 v13 이 아니다(' + q + '): ' + JSON.stringify(logs.slice(-1)));
   }
   const d = w.__jisuZoneDebate; const state = d.collectZoneState();
   for (const tt of ['interject', 'patrol', 'warning']) {

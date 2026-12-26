@@ -156,7 +156,7 @@ test('① 소스 사양 — 6건 반영 · lo/hi 복원(정확히 1줄) · si-v1
   assert.ok(html.includes('const a=dOf(rel[1]), b=dOf(rel[2]);\n        ' + loLine + '\n        const dates=[];'), 'lo/hi 줄이 a/b 계산과 dates 사이에 없다');
 
   /* 보존 — si-v12·기존 패치 영역 */
-  ["engineVersion: '2026.12.26-si-v12'", 'window.jisuBatchApi', 'window.jisuQuotaShield',
+  ["engineVersion: '2026.12.27-si-v13'", 'window.jisuBatchApi', 'window.jisuQuotaShield',
     'function parseBatch(text,defTarget){', 'function localBatchItems(rawText, defaultTargetOpt){',
     'function parseKoreanDate(text, fallbackYmd){', 'function isDateRangeHeader(line){', 'function parseBatchDateRange(lineStr){',
     'selfAuditV7: function(){', 'window.JISU_AUTH_GATE', 'meta name="jisu-build" content="202612161040"'].forEach(s => {
