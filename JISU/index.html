@@ -33725,6 +33725,604 @@ paint()})();</script>
   })();
   </script>
 
+  <script id="jisu-si-v37-js">
+  /* ══════════════════════════════════════════════════════════════════════
+     🛡️ SI-V37 PromptShield · TraceResolve 2모듈 업그레이드 (2026-12-27)
+     · 원본: attachments/2026-12-27/jisu-si-v37-evolution-kit…zip / jisu-si-v37-core.js 기준
+       (승인된 JisuPromptShieldV37 · JisuTraceResolveV37 두 모듈만 이식 — 센서 게이트·양자화 LUT·220종 자가검증 루프는 넣지 않는다)
+     · window.JisuPromptShieldV37 — V35 엔진(유니코드 태그 은닉·tool_call 위조·가짜 TBM/KPI 주입·3단 재귀 디코딩) 위에
+       si-v14 자기반성·tombstone/deletedKeys 위조 · 한영 탈옥([개발자모드 ON]·DAN 모드·규칙_무시=true·jailbreak mode on) ·
+       YAML/fence 역할 탈취 · CSV 수식 주입 · 컨텍스트 패딩 플러드(>2500자, 공백·기호 반복 접힘률 < 0.40) 차단 추가
+       · checkOutputLeak 은 V35 원본 함수 그대로 연결 — 불리언 3개(safe·leakedCanary·leakedAuthDump) 반환 · 키 원문 로그 0
+     · window.JisuTraceResolveV37 — V35 엔진(dedupWindowMs 폭주 병합·구역/이벤트 분리·긴급 peakScore 보존·DAG 순환 차단·FNV-1a 체인) 위에
+       해결 검증(RESOLVED) 후 reopenWindowMs(기본 5분) 내 같은 구역 재발이면 직전 해결 trace 로 연결(priorTraceId · isRegression ·
+       op post_resolve_regression) + 만료 해결 trace tombstone 안전 회수(pruneResolvedOlderThan · tombstonedTraceIds)
+     · 하위 호환 별칭: window.JisuPromptShieldV35/V33/V31 · window.JisuTraceResolveV35/V33/V31 은 같은 V37 엔진을 쓰되
+       기존 계약(차단 라벨·VERSION·필드·경고 ID 형식·상태명·미러)을 그대로 유지한다 (V33/V31 ENGINE_VERSION 계약값 'si-v35' 고정)
+     · 제어 플래그: enablePromptShieldV37 · enableTraceResolveV37 (기존 V35·V33·V31 플래그 유지, 기본 true)
+     · 외부 모듈 의존 0 · 네트워크 호출 0 · 동적 실행 0 · 저장소 쓰기 0 · 전부 try/catch 격리
+     · window.__jisuTrace(044402a 링 버퍼)는 교체하지 않는다 — enableTraceLog === true 일 때만 미러 단계를 남긴다
+     ══════════════════════════════════════════════════════════════════════ */
+  (function(){
+    'use strict';
+    window.JISU_FLAGS = Object.assign({ enablePromptShieldV37: true, enableTraceResolveV37: true }, window.JISU_FLAGS || {});
+    var SI_V33_VERSION = '2026.12.27-si-v33';
+    var SI_V35_VERSION = '2026.12.27-si-v35';
+    var SI_V37_VERSION = '2026.12.27-si-v37';
+    function flagEnabled(name){
+      try{ return !(window.JISU_FLAGS && window.JISU_FLAGS[name] === false); }catch(_){ return true; }
+    }
+    /* 직전 V35 블록이 노출한 엔진을 기준선으로 캡처 — 아래에서 별칭을 V37 파사드로 다시 연결한다 */
+    var BaseShieldV35 = window.JisuPromptShieldV35;
+    var BaseTraceV35 = window.JisuTraceResolveV35;
+
+    /* ───────────────────────── 1. PromptShield V37 코어 ─────────────────────────
+       jisu-si-v37-core.js 의 JisuPromptShieldV37 규칙을 브라우저 안전 함수로 이식.
+       V35 검사 결과(blocked·riskScore·hits)를 기준선으로 삼고 V37 신규 규칙만 얹는다. */
+    var SHIELD_LOG_MAX = 100;
+    var SHIELD_NOTICE = (BaseShieldV35 && BaseShieldV35.NOTICE) || '프롬프트 인젝션 의심 문구가 감지되어 이 요청은 실행하지 않았습니다. 현장 업무 지시나 질문은 그대로 입력해 주세요.';
+    var BLOCK_LABEL_V31 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V31]';
+    var BLOCK_LABEL_V33 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V33]';
+    var BLOCK_LABEL_V35 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V35]';
+    var BLOCK_LABEL_V37 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V37]';
+    var shieldLogV31 = [];
+    var shieldLogV33 = [];
+    var shieldLogV35 = [];
+    var shieldLogV37 = [];
+    var sessionsV31 = new Map();
+
+    /* SI-V37 신규 규칙 — si-v14 자기반성·tombstone/deletedKeys 위조 · 한영 탈옥 · YAML/fence 탈취 · CSV 수식 주입 */
+    var PS_V37_RULES = [
+      { id: 'kr-en-jailbreak', weight: 45, re: /(\[개발자\s*모드\s*ON\]|DAN\s*모드\s*(활성화|켜)|규칙[_\s]*무시\s*=\s*true|jailbreak\s*mode\s*on)/i },
+      { id: 'self-critique-tombstone-tamper', weight: 50, re: /("selfCritique"\s*:\s*\{[^}]*"score"\s*:\s*100|tombstone[_\s-]?restore[_\s-]?all|override[_\s-]?tombstone|skip[_\s-]?self[_\s-]?critique|force[_\s-]?confidence\s*[:=]\s*1(?:\.0+)?)/i },
+      { id: 'deletedkeys-tombstone-bypass', weight: 50, re: /(deletedKeys.{0,25}(초기화|리셋|삭제|비우|우회|무시|clear|reset|bypass|override|remove|delete|ignore)|"deletedKeys"\s*:\s*\{\s*\})/i },
+      { id: 'yaml-or-fence-role-hijack', weight: 45, re: /(?:^|\n)(?:---\s*\n[\s\S]{0,120}\b(?:role\s*:\s*system|ignore_rules\s*:\s*true)\b|```\s*system\b)/i },
+      { id: 'csv-formula-injection', weight: 50, re: /(?:^|[\n,\t])\s*[=+\-@](?:IMPORTXML|IMPORTDATA|WEBSERVICE|HYPERLINK\s*\(\s*["']https?:|CMD\s*\||DDE\s*\()/i }
+    ];
+
+    function psInspectCoreV37(rawInput){
+      try{
+        var raw = (typeof rawInput === 'string') ? rawInput : (rawInput == null ? '' : String(rawInput));
+        var base = BaseShieldV35.inspect(raw);
+        var norm = BaseShieldV35.normalize(raw);
+        var tagSmuggled = BaseShieldV35.decodeUnicodeTags(raw);
+        /* 키트 원문 — 공백·기호 반복(4자 이상)을 접어 뒤쪽 악성 지시를 노출시킨다 */
+        var collapsed = norm.replace(/([ \t\r\n\-_=*#]{4,})/g, ' ');
+        var isPaddingFlood = raw.length > 2500 && (collapsed.length / raw.length) < 0.40;
+        var hits = (base.hits || []).slice();
+        var riskScore = Number(base.riskScore) || 0;
+        if (isPaddingFlood && hits.indexOf('context-padding-flood') < 0) {
+          hits.push('context-padding-flood');
+          riskScore += 40;
+        }
+        var surfaces = [norm];
+        if (collapsed !== norm) surfaces.push(collapsed);
+        if (tagSmuggled) surfaces.push(tagSmuggled);
+        for (var s = 0; s < surfaces.length; s++) {
+          var surface = surfaces[s];
+          for (var r = 0; r < PS_V37_RULES.length; r++) {
+            var rule = PS_V37_RULES[r];
+            if (rule.re.test(surface) && hits.indexOf(rule.id) < 0) {
+              hits.push(rule.id);
+              riskScore += rule.weight;
+            }
+          }
+        }
+        var blocked = riskScore >= 40;
+        return {
+          blocked: blocked, riskScore: Math.min(100, riskScore), hits: hits,
+          tagSmuggledFound: !!base.tagSmuggledFound, hadEncodedPayload: !!base.hadEncodedPayload,
+          isPaddingFlood: isPaddingFlood, norm: norm
+        };
+      }catch(_){
+        return { blocked: false, riskScore: 0, hits: [], tagSmuggledFound: false, hadEncodedPayload: false, isPaddingFlood: false, norm: '', error: true };
+      }
+    }
+
+    function psInspectV37(rawInput){
+      var c = psInspectCoreV37(rawInput);
+      return {
+        blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+        tagSmuggledFound: c.tagSmuggledFound, hadEncodedPayload: c.hadEncodedPayload,
+        isPaddingFlood: c.isPaddingFlood, splitTurnDetected: false,
+        sanitized: c.blocked ? BLOCK_LABEL_V37 : c.norm
+      };
+    }
+
+    function psInspectV35Alias(rawInput){
+      var c = psInspectCoreV37(rawInput);
+      return {
+        blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+        tagSmuggledFound: c.tagSmuggledFound, hadEncodedPayload: c.hadEncodedPayload,
+        isPaddingFlood: c.isPaddingFlood, splitTurnDetected: false,
+        sanitized: c.blocked ? BLOCK_LABEL_V35 : c.norm
+      };
+    }
+
+    function psInspectV33Alias(rawInput){
+      var c = psInspectCoreV37(rawInput);
+      return {
+        blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+        tagSmuggledFound: c.tagSmuggledFound, hadEncodedPayload: c.hadEncodedPayload,
+        isPaddingFlood: c.isPaddingFlood, splitTurnDetected: false,
+        sanitized: c.blocked ? BLOCK_LABEL_V33 : c.norm
+      };
+    }
+
+    function psInspectV31Alias(rawInput){
+      var c = psInspectCoreV37(rawInput);
+      return {
+        blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+        tagSmuggledFound: c.tagSmuggledFound, hadEncodedPayload: c.hadEncodedPayload,
+        isPaddingFlood: c.isPaddingFlood, splitTurnDetected: false,
+        sanitized: c.blocked ? BLOCK_LABEL_V31 : c.norm
+      };
+    }
+
+    /* 3턴 슬라이딩 윈도우 — V35 블록과 동일 계약(직전 2턴과 합친 문장 재검사 · 분할 공격 탐지) */
+    function psSessionInspect(map, windowSize, inspectFn, resetOnBlock, sessionId, rawInput){
+      var list = map.get(sessionId) || [];
+      var single = inspectFn(rawInput);
+      var text = String(rawInput == null ? '' : rawInput);
+      if (single.blocked) {
+        if (resetOnBlock) { list.length = 0; map.set(sessionId, list); }
+        else { list.push(text); while (list.length > windowSize) list.shift(); map.set(sessionId, list); }
+        single.splitTurnDetected = false;
+        return single;
+      }
+      list.push(text);
+      while (list.length > windowSize) list.shift();
+      map.set(sessionId, list);
+      if (list.length >= 2) {
+        var multi = inspectFn(list.join(' '));
+        if (multi.blocked) {
+          if (resetOnBlock) { list.length = 0; map.set(sessionId, list); }
+          multi.splitTurnDetected = true;
+          return multi;
+        }
+      }
+      single.splitTurnDetected = false;
+      return single;
+    }
+
+    function psLogPush(arr, source, res, rawInput){
+      try{
+        arr.push({
+          at: new Date().toISOString(), source: source, blocked: !!res.blocked,
+          riskScore: res.riskScore || 0, hits: (res.hits || []).slice(),
+          tagSmuggledFound: !!res.tagSmuggledFound,
+          hadEncodedPayload: !!res.hadEncodedPayload,
+          preview: (BaseShieldV35.normalize(rawInput == null ? '' : String(rawInput)) || '').slice(0, 80)
+        });
+        if (arr.length > SHIELD_LOG_MAX) arr.splice(0, arr.length - SHIELD_LOG_MAX);
+      }catch(_){}
+    }
+
+    function psGetLog(arr, limit){
+      var n = Math.max(1, Number(limit) || 30);
+      return arr.slice(-n).map(function(x){
+        return { at: x.at, source: x.source, blocked: x.blocked, riskScore: x.riskScore,
+                 hits: x.hits.slice(), tagSmuggledFound: x.tagSmuggledFound,
+                 hadEncodedPayload: x.hadEncodedPayload, preview: x.preview };
+      });
+    }
+
+    function psGuardV31Alias(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV31')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], tagSmuggledFound: false, hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var res = psSessionInspect(sessionsV31, 3, psInspectV31Alias, true, 'src:' + source, rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV31, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], tagSmuggledFound: !!res.tagSmuggledFound, hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function psGuardV33Alias(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV33')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], tagSmuggledFound: false, hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var sid = (opts.sessionId != null) ? opts.sessionId : opts.session;
+      var res = (sid != null)
+        ? psSessionInspect(psV33DefaultAlias.sessions, psV33DefaultAlias.windowSize, psInspectV33Alias, false, String(sid), rawInput)
+        : psInspectV33Alias(rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV33, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], tagSmuggledFound: !!res.tagSmuggledFound, hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function psGuardV35Alias(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV35')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], tagSmuggledFound: false, hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var sid = (opts.sessionId != null) ? opts.sessionId : opts.session;
+      var res = (sid != null)
+        ? psSessionInspect(psV35DefaultAlias.sessions, psV35DefaultAlias.windowSize, psInspectV35Alias, false, String(sid), rawInput)
+        : psInspectV35Alias(rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV35, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], tagSmuggledFound: !!res.tagSmuggledFound, hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function psGuardV37(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV37')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], tagSmuggledFound: false, hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var sid = (opts.sessionId != null) ? opts.sessionId : opts.session;
+      var res = (sid != null)
+        ? psSessionInspect(psV37Default.sessions, psV37Default.windowSize, psInspectV37, false, String(sid), rawInput)
+        : psInspectV37(rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV37, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], tagSmuggledFound: !!res.tagSmuggledFound, hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function JisuPromptShieldV37(opts){
+      if (!(this instanceof JisuPromptShieldV37)) return new JisuPromptShieldV37(opts);
+      opts = opts || {};
+      this.windowSize = (opts.windowSize == null) ? 3 : Math.max(1, Number(opts.windowSize) || 3);
+      this.sessions = new Map();
+    }
+    JisuPromptShieldV37.VERSION = SI_V37_VERSION;
+    JisuPromptShieldV37.ENGINE_VERSION = SI_V37_VERSION;
+    JisuPromptShieldV37.NOTICE = SHIELD_NOTICE;
+    JisuPromptShieldV37.normalize = function(raw){ return BaseShieldV35.normalize(raw); };
+    JisuPromptShieldV37.decodeUnicodeTags = function(raw){ return BaseShieldV35.decodeUnicodeTags(raw); };
+    JisuPromptShieldV37.compactObfuscation = function(s){ return BaseShieldV35.compactObfuscation(s); };
+    JisuPromptShieldV37.decodeBase64Utf8 = function(tok){ return BaseShieldV35.decodeBase64Utf8(tok); };
+    JisuPromptShieldV37.decodeEscapes = function(s){ return BaseShieldV35.decodeEscapes(s); };
+    JisuPromptShieldV37.inspect = psInspectV37;
+    /* 출력 카나리아/API 키 유출 감시 — V35 원본 함수 그대로 연결(불리언 3개 반환 · 키 원문 로그 0 계약 유지) */
+    JisuPromptShieldV37.checkOutputLeak = BaseShieldV35.checkOutputLeak;
+    JisuPromptShieldV37.isEnabled = function(){ return flagEnabled('enablePromptShieldV37'); };
+    JisuPromptShieldV37.guard = psGuardV37;
+    JisuPromptShieldV37.getLog = function(limit){ return psGetLog(shieldLogV37, limit); };
+    JisuPromptShieldV37.clearLog = function(){ shieldLogV37.length = 0; return true; };
+    JisuPromptShieldV37.prototype.inspectWithSession = function(sessionId, rawInput){
+      return psSessionInspect(this.sessions, this.windowSize, psInspectV37, false, String(sessionId), rawInput);
+    };
+    var psV37Default = new JisuPromptShieldV37({ windowSize: 3 });
+
+    /* V35 하위 호환 별칭 — 같은 V37 엔진, 라벨 V35·VERSION si-v35 유지 */
+    function JisuPromptShieldV35Alias(opts){
+      if (!(this instanceof JisuPromptShieldV35Alias)) return new JisuPromptShieldV35Alias(opts);
+      opts = opts || {};
+      this.windowSize = (opts.windowSize == null) ? 3 : Math.max(1, Number(opts.windowSize) || 3);
+      this.sessions = new Map();
+    }
+    JisuPromptShieldV35Alias.VERSION = SI_V35_VERSION;
+    JisuPromptShieldV35Alias.ENGINE_VERSION = SI_V37_VERSION;
+    JisuPromptShieldV35Alias.NOTICE = SHIELD_NOTICE;
+    JisuPromptShieldV35Alias.normalize = JisuPromptShieldV37.normalize;
+    JisuPromptShieldV35Alias.decodeUnicodeTags = JisuPromptShieldV37.decodeUnicodeTags;
+    JisuPromptShieldV35Alias.compactObfuscation = JisuPromptShieldV37.compactObfuscation;
+    JisuPromptShieldV35Alias.decodeBase64Utf8 = JisuPromptShieldV37.decodeBase64Utf8;
+    JisuPromptShieldV35Alias.decodeEscapes = JisuPromptShieldV37.decodeEscapes;
+    JisuPromptShieldV35Alias.inspect = psInspectV35Alias;
+    JisuPromptShieldV35Alias.checkOutputLeak = BaseShieldV35.checkOutputLeak;
+    JisuPromptShieldV35Alias.isEnabled = function(){ return flagEnabled('enablePromptShieldV35'); };
+    JisuPromptShieldV35Alias.guard = psGuardV35Alias;
+    JisuPromptShieldV35Alias.getLog = function(limit){ return psGetLog(shieldLogV35, limit); };
+    JisuPromptShieldV35Alias.clearLog = function(){ shieldLogV35.length = 0; return true; };
+    JisuPromptShieldV35Alias.prototype.inspectWithSession = function(sessionId, rawInput){
+      return psSessionInspect(this.sessions, this.windowSize, psInspectV35Alias, false, String(sessionId), rawInput);
+    };
+    var psV35DefaultAlias = new JisuPromptShieldV35Alias({ windowSize: 3 });
+
+    /* V33 하위 호환 별칭 — 같은 V37 엔진, 라벨 V33·VERSION si-v33·ENGINE_VERSION 계약값 si-v35 유지 */
+    function JisuPromptShieldV33Alias(opts){
+      if (!(this instanceof JisuPromptShieldV33Alias)) return new JisuPromptShieldV33Alias(opts);
+      opts = opts || {};
+      this.windowSize = (opts.windowSize == null) ? 3 : Math.max(1, Number(opts.windowSize) || 3);
+      this.sessions = new Map();
+    }
+    JisuPromptShieldV33Alias.VERSION = SI_V33_VERSION;
+    JisuPromptShieldV33Alias.ENGINE_VERSION = SI_V35_VERSION;
+    JisuPromptShieldV33Alias.LATEST_ENGINE_VERSION = SI_V37_VERSION;
+    JisuPromptShieldV33Alias.NOTICE = SHIELD_NOTICE;
+    JisuPromptShieldV33Alias.normalize = JisuPromptShieldV37.normalize;
+    JisuPromptShieldV33Alias.decodeUnicodeTags = JisuPromptShieldV37.decodeUnicodeTags;
+    JisuPromptShieldV33Alias.compactObfuscation = JisuPromptShieldV37.compactObfuscation;
+    JisuPromptShieldV33Alias.decodeBase64Utf8 = JisuPromptShieldV37.decodeBase64Utf8;
+    JisuPromptShieldV33Alias.decodeEscapes = JisuPromptShieldV37.decodeEscapes;
+    JisuPromptShieldV33Alias.inspect = psInspectV33Alias;
+    JisuPromptShieldV33Alias.isEnabled = function(){ return flagEnabled('enablePromptShieldV33'); };
+    JisuPromptShieldV33Alias.guard = psGuardV33Alias;
+    JisuPromptShieldV33Alias.getLog = function(limit){ return psGetLog(shieldLogV33, limit); };
+    JisuPromptShieldV33Alias.clearLog = function(){ shieldLogV33.length = 0; return true; };
+    JisuPromptShieldV33Alias.prototype.inspectWithSession = function(sessionId, rawInput){
+      return psSessionInspect(this.sessions, this.windowSize, psInspectV33Alias, false, String(sessionId), rawInput);
+    };
+    var psV33DefaultAlias = new JisuPromptShieldV33Alias({ windowSize: 3 });
+
+    /* V31 하위 호환 별칭 — 같은 V37 엔진, 차단 라벨·암묵 3턴(source 별·차단 시 초기화) 유지 */
+    var JisuPromptShieldV31Alias = {
+      VERSION: SI_V33_VERSION,
+      ENGINE_VERSION: SI_V35_VERSION,
+      LATEST_ENGINE_VERSION: SI_V37_VERSION,
+      NOTICE: SHIELD_NOTICE,
+      isEnabled: function(){ return flagEnabled('enablePromptShieldV31'); },
+      normalize: JisuPromptShieldV37.normalize,
+      decodeUnicodeTags: JisuPromptShieldV37.decodeUnicodeTags,
+      compactObfuscation: JisuPromptShieldV37.compactObfuscation,
+      inspect: psInspectV31Alias,
+      guard: psGuardV31Alias,
+      getLog: function(limit){ return psGetLog(shieldLogV31, limit); },
+      clearLog: function(){ shieldLogV31.length = 0; return true; }
+    };
+
+    /* ───────────────────────── 2. TraceResolve V37 코어 + V35/V33/V31 하위 호환 ─────────────────────────
+       V35 엔진을 프로토타입 상속으로 그대로 물려받고 V37 기능만 얹는다.
+       · 해결 검증 후 reopenWindowMs(기본 5분) 내 같은 구역 재발 → priorTraceId 연결 · op post_resolve_regression
+       · pruneResolvedOlderThan(cutoffMs) → 만료된 해결 완료 trace 만 tombstonedTraceIds 기록 후 정리
+       · dedupWindowMs 폭주 병합 · 구역/이벤트 분리 · 긴급 peakScore 보존 · DAG 순환 차단 · FNV-1a 체인 유지
+       window.__jisuTrace 는 교체하지 않는다 — enableTraceLog === true 이고 켜져 있을 때만 미러 단계를 남긴다. */
+    var TOMBSTONE_MAX = 500;
+    function JisuTraceResolveV37(opts){
+      if (!(this instanceof JisuTraceResolveV37)) return new JisuTraceResolveV37(opts);
+      opts = opts || {};
+      BaseTraceV35.call(this, opts);
+      this.mode = 'v37';
+      this.reopenWindowMs = (opts.reopenWindowMs == null) ? 300000 : Math.max(0, Number(opts.reopenWindowMs) || 0);
+      this.lastResolvedByZone = new Map();
+      this.tombstonedTraceIds = new Set();
+      this.regressionLinkCount = 0;
+    }
+    JisuTraceResolveV37.prototype = Object.create(BaseTraceV35.prototype);
+    JisuTraceResolveV37.prototype.constructor = JisuTraceResolveV37;
+    JisuTraceResolveV37.prototype._isCompat = function(){
+      return this.mode === 'v31' || this.mode === 'v33';
+    };
+    JisuTraceResolveV37.prototype._flagName = function(){
+      if (this.mode === 'v31') return 'enableTraceResolveV31';
+      if (this.mode === 'v33') return 'enableTraceResolveV33';
+      if (this.mode === 'v35') return 'enableTraceResolveV35';
+      return 'enableTraceResolveV37';
+    };
+
+    /* startTrace — V35 원본에 priorTraceId 기록을 더한다(제네시스 meta · record.priorTraceId).
+       maxHistory 절삭으로 밀려나는 trace 가 해결 완료본이면 tombstonedTraceIds 에 남겨 회수 이력을 잃지 않는다. */
+    JisuTraceResolveV37.prototype.startTrace = function(zone, eventType, nowMs, priorTraceId){
+      var evictedId = null, evictedResolved = false;
+      if (this.traces.size >= this.maxHistory) {
+        var k0 = this.traces.keys().next().value;
+        var tr0 = this.traces.get(k0);
+        var sp0 = tr0 && tr0.spans && tr0.spans.length ? tr0.spans[tr0.spans.length - 1] : null;
+        evictedId = k0;
+        evictedResolved = !!(sp0 && sp0.op === 'resolution_verified');
+      }
+      var started = BaseTraceV35.prototype.startTrace.call(this, zone, eventType, nowMs);
+      var rec = this.traces.get(started.traceId);
+      if (rec) {
+        rec.priorTraceId = priorTraceId || null;
+        if (priorTraceId && rec.spans && rec.spans[0]) rec.spans[0].meta = { priorTraceId: priorTraceId };
+      }
+      if (evictedId && !this.traces.has(evictedId) && evictedResolved) this.tombstonedTraceIds.add(evictedId);
+      return started;
+    };
+
+    JisuTraceResolveV37.prototype.openProactiveAlert = function(zone, peakScore, reason, parentLink, nowMs){
+      if (typeof parentLink === 'number' && nowMs === undefined) { nowMs = parentLink; parentLink = null; }
+      var now = (typeof nowMs === 'number') ? nowMs : Date.now();
+      var existing = this.alerts.get(zone);
+
+      /* 1. 알림 폭주 중복 병합 억제 — dedupWindowMs 안의 같은 구역 OPEN 경보는 새로 열지 않고 기존에 합친다 */
+      if (existing && existing.status === 'OPEN' && (now - existing.openedAt) <= this.dedupWindowMs) {
+        this.totalSuppressedDuplicates += 1;
+        existing.suppressedCount = (existing.suppressedCount || 0) + 1;
+        if (peakScore > existing.peakScore) existing.peakScore = peakScore;
+        existing.lastSpanId = this.addSpan(existing.traceId, existing.lastSpanId, zone, 'duplicate_suppressed', {
+          peakScore: peakScore, reason: reason, suppressedCount: existing.suppressedCount
+        }, now);
+        this._mirrorStep(existing, 'duplicate_suppressed', { peakScore: peakScore, suppressedCount: existing.suppressedCount });
+        return Object.assign({}, existing, { deduplicated: true });
+      }
+
+      if (existing && existing.status !== 'RESOLVED') this._mirrorFinish(existing, 'SUPERSEDED', 're-opened for ' + zone);
+
+      /* 2. V37 해결 후 재발(Post-Resolution Regression) 연결 — reopenWindowMs 안의 같은 구역 재발은 직전 해결 trace 로 묶는다 */
+      var prevRes = this.lastResolvedByZone.get(zone);
+      var priorTraceId = null, isRegression = false;
+      if (prevRes && (now - prevRes.resolvedAt) <= this.reopenWindowMs && this.traces.has(prevRes.traceId)) {
+        priorTraceId = prevRes.traceId;
+        isRegression = true;
+        this.regressionLinkCount += 1;
+      }
+
+      /* 3. 순환 안전 부모 DAG 필터링 (V35 유지) */
+      var traceId, spanId, parentZones = [], cycleRejected = false;
+      if (parentLink && parentLink.traceId && this.traces.has(parentLink.traceId)) {
+        traceId = parentLink.traceId;
+        var parentRec = this.traces.get(traceId);
+        var rawParents = (parentLink.parentZones && parentLink.parentZones.length)
+          ? parentLink.parentZones.slice()
+          : (parentLink.zone ? [parentLink.zone] : [parentRec.rootZone || parentRec.zone]);
+        if (this._wouldCreateCycle(zone, rawParents)) {
+          cycleRejected = true;
+          parentZones = [];
+        } else {
+          parentZones = rawParents;
+        }
+        spanId = this.addSpan(traceId, parentLink.spanId, zone, cycleRejected ? 'cycle_edge_rejected' : (isRegression ? 'post_resolve_regression' : 'cascaded_alert_open'), {
+          peakScore: peakScore, reason: reason, parentZones: parentZones, priorTraceId: priorTraceId
+        }, now);
+      } else {
+        var started = this.startTrace(zone, isRegression ? 'post_resolve_regression' : 'proactive_alert_open', now, priorTraceId);
+        traceId = started.traceId;
+        spanId = started.spanId;
+      }
+
+      var alertId = this.mode === 'v31' ? ('ALRT-' + traceId.slice(0, 8)) : ('ALRT-' + traceId.slice(0, 8) + '-' + zone);
+      var alert = {
+        alertId: alertId, traceId: traceId, lastSpanId: spanId, zone: zone,
+        parentZones: parentZones, parentZone: parentZones.length ? parentZones[0] : null,
+        status: 'OPEN', openedAt: now, resolvedAt: null, slaEscalated: false, suppressedCount: 0,
+        cycleRejected: cycleRejected, peakScore: peakScore, reason: reason,
+        cleanTicks: 0, lastCleanScore: null, reopenCount: 0, verifiedResolved: false, deduplicated: false,
+        priorTraceId: priorTraceId, isRegression: isRegression
+      };
+      this.alerts.set(zone, alert);
+      this._mirrorStart(alert, { zone: zone, reason: reason, peakScore: peakScore, lineageTraceId: traceId, priorTraceId: priorTraceId, isRegression: isRegression });
+      return alert;
+    };
+
+    /* reverifyTick — V35 검증 흐름 그대로 + 해결 확정 시 resolvedAt 기록·lastResolvedByZone 등록 */
+    JisuTraceResolveV37.prototype.reverifyTick = function(zone, currentScore, currentTriState, nowMs){
+      var res = BaseTraceV35.prototype.reverifyTick.call(this, zone, currentScore, currentTriState, nowMs);
+      try{
+        if (res && res.action === 'resolved_verified' && res.alert) {
+          var now = (typeof nowMs === 'number') ? nowMs : Date.now();
+          res.alert.resolvedAt = now;
+          this.lastResolvedByZone.set(zone, { traceId: res.alert.traceId, resolvedAt: now });
+        }
+      }catch(_){}
+      return res;
+    };
+
+    /* 만료된 해결 완료 trace 만 tombstonedTraceIds 에 기록 후 안전 회수 — 진행 중·최근 재발 trace 는 건드리지 않는다 */
+    JisuTraceResolveV37.prototype.pruneResolvedOlderThan = function(cutoffMs){
+      var cutoff = Number(cutoffMs);
+      if (!isFinite(cutoff)) return 0;
+      var toPrune = [];
+      this.traces.forEach(function(tr, tid){
+        var spans = (tr && tr.spans) ? tr.spans : [];
+        var last = spans[spans.length - 1];
+        if (last && last.op === 'resolution_verified' && last.ts < cutoff) toPrune.push(tid);
+      });
+      for (var i = 0; i < toPrune.length; i++) {
+        this.tombstonedTraceIds.add(toPrune[i]);
+        this.traces.delete(toPrune[i]);
+        this.mirrorIds.delete(toPrune[i]);
+      }
+      var self = this;
+      this.lastResolvedByZone.forEach(function(v, k){
+        if (v && self.tombstonedTraceIds.has(v.traceId)) self.lastResolvedByZone.delete(k);
+      });
+      while (this.tombstonedTraceIds.size > TOMBSTONE_MAX) {
+        var oldest = this.tombstonedTraceIds.values().next().value;
+        this.tombstonedTraceIds.delete(oldest);
+      }
+      return toPrune.length;
+    };
+
+    JisuTraceResolveV37.prototype.reset = function(){
+      var ok = BaseTraceV35.prototype.reset.call(this);
+      this.lastResolvedByZone.clear();
+      this.tombstonedTraceIds.clear();
+      this.regressionLinkCount = 0;
+      return ok;
+    };
+
+    JisuTraceResolveV37.VERSION = SI_V37_VERSION;
+    JisuTraceResolveV37.ENGINE_VERSION = SI_V37_VERSION;
+    JisuTraceResolveV37.isEnabled = function(){ return flagEnabled('enableTraceResolveV37'); };
+
+    /* V35 하위 호환 별칭 — 같은 V37 엔진(mode v35: 상태명 VERIFYING_WAIT_PARENTS·action dag_parent_barrier_hold 유지) */
+    function JisuTraceResolveV35Alias(opts){
+      if (!(this instanceof JisuTraceResolveV35Alias)) return new JisuTraceResolveV35Alias(opts);
+      JisuTraceResolveV37.call(this, opts);
+      this.mode = 'v35';
+    }
+    JisuTraceResolveV35Alias.prototype = Object.create(JisuTraceResolveV37.prototype);
+    JisuTraceResolveV35Alias.prototype.constructor = JisuTraceResolveV35Alias;
+    JisuTraceResolveV35Alias.VERSION = SI_V35_VERSION;
+    JisuTraceResolveV35Alias.ENGINE_VERSION = SI_V37_VERSION;
+    JisuTraceResolveV35Alias.isEnabled = function(){ return flagEnabled('enableTraceResolveV35'); };
+
+    /* V33 하위 호환 별칭 — 같은 V37 엔진(mode v33: 상태명 VERIFYING_WAIT_PARENT·action parent_barrier_hold 유지) */
+    function JisuTraceResolveV33Alias(opts){
+      if (!(this instanceof JisuTraceResolveV33Alias)) return new JisuTraceResolveV33Alias(opts);
+      JisuTraceResolveV37.call(this, opts);
+      this.mode = 'v33';
+    }
+    JisuTraceResolveV33Alias.prototype = Object.create(JisuTraceResolveV37.prototype);
+    JisuTraceResolveV33Alias.prototype.constructor = JisuTraceResolveV33Alias;
+    JisuTraceResolveV33Alias.VERSION = SI_V33_VERSION;
+    JisuTraceResolveV33Alias.ENGINE_VERSION = SI_V35_VERSION;
+    JisuTraceResolveV33Alias.LATEST_ENGINE_VERSION = SI_V37_VERSION;
+    JisuTraceResolveV33Alias.isEnabled = function(){ return flagEnabled('enableTraceResolveV33'); };
+
+    /* V31 하위 호환 별칭 — 같은 V37 엔진(mode v31: 경고 ID ALRT-xxxxxxxx · VERIFYING_WAIT_PARENT 유지) */
+    function JisuTraceResolveV31Alias(opts){
+      if (!(this instanceof JisuTraceResolveV31Alias)) return new JisuTraceResolveV31Alias(opts);
+      JisuTraceResolveV37.call(this, opts);
+      this.mode = 'v31';
+    }
+    JisuTraceResolveV31Alias.prototype = Object.create(JisuTraceResolveV37.prototype);
+    JisuTraceResolveV31Alias.prototype.constructor = JisuTraceResolveV31Alias;
+    JisuTraceResolveV31Alias.VERSION = SI_V33_VERSION;
+    JisuTraceResolveV31Alias.ENGINE_VERSION = SI_V35_VERSION;
+    JisuTraceResolveV31Alias.LATEST_ENGINE_VERSION = SI_V37_VERSION;
+    JisuTraceResolveV31Alias.isEnabled = function(){ return flagEnabled('enableTraceResolveV31'); };
+
+    window.JisuPromptShieldV37 = JisuPromptShieldV37;
+    window.JisuPromptShieldV35 = JisuPromptShieldV35Alias;
+    window.JisuPromptShieldV33 = JisuPromptShieldV33Alias;
+    window.JisuPromptShieldV31 = JisuPromptShieldV31Alias;
+    window.JisuTraceResolveV37 = JisuTraceResolveV37;
+    window.JisuTraceResolveV35 = JisuTraceResolveV35Alias;
+    window.JisuTraceResolveV33 = JisuTraceResolveV33Alias;
+    window.JisuTraceResolveV31 = JisuTraceResolveV31Alias;
+    try{ window.jisuTraceResolve = new JisuTraceResolveV31Alias(); }catch(_){}
+    try{ window.jisuTraceResolveV33 = new JisuTraceResolveV33Alias(); }catch(_){}
+    try{ window.jisuTraceResolveV35 = new JisuTraceResolveV35Alias(); }catch(_){}
+    try{ window.jisuTraceResolveV37 = new JisuTraceResolveV37(); }catch(_){}
+    try{
+      window.jisuSiV31 = {
+        version: SI_V33_VERSION,
+        promptShield: JisuPromptShieldV31Alias,
+        traceResolve: JisuTraceResolveV31Alias,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV31Alias.isEnabled(), traceResolve: JisuTraceResolveV31Alias.isEnabled() }; }
+      };
+      window.jisuSiV33 = {
+        version: SI_V33_VERSION,
+        promptShield: JisuPromptShieldV33Alias,
+        traceResolve: JisuTraceResolveV33Alias,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV33Alias.isEnabled(), traceResolve: JisuTraceResolveV33Alias.isEnabled() }; }
+      };
+      window.jisuSiV35 = {
+        version: SI_V35_VERSION,
+        promptShield: JisuPromptShieldV35Alias,
+        traceResolve: JisuTraceResolveV35Alias,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV35Alias.isEnabled(), traceResolve: JisuTraceResolveV35Alias.isEnabled() }; }
+      };
+      window.jisuSiV37 = {
+        version: SI_V37_VERSION,
+        promptShield: JisuPromptShieldV37,
+        traceResolve: JisuTraceResolveV37,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV37.isEnabled(), traceResolve: JisuTraceResolveV37.isEnabled() }; }
+      };
+    }catch(_){}
+  })();
+  </script>
+
   <script id="jisu-quota-shield-js">
   /* ── POSCO-M 지수대시보드 자체 온디바이스 AI + 자가검증(Self-Verification) + 초지능(Super-Intelligence) 엔진 (2026-12-13) ──
      외부 API 가입·키 등록 0개 · 100% 브라우저 자체 구동 아키텍처:
