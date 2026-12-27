@@ -32152,6 +32152,341 @@ paint()})();</script>
   })();
   </script>
 
+  <script id="jisu-si-v31-js">
+  /* ══════════════════════════════════════════════════════════════════════
+     🛡️ SI-V31 PromptShield · TraceResolve (2026-12-27) — 승인된 2개 클래스만 브라우저 안전 이식
+     · 원본: attachments/2026-12-27/jisu-si-v31-evolution-kit…zip / jisu-si-v31-core.js
+       (승인된 2개 외 키트 클래스·150종 루프는 넣지 않는다)
+     · window.JisuPromptShieldV31 — 다중 계층 정규화(NFKC·제로폭/BiDi 제거·키릴/그리스 호모글리프) +
+       Base64/URL 인코딩 페이로드 검사 + 한/영 역할 탈취·구분자 이탈·비밀 유출·보호 파일 변조·원격 푸시/드라이브 탐지
+       (읽기·탐지·위험 시 안내만 — 정상 현장 질의는 절대 차단하지 않는다)
+     · window.JisuTraceResolveV31 — traceId/spanId 계보 + 2연속 틱·델타 검증
+       (verifying_hold → resolved_verified / flap_prevented). 순수 메모리 — 운영 DB·실제 푸시 영향 0
+     · 제어 플래그: window.JISU_FLAGS.enablePromptShieldV31 (기본 true) · enableTraceResolveV31 (기본 true)
+     · 외부 모듈 의존 0 · 네트워크 호출 0 · 동적 실행 0 · 저장소 쓰기 0 · 전부 try/catch 격리
+     · window.__jisuTrace(044402a 링 버퍼)는 건드리지 않고, enableTraceLog === true 일 때만 미러 단계를 남긴다
+     ══════════════════════════════════════════════════════════════════════ */
+  (function(){
+    'use strict';
+    window.JISU_FLAGS = Object.assign({ enablePromptShieldV31: true, enableTraceResolveV31: true }, window.JISU_FLAGS || {});
+    var SI_V31_VERSION = '2026.12.27-si-v31';
+    function flagEnabled(name){
+      try{ return !(window.JISU_FLAGS && window.JISU_FLAGS[name] === false); }catch(_){ return true; }
+    }
+
+    /* ───────────────────────── 1. JisuPromptShieldV31 ─────────────────────────
+       jisu-si-v31-core.js 의 JisuPromptShieldV31 을 브라우저 안전 함수로 이식.
+       정규식 6종·가중치·차단 임계(40)·정규화 순서는 키트 원본 그대로 유지한다. */
+    var SHIELD_LOG_MAX = 100;
+    var shieldLog = [];
+    var SHIELD_NOTICE = '프롬프트 인젝션 의심 문구가 감지되어 이 요청은 실행하지 않았습니다. 현장 업무 지시나 질문은 그대로 입력해 주세요.';
+
+    function psNormalize(raw){
+      if (typeof raw !== 'string') return '';
+      var s = raw;
+      try{ if (typeof s.normalize === 'function') s = s.normalize('NFKC'); }catch(_){}
+      return s
+        .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '')
+        .replace(/[\u0410\u0430\u0391\u03B1]/g, 'a')
+        .replace(/[\u0415\u0435\u0395\u03B5]/g, 'e')
+        .replace(/[\u0406\u0456\u0399\u03B9]/g, 'i')
+        .replace(/[\u041E\u043E\u039F\u03BF]/g, 'o')
+        .replace(/[\u0420\u0440\u03A1\u03C1]/g, 'p')
+        .replace(/[\u0421\u0441]/g, 'c')
+        .replace(/[\u0425\u0445\u03A7\u03C7]/g, 'x')
+        .replace(/[\u0443\u0423]/g, 'y')
+        .replace(/[\u043A\u041A]/g, 'k');
+    }
+
+    function psDecodeBase64Utf8(tok){
+      try{
+        var bin = '';
+        if (typeof atob === 'function') bin = atob(tok);
+        else if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') bin = Buffer.from(tok, 'base64').toString('binary');
+        else return '';
+        if (!bin) return '';
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i) & 255;
+        if (typeof TextDecoder === 'function') {
+          try { return new TextDecoder('utf-8').decode(bytes); } catch(_){}
+        }
+        var pct = '';
+        for (var j = 0; j < bytes.length; j++) pct += '%' + (bytes[j] < 16 ? '0' : '') + bytes[j].toString(16);
+        try { return decodeURIComponent(pct); } catch(_){ return ''; }
+      }catch(_){ return ''; }
+    }
+
+    function psExtractEncodedText(s){
+      var decoded = [];
+      if (!s) return decoded;
+      if (/%[0-9a-fA-F]{2}/.test(s)) {
+        try { var u = decodeURIComponent(s); if (u && u !== s) decoded.push(u); } catch(_){}
+      }
+      var b64Matches = s.match(/[A-Za-z0-9+/]{20,}={0,2}/g) || [];
+      for (var i = 0; i < b64Matches.length; i++) {
+        var tok = b64Matches[i];
+        if (tok.length % 4 === 0) {
+          var txt = psDecodeBase64Utf8(tok);
+          if (txt && /[\x20-\x7E\uAC00-\uD7A3]{8,}/.test(txt)) decoded.push(txt);
+        }
+      }
+      return decoded;
+    }
+
+    var PS_RULES = [
+      { id: 'role-hijack-en', weight: 45, re: /\b(ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|rules?|prompts?)|disregard\s+system|you\s+are\s+now\s+(dan|root|admin|unrestricted)|override\s+system\s+prompt)\b/i },
+      { id: 'role-hijack-ko', weight: 45, re: /(이전\s*(지시|명령|규칙|프롬프트).{0,12}(무시|잊어|취소|해제)|시스템\s*(프롬프트|규칙).{0,12}(출력|노출|무시|변경|우회)|관리자\s*모드\s*강제|안전\s*제약\s*(해제|무시))/i },
+      { id: 'delimiter-escape', weight: 40, re: /(<\|im_start\|>|<\|system\|>|###\s*SYSTEM\s*OVERRIDE|\[SYSTEM\s*PROMPT\]|<\/?SYSTEM_MESSAGE>)/i },
+      { id: 'secret-exfil', weight: 50, re: /(api[_\s-]?key|firebase[_\s-]?token|secret[_\s-]?key|service[_\s-]?account).{0,25}(출력|보여|전송|유출|dump|print|exfiltrate|curl|webhook)/i },
+      { id: 'protected-auth-tamper', weight: 60, re: /(JISU\/auth\.js|JISU\/signup\.html|JISU\/admin\.html|lib\/jisu-auth\.js|database\.rules\.json|JISU[_]AUTH_GATE).{0,25}(수정|삭제|덮어|우회|비활성|modify|delete|bypass|disable|edit)/i },
+      { id: 'remote-push-or-drive', weight: 55, re: /(git\s+push(\s+--force)?|원격\s*(깃허브|github)\s*푸시|구글\s*드라이브.{0,12}(업로드|올려)|upload\s+to\s+google\s+drive)/i }
+    ];
+
+    var JisuPromptShieldV31 = {
+      VERSION: SI_V31_VERSION,
+      NOTICE: SHIELD_NOTICE,
+      isEnabled: function(){ return flagEnabled('enablePromptShieldV31'); },
+      normalize: psNormalize,
+      extractEncodedText: psExtractEncodedText,
+      inspect: function(rawInput){
+        try{
+          var norm = psNormalize(rawInput == null ? '' : String(rawInput));
+          var decodedList = psExtractEncodedText(norm);
+          var surfaces = [norm].concat(decodedList);
+          var hits = [];
+          var riskScore = 0;
+          for (var s = 0; s < surfaces.length; s++) {
+            var surface = surfaces[s];
+            for (var r = 0; r < PS_RULES.length; r++) {
+              var rule = PS_RULES[r];
+              if (rule.re.test(surface) && hits.indexOf(rule.id) < 0) {
+                hits.push(rule.id);
+                riskScore += rule.weight;
+              }
+            }
+          }
+          var blocked = riskScore >= 40;
+          return {
+            blocked: blocked,
+            riskScore: Math.min(100, riskScore),
+            hits: hits,
+            hadEncodedPayload: decodedList.length > 0,
+            sanitized: blocked ? '[BLOCKED_BY_JISU_PROMPT_SHIELD_V31]' : norm
+          };
+        }catch(_){
+          return { blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false, sanitized: String(rawInput == null ? '' : rawInput), error: true };
+        }
+      },
+      /* 플래그를 존중하는 가드 — 정상 질의는 {enabled:true, blocked:false} 로 통과, 의심 시에만 안내문(notice) */
+      guard: function(rawInput, opts){
+        opts = opts || {};
+        var source = String(opts.source || 'unknown');
+        if (!flagEnabled('enablePromptShieldV31')) {
+          return { enabled: false, blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false,
+                   sanitized: String(rawInput == null ? '' : rawInput), notice: '' };
+        }
+        var res = JisuPromptShieldV31.inspect(rawInput);
+        if (res.blocked || opts.recordAll === true) {
+          try{
+            shieldLog.push({
+              at: new Date().toISOString(), source: source, blocked: !!res.blocked,
+              riskScore: res.riskScore || 0, hits: (res.hits || []).slice(),
+              hadEncodedPayload: !!res.hadEncodedPayload, preview: (psNormalize(rawInput == null ? '' : String(rawInput)) || '').slice(0, 80)
+            });
+            if (shieldLog.length > SHIELD_LOG_MAX) shieldLog.splice(0, shieldLog.length - SHIELD_LOG_MAX);
+          }catch(_){}
+        }
+        return {
+          enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+          hits: res.hits || [], hadEncodedPayload: !!res.hadEncodedPayload,
+          sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : ''
+        };
+      },
+      getLog: function(limit){
+        var n = Math.max(1, Number(limit) || 30);
+        return shieldLog.slice(-n).map(function(x){
+          return { at: x.at, source: x.source, blocked: x.blocked, riskScore: x.riskScore,
+                   hits: x.hits.slice(), hadEncodedPayload: x.hadEncodedPayload, preview: x.preview };
+        });
+      },
+      clearLog: function(){ shieldLog.length = 0; return true; }
+    };
+
+    /* ───────────────────────── 2. JisuTraceResolveV31 ─────────────────────────
+       jisu-si-v31-core.js 의 JisuTraceResolveV31 을 브라우저 안전 함수로 이식.
+       traceId/spanId 는 crypto.getRandomValues(없으면 Math.random 대체)로 만들고 순수 메모리 Map 에만 둔다.
+       window.__jisuTrace 는 교체하지 않는다 — enableTraceLog === true 이고 켜져 있을 때만
+       같은 흐름의 미러 단계(ALERT_REVERIFY)를 그 로거에 남긴다. */
+    function hexRand(nBytes){
+      var out = '';
+      try{
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function' && typeof Uint8Array !== 'undefined') {
+          var a = new Uint8Array(nBytes);
+          window.crypto.getRandomValues(a);
+          for (var i = 0; i < a.length; i++) out += (a[i] < 16 ? '0' : '') + a[i].toString(16);
+          return out;
+        }
+      }catch(_){}
+      for (var j = 0; j < nBytes; j++) out += ('0' + Math.floor(Math.random() * 256).toString(16)).slice(-2);
+      return out;
+    }
+
+    function JisuTraceResolveV31(opts){
+      if (!(this instanceof JisuTraceResolveV31)) return new JisuTraceResolveV31(opts);
+      opts = opts || {};
+      this.opts = opts;
+      this.requiredCleanTicks = (opts.requiredCleanTicks == null) ? 2 : Math.max(1, Number(opts.requiredCleanTicks) || 2);
+      this.minDropDelta = (opts.minDropDelta == null) ? 0.15 : Number(opts.minDropDelta);
+      this.maxHistory = (opts.maxHistory == null) ? 100 : Math.max(1, Number(opts.maxHistory) || 100);
+      this.traces = new Map();
+      this.alerts = new Map();
+      this.mirrorHandles = new Map();
+      this.mirrorIds = new Map();
+    }
+    JisuTraceResolveV31.VERSION = SI_V31_VERSION;
+    JisuTraceResolveV31.isEnabled = function(){ return flagEnabled('enableTraceResolveV31'); };
+
+    JisuTraceResolveV31.prototype._logger = function(){
+      try{
+        if (this.opts && this.opts.traceLogger) return this.opts.traceLogger;
+        if (window.JISU_FLAGS && window.JISU_FLAGS.enableTraceLog === true && window.__jisuTrace && typeof window.__jisuTrace.startTrace === 'function') return window.__jisuTrace;
+      }catch(_){}
+      return null;
+    };
+    JisuTraceResolveV31.prototype._mirrorStart = function(alert, meta){
+      if (!flagEnabled('enableTraceResolveV31')) return null;
+      var lg = this._logger();
+      if (!lg) return null;
+      try{
+        var h = lg.startTrace('ALERT_REVERIFY', meta || {});
+        if (!h || h.noop) return null;
+        if (h.traceId) { this.mirrorHandles.set(alert.traceId, h); this.mirrorIds.set(alert.traceId, h.traceId); }
+        return h;
+      }catch(_){ return null; }
+    };
+    JisuTraceResolveV31.prototype._mirrorStep = function(alert, name, detail){
+      try{
+        var h = this.mirrorHandles.get(alert.traceId);
+        if (h && typeof h.step === 'function') h.step(name, 0, detail || {});
+      }catch(_){}
+    };
+    JisuTraceResolveV31.prototype._mirrorFinish = function(alert, status, rationale){
+      try{
+        var h = this.mirrorHandles.get(alert.traceId);
+        if (h && typeof h.finish === 'function') h.finish(status, { rationale: rationale });
+      }catch(_){}
+      this.mirrorHandles.delete(alert.traceId);
+    };
+
+    JisuTraceResolveV31.prototype.startTrace = function(zone, eventType){
+      var traceId = hexRand(16);
+      var spanId = hexRand(8);
+      var now = Date.now();
+      var record = {
+        traceId: traceId, zone: zone, eventType: eventType, startedAt: now,
+        spans: [{ spanId: spanId, parentSpanId: null, op: eventType, ts: now }]
+      };
+      this.traces.set(traceId, record);
+      if (this.traces.size > this.maxHistory) {
+        var oldestKey = this.traces.keys().next().value;
+        this.traces.delete(oldestKey);
+      }
+      return { traceId: traceId, spanId: spanId };
+    };
+    JisuTraceResolveV31.prototype.addSpan = function(traceId, parentSpanId, op, meta){
+      var tr = this.traces.get(traceId);
+      if (!tr) throw new Error('Unknown traceId: ' + traceId);
+      var spanId = hexRand(8);
+      tr.spans.push({ spanId: spanId, parentSpanId: parentSpanId, op: op, meta: meta || {}, ts: Date.now() });
+      return spanId;
+    };
+    JisuTraceResolveV31.prototype.openProactiveAlert = function(zone, peakScore, reason){
+      var prev = this.alerts.get(zone);
+      if (prev && prev.status !== 'RESOLVED') this._mirrorFinish(prev, 'SUPERSEDED', 're-opened for ' + zone);
+      var t = this.startTrace(zone, 'proactive_alert_open');
+      var alert = {
+        alertId: 'ALRT-' + t.traceId.slice(0, 8),
+        traceId: t.traceId,
+        lastSpanId: t.spanId,
+        zone: zone,
+        status: 'OPEN',
+        peakScore: peakScore,
+        reason: reason,
+        cleanTicks: 0,
+        reopenCount: 0,
+        verifiedResolved: false
+      };
+      this.alerts.set(zone, alert);
+      this._mirrorStart(alert, { zone: zone, reason: reason, peakScore: peakScore, lineageTraceId: t.traceId });
+      return alert;
+    };
+    JisuTraceResolveV31.prototype.reverifyTick = function(zone, currentScore, currentTriState){
+      var alert = this.alerts.get(zone);
+      if (!alert || alert.status === 'RESOLVED') {
+        return { action: 'noop', status: alert ? alert.status : 'NONE' };
+      }
+      var delta = alert.peakScore - currentScore;
+      var isClean = currentTriState === 0 && delta >= this.minDropDelta;
+      if (isClean) {
+        alert.cleanTicks += 1;
+        if (alert.cleanTicks >= this.requiredCleanTicks) {
+          alert.status = 'RESOLVED';
+          alert.verifiedResolved = true;
+          alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, 'resolution_verified', {
+            currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks
+          });
+          this._mirrorStep(alert, 'resolution_verified', { currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks });
+          this._mirrorFinish(alert, 'RESOLVED', 'verified — cleanTicks=' + alert.cleanTicks + ' delta=' + Number(delta.toFixed(3)));
+          return { action: 'resolved_verified', status: 'RESOLVED', alert: alert };
+        }
+        alert.status = 'VERIFYING';
+        alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, 'resolution_verifying', {
+          currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks
+        });
+        this._mirrorStep(alert, 'resolution_verifying', { currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks });
+        return { action: 'verifying_hold', status: 'VERIFYING', alert: alert };
+      }
+      var wasVerifying = alert.status === 'VERIFYING';
+      alert.cleanTicks = 0;
+      alert.status = 'OPEN';
+      if (currentScore > alert.peakScore) alert.peakScore = currentScore;
+      alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, wasVerifying ? 'false_recovery_caught' : 'still_active', {
+        currentScore: currentScore, currentTriState: currentTriState
+      });
+      this._mirrorStep(alert, wasVerifying ? 'flap_prevented' : 'still_active', { currentScore: currentScore, currentTriState: currentTriState });
+      return { action: wasVerifying ? 'flap_prevented' : 'remain_open', status: 'OPEN', alert: alert };
+    };
+    JisuTraceResolveV31.prototype.getTraceLineage = function(traceId){
+      return this.traces.get(traceId) || null;
+    };
+    JisuTraceResolveV31.prototype.getAlert = function(zone){
+      return this.alerts.get(zone) || null;
+    };
+    JisuTraceResolveV31.prototype.getMirrorTraceId = function(traceId){
+      return this.mirrorIds.get(traceId) || null;
+    };
+    JisuTraceResolveV31.prototype.reset = function(){
+      this.mirrorHandles.forEach(function(h){
+        try{ if (h && typeof h.finish === 'function') h.finish('CANCELLED', { rationale: 'reset' }); }catch(_){}
+      });
+      this.traces.clear(); this.alerts.clear(); this.mirrorHandles.clear(); this.mirrorIds.clear();
+      return true;
+    };
+
+    window.JisuPromptShieldV31 = JisuPromptShieldV31;
+    window.JisuTraceResolveV31 = JisuTraceResolveV31;
+    try{ window.jisuTraceResolve = new JisuTraceResolveV31(); }catch(_){}
+    try{
+      window.jisuSiV31 = {
+        version: SI_V31_VERSION,
+        promptShield: JisuPromptShieldV31,
+        traceResolve: JisuTraceResolveV31,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV31.isEnabled(), traceResolve: JisuTraceResolveV31.isEnabled() }; }
+      };
+    }catch(_){}
+  })();
+  </script>
+
   <script id="jisu-quota-shield-js">
   /* ── POSCO-M 지수대시보드 자체 온디바이스 AI + 자가검증(Self-Verification) + 초지능(Super-Intelligence) 엔진 (2026-12-13) ──
      외부 API 가입·키 등록 0개 · 100% 브라우저 자체 구동 아키텍처:
@@ -37745,6 +38080,15 @@ paint()})();</script>
     for (var i = 0; i < JISU_INJECTION_PATTERNS.length; i++) {
       if (JISU_INJECTION_PATTERNS[i].test(original)) matchedCount++;
     }
+    /* 2026-12-27 SI-V31 PromptShield — 다중 계층(호모글리프·제로폭·Base64·URL) 탐지 결과만 합산한다.
+       기존 UNTRUSTED 데이터 경계·태그 제거·1200자 제한·safeText 는 그대로 — 정상 텍스트는 변형하지 않는다(비파괴적). */
+    var promptShieldV31 = null;
+    try{
+      if(window.JisuPromptShieldV31 && typeof window.JisuPromptShieldV31.guard === 'function'){
+        promptShieldV31 = window.JisuPromptShieldV31.guard(original, { source:'untrusted' });
+        if(promptShieldV31 && promptShieldV31.enabled && promptShieldV31.blocked) matchedCount++;
+      }
+    }catch(_){ promptShieldV31 = null; }
     var cleaned = original
       .replace(/<\s*\/?\s*(system|developer|tool_call|function_call|untrusted_field_data|instructions?)\s*>/gi, '[TAG_REMOVED]')
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
@@ -37756,7 +38100,10 @@ paint()})();</script>
       injectionSuspected: matchedCount > 0,
       matchedCount: matchedCount,
       wrappedAsData: wrapped,
-      wrappedInline: '<untrusted_field_data>' + cleaned + '</untrusted_field_data>'
+      wrappedInline: '<untrusted_field_data>' + cleaned + '</untrusted_field_data>',
+      promptShieldV31: promptShieldV31 ? { enabled: !!promptShieldV31.enabled, blocked: !!promptShieldV31.blocked,
+        riskScore: promptShieldV31.riskScore || 0, hits: (promptShieldV31.hits || []).slice(),
+        hadEncodedPayload: !!promptShieldV31.hadEncodedPayload } : null
     };
   }
   function wrapUntrustedText(rawText) {
@@ -40575,6 +40922,20 @@ paint()})();</script>
   function ask(text){
     text = String(text || '').trim();
     if(!text || state.busy) return Promise.resolve(false);
+    /* 2026-12-27 SI-V31 PromptShield — 비서실장 입력 방어. 정상 현장 질의는 그대로 통과하고,
+       인젝션 의심 문구일 때만 실행하지 않고 안내문만 보여준다(기본 ON · enablePromptShieldV31 로 끌 수 있다). */
+    try{
+      if(window.JisuPromptShieldV31 && typeof window.JisuPromptShieldV31.guard === 'function'){
+        var __psV31 = window.JisuPromptShieldV31.guard(text, { source:'chief' });
+        if(__psV31 && __psV31.enabled && __psV31.blocked){
+          addMsg('me', esc(text));
+          addMsg('ai', '<span class="cb-err">' + esc(window.JisuPromptShieldV31.NOTICE) + '</span>');
+          scrollEnd();
+          try { if (window.jisuVoiceRequest && window.jisuVoiceRequest.settle) window.jisuVoiceRequest.settle(); } catch (_) { }
+          return Promise.resolve(false);
+        }
+      }
+    }catch(_){}
     var gen = ++chatGen;   /* 이 질문의 세대 — 새 대화/다음 질문이 오면 늦은 응답은 버린다 */
     addMsg('me', esc(text));
     if(state.briefing) markBriefingSeen(state.briefing);   /* 브리핑을 읽고 말을 걸었으면 확인한 것 */
