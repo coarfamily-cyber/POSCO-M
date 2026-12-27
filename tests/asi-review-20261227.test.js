@@ -4,7 +4,7 @@
 //
 //   ① 자기반성 가시성 — window.JISU_FLAGS.enableCritiqueNote (기본 false)
 //      · enableCritiqueNote === true 이고 critique.contradictions 가 1건 이상일 때만 res.reply 끝에
-//        '\n\n⚠️ DB 확인 필요: ' + 모순 1줄 부착 · contradictions null/비배열 가드 · 기존 warnings 중복 부착 금지
+//        '\n\n⚠️ 현황 재확인 필요: ' + 모순 1줄 부착 · contradictions null/비배열 가드 · 기존 warnings 중복 부착 금지
 //      · OFF 기본 상태에서는 기존 res.reply·score·warnings 계약 100% 동일
 //      · 렌더러 경로는 fmt() → esc() 로 먼저 이스케이프(HTML 로 안 들어간다)
 //   ② 규칙 충돌 정리 (jisuCompactSiRules)
@@ -127,7 +127,7 @@ test('① 정적 사양 — enableCritiqueNote 기본 false 플래그 · 안내�
   assert.ok(/if\(window\.JISU_FLAGS && window\.JISU_FLAGS\.enableCritiqueNote === true\)\{/.test(html), 'enableCritiqueNote === true 정확 비교가 없다');
   assert.ok(/var __cnLineV14 = jisuCritiqueNoteLine\(__critiqueV14, warnings, res\.reply, true\);/.test(html), 'verifyAndRepairChief → critiqueNoteLine 연결이 없다');
   assert.ok(/if\(__cnLineV14\) res\.reply = String\(res\.reply == null \? '' : res\.reply\) \+ '\\n\\n' \+ __cnLineV14;/.test(html), 'reply 끝 1줄 부착 코드가 없다');
-  assert.ok(/return '⚠️ DB 확인 필요: ' \+ t;/.test(html), 'DB 확인 필요 문구가 없다');
+  assert.ok(/return '⚠️ 현황 재확인 필요: ' \+ t;/.test(html), '현황 재확인 필요 문구가 없다');
   /* 렌더링 경로 — fmt() 가 esc() 로 먼저 이스케이프하고 <b>/<br> 만 되살린다 */
   assert.ok(/var aiEl = addMsg\('ai', fmt\(reply\)\);/.test(html), '비서실장 답변 렌더링 경로(addMsg(ai, fmt(reply)))가 바뀌었다');
   const fmtM = /function fmt\(t\)\{\s*\n\s*var s = esc\(String\(t == null \? '' : t\)\.trim\(\)\);/.exec(html);
@@ -168,7 +168,7 @@ test('② enableCritiqueNote — 기본 OFF 계약 100% 동일 · ON 모순 1건
   assert.equal(offA._critique.contradictions.length, 1, '모순 1건이 잡혀야 한다: ' + JSON.stringify(offA._critique.contradictions));
   assert.equal(offA._verification.score, 100, 'OFF 점수 계약이 바뀌었다: ' + offA._verification.score);
   assert.deepEqual(plain(offA._verification.warnings), [], 'OFF 경고 계약이 바뀌었다');
-  assert.equal(offA.reply.includes('⚠️ DB 확인 필요'), false, 'OFF 인데 안내문이 붙었다');
+  assert.equal(offA.reply.includes('⚠️ 현황 재확인 필요'), false, 'OFF 인데 안내문이 붙었다');
   /* si-v14 시절 점수 계약(73)도 그대로 */
   const offB = fixt('출고 이월 0건이며 전 구역 모두 완료되어 이월이 없습니다.', 'asi-off-b');
   assert.equal(offB._verification.score, 73, 'si-v14 점수 계약이 바뀌었다: ' + offB._verification.score);
@@ -179,14 +179,14 @@ test('② enableCritiqueNote — 기본 OFF 계약 100% 동일 · ON 모순 1건
   /* (2) ON — 모순 1건 이상 + warnings 에 없는 모순일 때만 답변 끝 1줄 부착. score·warnings 는 OFF 와 완전 동일 */
   w.JISU_FLAGS.enableCritiqueNote = true;
   const onA = fixt('병목 구역은 입고입니다.', 'asi-on-a');
-  assert.equal(onA.reply, '병목 구역은 입고입니다.\n\n⚠️ DB 확인 필요: 병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)', 'ON 안내문 1줄이 아니다: ' + JSON.stringify(onA.reply));
-  assert.equal((onA.reply.match(/⚠️ DB 확인 필요:/g) || []).length, 1, '안내문이 1줄이 아니다');
+  assert.equal(onA.reply, '병목 구역은 입고입니다.\n\n⚠️ 현황 재확인 필요: 병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)', 'ON 안내문 1줄이 아니다: ' + JSON.stringify(onA.reply));
+  assert.equal((onA.reply.match(/⚠️ 현황 재확인 필요:/g) || []).length, 1, '안내문이 1줄이 아니다');
   assert.equal(onA._verification.score, offA._verification.score, 'ON 이 점수 계약을 바꿨다');
   assert.deepEqual(plain(onA._verification.warnings), plain(offA._verification.warnings), 'ON 이 경고 계약을 바꿨다');
   assert.deepEqual(plain(onA._critique.contradictions), plain(offA._critique.contradictions), 'ON 이 critique 계산을 바꿨다');
   /* 재호출(멱등) — 이미 붙은 안내문을 또 붙이지 않는다 */
   const onAgain = plain(sh.verifyAndRepairChief(onA, '현황', SNAP, 'asi-on-a-again'));
-  assert.equal((onAgain.reply.match(/⚠️ DB 확인 필요:/g) || []).length, 1, '재호출에서 안내문이 중복됐다: ' + JSON.stringify(onAgain.reply));
+  assert.equal((onAgain.reply.match(/⚠️ 현황 재확인 필요:/g) || []).length, 1, '재호출에서 안내문이 중복됐다: ' + JSON.stringify(onAgain.reply));
   assert.equal(onAgain.reply, onA.reply, '재호출이 reply 를 바꿨다');
 
   /* (3) ON 이어도 모순 0건(정확한 답) → reply 불변 */
@@ -203,7 +203,7 @@ test('② enableCritiqueNote — 기본 OFF 계약 100% 동일 · ON 모순 1건
   /* (5) 기존 warnings 와 같은 내용의 모순은 중복 부착하지 않는다 */
   const onDupWarn = fixt('출고 이월 0건이며 전 구역 모두 완료되어 이월이 없습니다.', 'asi-on-dupwarn');
   assert.ok(onDupWarn._critique.contradictions.length >= 2 && onDupWarn._verification.warnings.length >= 2);
-  assert.equal(onDupWarn.reply.includes('⚠️ DB 확인 필요'), false, 'warnings 와 중복인데 안내문이 붙었다: ' + JSON.stringify(onDupWarn.reply));
+  assert.equal(onDupWarn.reply.includes('⚠️ 현황 재확인 필요'), false, 'warnings 와 중복인데 안내문이 붙었다: ' + JSON.stringify(onDupWarn.reply));
   const onTotal = fixt('오늘 작업은 전체 10건 중 완료 1건, 잔여 9건입니다.', 'asi-on-total');
   assert.ok(onTotal._critique.contradictions.some(c => /전체 10건/.test(c)), JSON.stringify(onTotal._critique.contradictions));
   assert.ok(onTotal._verification.warnings.some(x => /스냅샷 전체 건수\(8건\)와 응답 전체\(10건\)/.test(x)), JSON.stringify(onTotal._verification.warnings));
@@ -245,21 +245,21 @@ test('③ jisuCritiqueNoteLine 순수 함수 — enabled !== true·null/비배�
   assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변'), '', 'enabled 생략(undefined)인데 문구가 나왔다');
   assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변', 'true'), '', 'enabled 문자열 true 인데 문구가 나왔다');
   /* (3) 정상 1건 */
-  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변', true), '⚠️ DB 확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치');
+  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변', true), '⚠️ 현황 재확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치');
   /* (4) warnings 중복 — 같은 수치 + 같은 지표 키워드면 중복으로 보고 건너뛴다 */
   assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, ['스냅샷 잔여 건수(6건)와 응답 잔여(9건) 불일치'], '원래 답변', true), '', 'warnings 와 같은 수치·키워드인데 중복 부착했다');
   assert.equal(fn({ contradictions: ['전체 완료 주장 ↔ 미완료 6건 잔존'] }, ['미완료 6건 잔존 상태에서 전체 완료/잔여 없음 낙관 환각 감지'], '원래 답변', true), '', '완료/미완료 경고와 중복 부착했다');
   assert.equal(fn({ contradictions: ['이월 없음 주장 ↔ 실제 이월 2건'] }, ['실제 이월 2건 잔존 상태에서 이월 없음 낙관 환각 감지'], '원래 답변', true), '', '이월 경고와 중복 부착했다');
   /* 수치는 같아도 지표가 다르면(잔여 vs 이월) 중복이 아니다 */
-  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, ['스냅샷 이월 건수(6건)와 응답 이월(9건) 불일치'], '원래 답변', true), '⚠️ DB 확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치');
+  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, ['스냅샷 이월 건수(6건)와 응답 이월(9건) 불일치'], '원래 답변', true), '⚠️ 현황 재확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치');
   /* 첫 모순이 warnings 중복이면 다음 모순을 고른다 */
-  assert.equal(fn({ contradictions: ['이월 없음 주장 ↔ 실제 이월 2건', '병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)'] }, ['실제 이월 2건 잔존 상태에서 이월 없음 낙관 환각 감지'], '원래 답변', true), '⚠️ DB 확인 필요: 병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)');
+  assert.equal(fn({ contradictions: ['이월 없음 주장 ↔ 실제 이월 2건', '병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)'] }, ['실제 이월 2건 잔존 상태에서 이월 없음 낙관 환각 감지'], '원래 답변', true), '⚠️ 현황 재확인 필요: 병목 구역 주장(입고) ↔ 스냅샷 최상위 병목(출고)');
   /* (5) 이미 붙은 안내문·이미 답변에 있는 문장은 중복 금지 */
-  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변\n\n⚠️ DB 확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치', true), '', '이미 안내문이 있는데 또 붙였다');
+  assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변\n\n⚠️ 현황 재확인 필요: 응답 잔여 9건 ↔ 스냅샷 6건 불일치', true), '', '이미 안내문이 있는데 또 붙였다');
   assert.equal(fn({ contradictions: ['응답 잔여 9건 ↔ 스냅샷 6건 불일치'] }, [], '원래 답변에 응답 잔여 9건 ↔ 스냅샷 6건 불일치 라고 이미 적혀 있다', true), '', '답변에 이미 있는 문장인데 또 붙였다');
   /* (6) XSS·줄바꿈 — 꺾쇠·줄바꿈은 제거되고 평문 한 줄만 남는다 */
   const xss = fn({ contradictions: ['<img src=x onerror=alert(1)> 잔여 9건\n<script>alert(2)</script>'] }, [], '답', true);
-  assert.ok(xss.startsWith('⚠️ DB 확인 필요: '), xss);
+  assert.ok(xss.startsWith('⚠️ 현황 재확인 필요: '), xss);
   assert.equal(/[<>]/.test(xss), false, '꺾쇠가 남았다: ' + xss);
   assert.equal(/[\r\n]/.test(xss), false, '줄바꿈이 남았다: ' + xss);
   assert.ok(/img src=x onerror=alert\(1\) 잔여 9건/.test(xss), '내용이 사라졌다: ' + xss);
@@ -268,7 +268,7 @@ test('③ jisuCritiqueNoteLine 순수 함수 — enabled !== true·null/비배�
   /* (7) 120자 상한 */
   const longTxt = '잔여 ' + '가'.repeat(300) + ' 9건';
   const longNote = fn({ contradictions: [longTxt] }, [], '답', true);
-  assert.ok(longNote.length <= '⚠️ DB 확인 필요: '.length + 121, '길이 상한 초과: ' + longNote.length);
+  assert.ok(longNote.length <= '⚠️ 현황 재확인 필요: '.length + 121, '길이 상한 초과: ' + longNote.length);
   assert.ok(longNote.endsWith('…'), '잘림 표시(…)가 없다');
   /* (8) 부작용 0 — 순수 함수 호출만으로 저장소가 변하지 않는다 */
   const before = w.localStorage.getItem('jisu-sv-audit-v1');
