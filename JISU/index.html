@@ -41016,6 +41016,21 @@ paint()})();</script>
         }
       }
     }catch(_){}
+    /* 2026-12-27 음성 화면 조작 — PromptShieldV31 가드 통과 뒤 0-모델 로컬 라우터.
+       즉시 중단·구역/동 열기·스크롤/닫기 명령만 처리하고 나머지는 아래 기존 흐름으로 그대로 통과한다.
+       window.JISU_FLAGS.enableVoiceUiControl=false 면 routeVoiceUiCommand 가 null 을 돌려줘 무동작. */
+    try{
+      if(typeof window.routeVoiceUiCommand === 'function'){
+        var __vui = window.routeVoiceUiCommand(text, { source:'chief' });
+        if(__vui && __vui.handled){
+          addMsg('me', esc(text));
+          addMsg('ai', esc(__vui.reply || ''));
+          scrollEnd();
+          try { if (window.jisuVoiceRequest && window.jisuVoiceRequest.settle) window.jisuVoiceRequest.settle(); } catch (_) { }
+          return Promise.resolve(true);
+        }
+      }
+    }catch(_){}
     var gen = ++chatGen;   /* 이 질문의 세대 — 새 대화/다음 질문이 오면 늦은 응답은 버린다 */
     addMsg('me', esc(text));
     if(state.briefing) markBriefingSeen(state.briefing);   /* 브리핑을 읽고 말을 걸었으면 확인한 것 */
@@ -43856,7 +43871,7 @@ paint()})();</script>
     muteTurn: false, lastBarge: 0,
     sentCount: 0, sentMock: [], lastSetup: null, toolCalls: [], toolResponses: [],
     errors: [], lastError: '', audioChunks: 0, audioFrames: 0, audioBytes: 0, seenSpeaking: false, sessionId: '',
-    curAi: null, curMe: null, cards: 0, startAt: 0, timer: null
+    curAi: null, curMe: null, cards: 0, startAt: 0, timer: null, vuiText: ''
   };
   window.__cbLiveState = S;
   /* 전화형 통화 알림에서 넘어온 보고 내용 — [통화 받기] 가 start({brief}) 로 넣는다 (2026-12-05).
@@ -44392,6 +44407,7 @@ paint()})();</script>
       if (sc.interrupted) {
         stopOutput();
         S.muteTurn = false;
+        S.vuiText = '';
         setState('listening');
         addLine('sys', '— 말 끊김 —');
       }
@@ -44399,6 +44415,20 @@ paint()})();</script>
         if (!S.curMe) resetTurnLines();
         meLine(sc.inputTranscription.text);
         if (S.st === 'speaking') { /* 사용자가 말하면 바로 멈춘다 */ stopOutput(); setState('listening'); }
+        /* 2026-12-27 음성 화면 조작 — 통화 발화도 같은 0-모델 로컬 라우터로 화면을 바로 조작한다(플래그로 끄기 가능).
+           처리된 발화만 여기서 끝내고, 일반 대화는 그대로 Gemini 세션에 맡긴다. */
+        try {
+          if (typeof window.routeVoiceUiCommand === 'function') {
+            S.vuiText = String((S.vuiText || '') + sc.inputTranscription.text).slice(-160);
+            var __vuiCall = window.routeVoiceUiCommand(S.vuiText, { source:'call' });
+            if (__vuiCall && __vuiCall.handled) {
+              S.vuiText = '';
+              if (__vuiCall.action === 'stop') { stopOutput(); S.muteTurn = true; if (S.st === 'speaking' || S.st === 'thinking') setState('listening'); }
+              resetTurnLines();
+              addLine('ai', String(__vuiCall.reply || ''));
+            }
+          }
+        } catch (_) {}
       }
       if (sc.modelTurn && sc.modelTurn.parts) {
         sc.modelTurn.parts.forEach(function (p) {
@@ -44419,6 +44449,7 @@ paint()})();</script>
       }
       if (sc.turnComplete) {
         S.muteTurn = false;
+        S.vuiText = '';
         armSpeechEnd();
         setTimeout(function () { S.curAi = null; S.curMe = null; }, 0);
       }
@@ -45010,6 +45041,18 @@ paint()})();</script>
   }
 
   /* ── 진단/테스트 훅 ────────────────────────────────────────────────────── */
+  /* 2026-12-27 음성 화면 조작 — "멈춰" 로컬 명령이 통화 중인 비서실장 음성 출력을 즉시 멈추게 한다.
+     마이크·세션은 끊지 않는다(abortSessionForMic 은 오류 상태 창을 띄우므로 쓰지 않는다). 말 끊기와
+     같은 방식으로 남은 오디오만 버리고 듣기 상태로 돌아간다. */
+  window.__cbLiveHalt = function () {
+    if (S.st === 'idle') return false;
+    try {
+      stopOutput();
+      S.muteTurn = true;
+      if (S.st === 'speaking' || S.st === 'thinking') setState('listening');
+    } catch (_) {}
+    return true;
+  };
   window.__cbLiveStart = start;   /* 첫 화면 [📞] 알약·외부 진입점 (2026-12-04) */
   window.__cbLiveDebug = function () {
     return {
@@ -45041,6 +45084,194 @@ paint()})();</script>
 })();
 
 </script>
+<script id="jisu-voice-ui-control-js">
+/* ── POSCO-M 지수 비서실장 음성 화면 조작 — 0-모델 로컬 라우터 (2026-12-27) ─────────────
+   수뽕 님 승인: "High-1 배포 끝나면 방금 보여준 최소 설계안(즉시 중단·구역/동 열기·스크롤/닫기,
+   위험 작업 자동 실행 금지)대로 반영·검증 후 배포해 주세요."
+   · window.routeVoiceUiCommand(text, opts) — 비서실장 ask() 와 통화 발화(inputTranscription) 진입로에서
+     PromptShieldV31 가드 뒤에만 불린다. 처리한 명령만 { handled:true, action, reply } 를 돌려주고,
+     일반 질문·업무 대화는 null 로 통과시켜 기존 비서실장 흐름을 그대로 쓴다.
+   · 끄기: window.JISU_FLAGS.enableVoiceUiControl = false → 그 즉시 모든 음성 화면 명령이 무동작(null).
+   · 위험 작업(삭제·지워·마감·이월·저장·푸시·알림 보내 등)은 절대 자동 실행하지 않고 안내문만 돌려준다.
+   · 실제 코드에 있는 함수만 연결: openZoneModal(inbound·outbound·packaging·pitch) ·
+     openBuildingModal(A·C·D·'4'·W·E·F·G) · closeModal · #cbClose · window.jisuChiefVoice.stop(stopAllSpeech)
+     · window.__cbLiveHalt(통화 중 음성 출력 중단) · window.scrollBy/scrollTo
+   · 기존 UI(#chiefBubble·#cbCallRow·#cbInput)·V31·TTS·High-1·보존 파일은 건드리지 않는다. */
+(function () {
+  'use strict';
+  if (window.__jisuVoiceUiControlInstalled) return;
+  window.__jisuVoiceUiControlInstalled = true;
+  window.JISU_FLAGS = Object.assign({ enableVoiceUiControl: true }, window.JISU_FLAGS || {});
+
+  var REPLY_STOP = '네, 멈췄어요.';
+  var REPLY_RISK = '안전상 버튼으로 직접 확인해 주세요.';
+  var REPLY_AMBIG = '어느 구역인가요?';
+
+  /* openZoneModal 이 실제로 그리는 구역(ZONE_DETAILS) — 환경·창고·생산 라인은 이 창이 없어 연결하지 않는다 */
+  var ZONE_MAP = { '입고': 'inbound', '출고': 'outbound', '포장': 'packaging', '피치': 'pitch' };
+  var ZONE_LABEL = { inbound: '입고', outbound: '출고', packaging: '포장', pitch: '피치' };
+  /* openBuildingModal 이 실제로 그리는 동(BUILDING_DETAILS) */
+  var BLDG_MAP = { '1': 'A', '2': 'C', '3': 'D', '4': '4' };
+  var BLDG_LABEL = { A: '1동', C: '2동', D: '3동', '4': '4동', W: '창고', E: 'E동', F: 'F동', G: 'G동' };
+
+  var PREFIX = '(?:지수(?:야|님)?|비서실장(?:님)?|야|이봐|좀)*';
+
+  var STOP_RE = new RegExp('^' + PREFIX + '(?:멈춰|멈춰줘|멈춰요|멈춰라|멈춰봐|멈춤|중지|중지해|중지해줘|중지요|정지|정지해|정지해줘|스톱|스탑|그만|그만해|그만해줘|그만해요|그만둬|그만둬줘|그만둬요|그만해라)(?:요|줘|라|봐|주세요)?$');
+
+  /* 위험 작업 키워드 — 질문(몇·알려줘·정리·확인·? 등)이 아니면 실행하지 않고 안내만 한다 */
+  var RISK_RE = /(삭제|지워|지우|마감|이월|저장|푸시|알림보내|알림을보내|알림줘|발송|전송|등록|추가|취소|초기화|되돌|복구|승인|반려|적용|완료처리|클리어|결제|충전)/;
+  var Q_END_RE = /(몇|얼마|뭐|무엇|어디|언제|누구|누가|왜|어때|어떄|있어|없어|있나|없나|있어요|없어요|있을까|없을까|인가요|인가|인지|는지|은지|나요|가요|을까|ㄹ까|려나|할까|될까|되나|되는지)$/;
+  var Q_WORD_RE = /(몇|얼마|뭐|무엇|어디|언제|누구|누가|왜|어떻게|어때|현황|상태|알려|말해|가르쳐|궁금|시간|건수|개수|갯수|정리|확인|검토|요약|점검)/;
+
+  var OPEN_RE = new RegExp('^' + PREFIX + '(.*?)(?:좀)?(?:창|화면|모달|구역|상세)?(?:좀)?(?:열어|열어줘|열어줘요|열어봐|열어라|열어요|보여줘|보여줘요|보여봐|보여|띄워줘|띄워봐|띄워|펼쳐줘|펼쳐|켜줘|켜)(?:줘|요|라|봐|주세요)?$');
+
+  var SCROLL_TOP_RE = new RegExp('^' + PREFIX + '(?:맨위로|제일위로|맨꼭대기로?|제일위|처음으로|화면맨위로)(?:올려|올려줘|올려요|올려봐|가|가줘|이동|이동해|스크롤|스크롤해)?$');
+  var SCROLL_UP_RE = new RegExp('^' + PREFIX + '(?:위로|위쪽으로)(?:올려|올려줘|올려요|올려봐|가|가줘|이동|이동해|스크롤|스크롤해)?$');
+  var SCROLL_DOWN_RE = new RegExp('^' + PREFIX + '(?:아래로|아래쪽으로|밑으로)(?:내려|내려줘|내려요|내려봐|가|가줘|이동|이동해|스크롤|스크롤해)?$');
+  var SCROLL_BOTTOM_RE = new RegExp('^' + PREFIX + '(?:맨아래로|제일아래로|맨밑으로|맨끝으로|끝으로|화면맨아래로)(?:내려|내려줘|내려요|내려봐|가|가줘|이동|이동해|스크롤|스크롤해)?$');
+
+  var CLOSE_RE = new RegExp('^' + PREFIX + '(?:(?:말풍선|창|팝업|모달|상세창|비서실장창)좀?)?(?:닫아|닫아줘|닫아요|닫아라|닫아봐|닫어|닫어줘|닫기|닫아주세요)(?:줘|요|라|봐|주세요)?$');
+
+  /* 대상 없는 짧은 지시어 — 엉뚱한 창을 열지 않고 되묻는다("거기 지연 확인해줘" 같은 문장은 해당 없음) */
+  var AMBIG_RE = new RegExp('^' + PREFIX + '(?:거기|그거|그쪽|저기|저쪽|아까그거|아까거기|아까그것|그곳|여기|그동네)(?:에|로|는|가|를|요|좀)*(?:열어|열어줘|열어봐|보여줘|보여|띄워줘|띄워|펼쳐줘|켜줘|켜|뭐야|뭐지)?(?:줘|요|라)?$');
+
+  function flagOn() {
+    try { return !!(window.JISU_FLAGS && window.JISU_FLAGS.enableVoiceUiControl === true); }
+    catch (_) { return false; }
+  }
+  function compact(raw) {
+    return String(raw == null ? '' : raw).normalize('NFKC').toLowerCase()
+      .replace(/\s+/g, '').replace(/[.,!?~…"'“”‘’()\[\]{}·\-_\/\\:;]+/g, '');
+  }
+  function isQuery(raw, c) {
+    if (/[?？]/.test(String(raw || ''))) return true;
+    if (Q_END_RE.test(c)) return true;
+    if (Q_WORD_RE.test(c)) return true;
+    return false;
+  }
+  function done(action, reply, extra) {
+    var r = { handled: true, action: action, reply: reply };
+    if (extra) { for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) r[k] = extra[k]; } }
+    return r;
+  }
+
+  function runStop() {
+    var did = false;
+    try { if (window.jisuChiefVoice && typeof window.jisuChiefVoice.stop === 'function') { window.jisuChiefVoice.stop(); did = true; } } catch (_) {}
+    try { if (typeof window.__cbLiveHalt === 'function' && window.__cbLiveHalt()) did = true; } catch (_) {}
+    try { if (window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') window.speechSynthesis.cancel(); } catch (_) {}
+    return did;
+  }
+
+  function resolveOpenTarget(part) {
+    var p = String(part == null ? '' : part).replace(/^좀+/, '').replace(/좀+$/, '');
+    if (!p) return null;
+    if (/^[1-4]동$/.test(p)) return { kind: 'building', key: BLDG_MAP[p.charAt(0)] };
+    if (/^[efg]동$/.test(p)) return { kind: 'building', key: p.charAt(0).toUpperCase() };
+    if (p === '일동') return { kind: 'building', key: 'A' };
+    if (p === '삼동') return { kind: 'building', key: 'D' };
+    if (p === '사동') return { kind: 'building', key: '4' };
+    if (p === '창고' || p === '창고동' || p === '창고구역') return { kind: 'building', key: 'W' };
+    var pz = p.replace(/(?:구역|창|화면|모달|상세|공정)$/, '');
+    if (ZONE_MAP[pz]) return { kind: 'zone', key: ZONE_MAP[pz] };
+    var mb = p.match(/^([1-4])동(?:포장|피치|생산|창고|라인|구역)?$/);
+    if (mb) return { kind: 'building', key: BLDG_MAP[mb[1]] };
+    return null;
+  }
+
+  function openTarget(t) {
+    try {
+      if (t.kind === 'zone' && typeof window.openZoneModal === 'function') { window.openZoneModal(t.key); return true; }
+      if (t.kind === 'building' && typeof window.openBuildingModal === 'function') { window.openBuildingModal(t.key); return true; }
+    } catch (_) {}
+    return false;
+  }
+
+  function isDetailModalOpen() {
+    try {
+      var m = document.getElementById('detailModal');
+      return !!(m && m.classList && !m.classList.contains('hidden'));
+    } catch (_) { return false; }
+  }
+  function runClose() {
+    try {
+      if (isDetailModalOpen() && typeof window.closeModal === 'function') { window.closeModal(); return true; }
+      var b = document.getElementById('cbClose');
+      if (b && typeof b.click === 'function') { b.click(); return true; }
+    } catch (_) {}
+    return false;
+  }
+
+  function scrollByY(dy) {
+    try { if (typeof window.scrollBy === 'function') { window.scrollBy(0, dy); return true; } } catch (_) {}
+    return false;
+  }
+  function scrollToY(y) {
+    try { if (typeof window.scrollTo === 'function') { window.scrollTo(0, y); return true; } } catch (_) {}
+    return false;
+  }
+
+  function routeVoiceUiCommand(text, opts) {
+    if (!flagOn()) return null;
+    var raw = String(text == null ? '' : text).trim();
+    if (!raw) return null;
+    var c = compact(raw);
+    if (!c) return null;
+
+    /* 1) 즉시 중단 */
+    if (STOP_RE.test(c)) return done('stop', REPLY_STOP, { stopped: runStop() });
+
+    /* 2) 위험 작업 자동 실행 금지 가드 (질문은 기존 흐름으로 통과) */
+    if (RISK_RE.test(c) && !isQuery(raw, c)) return done('blocked', REPLY_RISK);
+
+    /* 3) 구역·동 열기 — 명확한 동사 + 지원 대상만 */
+    var mo = OPEN_RE.exec(c);
+    if (mo) {
+      var tgt = resolveOpenTarget(mo[1]);
+      if (tgt) {
+        var okOpen = openTarget(tgt);
+        var label = tgt.kind === 'zone' ? (ZONE_LABEL[tgt.key] || '') : (BLDG_LABEL[tgt.key] || '');
+        if (okOpen) return done('open', tgt.kind === 'zone' ? (label + ' 구역 열었어요.') : (label + ' 열었어요.'), { target: tgt.key, kind: tgt.kind });
+        return done('open', '지금은 그 창을 열 수 없어요.', { target: tgt.key, kind: tgt.kind, ok: false });
+      }
+    }
+
+    /* 4) 화면 이동 */
+    if (SCROLL_TOP_RE.test(c)) { scrollToY(0); return done('scroll', '맨 위로 올렸어요.', { dir: 'top' }); }
+    if (SCROLL_BOTTOM_RE.test(c)) {
+      var sh = 0;
+      try { sh = Math.max((document.documentElement && document.documentElement.scrollHeight) || 0, (document.body && document.body.scrollHeight) || 0); } catch (_) {}
+      scrollToY(sh);
+      return done('scroll', '맨 아래로 내렸어요.', { dir: 'bottom' });
+    }
+    if (SCROLL_UP_RE.test(c)) { scrollByY(-600); return done('scroll', '위로 올렸어요.', { dir: 'up' }); }
+    if (SCROLL_DOWN_RE.test(c)) { scrollByY(600); return done('scroll', '아래로 내렸어요.', { dir: 'down' }); }
+
+    /* 5) 닫기 */
+    if (CLOSE_RE.test(c)) {
+      var okClose = runClose();
+      return done('close', okClose ? '닫았어요.' : '닫을 창이 없어요.', { ok: okClose });
+    }
+
+    /* 6) 애매한 지시어 — 엉뚱한 창 대신 되묻기 */
+    if (AMBIG_RE.test(c)) return done('clarify', REPLY_AMBIG);
+
+    /* 그 밖의 일반 질문·업무 대화는 기존 비서실장 흐름으로 통과 */
+    return null;
+  }
+
+  window.routeVoiceUiCommand = routeVoiceUiCommand;
+  /* 테스트·진단용(화면에는 나오지 않는다) */
+  window.jisuVoiceUiControl = {
+    isEnabled: flagOn,
+    compact: compact,
+    resolveOpenTarget: resolveOpenTarget,
+    zones: { map: ZONE_MAP, labels: ZONE_LABEL },
+    buildings: { map: BLDG_MAP, labels: BLDG_LABEL }
+  };
+})();
+</script>
+
 <script id="jisu-context-layer-js">
 /* ── POSCO-M 지수대시보드 AI Context Layer (단일 데이터 창고 + 현장 숫자 설명서 한 장) ──
    Fivetran / dbt Labs 원칙 적용:
