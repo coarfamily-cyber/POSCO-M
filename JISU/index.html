@@ -32629,7 +32629,7 @@ paint()})();</script>
     /* ── 자체 온디바이스 AI 레이어 B: 브라우저 내장 오픈소스 LLM (Qwen2.5-0.5B-Instruct · WebGPU/WASM) ── */
     var localLlmPipe = null;
     var localLlmLoading = null;
-    var localLlmState = { status:'idle', progress:0, model:'onnx-community/Qwen2.5-0.5B-Instruct', device:'auto' };
+    var localLlmState = { status:'idle', progress:0, model:'onnx-community/Qwen2.5-0.5B-Instruct', device:'auto', fallbackUsed:false, error:'' };
 
     function isLocalLlmEnabled(){
       try{ return localStorage.getItem(LLM_OPT_KEY) === '1'; }catch(_){ return false; }
@@ -32643,18 +32643,37 @@ paint()})();</script>
       if(localLlmPipe) return localLlmPipe;
       if(localLlmLoading) return localLlmLoading;
       localLlmState.status = 'loading';
+      localLlmState.error = '';
       localLlmLoading = (async function(){
         try{
           var mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
           var hasGpu = !!(navigator && navigator.gpu);
-          var device = hasGpu ? 'webgpu' : 'wasm';
-          localLlmState.device = device;
-          var pipe = await mod.pipeline('text-generation', localLlmState.model, {
-            dtype: hasGpu ? 'q4f16' : 'q4',
-            device: device,
-            progress_callback: function(p){
-              if(p && typeof p.progress === 'number') localLlmState.progress = Math.round(p.progress);
+          var progressCb = function(p){
+            if(p && typeof p.progress === 'number') localLlmState.progress = Math.round(p.progress);
+          };
+          /* 2026-12-27 High-1 — WebGPU(q4f16) 로드 실패 시 곧장 error로 끝내지 않고 WASM(q4)으로 자동 폴백 */
+          if(hasGpu){
+            try{
+              localLlmState.device = 'webgpu';
+              var gpuPipe = await mod.pipeline('text-generation', localLlmState.model, {
+                dtype: 'q4f16',
+                device: 'webgpu',
+                progress_callback: progressCb
+              });
+              localLlmPipe = gpuPipe;
+              localLlmState.status = 'ready';
+              localLlmState.progress = 100;
+              return gpuPipe;
+            }catch(gpuErr){
+              localLlmState.fallbackUsed = true;
+              localLlmState.error = 'webgpu-fallback:' + String((gpuErr && gpuErr.message) || gpuErr || '');
             }
+          }
+          localLlmState.device = 'wasm';
+          var pipe = await mod.pipeline('text-generation', localLlmState.model, {
+            dtype: 'q4',
+            device: 'wasm',
+            progress_callback: progressCb
           });
           localLlmPipe = pipe;
           localLlmState.status = 'ready';
@@ -32671,23 +32690,51 @@ paint()})();</script>
       return localLlmLoading;
     }
 
-    async function tryBrowserLocalLlm(systemText, userText, maxNewTokens){
+    /* 2026-12-27 High-1 — 모드별 디코딩 프로필: 구조화·숫자·JSON은 결정적(0.0), 일반은 0.12 */
+    function localLlmDecodeProfile(mode){
+      if(mode === 'structured' || mode === 'numeric' || mode === 'json') return { do_sample: false, temperature: 0.0 };
+      return { do_sample: true, temperature: 0.12 };
+    }
+
+    async function tryBrowserLocalLlm(systemText, userText, maxNewTokens, opts){
+      opts = opts || {};
       if(!localLlmPipe){
         if(!isLocalLlmEnabled()) return null;
         await ensureLocalLlm();
         if(!localLlmPipe) return null;
       }
+      var timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 12000;
+      var signal = opts.signal || null;
+      var profile = localLlmDecodeProfile(opts.mode || 'summary');
+      if(signal && signal.aborted) return null;
+      var timerId = null;
+      var done = false;
+      var abortHandler = null;
+      var timerPromise = new Promise(function(_, reject){
+        timerId = setTimeout(function(){ reject(new Error('local-llm-timeout')); }, timeoutMs);
+      });
+      var abortPromise = new Promise(function(_, reject){
+        if(!signal) return;
+        abortHandler = function(){ if(!done) reject(new Error('local-llm-aborted')); };
+        if(typeof signal.addEventListener === 'function') signal.addEventListener('abort', abortHandler, { once: true });
+      });
       try{
         var msgs = [
           { role:'system', content: String(systemText || '').slice(0, 1500) },
           { role:'user', content: String(userText || '').slice(0, 1200) }
         ];
-        var res = await localLlmPipe(msgs, {
-          max_new_tokens: maxNewTokens || 320,
-          temperature: 0.25,
-          do_sample: true,
-          return_full_text: false
+        var runPromise = Promise.resolve().then(function(){
+          if(signal && signal.aborted) throw new Error('local-llm-aborted');
+          return localLlmPipe(msgs, {
+            max_new_tokens: maxNewTokens || 320,
+            temperature: profile.temperature,
+            do_sample: profile.do_sample,
+            return_full_text: false
+          });
         });
+        var res = await Promise.race([runPromise, timerPromise, abortPromise]);
+        done = true;
+        if(signal && signal.aborted) return null;
         var gen = res && res[0] && res[0].generated_text;
         if(Array.isArray(gen)){
           var last = gen[gen.length - 1];
@@ -32695,7 +32742,14 @@ paint()})();</script>
         }
         return gen ? String(gen).trim() : null;
       }catch(_){
+        done = true;
         return null;
+      }finally{
+        done = true;
+        if(timerId !== null) clearTimeout(timerId);
+        if(signal && abortHandler && typeof signal.removeEventListener === 'function'){
+          try{ signal.removeEventListener('abort', abortHandler); }catch(_){}
+        }
       }
     }
 
@@ -36473,6 +36527,32 @@ paint()})();</script>
       }catch(_){}
       return res;
     }
+
+    /* 2026-12-27 High-3 일부 — safeUrl / safeAttr 유틸 (기존 escHtml 3곳은 건드리지 않는다) */
+    function safeUrl(raw, opts){
+      opts = opts || {};
+      var s = String(raw === null || raw === undefined ? '' : raw).trim();
+      if(!s) return '';
+      if(/^(?:javascript|vbscript|data):/i.test(s)) return '';
+      if(s.charAt(0) === '/' || s.startsWith('./') || s.startsWith('../') || s.charAt(0) === '#') return s;
+      try{
+        var u = new URL(s, opts.base || 'https://example.invalid');
+        if(u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') return s;
+        return '';
+      }catch(_){
+        return '';
+      }
+    }
+    function safeAttr(v){
+      return String(v === null || v === undefined ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/`/g, '&#96;');
+    }
+    try{ window.jisuSafeHtml = { safeUrl: safeUrl, safeAttr: safeAttr }; }catch(_){}
 
     window.jisuQuotaShield = {
       isQuotaErr: isQuotaErr,
