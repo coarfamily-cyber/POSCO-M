@@ -697,9 +697,9 @@ test('④-1 JSDOM 기본 — V33 2모듈+V31 별칭 노출 · 비서실장 ask �
   /* 4) selfAudit 29/29 · selfAuditV7 3/3 · UI 불변 */
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29, 'selfAudit 항목 수: ' + audit.total);
+  assert.equal(audit.total, 37, 'selfAudit 항목 수: ' + audit.total);
   assert.equal(audit.failed, 0, 'selfAudit 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 29);
+  assert.equal(audit.passed, 37);
   const v7 = plain(sh.selfAuditV7());
   assert.equal(v7.version, '2026.12.19-si-v7', 'selfAuditV7 버전 계약: ' + v7.version);
   assert.equal(v7.passed, 3, 'selfAuditV7 실패: ' + JSON.stringify((v7.checks || []).filter(c => !c.ok)));
@@ -799,7 +799,7 @@ test('⑤-1 JSDOM enablePromptShieldV31=false·enableTraceLog=true — V31 가�
   /* 3) selfAudit 29/29 · 2버튼 · DB·푸시 0 */
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29); assert.equal(audit.failed, 0, JSON.stringify((audit.checks || []).filter(c => !c.ok)));
+  assert.equal(audit.total, 37); assert.equal(audit.failed, 0, JSON.stringify((audit.checks || []).filter(c => !c.ok)));
   const v7 = plain(sh.selfAuditV7());
   assert.equal(v7.passed, 3, JSON.stringify((v7.checks || []).filter(c => !c.ok)));
   assert.deepEqual(Array.from(w.document.querySelectorAll('#cbCallRow .cb-live-btn')).map(b => b.id), ['cbCallSpk', 'cbCallStart']);

@@ -7,7 +7,7 @@
 //   ③ 패치 A — jisuSiRemoveRule → deletedKeys 기록 → 구버전 원격 규칙 병합 시 좀비 부활 차단 · 삭제 뒤 재교정(updatedAt > deletedAt)은 유지
 //   ④ 패치 A — deletedKeys 양쪽 병합(키별 큰 시각) · 원격 tombstone이 로컬 규칙 제거 · payload에 tombstone 포함
 //   ⑤ 패치 B — recordCorrection / Kind / Urgent: 타깃 변경(A→B) 시 weight 1 리셋 · 동일 타깃 반복(A→A) 시 +1(상한 9)
-//   ⑥ 패치 C — selfAudit().version === '2026.12.27-si-v13' · 29/29 PASS · status() 계약 유지 · 운영 DB·푸시 0
+//   ⑥ 패치 C — selfAudit().version === '2026.12.27-si-v14' · 29/29 PASS · status() 계약 유지 · 운영 DB·푸시 0
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
 const fs = require('fs');
 const path = require('path');
@@ -109,9 +109,9 @@ test('① 패치 A·B·C 소스 사양 — 누락 Sync 2곳 · deletedKeys tombs
     [/const sameKind=\(ex\.kind===toKind\);\s*\n\s*ex\.prevKind=ex\.kind; ex\.kind=toKind; ex\.weight=sameKind\?Math\.min\(9,\(Number\(ex\.weight\)\|\|1\)\+1\):1;/, 'RecordKindCorrection 가중치 리셋'],
     [/const sameUrgent=\(ex\.urgent===to\);\s*\n\s*ex\.prevUrgent=\(typeof ex\.urgent==='boolean'\)\?ex\.urgent:\(typeof fromUrgent==='boolean'\?fromUrgent:false\);\s*\n\s*ex\.urgent=to; ex\.weight=sameUrgent\?Math\.min\(9,\(Number\(ex\.weight\)\|\|1\)\+1\):1;/, 'RecordUrgentCorrection 가중치 리셋'],
     /* 패치 C — selfAudit 반환 버전 태그 */
-    [/\/\* 2026-12-27 패치 C[^\n]*\*\/\s*\n\s*version: '2026\.12\.27-si-v13',\s*\n\s*at: now\.toISOString\(\)\.slice\(0, 19\)/, 'selfAudit version 필드'],
+    [/\/\* 2026-12-27 패치 C[^\n]*\*\/\s*\n\s*version: '2026\.12\.27-si-v14',\s*\n\s*at: now\.toISOString\(\)\.slice\(0, 19\)/, 'selfAudit version 필드'],
     /* 기존 계약 유지 */
-    [/engineVersion: '2026\.12\.27-si-v13'/, 'engineVersion si-v13 유지'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, 'engineVersion si-v13 유지'],
     [/v7Upgrade: '2026\.12\.19-si-v7',/, 'v7Upgrade 유지'],
     [/return \{ version: '2026\.12\.19-si-v7', total: checks\.length, passed: passed, failed: checks\.length - passed, checks: checks \};/, 'selfAuditV7 버전 계약 유지'],
     [/v13Features: \[/, 'v13Features 유지'],
@@ -332,22 +332,22 @@ test('⑤ 패치 B — 교정 타깃 변경(A→B) 시 weight 1 리셋 · 동일
 });
 
 /* ─────────────── ⑥ 패치 C — selfAudit() 반환 버전 태그 ─────────────── */
-test('⑥ 패치 C — selfAudit().version === 2026.12.27-si-v13 · 29/29 PASS · 상태 계약 유지 · 운영 DB·푸시 0', async () => {
+test('⑥ 패치 C — selfAudit().version === 2026.12.27-si-v14 · 29/29 PASS · 상태 계약 유지 · 운영 DB·푸시 0', async () => {
   const { w, errors } = await load();
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.version, '2026.12.27-si-v13', 'selfAudit() version 태그가 엔진 버전과 다르다: ' + audit.version);
-  assert.equal(audit.total, 29, 'selfAudit 항목 수가 29가 아니다: ' + audit.total);
-  assert.equal(audit.passed, 29, 'selfAudit 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
+  assert.equal(audit.version, '2026.12.27-si-v14', 'selfAudit() version 태그가 엔진 버전과 다르다: ' + audit.version);
+  assert.equal(audit.total, 37, 'selfAudit 항목 수가 29가 아니다: ' + audit.total);
+  assert.equal(audit.passed, 37, 'selfAudit 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
   assert.equal(audit.failed, 0);
 
   /* 저장된 결과·status().selfVerification.selfAudit 에도 version 이 반영된다 */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.27-si-v13');
+  assert.equal(st.engineVersion, '2026.12.27-si-v14');
   assert.equal(st.v7Upgrade, '2026.12.19-si-v7', 'v7Upgrade 계약이 깨졌다');
-  assert.equal(st.selfVerification.selfAudit.version, '2026.12.27-si-v13');
-  assert.equal(st.selfVerification.selfAudit.total, 29);
+  assert.equal(st.selfVerification.selfAudit.version, '2026.12.27-si-v14');
+  assert.equal(st.selfVerification.selfAudit.total, 37);
   assert.equal(st.selfVerification.selfAudit.failed, 0);
 
   /* V7 보조 감사 계약은 그대로 — selfAuditV7().version === '2026.12.19-si-v7' (3/3 PASS) */
@@ -358,8 +358,8 @@ test('⑥ 패치 C — selfAudit().version === 2026.12.27-si-v13 · 29/29 PASS �
   assert.equal(v7.failed, 0);
   /* V7 보조 감사가 건드린 학습 규칙·교정 로그는 원상 복구된다 */
   const after = plain(sh.selfAudit());
-  assert.equal(after.version, '2026.12.27-si-v13');
-  assert.equal(after.passed, 29);
+  assert.equal(after.version, '2026.12.27-si-v14');
+  assert.equal(after.passed, 37);
   noOutside(w);
   quietWindow.stop(w);
 });

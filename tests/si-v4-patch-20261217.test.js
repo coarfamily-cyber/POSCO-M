@@ -122,7 +122,7 @@ test('① v4 패치 8블록 앵커·엔진 태그(2026.12.17-si-v4)가 반영되
     [/votes: \{ delivery: deliveryScore, process: processScore, safety: safetyScore \},/, '패치 5 위원회 투표 노출'],
     [/etaCloseKst: etaCloseKst,/, '패치 5 반환 객체 etaCloseKst'],
     /* 패치 6 */
-    [/engineVersion: '2026\.12\.27-si-v13'/, '패치 6 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, '패치 6 엔진 버전 태그'],
     [/v4Features: \['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'\],/, '패치 6 v4 기능 5종'],
     /* 패치 6-B */
     [/if\(\(nlu && nlu\.actions && nlu\.actions\.length\) \|\| \/초지능\|자가검증\|마감\\s\*\(확률\|예측\|시각\|여유\|마진\)\|예상\\s\*마감\|언제\\s\*끝\|이월\.\*줄\|속도\\s\*\(부족\|격차\)\|필요\\s\*속도\|준비도\|건강도\|병목\\s\*집중\|투입\\s\*전략\|골든타임\|2구역\\s\*지원\|집중\\s\*지원\|연쇄\|시뮬레이션\|재배치\|병목\|위원회\/\.test\(String\(text \|\| ''\)\)\)\{/, '패치 6-B v4 질의 정규식'],
@@ -334,7 +334,7 @@ test('⑦ status() v4 노출·폴백 감사 태그 super-intel-v4 — 비서실�
   const sh = w.jisuQuotaShield;
 
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.27-si-v13', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.27-si-v14', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v4Features, ['move-work-id-rebind', 'chief-remaining-hallucination-guard', 'batch-baseline-date-anchor', 'si-eta-close-and-council-score', 'debate-turn-cap-and-action-dedupe'], 'v4 기능 목록이 다르다: ' + JSON.stringify(st.v4Features));
   assert.ok(Array.isArray(st.v3Features) && st.v3Features.length === 5, 'v3 기능 목록이 사라졌다');
 

@@ -87,7 +87,7 @@ const noOutside = w => {
 /* ─────────────── ① 소스 사양 ─────────────── */
 test('① 고성능 업그레이드 마커 — engineVersion(si-v10) 유지·가짜 버전 없음·세 영역 새 코드 반영', () => {
   const must = [
-    [/engineVersion: '2026\.12\.27-si-v13'/, 'engineVersion 유지'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, 'engineVersion 유지'],
     [/function tryParseMatrixBatch\(rawLines, baseYmd\)/, '표 해 넘김 기준일 인자'],
     [/if\(diff < -180\) y \+= 1; else if\(diff > 180\) y -= 1;/, '표 날짜 해 넘김 보정'],
     [/var matrixItems = tryParseMatrixBatch\(rawLines, curDate\);/, '표 파서 호출 기준일'],

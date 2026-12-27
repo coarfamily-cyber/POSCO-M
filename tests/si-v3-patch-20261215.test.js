@@ -117,7 +117,7 @@ test('① v3 패치 11개 앵커·엔진 태그가 반영되고 보존 규칙(2�
     [/var whatIfMatrix = \{/, 'Patch 4 What-If 매트릭스'],
     [/assist2: \{\s*\n\s*label: reallocation && reallocation\.from\.length > 1/, 'Patch 4 assist2 2구역 집중지원'],
     [/chronicBoost: chronicBoost,\s*\n\s*whatIfMatrix: whatIfMatrix,/, 'Patch 4-B 반환 객체 노출'],
-    [/engineVersion: '2026\.12\.27-si-v13'/, 'Patch 4-C 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, 'Patch 4-C 엔진 버전 태그'],
     [/v3Features: \['date-aware-batch-recall'/, 'Patch 4-C v3 기능 목록'],
     [/classifyDeepIntent\(text\)[\s\S]{0,400}?Number\(deepCls\.score \|\| 0\) >= 4/, 'Patch 5 심층 의도 직결 라우팅'],
     [/verifyAndRepairDebate\(interjectOut, state, triggerType, ZONE_PERSONA, longOverdueZones\(state\), 'super-intel-v13'\)/, 'Patch 6 소장 개입 자가검증'],

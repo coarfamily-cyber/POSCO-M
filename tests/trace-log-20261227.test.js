@@ -270,9 +270,9 @@ test('⑤-1 JSDOM 기본 OFF — 플래그 false · AI 실행 후에도 jisu_tra
   }));
   assert.equal(d.dispatchStrategy, 'focus-single', 'OFF 에서 초지능 진단 결과가 달라졌다');
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29, 'selfAudit 항목 수: ' + audit.total);
+  assert.equal(audit.total, 37, 'selfAudit 항목 수: ' + audit.total);
   assert.equal(audit.failed, 0, 'selfAudit 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 29);
+  assert.equal(audit.passed, 37);
   assert.equal(w.localStorage.getItem('jisu_trace_v1'), null, 'OFF 인데 jisu_trace_v1 이 기록됐다');
   assert.deepEqual(plain(w.__jisuTrace.getRecent(10)), []);
   const btns = Array.from(w.document.querySelectorAll('#cbCallRow .cb-live-btn')).map(b => b.id);
@@ -349,7 +349,7 @@ test('⑤-2 JSDOM 플래그 ON — runSuperIntelligence·fallbackSelfAI 가 jisu
 
   /* 4) selfAudit 29/29 · 2버튼 유지 */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29);
+  assert.equal(audit.total, 37);
   assert.equal(audit.failed, 0, JSON.stringify((audit.checks || []).filter(c => !c.ok)));
   const btns = Array.from(w.document.querySelectorAll('#cbCallRow .cb-live-btn')).map(b => b.id);
   assert.deepEqual(btns, ['cbCallSpk', 'cbCallStart']);
@@ -398,7 +398,7 @@ test('④ 훅 예외 격리 — __jisuTrace.startTrace/step/finish 가 던져도
   w.__jisuTrace.startTrace = origStart;
   /* selfAudit 도 그대로 29/29 */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29);
+  assert.equal(audit.total, 37);
   assert.equal(audit.failed, 0);
   noOutside(w);
   quietWindow.stop(w);

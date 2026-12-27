@@ -109,7 +109,7 @@ test('① si-v9 패치 8건 앵커·엔진 태그(2026.12.22-si-v9)·v9 기능 6
     [/add\('si-v9-projected-carry-and-topcheck', p9Ok,/, 'Patch 4 ⑲ 항목'],
     [/이월·잔여·완료 건수는 과대·축소 환각을 모두 양방향 차단하고 중복 액션은 자동 정리한다/, 'Patch 4 교훈 추가'],
     /* Patch 5 */
-    [/engineVersion: '2026\.12\.27-si-v13'/, 'Patch 5 엔진 버전 태그'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, 'Patch 5 엔진 버전 태그'],
     [/v9Features: \['chief-zero-underreport-guard', 'batch-align-full-unit-norm', 'si-projected-carry-and-topcheck', 'chief-auth-401-403-nonstop-fallback', 'debate-self-ai-reject-telemetry', 'self-audit-19-checks'\]/, 'Patch 5 v9 기능 6종'],
     /* Patch 6 */
     [/\/\* 2026-12-22 초지능 v9 — 만료·오입력 API 키\(401\/403\)에서도 에러로 멈추지 않고 실패 기록 후 무중단 자체 초지능으로 즉시 전환 \*\//, 'Patch 6 주석'],
@@ -233,9 +233,9 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
 
   /* Patch 4 — 자가진단 19종 19/19 */
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29, '자가진단 항목 수가 23이 아니다: ' + audit.total);
+  assert.equal(audit.total, 37, '자가진단 항목 수가 23이 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 29, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
+  assert.equal(audit.passed, 37, '자가진단 통과 수가 23이 아니다: ' + audit.passed);
   const ids = (audit.checks || []).map(c => c.id);
   const expected = ['next-week-weekday', 'paren-fraction-not-date', 'batch-paren-fraction', 'batch-next-week-weekday', 'batch-relative-dates', 'batch-date-range-14cap', 'batch-initials-zone', 'batch-correction-learning', 'batch-inner-duplicate', 'batch-unit-normalize', 'ui-single-save-button', 'auto-ai-local-fallback', 'failure-log-fields', 'si-reallocation-consistency', 'debate-sv-repair', 'chief-move-noop-and-newtarget', 'batch-bag-kg-near-dupe', 'chief-zero-underreport-guard', 'si-v9-projected-carry-and-topcheck', 'chief-action-dedupe-and-done-guard', 'si-v10-carry-reduction-and-primary-zone', 'chief-followup-and-pct-guard', 'si-v11-assist2-and-readiness', 'chief-multiturn-and-compound', 'batch-multizone-and-serial-guard', 'mail-clean-signals-fingerprint', 'chief-zone-count-and-assist2-surface', 'chief-zone-carry-and-optimism-guard', 'si-v13-concentration-margin-and-batch-clean'];
   expected.forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id + ' / ' + JSON.stringify(ids)));
@@ -250,7 +250,7 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
 
   /* Patch 5 — status() */
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.27-si-v13', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
+  assert.equal(st.engineVersion, '2026.12.27-si-v14', '엔진 버전이 si-v11 이 아니다: ' + st.engineVersion);
   assert.deepEqual(st.v9Features, ['chief-zero-underreport-guard', 'batch-align-full-unit-norm', 'si-projected-carry-and-topcheck', 'chief-auth-401-403-nonstop-fallback', 'debate-self-ai-reject-telemetry', 'self-audit-19-checks'], 'v9 기능 목록이 다르다: ' + JSON.stringify(st.v9Features));
   assert.equal(st.v3Features.length, 5, 'v3Features 유지 실패');
   assert.equal(st.v4Features.length, 5, 'v4Features 유지 실패');
@@ -260,7 +260,7 @@ test('④ diagnose() projectedCarryCount·topCheck · selfAudit 19종 19/19 PASS
   assert.equal(st.v7Features.length, 5, 'v7Features 유지 실패');
   assert.equal(st.v8Features.length, 5, 'v8Features 유지 실패');
   assert.ok(st.llm && typeof st.llm === 'object', 'status().llm 상태가 사라졌다(패치 5 After 블록 누락 필드 복원)');
-  assert.equal(st.selfVerification.selfAudit.total, 29, 'status() selfAudit total 이 23이 아니다');
+  assert.equal(st.selfVerification.selfAudit.total, 37, 'status() selfAudit total 이 23이 아니다');
   assert.equal(st.selfVerification.selfAudit.failed, 0, 'status() selfAudit 실패가 남았다');
   noOutside(w);
   quietWindow.stop(w);

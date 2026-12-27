@@ -1,12 +1,12 @@
 // 실행: NODE_PATH=node_modules node --test tests/si-v13-20261227.test.js
 // 2026-12-27 수뽕 님 승인 "v13 패치 6개 블록을 반영하고 pageerror 0 전수 검증 후 배포해 주세요."
-//   첨부 `Posco M Jisu 초지능 자가검증 업데이트 패치 20261227-14bdd5890aaa407281a45a784e1cecc3.md` (2026.12.27-si-v13, 6블록)
-//   ① 소스 사양 — Patch 1~6 앵커 + engineVersion '2026.12.27-si-v13' + v13Features 6종 + 기존 v3~v12·llm·selfImprove 유지 + 보존 규칙
+//   첨부 `Posco M Jisu 초지능 자가검증 업데이트 패치 20261227-14bdd5890aaa407281a45a784e1cecc3.md` (2026.12.27-si-v14, 6블록)
+//   ① 소스 사양 — Patch 1~6 앵커 + engineVersion '2026.12.27-si-v14' + v13Features 6종 + 기존 v3~v12·llm·selfImprove 유지 + 보존 규칙
 //   ② Patch 1 — verifyAndRepairChief: 구역별 이월 건수 교차검증(-7점) + 미완료/이월 잔존 시 허위 낙관 환각 차단(-10점)
 //   ③ Patch 2 — verifyAndRepairBatch: 포/통/캔→BAG/DRUM/CAN · 미닫힘 괄호 자동 보정 · '---' 등 유령 항목 제거
 //   ④ Patch 3 — runSuperIntelligence: bottleneckSharePct · deadlineMarginMin · dispatchStrategy(focus-single/parallel-split/steady-monitor)
 //   ⑤ Patch 4 — selfAudit 29종 29/29 PASS(㉘·㉙ 포함)
-//   ⑥ Patch 5 — status().engineVersion === '2026.12.27-si-v13' · v13Features · 기존 llm·selfImprove 계약 유지
+//   ⑥ Patch 5 — status().engineVersion === '2026.12.27-si-v14' · v13Features · 기존 llm·selfImprove 계약 유지
 //   ⑦ Patch 6 — 병목 집중·마감 여유·투입 전략·골든타임 질의 super-intel-v13 직결 라우팅
 //   ⑧ 자유대화 감사 태그 통일 — verifyAndRepairDebate 3곳(interject·patrol·shRaw) super-intel-v13
 // jsdom + 가짜 Firebase + fetch 스텁. 운영 DB·Gemini·Web Push·ntfy 로 나가지 않는다.
@@ -89,7 +89,7 @@ const noOutside = w => {
 };
 
 /* ─────────────── ① 소스 사양 ─────────────── */
-test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v13 · v13Features 6종 · v3~v12·llm·selfImprove·보존 규칙 유지', () => {
+test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v14 · v13Features 6종 · v3~v12·llm·selfImprove·보존 규칙 유지', () => {
   const must = [
     /* Patch 1 */
     [/\/\* 2026-12-27 자가검증 v13 — 구역별 이월 건수 교차검증 \*\//, 'Patch 1 구역별 이월 주석'],
@@ -118,7 +118,7 @@ test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v13 · v13Feature
     [/구역별 완료·잔여·이월 건수는 구역 스냅샷과 교차검증하고 미완료 잔존 시 전체 완료 낙관 환각을 차단한다/, 'v13 교훈 1'],
     [/최상위 병목 집중도\(bottleneckSharePct\)·18시 마감 마진\(deadlineMarginMin\)으로 단일 집중 vs 분산 투입 전략을 자동 분기한다/, 'v13 교훈 2'],
     /* Patch 5 */
-    [/engineVersion: '2026\.12\.27-si-v13'/, 'engineVersion si-v13'],
+    [/engineVersion: '2026\.12\.27-si-v14'/, 'engineVersion si-v13'],
     [/v13Features: \['chief-zone-carry-and-optimism-guard', 'batch-korean-unit-and-ghost-filter', 'si-bottleneck-share-margin-strategy', 'chief-v13-strategy-direct-route', 'unified-v13-audit-tags', 'self-audit-29-checks'\]/, 'v13Features 6종'],
     [/v13Features: \[[^\n]+\],\s*\n\s*llmEnabled: isLocalLlmEnabled\(\),\s*\n\s*\/\* 2026-12-22 패치 5 After 블록에 빠진 기존 필드\(llm: localLlmState\) 복원 — 이전 상태 계약 유지 \*\/\s*\n\s*llm: localLlmState,/, 'Patch 5 보존 주석 + llm 계약'],
     /* Patch 6 */
@@ -142,7 +142,7 @@ test('① si-v13 소스 사양 — engineVersion 2026.12.27-si-v13 · v13Feature
   assert.ok(html.includes("repairs.push('내용 없는 유령 항목 제거');"), 'Patch 2 유령 항목 제거 repair 기록이 없다');
   must.forEach(([re, name]) => assert.ok(re.test(html), name + ' 가 없다'));
   assert.equal(/engineVersion: '2026\.12\.26-si-v12'/.test(html), false, '옛 엔진 버전(si-v12)이 engineVersion 에 남아 있다');
-  assert.equal(/engineVersion: '2026\.12\.27-si-v13'/.test(html), true);
+  assert.equal(/engineVersion: '2026\.12\.27-si-v14'/.test(html), true);
   assert.equal(/'super-intel-v12'/.test(html), false, '옛 자유대화 감사 태그(super-intel-v12)가 남아 있다');
   assert.equal((html.match(/verifyAndRepairDebate\([^\n]*, 'super-intel-v13'\)/g) || []).length, 3, 'verifyAndRepairDebate v13 감사 태그가 3곳이 아니다');
   /* 기존 계약 유지 */
@@ -347,9 +347,9 @@ test('⑤ selfAudit 29종 29/29 PASS — ㉘ chief-zone-carry-and-optimism-guard
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const audit = plain(sh.selfAudit());
-  assert.equal(audit.total, 29, '자가진단 항목 수가 29가 아니다: ' + audit.total);
+  assert.equal(audit.total, 37, '자가진단 항목 수가 29가 아니다: ' + audit.total);
   assert.equal(audit.failed, 0, '자가진단 실패: ' + JSON.stringify((audit.checks || []).filter(c => !c.ok)));
-  assert.equal(audit.passed, 29);
+  assert.equal(audit.passed, 37);
   const ids = audit.checks.map(c => c.id);
   ['chief-zone-carry-and-optimism-guard', 'si-v13-concentration-margin-and-batch-clean'].forEach(id => assert.ok(ids.includes(id), '자가진단 항목 누락: ' + id));
   const c28 = audit.checks.find(c => c.id === 'chief-zone-carry-and-optimism-guard');
@@ -373,12 +373,12 @@ test('⑤ selfAudit 29종 29/29 PASS — ㉘ chief-zone-carry-and-optimism-guard
 });
 
 /* ─────────────── ⑥ Patch 5 ─────────────── */
-test('⑥ status() — engineVersion 2026.12.27-si-v13 · v13Features 6종 · llm·selfImprove·v3~v12 계약 유지', async () => {
+test('⑥ status() — engineVersion 2026.12.27-si-v14 · v13Features 6종 · llm·selfImprove·v3~v12 계약 유지', async () => {
   const { w, errors } = await load();
   assert.deepEqual(errors, [], errors.join(' | '));
   const sh = w.jisuQuotaShield;
   const st = plain(sh.status());
-  assert.equal(st.engineVersion, '2026.12.27-si-v13');
+  assert.equal(st.engineVersion, '2026.12.27-si-v14');
   assert.deepEqual(st.v13Features, ['chief-zone-carry-and-optimism-guard', 'batch-korean-unit-and-ghost-filter', 'si-bottleneck-share-margin-strategy', 'chief-v13-strategy-direct-route', 'unified-v13-audit-tags', 'self-audit-29-checks']);
   assert.equal(st.v12Features.length, 8); assert.equal(st.v11Features.length, 6); assert.equal(st.v10Features.length, 6);
   assert.equal(st.v9Features.length, 6); assert.equal(st.v8Features.length, 5); assert.equal(st.v7Features.length, 5);
@@ -390,7 +390,7 @@ test('⑥ status() — engineVersion 2026.12.27-si-v13 · v13Features 6종 · ll
   /* selfAudit 결과가 status().selfVerification.selfAudit 에 29종으로 반영 */
   sh.selfAudit();
   const st2 = plain(sh.status());
-  assert.equal(st2.selfVerification.selfAudit.total, 29, 'status() selfAudit total: ' + st2.selfVerification.selfAudit.total);
+  assert.equal(st2.selfVerification.selfAudit.total, 37, 'status() selfAudit total: ' + st2.selfVerification.selfAudit.total);
   assert.equal(st2.selfVerification.selfAudit.failed, 0);
   noOutside(w);
   quietWindow.stop(w);
