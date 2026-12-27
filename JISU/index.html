@@ -34720,6 +34720,51 @@ paint()})();</script>
        · 스냅샷 근거가 없으면 낙관 주장을 모순으로 단정하지 않고 uncertainFlags 로만 기록한다.
        · window.JISU_FLAGS.enableTraceLog === true 일 때만 __jisuTrace 에 SI_V14_CRITIQUE 1건 기록(기본 OFF → no-op).
        ══════════════════════════════════════════════════════════════════════ */
+    /* [2026-12-27 ASI 리뷰 패치 ①] 자기반성 가시성 — 기본 OFF 플래그.
+       enableCritiqueNote === true 이고 모순(contradictions)이 1건 이상일 때만 답변 끝에 'DB 확인 필요' 1줄을 붙인다.
+       OFF 기본 상태에서는 기존 res.reply·score·warnings 계약이 100% 동일하다. */
+    window.JISU_FLAGS = Object.assign({ enableCritiqueNote: false }, window.JISU_FLAGS || {});
+    function jisuCritiqueNoteLine(critique, warnings, reply, enabled){
+      /* 순수 함수(부작용 0) — 모순 1줄 안내문만 계산한다.
+         · enabled !== true → '' (기본 OFF)
+         · critique/contradictions 가 null·비배열·빈 배열이면 '' (가드)
+         · 기존 warnings 와 같은 내용(같은 수치+같은 키워드 또는 같은 문장)이나 이미 붙은 안내문·이미 답변에 있는 문장은 중복 부착하지 않는다
+         · 반환값은 줄바꿈·꺾쇠괄호 없는 평문 한 줄(≤120자) — 화면 렌더러 fmt() 가 esc() 로 먼저 이스케이프해 텍스트로만 그린다 */
+      try{
+        if(enabled !== true) return '';
+        if(!critique || typeof critique !== 'object' || !Array.isArray(critique.contradictions) || critique.contradictions.length === 0) return '';
+        var base = String(reply == null ? '' : reply);
+        if(base.indexOf('⚠️ DB 확인 필요:') !== -1) return '';
+        var warns = Array.isArray(warnings) ? warnings.map(function(x){ return String(x == null ? '' : x); }) : [];
+        var warnText = warns.join(' | ');
+        var KW = ['이월','잔여','미완료','완료','진행률','완료율','병목','마감','전체'];
+        function dupInWarnings(txt){
+          if(warnText.indexOf(txt) !== -1) return true;
+          var nums = txt.match(/\d+/g) || [];
+          if(!nums.length) return false;
+          var hasKw = KW.some(function(k){ return txt.indexOf(k) !== -1; });
+          if(!hasKw) return false;
+          for(var wi = 0; wi < warns.length; wi++){
+            var w = warns[wi]; if(!w) continue;
+            var wNums = w.match(/\d+/g) || [];
+            var covers = nums.every(function(n){ return wNums.indexOf(n) !== -1; });
+            var sharesKw = KW.some(function(k){ return txt.indexOf(k) !== -1 && w.indexOf(k) !== -1; });
+            if(covers && sharesKw) return true;
+          }
+          return false;
+        }
+        for(var ci = 0; ci < critique.contradictions.length; ci++){
+          var t = String(critique.contradictions[ci] == null ? '' : critique.contradictions[ci])
+            .replace(/[<>]/g, '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+          if(!t) continue;
+          if(dupInWarnings(t)) continue;
+          if(base.indexOf(t) !== -1) continue;
+          if(t.length > 120) t = t.slice(0, 120) + '…';
+          return '⚠️ DB 확인 필요: ' + t;
+        }
+        return '';
+      }catch(_){ return ''; }
+    }
     var __jisuV14LastCritique = null;
     function jisuCritiqueChief(result, snap, userText, opts){
       opts = opts || {};
@@ -34950,23 +34995,33 @@ paint()})();</script>
             var distinctVals = [];
             group.forEach(function(g){ if(distinctVals.indexOf(g._val) === -1) distinctVals.push(g._val); });
             var losers = group.slice(1);
-            if(losers.length){
-              if(distinctVals.length > 1){
-                var maxLoserTs = 0; losers.forEach(function(l){ if((l.updatedAt || 0) > maxLoserTs) maxLoserTs = l.updatedAt || 0; });
-                var wTs = winner.updatedAt || 0;
-                if(wTs <= maxLoserTs){ wTs = Math.max(nowTs, maxLoserTs + 1); winner.updatedAt = wTs; }
-                var tombTs = Math.min(maxLoserTs > 0 ? maxLoserTs : (nowTs - 1), wTs - 1);
-                if(tombTs < 1) tombTs = 1;
-                var dk = def.type + ':' + key;
-                del[dk] = Math.max(Number(del[dk]) || 0, tombTs);
-                out.conflicts.push({ type: def.type, key: key, from: distinctVals.slice(0), winner: winner[def.valField], winnerWeight: winner.weight, winnerUpdatedAt: winner.updatedAt, losers: losers.length, tombstone: dk });
-                out.tombstoned.push(dk);
-                losers.forEach(function(l){
-                  out.removed.push({ type: def.type, key: key, value: String(l[def.valField]), weight: l.weight, updatedAt: l.updatedAt, reason: 'conflict-loser' });
-                });
-              } else {
-                losers.forEach(function(l){ out.removed.push({ type: def.type, key: key, value: String(l[def.valField]), weight: l.weight, updatedAt: l.updatedAt, reason: 'duplicate' }); out.deduped++; });
-              }
+            if(losers.length && distinctVals.length > 1){
+              /* [2026-12-27 ASI 리뷰 패치 ②] 같은 키에 타깃이 다르면 최신 updatedAt 우선(동시각이면 가중치→count→배열 뒤 순).
+                 승자의 원본 updatedAt 은 절대 현재 시각(nowTs)으로 덮어쓰지 않는다 — 노후 추적·롤백 근거 보존. */
+              group.sort(function(a, b){
+                if((b.updatedAt || 0) !== (a.updatedAt || 0)) return (b.updatedAt || 0) - (a.updatedAt || 0);
+                if((b.weight || 1) !== (a.weight || 1)) return (b.weight || 1) - (a.weight || 1);
+                if((b.count || 1) !== (a.count || 1)) return (b.count || 1) - (a.count || 1);
+                return (b._idx || 0) - (a._idx || 0);
+              });
+              winner = group[0];
+              losers = group.slice(1);
+              var maxLoserTs = 0; losers.forEach(function(l){ if((l.updatedAt || 0) > maxLoserTs) maxLoserTs = l.updatedAt || 0; });
+              var wTs = winner.updatedAt || 0;
+              var dk = def.type + ':' + key;
+              /* tombstone 은 항상 승자 updatedAt 보다 작아야 병합 alive 필터에서 승자가 살아남는다.
+                 승자 updatedAt 이 0·1 이면 안전한 tombstone 시각이 없으므로 기록하지 않는다(원본 시각 보존 우선). */
+              var tombTs = 0;
+              if(wTs > 1) tombTs = Math.min(maxLoserTs > 0 ? maxLoserTs : (nowTs - 1), wTs - 1);
+              if(tombTs < 1) tombTs = 0;
+              if(tombTs > 0) del[dk] = Math.max(Number(del[dk]) || 0, tombTs);
+              out.conflicts.push({ type: def.type, key: key, from: distinctVals.slice(0), winner: winner[def.valField], winnerWeight: winner.weight, winnerUpdatedAt: winner.updatedAt, updatedAtPreserved: true, losers: losers.length, tombstone: dk, tombstoneAt: tombTs });
+              if(tombTs > 0) out.tombstoned.push(dk);
+              losers.forEach(function(l){
+                out.removed.push({ type: def.type, key: key, value: String(l[def.valField]), weight: l.weight, updatedAt: l.updatedAt, reason: 'conflict-loser' });
+              });
+            } else if(losers.length){
+              losers.forEach(function(l){ out.removed.push({ type: def.type, key: key, value: String(l[def.valField]), weight: l.weight, updatedAt: l.updatedAt, reason: 'duplicate' }); out.deduped++; });
             }
             var clean = {}; Object.keys(winner).forEach(function(k){ if(k !== '_idx' && k !== '_val') clean[k] = winner[k]; });
             ordered.push(clean);
@@ -35363,6 +35418,14 @@ paint()})();</script>
         evidenceCount: __critiqueV14 ? __critiqueV14.evidenceCount : 0
       };
       if(__critiqueV14) res._critique = __critiqueV14;
+      /* [2026-12-27 ASI 리뷰 패치 ①] 자기반성 가시성 — enableCritiqueNote === true 일 때만 모순 1줄을 답변 끝에 부착.
+         기본 OFF 에서는 res.reply·score·warnings 가 100% 동일하다. warnings·score 계산이 끝난 뒤에 붙이므로 계약에 관여하지 않는다. */
+      try{
+        if(window.JISU_FLAGS && window.JISU_FLAGS.enableCritiqueNote === true){
+          var __cnLineV14 = jisuCritiqueNoteLine(__critiqueV14, warnings, res.reply, true);
+          if(__cnLineV14) res.reply = String(res.reply == null ? '' : res.reply) + '\n\n' + __cnLineV14;
+        }
+      }catch(_){}
       recordAudit('chief', engine || 'local', res._verification.score, repairs, warnings, { pb:pbList.length, wh:wh ? 1 : 0, critique: res._verification.critique });
       return res;
     }
@@ -38376,6 +38439,7 @@ paint()})();</script>
     window.jisuSelfImproveV14 = {
       version: '2026.12.27-si-v14',
       critiqueChief: jisuCritiqueChief,
+      critiqueNoteLine: jisuCritiqueNoteLine,
       compactRules: jisuCompactSiRules,
       auditRules: function(input){ try{ return jisuCompactSiRules(input, { source: 'audit-rules' }); }catch(_){ return null; } },
       compactNow: function(opts){ try{ return (window.jisuSelfImprove && typeof window.jisuSelfImprove.compactNow === 'function') ? window.jisuSelfImprove.compactNow(opts) : null; }catch(_){ return null; } },
