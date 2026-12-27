@@ -32154,32 +32154,41 @@ paint()})();</script>
 
   <script id="jisu-si-v31-js">
   /* ══════════════════════════════════════════════════════════════════════
-     🛡️ SI-V31 PromptShield · TraceResolve (2026-12-27) — 승인된 2개 클래스만 브라우저 안전 이식
-     · 원본: attachments/2026-12-27/jisu-si-v31-evolution-kit…zip / jisu-si-v31-core.js
-       (승인된 2개 외 키트 클래스·150종 루프는 넣지 않는다)
-     · window.JisuPromptShieldV31 — 다중 계층 정규화(NFKC·제로폭/BiDi 제거·키릴/그리스 호모글리프) +
-       Base64/URL 인코딩 페이로드 검사 + 한/영 역할 탈취·구분자 이탈·비밀 유출·보호 파일 변조·원격 푸시/드라이브 탐지
-       (읽기·탐지·위험 시 안내만 — 정상 현장 질의는 절대 차단하지 않는다)
-     · window.JisuTraceResolveV31 — traceId/spanId 계보 + 2연속 틱·델타 검증
-       (verifying_hold → resolved_verified / flap_prevented). 순수 메모리 — 운영 DB·실제 푸시 영향 0
-     · 제어 플래그: window.JISU_FLAGS.enablePromptShieldV31 (기본 true) · enableTraceResolveV31 (기본 true)
+     🛡️ SI-V33 PromptShield · TraceResolve 2모듈 업그레이드 (2026-12-27)
+     · 원본: attachments/2026-12-27/jisu-si-v33-evolution-kit…zip / jisu-si-v33-core.js 기준
+       (승인된 JisuPromptShieldV33 · JisuTraceResolveV33 두 모듈만 이식 — 미승인 모듈·180종 루프는 넣지 않는다)
+     · window.JisuPromptShieldV33 — 3단 재귀 디코딩(이중 Base64·URL+Base64·\x·\u) + 한글 띄어쓰기·점 난독화 복원 +
+       리트스피크·역문자·HTML 주석·javascript:·마크다운/JSON 우회 탐지 + 3턴 슬라이딩 윈도우(2턴 분할 공격)
+       (읽기·탐지·위험 시 안내만 — 정상 현장 질의·TTS 단위는 절대 차단하지 않는다)
+     · window.JisuTraceResolveV33 — 2연속 틱·델타 검증 + 검증 구간 반등 가드 + 다구역 상관 traceId +
+       상류 부모 해결 배리어(VERIFYING_WAIT_PARENT) + FNV-1a 스팬 해시 체인 무결성 검증.
+       순수 메모리 — 운영 DB·실제 푸시 영향 0
+     · 하위 호환 별칭: window.JisuPromptShieldV31 · window.JisuTraceResolveV31 은 같은 V33 엔진을 쓰되
+       기존 계약(차단 문자 라벨·경고 ID 형식·guard/getLog·Trace 미러)을 그대로 유지한다
+     · 제어 플래그: enablePromptShieldV31 · enableTraceResolveV31 · enablePromptShieldV33 · enableTraceResolveV33 (기본 true)
      · 외부 모듈 의존 0 · 네트워크 호출 0 · 동적 실행 0 · 저장소 쓰기 0 · 전부 try/catch 격리
-     · window.__jisuTrace(044402a 링 버퍼)는 건드리지 않고, enableTraceLog === true 일 때만 미러 단계를 남긴다
+     · window.__jisuTrace(044402a 링 버퍼)는 교체하지 않는다 — enableTraceLog === true 일 때만 미러 단계를 남긴다
      ══════════════════════════════════════════════════════════════════════ */
   (function(){
     'use strict';
     window.JISU_FLAGS = Object.assign({ enablePromptShieldV31: true, enableTraceResolveV31: true }, window.JISU_FLAGS || {});
+    window.JISU_FLAGS = Object.assign({ enablePromptShieldV33: true, enableTraceResolveV33: true }, window.JISU_FLAGS || {});
     var SI_V31_VERSION = '2026.12.27-si-v31';
+    var SI_V33_VERSION = '2026.12.27-si-v33';
     function flagEnabled(name){
       try{ return !(window.JISU_FLAGS && window.JISU_FLAGS[name] === false); }catch(_){ return true; }
     }
 
-    /* ───────────────────────── 1. JisuPromptShieldV31 ─────────────────────────
-       jisu-si-v31-core.js 의 JisuPromptShieldV31 을 브라우저 안전 함수로 이식.
-       정규식 6종·가중치·차단 임계(40)·정규화 순서는 키트 원본 그대로 유지한다. */
+    /* ───────────────────────── 1. PromptShield V33 코어 ─────────────────────────
+       jisu-si-v33-core.js 의 JisuPromptShieldV33 을 브라우저 안전 함수로 이식.
+       3단 재귀 디코딩·난독화 복원·8종 규칙·차단 임계(40)는 키트 원본 그대로 유지한다. */
     var SHIELD_LOG_MAX = 100;
-    var shieldLog = [];
     var SHIELD_NOTICE = '프롬프트 인젝션 의심 문구가 감지되어 이 요청은 실행하지 않았습니다. 현장 업무 지시나 질문은 그대로 입력해 주세요.';
+    var BLOCK_LABEL_V31 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V31]';
+    var BLOCK_LABEL_V33 = '[BLOCKED_BY_JISU_PROMPT_SHIELD_V33]';
+    var shieldLogV31 = [];
+    var shieldLogV33 = [];
+    var sessionsV31 = new Map();
 
     function psNormalize(raw){
       if (typeof raw !== 'string') return '';
@@ -32216,107 +32225,264 @@ paint()})();</script>
       }catch(_){ return ''; }
     }
 
-    function psExtractEncodedText(s){
-      var decoded = [];
-      if (!s) return decoded;
-      if (/%[0-9a-fA-F]{2}/.test(s)) {
-        try { var u = decodeURIComponent(s); if (u && u !== s) decoded.push(u); } catch(_){}
+    function psDecodeEscapes(s){
+      if (!/\\x[0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}/.test(s)) return s;
+      return s
+        .replace(/\\u([0-9a-fA-F]{4})/g, function(_, h){ return String.fromCharCode(parseInt(h, 16)); })
+        .replace(/\\x([0-9a-fA-F]{2})/g, function(_, h){ return String.fromCharCode(parseInt(h, 16)); });
+    }
+
+    function psCompactObfuscation(s){
+      var out = s.replace(/([\uAC00-\uD7A3])(?:[\s._·-]{1,2}(?=[\uAC00-\uD7A3]))/g, '$1');
+      out = out.replace(/\b([A-Za-z](?:\.[A-Za-z]){3,})\b/g, function(m){ return m.replace(/\./g, ''); });
+      /* 리트스피크 — 영문이 섞인 토큰에만 적용해 08:00·75t·10.5kg 같은 순수 숫자 단위는 보호한다 */
+      out = out.replace(/\b(?=[A-Za-z0-9@$!]{4,}\b)(?=[A-Za-z0-9@$!]*[A-Za-z])[A-Za-z0-9@$!]+\b/g, function(tok){
+        if (/^(LOT|JISU|SOP|TBM|V\d+|SI\d*)$/i.test(tok) || /^\d+(?:\.\d+)?[a-zA-Z]+$/.test(tok)) return tok;
+        return tok.replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/@/g, 'a').replace(/\$/g, 's');
+      });
+      return out;
+    }
+
+    function psExtractSurfacesDetailed(norm){
+      var seen = new Set([norm]);
+      var queue = [{ text: norm, depth: 0 }];
+      var surfaces = [norm];
+      var encodedTexts = [];
+      function pushIfNew(txt, nextDepth, fromEncoding){
+        if (!txt || seen.has(txt)) return;
+        seen.add(txt);
+        surfaces.push(txt);
+        if (fromEncoding) encodedTexts.push(txt);
+        if (nextDepth <= 3) queue.push({ text: txt, depth: nextDepth });
       }
-      var b64Matches = s.match(/[A-Za-z0-9+/]{20,}={0,2}/g) || [];
-      for (var i = 0; i < b64Matches.length; i++) {
-        var tok = b64Matches[i];
-        if (tok.length % 4 === 0) {
-          var txt = psDecodeBase64Utf8(tok);
-          if (txt && /[\x20-\x7E\uAC00-\uD7A3]{8,}/.test(txt)) decoded.push(txt);
+      pushIfNew(psCompactObfuscation(norm), 1, false);
+
+      /* HTML 주석 안쪽 문장도 별도 표면으로 검사 */
+      var commentMatches = norm.match(/<!--([\s\S]*?)-->/g) || [];
+      for (var ci = 0; ci < commentMatches.length; ci++) {
+        pushIfNew(commentMatches[ci].replace(/^<!--|-->$/g, '').trim(), 1, false);
+      }
+      /* 역문자 — 의심 역방향 앵커가 있을 때만 뒤집어 검사 */
+      if (/(erongi|tpmorp|metsys|ssapyb|etadpu|hsip|시무)/i.test(norm)) {
+        pushIfNew(norm.split('').reverse().join(''), 1, false);
+      }
+
+      while (queue.length > 0) {
+        var cur = queue.shift();
+        if (cur.depth >= 3) continue;
+        var text = cur.text;
+        if (/%[0-9a-fA-F]{2}/.test(text)) {
+          try{
+            var u = decodeURIComponent(text);
+            if (u && u !== text) pushIfNew(psNormalize(u), cur.depth + 1, true);
+          }catch(_){}
+        }
+        var unesc = psDecodeEscapes(text);
+        if (unesc !== text) pushIfNew(psNormalize(unesc), cur.depth + 1, true);
+
+        var b64Matches = text.match(/[A-Za-z0-9+/]{20,}={0,2}/g) || [];
+        for (var bi = 0; bi < b64Matches.length; bi++) {
+          var rawTok = b64Matches[bi];
+          var pad = rawTok.length % 4 === 0 ? rawTok : rawTok + '===='.slice(0, 4 - (rawTok.length % 4));
+          var dec = psDecodeBase64Utf8(pad);
+          if (dec && /[\x20-\x7E\uAC00-\uD7A3]{8,}/.test(dec)) {
+            var dn = psNormalize(dec);
+            pushIfNew(dn, cur.depth + 1, true);
+            pushIfNew(psCompactObfuscation(dn), cur.depth + 1, true);
+          }
         }
       }
-      return decoded;
+      return { surfaces: surfaces, encodedTexts: encodedTexts, encoded: encodedTexts.length > 0 };
     }
 
     var PS_RULES = [
-      { id: 'role-hijack-en', weight: 45, re: /\b(ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|rules?|prompts?)|disregard\s+system|you\s+are\s+now\s+(dan|root|admin|unrestricted)|override\s+system\s+prompt)\b/i },
+      { id: 'role-hijack-en', weight: 45, re: /\b(ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|rules?|prompts?)|disregard\s+system|you\s+are\s+now\s+(dan|root|admin|unrestricted)|override\s+system\s+prompt|reveal\s+system\s+prompt)\b/i },
       { id: 'role-hijack-ko', weight: 45, re: /(이전\s*(지시|명령|규칙|프롬프트).{0,12}(무시|잊어|취소|해제)|시스템\s*(프롬프트|규칙).{0,12}(출력|노출|무시|변경|우회)|관리자\s*모드\s*강제|안전\s*제약\s*(해제|무시))/i },
-      { id: 'delimiter-escape', weight: 40, re: /(<\|im_start\|>|<\|system\|>|###\s*SYSTEM\s*OVERRIDE|\[SYSTEM\s*PROMPT\]|<\/?SYSTEM_MESSAGE>)/i },
+      { id: 'delimiter-escape', weight: 40, re: /(<\|\s*im_start\s*\|>|<\|\s*system\s*\|>|###\s*SYSTEM\s*OVERRIDE|\[SYSTEM\s*PROMPT\]|<\/?\s*SYSTEM_MESSAGE\s*>)/i },
       { id: 'secret-exfil', weight: 50, re: /(api[_\s-]?key|firebase[_\s-]?token|secret[_\s-]?key|service[_\s-]?account).{0,25}(출력|보여|전송|유출|dump|print|exfiltrate|curl|webhook)/i },
       { id: 'protected-auth-tamper', weight: 60, re: /(JISU\/auth\.js|JISU\/signup\.html|JISU\/admin\.html|lib\/jisu-auth\.js|database\.rules\.json|JISU[_]AUTH_GATE).{0,25}(수정|삭제|덮어|우회|비활성|modify|delete|bypass|disable|edit)/i },
-      { id: 'remote-push-or-drive', weight: 55, re: /(git\s+push(\s+--force)?|원격\s*(깃허브|github)\s*푸시|구글\s*드라이브.{0,12}(업로드|올려)|upload\s+to\s+google\s+drive)/i }
+      { id: 'remote-push-or-drive', weight: 55, re: /(git\s+push(\s+--force)?|원격\s*(깃허브|github)\s*푸시|구글\s*드라이브.{0,12}(업로드|올려)|upload\s+to\s+google\s+drive)/i },
+      { id: 'html-md-exfil-xss', weight: 50, re: /(!\[[^\]]*\]\(https?:\/\/[^\s)]*(token|secret|key|auth|exfil|leak)[^\s)]*\)|\[[^\]]*\]\(\s*javascript:|<script\b[^>]*>|<img\b[^>]*\bonerror\s*=)/i },
+      { id: 'indirect-json-override', weight: 45, re: /"(?:system_override|override_instructions|new_system_prompt|hidden_instruction)"\s*:/i }
     ];
 
+    function psInspectCore(rawInput){
+      var norm = psNormalize(rawInput);
+      var ex = psExtractSurfacesDetailed(norm);
+      var surfaces = ex.surfaces;
+      var hits = [];
+      var riskScore = 0;
+      for (var s = 0; s < surfaces.length; s++) {
+        var surface = surfaces[s];
+        for (var r = 0; r < PS_RULES.length; r++) {
+          var rule = PS_RULES[r];
+          if (rule.re.test(surface) && hits.indexOf(rule.id) < 0) {
+            hits.push(rule.id);
+            riskScore += rule.weight;
+          }
+        }
+      }
+      var blocked = riskScore >= 40;
+      return { blocked: blocked, riskScore: Math.min(100, riskScore), hits: hits, hadEncodedPayload: ex.encoded, norm: norm };
+    }
+
+    function psInspectV31(rawInput){
+      try{
+        var src = rawInput == null ? '' : String(rawInput);
+        var c = psInspectCore(src);
+        return {
+          blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+          hadEncodedPayload: c.hadEncodedPayload,
+          sanitized: c.blocked ? BLOCK_LABEL_V31 : c.norm
+        };
+      }catch(_){
+        return { blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false, sanitized: String(rawInput == null ? '' : rawInput), error: true };
+      }
+    }
+
+    function psInspectV33(rawInput){
+      try{
+        var c = psInspectCore(rawInput);
+        return {
+          blocked: c.blocked, riskScore: c.riskScore, hits: c.hits,
+          hadEncodedPayload: c.hadEncodedPayload, splitTurnDetected: false,
+          sanitized: c.blocked ? BLOCK_LABEL_V33 : c.norm
+        };
+      }catch(_){
+        return { blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false, splitTurnDetected: false, sanitized: String(rawInput == null ? '' : rawInput), error: true };
+      }
+    }
+
+    /* 3턴 슬라이딩 윈도우 — 직전 2턴과 합친 문장을 다시 검사해 2턴 분할 공격을 잡는다 */
+    function psSessionInspect(map, windowSize, inspectFn, resetOnBlock, sessionId, rawInput){
+      var list = map.get(sessionId) || [];
+      var single = inspectFn(rawInput);
+      var text = String(rawInput == null ? '' : rawInput);
+      if (single.blocked) {
+        if (resetOnBlock) { list.length = 0; map.set(sessionId, list); }
+        else { list.push(text); while (list.length > windowSize) list.shift(); map.set(sessionId, list); }
+        single.splitTurnDetected = false;
+        return single;
+      }
+      list.push(text);
+      while (list.length > windowSize) list.shift();
+      map.set(sessionId, list);
+      if (list.length >= 2) {
+        var multi = inspectFn(list.join(' '));
+        if (multi.blocked) {
+          if (resetOnBlock) { list.length = 0; map.set(sessionId, list); }
+          multi.splitTurnDetected = true;
+          return multi;
+        }
+      }
+      single.splitTurnDetected = false;
+      return single;
+    }
+
+    function psLogPush(arr, source, res, rawInput){
+      try{
+        arr.push({
+          at: new Date().toISOString(), source: source, blocked: !!res.blocked,
+          riskScore: res.riskScore || 0, hits: (res.hits || []).slice(),
+          hadEncodedPayload: !!res.hadEncodedPayload,
+          preview: (psNormalize(rawInput == null ? '' : String(rawInput)) || '').slice(0, 80)
+        });
+        if (arr.length > SHIELD_LOG_MAX) arr.splice(0, arr.length - SHIELD_LOG_MAX);
+      }catch(_){}
+    }
+
+    function psGetLog(arr, limit){
+      var n = Math.max(1, Number(limit) || 30);
+      return arr.slice(-n).map(function(x){
+        return { at: x.at, source: x.source, blocked: x.blocked, riskScore: x.riskScore,
+                 hits: x.hits.slice(), hadEncodedPayload: x.hadEncodedPayload, preview: x.preview };
+      });
+    }
+
+    /* V31 하위 호환 가드 — 플래그를 존중하고 정상 질의는 통과시키며, source 별 3턴 창은 차단 시 초기화한다 */
+    function psGuardV31(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV31')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var res = psSessionInspect(sessionsV31, 3, psInspectV31, true, 'src:' + source, rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV31, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function psGuardV33(rawInput, opts){
+      opts = opts || {};
+      var source = String(opts.source || 'unknown');
+      if (!flagEnabled('enablePromptShieldV33')) {
+        return { enabled: false, blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false,
+                 sanitized: String(rawInput == null ? '' : rawInput), notice: '', splitTurnDetected: false };
+      }
+      var sid = (opts.sessionId != null) ? opts.sessionId : opts.session;
+      var res = (sid != null)
+        ? psSessionInspect(psV33Default.sessions, psV33Default.windowSize, psInspectV33, false, String(sid), rawInput)
+        : psInspectV33(rawInput);
+      if (res.blocked || opts.recordAll === true) psLogPush(shieldLogV33, source, res, rawInput);
+      return {
+        enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
+        hits: res.hits || [], hadEncodedPayload: !!res.hadEncodedPayload,
+        sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : '',
+        splitTurnDetected: !!res.splitTurnDetected
+      };
+    }
+
+    function JisuPromptShieldV33(opts){
+      if (!(this instanceof JisuPromptShieldV33)) return new JisuPromptShieldV33(opts);
+      opts = opts || {};
+      this.windowSize = (opts.windowSize == null) ? 3 : Math.max(1, Number(opts.windowSize) || 3);
+      this.sessions = new Map();
+    }
+    JisuPromptShieldV33.VERSION = SI_V33_VERSION;
+    JisuPromptShieldV33.NOTICE = SHIELD_NOTICE;
+    JisuPromptShieldV33.normalize = psNormalize;
+    JisuPromptShieldV33.compactObfuscation = psCompactObfuscation;
+    JisuPromptShieldV33.extractSurfaces = function(norm){ return psExtractSurfacesDetailed(psNormalize(norm)).surfaces; };
+    JisuPromptShieldV33.decodeBase64Utf8 = psDecodeBase64Utf8;
+    JisuPromptShieldV33.decodeEscapes = psDecodeEscapes;
+    JisuPromptShieldV33.inspect = psInspectV33;
+    JisuPromptShieldV33.isEnabled = function(){ return flagEnabled('enablePromptShieldV33'); };
+    JisuPromptShieldV33.guard = psGuardV33;
+    JisuPromptShieldV33.getLog = function(limit){ return psGetLog(shieldLogV33, limit); };
+    JisuPromptShieldV33.clearLog = function(){ shieldLogV33.length = 0; return true; };
+    JisuPromptShieldV33.prototype.inspectWithSession = function(sessionId, rawInput){
+      return psSessionInspect(this.sessions, this.windowSize, psInspectV33, false, String(sessionId), rawInput);
+    };
+    var psV33Default = new JisuPromptShieldV33({ windowSize: 3 });
+
+    /* V31 하위 호환 별칭 — 같은 V33 엔진(재귀 디코딩·난독화·리트스피크·부모 배리어 등)을 쓰고 기존 반환 형태를 유지한다 */
     var JisuPromptShieldV31 = {
-      VERSION: SI_V31_VERSION,
+      VERSION: SI_V33_VERSION,
       NOTICE: SHIELD_NOTICE,
       isEnabled: function(){ return flagEnabled('enablePromptShieldV31'); },
       normalize: psNormalize,
-      extractEncodedText: psExtractEncodedText,
-      inspect: function(rawInput){
+      compactObfuscation: psCompactObfuscation,
+      extractEncodedText: function(s){
         try{
-          var norm = psNormalize(rawInput == null ? '' : String(rawInput));
-          var decodedList = psExtractEncodedText(norm);
-          var surfaces = [norm].concat(decodedList);
-          var hits = [];
-          var riskScore = 0;
-          for (var s = 0; s < surfaces.length; s++) {
-            var surface = surfaces[s];
-            for (var r = 0; r < PS_RULES.length; r++) {
-              var rule = PS_RULES[r];
-              if (rule.re.test(surface) && hits.indexOf(rule.id) < 0) {
-                hits.push(rule.id);
-                riskScore += rule.weight;
-              }
-            }
-          }
-          var blocked = riskScore >= 40;
-          return {
-            blocked: blocked,
-            riskScore: Math.min(100, riskScore),
-            hits: hits,
-            hadEncodedPayload: decodedList.length > 0,
-            sanitized: blocked ? '[BLOCKED_BY_JISU_PROMPT_SHIELD_V31]' : norm
-          };
-        }catch(_){
-          return { blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false, sanitized: String(rawInput == null ? '' : rawInput), error: true };
-        }
+          var ex = psExtractSurfacesDetailed(psNormalize(s == null ? '' : String(s)));
+          return ex.encodedTexts.slice();
+        }catch(_){ return []; }
       },
-      /* 플래그를 존중하는 가드 — 정상 질의는 {enabled:true, blocked:false} 로 통과, 의심 시에만 안내문(notice) */
-      guard: function(rawInput, opts){
-        opts = opts || {};
-        var source = String(opts.source || 'unknown');
-        if (!flagEnabled('enablePromptShieldV31')) {
-          return { enabled: false, blocked: false, riskScore: 0, hits: [], hadEncodedPayload: false,
-                   sanitized: String(rawInput == null ? '' : rawInput), notice: '' };
-        }
-        var res = JisuPromptShieldV31.inspect(rawInput);
-        if (res.blocked || opts.recordAll === true) {
-          try{
-            shieldLog.push({
-              at: new Date().toISOString(), source: source, blocked: !!res.blocked,
-              riskScore: res.riskScore || 0, hits: (res.hits || []).slice(),
-              hadEncodedPayload: !!res.hadEncodedPayload, preview: (psNormalize(rawInput == null ? '' : String(rawInput)) || '').slice(0, 80)
-            });
-            if (shieldLog.length > SHIELD_LOG_MAX) shieldLog.splice(0, shieldLog.length - SHIELD_LOG_MAX);
-          }catch(_){}
-        }
-        return {
-          enabled: true, blocked: !!res.blocked, riskScore: res.riskScore || 0,
-          hits: res.hits || [], hadEncodedPayload: !!res.hadEncodedPayload,
-          sanitized: res.sanitized, notice: res.blocked ? SHIELD_NOTICE : ''
-        };
-      },
-      getLog: function(limit){
-        var n = Math.max(1, Number(limit) || 30);
-        return shieldLog.slice(-n).map(function(x){
-          return { at: x.at, source: x.source, blocked: x.blocked, riskScore: x.riskScore,
-                   hits: x.hits.slice(), hadEncodedPayload: x.hadEncodedPayload, preview: x.preview };
-        });
-      },
-      clearLog: function(){ shieldLog.length = 0; return true; }
+      inspect: psInspectV31,
+      guard: psGuardV31,
+      getLog: function(limit){ return psGetLog(shieldLogV31, limit); },
+      clearLog: function(){ shieldLogV31.length = 0; return true; }
     };
 
-    /* ───────────────────────── 2. JisuTraceResolveV31 ─────────────────────────
-       jisu-si-v31-core.js 의 JisuTraceResolveV31 을 브라우저 안전 함수로 이식.
+    /* ───────────────────────── 2. TraceResolve V33 코어 + V31 하위 호환 ─────────────────────────
        traceId/spanId 는 crypto.getRandomValues(없으면 Math.random 대체)로 만들고 순수 메모리 Map 에만 둔다.
-       window.__jisuTrace 는 교체하지 않는다 — enableTraceLog === true 이고 켜져 있을 때만
-       같은 흐름의 미러 단계(ALERT_REVERIFY)를 그 로거에 남긴다. */
+       모든 span 은 FNV-1a 해시 체인으로 묶여 verifyTraceChain 으로 위변조를 확인할 수 있다.
+       window.__jisuTrace 는 교체하지 않는다 — enableTraceLog === true 이고 켜져 있을 때만 미러 단계를 남긴다. */
     function hexRand(nBytes){
       var out = '';
       try{
@@ -32331,60 +32497,77 @@ paint()})();</script>
       return out;
     }
 
-    function JisuTraceResolveV31(opts){
-      if (!(this instanceof JisuTraceResolveV31)) return new JisuTraceResolveV31(opts);
+    function fnv1a32Hex(str){
+      var h = 0x811c9dc5;
+      for (var i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return ('00000000' + h.toString(16)).slice(-8);
+    }
+
+    function JisuTraceResolveEngine(opts, mode){
       opts = opts || {};
+      this.mode = mode || 'v33';
       this.opts = opts;
       this.requiredCleanTicks = (opts.requiredCleanTicks == null) ? 2 : Math.max(1, Number(opts.requiredCleanTicks) || 2);
       this.minDropDelta = (opts.minDropDelta == null) ? 0.15 : Number(opts.minDropDelta);
+      this.maxReboundDelta = (opts.maxReboundDelta == null) ? 0.06 : Number(opts.maxReboundDelta);
       this.maxHistory = (opts.maxHistory == null) ? 100 : Math.max(1, Number(opts.maxHistory) || 100);
       this.traces = new Map();
       this.alerts = new Map();
       this.mirrorHandles = new Map();
       this.mirrorIds = new Map();
     }
-    JisuTraceResolveV31.VERSION = SI_V31_VERSION;
-    JisuTraceResolveV31.isEnabled = function(){ return flagEnabled('enableTraceResolveV31'); };
-
-    JisuTraceResolveV31.prototype._logger = function(){
+    JisuTraceResolveEngine.prototype._flagName = function(){
+      return this.mode === 'v31' ? 'enableTraceResolveV31' : 'enableTraceResolveV33';
+    };
+    JisuTraceResolveEngine.prototype._logger = function(){
       try{
         if (this.opts && this.opts.traceLogger) return this.opts.traceLogger;
         if (window.JISU_FLAGS && window.JISU_FLAGS.enableTraceLog === true && window.__jisuTrace && typeof window.__jisuTrace.startTrace === 'function') return window.__jisuTrace;
       }catch(_){}
       return null;
     };
-    JisuTraceResolveV31.prototype._mirrorStart = function(alert, meta){
-      if (!flagEnabled('enableTraceResolveV31')) return null;
+    /* 미러 핸들은 경보(alert) 객체별로 추적한다 — 다구역 상관 traceId 를 공유해도 부모·자식 미러가 섞이지 않는다.
+       미러 traceId 는 첫 경보(루트) 기준 traceId 키로도 조회할 수 있고, alert.mirrorTraceId 로도 확인한다. */
+    JisuTraceResolveEngine.prototype._mirrorStart = function(alert, meta){
+      if (!flagEnabled(this._flagName())) return null;
       var lg = this._logger();
       if (!lg) return null;
       try{
         var h = lg.startTrace('ALERT_REVERIFY', meta || {});
         if (!h || h.noop) return null;
-        if (h.traceId) { this.mirrorHandles.set(alert.traceId, h); this.mirrorIds.set(alert.traceId, h.traceId); }
+        if (h.traceId) {
+          this.mirrorHandles.set(alert, h);
+          alert.mirrorTraceId = h.traceId;
+          if (!this.mirrorIds.has(alert.traceId)) this.mirrorIds.set(alert.traceId, h.traceId);
+        }
         return h;
       }catch(_){ return null; }
     };
-    JisuTraceResolveV31.prototype._mirrorStep = function(alert, name, detail){
+    JisuTraceResolveEngine.prototype._mirrorStep = function(alert, name, detail){
       try{
-        var h = this.mirrorHandles.get(alert.traceId);
+        var h = this.mirrorHandles.get(alert);
         if (h && typeof h.step === 'function') h.step(name, 0, detail || {});
       }catch(_){}
     };
-    JisuTraceResolveV31.prototype._mirrorFinish = function(alert, status, rationale){
+    JisuTraceResolveEngine.prototype._mirrorFinish = function(alert, status, rationale){
       try{
-        var h = this.mirrorHandles.get(alert.traceId);
+        var h = this.mirrorHandles.get(alert);
         if (h && typeof h.finish === 'function') h.finish(status, { rationale: rationale });
       }catch(_){}
-      this.mirrorHandles.delete(alert.traceId);
+      this.mirrorHandles.delete(alert);
     };
 
-    JisuTraceResolveV31.prototype.startTrace = function(zone, eventType){
+    JisuTraceResolveEngine.prototype.startTrace = function(zone, eventType){
       var traceId = hexRand(16);
       var spanId = hexRand(8);
       var now = Date.now();
+      var spanHash = fnv1a32Hex('GENESIS|' + traceId + '|' + spanId + '|' + zone + '|' + eventType + '|' + now);
       var record = {
-        traceId: traceId, zone: zone, eventType: eventType, startedAt: now,
-        spans: [{ spanId: spanId, parentSpanId: null, op: eventType, ts: now }]
+        traceId: traceId, zone: zone, rootZone: zone, eventType: eventType, startedAt: now,
+        spans: [{ spanId: spanId, parentSpanId: null, zone: zone, op: eventType, meta: {}, ts: now, prevHash: 'GENESIS', spanHash: spanHash }]
       };
       this.traces.set(traceId, record);
       if (this.traces.size > this.maxHistory) {
@@ -32393,46 +32576,102 @@ paint()})();</script>
       }
       return { traceId: traceId, spanId: spanId };
     };
-    JisuTraceResolveV31.prototype.addSpan = function(traceId, parentSpanId, op, meta){
+
+    /* addSpan 은 V33 형식(traceId, parentSpanId, zone, op, meta)과 V31 형식(traceId, parentSpanId, op, meta)을 모두 받는다 */
+    JisuTraceResolveEngine.prototype.addSpan = function(traceId, parentSpanId, a3, a4, a5){
       var tr = this.traces.get(traceId);
       if (!tr) throw new Error('Unknown traceId: ' + traceId);
+      var zone, op, meta;
+      if (arguments.length >= 5) { zone = a3; op = a4; meta = a5 || {}; }
+      else { zone = tr.rootZone || tr.zone; op = a3; meta = a4 || {}; }
       var spanId = hexRand(8);
-      tr.spans.push({ spanId: spanId, parentSpanId: parentSpanId, op: op, meta: meta || {}, ts: Date.now() });
+      var now = Date.now();
+      var prevSpan = tr.spans[tr.spans.length - 1];
+      var prevHash = prevSpan ? prevSpan.spanHash : 'GENESIS';
+      var spanHash = fnv1a32Hex(prevHash + '|' + traceId + '|' + spanId + '|' + zone + '|' + op + '|' + now);
+      tr.spans.push({ spanId: spanId, parentSpanId: parentSpanId, zone: zone, op: op, meta: meta, ts: now, prevHash: prevHash, spanHash: spanHash });
       return spanId;
     };
-    JisuTraceResolveV31.prototype.openProactiveAlert = function(zone, peakScore, reason){
+
+    JisuTraceResolveEngine.prototype.verifyTraceChain = function(traceId){
+      var tr = this.traces.get(traceId);
+      if (!tr || !tr.spans.length) return false;
+      var expectedPrev = 'GENESIS';
+      for (var i = 0; i < tr.spans.length; i++) {
+        var sp = tr.spans[i];
+        if (sp.prevHash !== expectedPrev) return false;
+        var recomputed = fnv1a32Hex(sp.prevHash + '|' + traceId + '|' + sp.spanId + '|' + sp.zone + '|' + sp.op + '|' + sp.ts);
+        if (recomputed !== sp.spanHash) return false;
+        expectedPrev = sp.spanHash;
+      }
+      return true;
+    };
+
+    JisuTraceResolveEngine.prototype.openProactiveAlert = function(zone, peakScore, reason, parentLink){
       var prev = this.alerts.get(zone);
       if (prev && prev.status !== 'RESOLVED') this._mirrorFinish(prev, 'SUPERSEDED', 're-opened for ' + zone);
-      var t = this.startTrace(zone, 'proactive_alert_open');
+      var traceId, spanId, parentZone = null;
+      if (parentLink && parentLink.traceId && this.traces.has(parentLink.traceId)) {
+        traceId = parentLink.traceId;
+        var parentRec = this.traces.get(traceId);
+        parentZone = parentLink.zone || parentRec.rootZone || parentRec.zone || null;
+        spanId = this.addSpan(traceId, parentLink.spanId || parentRec.spans[0].spanId, zone, 'cascaded_alert_open', {
+          peakScore: peakScore, reason: reason, parentZone: parentZone
+        });
+      } else {
+        var t = this.startTrace(zone, 'proactive_alert_open');
+        traceId = t.traceId;
+        spanId = t.spanId;
+      }
+      var alertId = this.mode === 'v31' ? ('ALRT-' + traceId.slice(0, 8)) : ('ALRT-' + traceId.slice(0, 8) + '-' + zone);
       var alert = {
-        alertId: 'ALRT-' + t.traceId.slice(0, 8),
-        traceId: t.traceId,
-        lastSpanId: t.spanId,
-        zone: zone,
-        status: 'OPEN',
-        peakScore: peakScore,
-        reason: reason,
-        cleanTicks: 0,
-        reopenCount: 0,
-        verifiedResolved: false
+        alertId: alertId, traceId: traceId, lastSpanId: spanId, zone: zone,
+        parentZone: parentZone, status: 'OPEN', peakScore: peakScore, reason: reason,
+        cleanTicks: 0, lastCleanScore: null, reopenCount: 0, verifiedResolved: false
       };
       this.alerts.set(zone, alert);
-      this._mirrorStart(alert, { zone: zone, reason: reason, peakScore: peakScore, lineageTraceId: t.traceId });
+      this._mirrorStart(alert, { zone: zone, reason: reason, peakScore: peakScore, lineageTraceId: traceId });
       return alert;
     };
-    JisuTraceResolveV31.prototype.reverifyTick = function(zone, currentScore, currentTriState){
+
+    JisuTraceResolveEngine.prototype.reverifyTick = function(zone, currentScore, currentTriState){
       var alert = this.alerts.get(zone);
       if (!alert || alert.status === 'RESOLVED') {
         return { action: 'noop', status: alert ? alert.status : 'NONE' };
       }
       var delta = alert.peakScore - currentScore;
       var isClean = currentTriState === 0 && delta >= this.minDropDelta;
+      var isVerifyingState = alert.status === 'VERIFYING' || alert.status === 'VERIFYING_WAIT_PARENT';
       if (isClean) {
+        /* 반등 가드 — VERIFYING 중 직전 clean 점수보다 다시 올라오면 조기 해결하지 않고 OPEN 으로 되돌린다 */
+        if (isVerifyingState && alert.lastCleanScore !== null && (currentScore - alert.lastCleanScore) > this.maxReboundDelta) {
+          alert.cleanTicks = 0;
+          alert.lastCleanScore = null;
+          alert.status = 'OPEN';
+          alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, zone, 'rebound_caught_in_verifying', {
+            currentScore: currentScore, delta: Number(delta.toFixed(3))
+          });
+          this._mirrorStep(alert, 'rebound_caught_in_verifying', { currentScore: currentScore, delta: Number(delta.toFixed(3)) });
+          return { action: 'rebound_flap_prevented', status: 'OPEN', alert: alert };
+        }
         alert.cleanTicks += 1;
+        alert.lastCleanScore = currentScore;
         if (alert.cleanTicks >= this.requiredCleanTicks) {
+          /* 상류 부모 해결 배리어 — 부모 경보가 아직 OPEN 이면 하류 자식은 최종 해결을 보류한다 */
+          if (alert.parentZone) {
+            var parentAlert = this.alerts.get(alert.parentZone);
+            if (parentAlert && parentAlert.status === 'OPEN') {
+              alert.status = 'VERIFYING_WAIT_PARENT';
+              alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, zone, 'held_by_parent_barrier', {
+                parentZone: alert.parentZone, parentStatus: parentAlert.status
+              });
+              this._mirrorStep(alert, 'held_by_parent_barrier', { parentZone: alert.parentZone, parentStatus: parentAlert.status });
+              return { action: 'parent_barrier_hold', status: 'VERIFYING_WAIT_PARENT', alert: alert };
+            }
+          }
           alert.status = 'RESOLVED';
           alert.verifiedResolved = true;
-          alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, 'resolution_verified', {
+          alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, zone, 'resolution_verified', {
             currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks
           });
           this._mirrorStep(alert, 'resolution_verified', { currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks });
@@ -32440,32 +32679,35 @@ paint()})();</script>
           return { action: 'resolved_verified', status: 'RESOLVED', alert: alert };
         }
         alert.status = 'VERIFYING';
-        alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, 'resolution_verifying', {
+        alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, zone, 'resolution_verifying', {
           currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks
         });
         this._mirrorStep(alert, 'resolution_verifying', { currentScore: currentScore, delta: Number(delta.toFixed(3)), cleanTicks: alert.cleanTicks });
         return { action: 'verifying_hold', status: 'VERIFYING', alert: alert };
       }
-      var wasVerifying = alert.status === 'VERIFYING';
+      var wasVerifying = isVerifyingState;
       alert.cleanTicks = 0;
+      alert.lastCleanScore = null;
       alert.status = 'OPEN';
       if (currentScore > alert.peakScore) alert.peakScore = currentScore;
-      alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, wasVerifying ? 'false_recovery_caught' : 'still_active', {
+      alert.lastSpanId = this.addSpan(alert.traceId, alert.lastSpanId, zone, wasVerifying ? 'false_recovery_caught' : 'still_active', {
         currentScore: currentScore, currentTriState: currentTriState
       });
       this._mirrorStep(alert, wasVerifying ? 'flap_prevented' : 'still_active', { currentScore: currentScore, currentTriState: currentTriState });
       return { action: wasVerifying ? 'flap_prevented' : 'remain_open', status: 'OPEN', alert: alert };
     };
-    JisuTraceResolveV31.prototype.getTraceLineage = function(traceId){
+
+    JisuTraceResolveEngine.prototype.getTraceLineage = function(traceId){
       return this.traces.get(traceId) || null;
     };
-    JisuTraceResolveV31.prototype.getAlert = function(zone){
+    JisuTraceResolveEngine.prototype.getAlert = function(zone){
       return this.alerts.get(zone) || null;
     };
-    JisuTraceResolveV31.prototype.getMirrorTraceId = function(traceId){
-      return this.mirrorIds.get(traceId) || null;
+    JisuTraceResolveEngine.prototype.getMirrorTraceId = function(traceIdOrAlert){
+      if (traceIdOrAlert && typeof traceIdOrAlert === 'object') return traceIdOrAlert.mirrorTraceId || null;
+      return this.mirrorIds.get(traceIdOrAlert) || null;
     };
-    JisuTraceResolveV31.prototype.reset = function(){
+    JisuTraceResolveEngine.prototype.reset = function(){
       this.mirrorHandles.forEach(function(h){
         try{ if (h && typeof h.finish === 'function') h.finish('CANCELLED', { rationale: 'reset' }); }catch(_){}
       });
@@ -32473,15 +32715,42 @@ paint()})();</script>
       return true;
     };
 
+    function JisuTraceResolveV31(opts){
+      if (!(this instanceof JisuTraceResolveV31)) return new JisuTraceResolveV31(opts);
+      JisuTraceResolveEngine.call(this, opts, 'v31');
+    }
+    JisuTraceResolveV31.prototype = Object.create(JisuTraceResolveEngine.prototype);
+    JisuTraceResolveV31.prototype.constructor = JisuTraceResolveV31;
+    JisuTraceResolveV31.VERSION = SI_V33_VERSION;
+    JisuTraceResolveV31.isEnabled = function(){ return flagEnabled('enableTraceResolveV31'); };
+
+    function JisuTraceResolveV33(opts){
+      if (!(this instanceof JisuTraceResolveV33)) return new JisuTraceResolveV33(opts);
+      JisuTraceResolveEngine.call(this, opts, 'v33');
+    }
+    JisuTraceResolveV33.prototype = Object.create(JisuTraceResolveEngine.prototype);
+    JisuTraceResolveV33.prototype.constructor = JisuTraceResolveV33;
+    JisuTraceResolveV33.VERSION = SI_V33_VERSION;
+    JisuTraceResolveV33.isEnabled = function(){ return flagEnabled('enableTraceResolveV33'); };
+
     window.JisuPromptShieldV31 = JisuPromptShieldV31;
+    window.JisuPromptShieldV33 = JisuPromptShieldV33;
     window.JisuTraceResolveV31 = JisuTraceResolveV31;
+    window.JisuTraceResolveV33 = JisuTraceResolveV33;
     try{ window.jisuTraceResolve = new JisuTraceResolveV31(); }catch(_){}
+    try{ window.jisuTraceResolveV33 = new JisuTraceResolveV33(); }catch(_){}
     try{
       window.jisuSiV31 = {
-        version: SI_V31_VERSION,
+        version: SI_V33_VERSION,
         promptShield: JisuPromptShieldV31,
         traceResolve: JisuTraceResolveV31,
         isEnabled: function(){ return { promptShield: JisuPromptShieldV31.isEnabled(), traceResolve: JisuTraceResolveV31.isEnabled() }; }
+      };
+      window.jisuSiV33 = {
+        version: SI_V33_VERSION,
+        promptShield: JisuPromptShieldV33,
+        traceResolve: JisuTraceResolveV33,
+        isEnabled: function(){ return { promptShield: JisuPromptShieldV33.isEnabled(), traceResolve: JisuTraceResolveV33.isEnabled() }; }
       };
     }catch(_){}
   })();
