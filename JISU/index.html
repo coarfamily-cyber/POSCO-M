@@ -16760,7 +16760,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const now=Date.now(); const tokens=jisuSiTokens(text);
         const ex=rules.find(r=>r&&String(r.key||'').toUpperCase()===key);
         if(ex){
-          ex.prevTarget=ex.target; ex.target=toTarget; ex.weight=Math.min(9,(Number(ex.weight)||1)+1); ex.count=(Number(ex.count)||1)+1;
+          /* 2026-12-27 패치 B — 타깃 변경(진동) 시 가중치 1로 리셋, 같은 타깃 반복 교정만 +1 */
+          const sameTarget=(ex.target===toTarget);
+          ex.prevTarget=ex.target; ex.target=toTarget; ex.weight=sameTarget?Math.min(9,(Number(ex.weight)||1)+1):1; ex.count=(Number(ex.count)||1)+1;
           ex.updatedAt=now; ex.from=fromTarget||ex.from||''; ex.sample=String(text||'').slice(0,60); ex.tokens=tokens;
           rules=rules.filter(r=>r!==ex); rules.push(ex);
         }else{
@@ -16785,7 +16787,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const now=Date.now(); const tokens=jisuSiTokens(text);
         const ex=rules.find(r=>r&&String(r.key||'').toUpperCase()===key);
         if(ex){
-          ex.prevKind=ex.kind; ex.kind=toKind; ex.weight=Math.min(9,(Number(ex.weight)||1)+1); ex.count=(Number(ex.count)||1)+1;
+          /* 2026-12-27 패치 B — 유형 변경 시 가중치 1로 리셋, 같은 유형 반복 교정만 +1 */
+          const sameKind=(ex.kind===toKind);
+          ex.prevKind=ex.kind; ex.kind=toKind; ex.weight=sameKind?Math.min(9,(Number(ex.weight)||1)+1):1; ex.count=(Number(ex.count)||1)+1;
           ex.updatedAt=now; ex.from=fromKind||ex.from||''; ex.sample=String(text||'').slice(0,60); ex.tokens=tokens;
           rules=rules.filter(r=>r!==ex); rules.push(ex);
         }else{
@@ -16809,8 +16813,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const now=Date.now(); const tokens=jisuSiTokens(text);
         const ex=rules.find(r=>r&&String(r.key||'').toUpperCase()===key);
         if(ex){
+          /* 2026-12-27 패치 B — 긴급 여부 변경 시 가중치 1로 리셋, 같은 값 반복 교정만 +1 */
+          const sameUrgent=(ex.urgent===to);
           ex.prevUrgent=(typeof ex.urgent==='boolean')?ex.urgent:(typeof fromUrgent==='boolean'?fromUrgent:false);
-          ex.urgent=to; ex.weight=Math.min(9,(Number(ex.weight)||1)+1); ex.count=(Number(ex.count)||1)+1;
+          ex.urgent=to; ex.weight=sameUrgent?Math.min(9,(Number(ex.weight)||1)+1):1; ex.count=(Number(ex.count)||1)+1;
           ex.updatedAt=now; ex.from=(typeof fromUrgent==='boolean')?fromUrgent:ex.from; ex.sample=String(text||'').slice(0,60); ex.tokens=tokens;
           rules=rules.filter(r=>r!==ex); rules.push(ex);
         }else{
@@ -16827,8 +16833,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function jisuSiCount(){ return jisuSiRules().length+jisuSiKindRules().length+jisuSiUrgentRules().length; }
     function jisuSiResetLearning(){ const out=jisuSiSave({learnedZoneRules:[],learnedKindRules:[],learnedUrgentRules:[],correctionLog:[],learnedResetAt:Date.now()}); jisuSiScheduleSync(300); return out; }
     function jisuSiSetRules(rules){ const out=jisuSiSave({learnedZoneRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); jisuSiScheduleSync(600); return out; }
-    function jisuSiSetKindRules(rules){ return jisuSiSave({learnedKindRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); }
-    function jisuSiSetUrgentRules(rules){ return jisuSiSave({learnedUrgentRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); }
+    /* 2026-12-27 패치 A — 유형·긴급 규칙 저장에도 구역 규칙(jisuSiSetRules)과 같은 600ms 동기화 예약을 건다 */
+    function jisuSiSetKindRules(rules){ const out=jisuSiSave({learnedKindRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); jisuSiScheduleSync(600); return out; }
+    function jisuSiSetUrgentRules(rules){ const out=jisuSiSave({learnedUrgentRules:Array.isArray(rules)?rules.slice(0,JISU_SI_MAX_RULES):[]}); jisuSiScheduleSync(600); return out; }
     /* 2026-12-19 V7: 개별 학습 규칙 삭제 · 직전 교정 1건 롤백(Undo) · 일괄처리 품질 통계 누적 */
     function jisuSiRemoveRule(keyOrText){
       try{
@@ -16844,6 +16851,11 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           if(next.length!==cur.length){ patch[map[t]]=next; removedTypes.push(t); }
         }
         if(!removedTypes.length) return {ok:false,reason:'not_found'};
+        /* 2026-12-27 패치 A — 삭제 규칙 tombstone(deletedKeys[type:key]=삭제시각). 다기기 병합 때 삭제한 규칙이 좀비 부활하지 않게 한다 */
+        const del=Object.assign({}, (o.deletedKeys&&typeof o.deletedKeys==='object')?o.deletedKeys:{});
+        const now=Date.now();
+        removedTypes.forEach(function(t){ del[t+':'+k]=now; });
+        patch.deletedKeys=del;
         jisuSiSave(patch);
         const after=Object.assign({},o,patch);
         const remaining=(Array.isArray(after.learnedZoneRules)?after.learnedZoneRules.length:0)+(Array.isArray(after.learnedKindRules)?after.learnedKindRules.length:0)+(Array.isArray(after.learnedUrgentRules)?after.learnedUrgentRules.length:0);
@@ -16949,8 +16961,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         Object.keys(target).forEach(k=>{ const r=target[k]; if(r&&typeof r==='object'){ const nr=jisuSiNormalizeRule(r,k); if(nr) bucket[type].push(nr); } });
       }
     }
+    function jisuSiNormDelKey(k){
+      const s=String(k==null?'':k); const i=s.indexOf(':');
+      return i<0 ? s.toUpperCase() : (s.slice(0,i).toLowerCase()+':'+s.slice(i+1).toUpperCase());
+    }
     function jisuSiExtractRemote(val){
-      const bucket={zone:[],kind:[],urgent:[],resetAt:0,updatedAt:0,log:[]};
+      const bucket={zone:[],kind:[],urgent:[],deletedKeys:{},resetAt:0,updatedAt:0,log:[]};
       if(!val) return bucket;
       let v=val;
       if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(_){ return bucket; } }
@@ -16962,6 +16978,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       jisuSiCollectRemoteList(bucket,z,'zone'); jisuSiCollectRemoteList(bucket,k,'kind'); jisuSiCollectRemoteList(bucket,u,'urgent');
       if(!z&&!k&&!u){
         Object.keys(v).forEach(function(kk){ const r=v[kk]; if(r&&typeof r==='object') jisuSiAddInferredRule(bucket,r,kk); });
+      }
+      /* 2026-12-27 패치 A — 원격 삭제 tombstone(deletedKeys) 읽기 */
+      if(v.deletedKeys && typeof v.deletedKeys==='object' && !Array.isArray(v.deletedKeys)){
+        Object.keys(v.deletedKeys).forEach(function(kk){ const ts=Number(v.deletedKeys[kk])||0; if(ts>0) bucket.deletedKeys[jisuSiNormDelKey(kk)]=ts; });
       }
       if(v.learnedResetAt!=null) bucket.resetAt=Number(v.learnedResetAt)||0;
       if(v.updatedAt!=null) bucket.updatedAt=Number(v.updatedAt)||0;
@@ -16994,11 +17014,18 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const keep=r=>(Number(r.updatedAt)||0)>resetAt;
           zone=zone.filter(keep); kind=kind.filter(keep); urgent=urgent.filter(keep);
         }
-        const before=JSON.stringify([localZone,localKind,localUrgent,localReset]);
-        const after=JSON.stringify([zone,kind,urgent,resetAt]);
+        /* 2026-12-27 패치 A — 양쪽 deletedKeys tombstone 병합(키별 더 큰 시각 유지) 후 삭제 시각 이전 규칙 제거.
+           같은 키를 나중에 다시 교정해 updatedAt > deletedAt 이 되면 그대로 유지된다(좀비 부활 차단). */
+        const del=Object.assign({}, (o.deletedKeys&&typeof o.deletedKeys==='object')?o.deletedKeys:{});
+        const rmDel=(rm.deletedKeys&&typeof rm.deletedKeys==='object')?rm.deletedKeys:{};
+        Object.keys(rmDel).forEach(function(kk){ const a=Number(del[kk])||0, b=Number(rmDel[kk])||0; if(b>a) del[kk]=b; });
+        const alive=(type)=> (r)=> (Number(r.updatedAt)||0) > (Number(del[type+':'+String(r.key||'').toUpperCase()])||0);
+        zone=zone.filter(alive('zone')); kind=kind.filter(alive('kind')); urgent=urgent.filter(alive('urgent'));
+        const before=JSON.stringify([localZone,localKind,localUrgent,localReset,jisuSiCleanDeletedKeys(o.deletedKeys)]);
+        const after=JSON.stringify([zone,kind,urgent,resetAt,jisuSiCleanDeletedKeys(del)]);
         const changed=(before!==after);
-        if(changed){ jisuSiSave({learnedZoneRules:zone,learnedKindRules:kind,learnedUrgentRules:urgent,learnedResetAt:resetAt}); }
-        return {ok:true,changed:changed,remoteEmpty:!remoteVal,zone:zone,kind:kind,urgent:urgent,resetAt:resetAt,remote:rm};
+        if(changed){ jisuSiSave({learnedZoneRules:zone,learnedKindRules:kind,learnedUrgentRules:urgent,learnedResetAt:resetAt,deletedKeys:del}); }
+        return {ok:true,changed:changed,remoteEmpty:!remoteVal,zone:zone,kind:kind,urgent:urgent,resetAt:resetAt,deletedKeys:del,remote:rm};
       }catch(_){ return {ok:false,changed:false,zone:[],kind:[],urgent:[],resetAt:0,remote:{zone:[],kind:[],urgent:[],resetAt:0,updatedAt:0,log:[]}}; }
     }
     function jisuSiRemotePayload(o){
@@ -17013,8 +17040,15 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         learnedZoneRules:clean(o.learnedZoneRules),
         learnedKindRules:clean(o.learnedKindRules),
         learnedUrgentRules:clean(o.learnedUrgentRules),
+        /* 2026-12-27 패치 A — 삭제 tombstone 도 원격으로 내보내 다른 기기의 좀비 부활을 막는다 */
+        deletedKeys:jisuSiCleanDeletedKeys(o.deletedKeys),
         correctionLog:Array.isArray(o.correctionLog)?o.correctionLog.slice(-50):[]
       };
+    }
+    function jisuSiCleanDeletedKeys(src){
+      const out={};
+      if(src&&typeof src==='object'&&!Array.isArray(src)) Object.keys(src).sort().forEach(function(k){ const ts=Number(src[k])||0; if(ts>0) out[jisuSiNormDelKey(k)]=ts; });
+      return out;
     }
     function jisuSiPushNow(){
       try{
@@ -17042,9 +17076,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
               const payload=jisuSiRemotePayload(localNow);
               const remoteRm=merged.remote||{zone:[],kind:[],urgent:[],resetAt:0,updatedAt:0,log:[]};
               const norm=list=>(Array.isArray(list)?list:[]).map(r=>{ const c=jisuSiNormalizeRule(r); if(!c) return null; const d=Object.assign({},c); delete d.prevTarget; delete d.prevKind; delete d.prevUrgent; return d; }).filter(Boolean).sort((a,b)=>String(a.key).localeCompare(String(b.key)));
-              const localSig=JSON.stringify({z:norm(localNow.learnedZoneRules),k:norm(localNow.learnedKindRules),u:norm(localNow.learnedUrgentRules),r:Number(localNow.learnedResetAt)||0});
-              const remoteSig=JSON.stringify({z:norm(remoteRm.zone),k:norm(remoteRm.kind),u:norm(remoteRm.urgent),r:Number(remoteRm.resetAt)||0});
-              const hasLocal=(payload.learnedZoneRules.length+payload.learnedKindRules.length+payload.learnedUrgentRules.length)>0 || payload.learnedResetAt>0;
+              const localSig=JSON.stringify({z:norm(localNow.learnedZoneRules),k:norm(localNow.learnedKindRules),u:norm(localNow.learnedUrgentRules),r:Number(localNow.learnedResetAt)||0,d:jisuSiCleanDeletedKeys(localNow.deletedKeys)});
+              const remoteSig=JSON.stringify({z:norm(remoteRm.zone),k:norm(remoteRm.kind),u:norm(remoteRm.urgent),r:Number(remoteRm.resetAt)||0,d:jisuSiCleanDeletedKeys(remoteRm.deletedKeys)});
+              const hasLocal=(payload.learnedZoneRules.length+payload.learnedKindRules.length+payload.learnedUrgentRules.length)>0 || payload.learnedResetAt>0 || Object.keys(payload.deletedKeys||{}).length>0;
               if((remoteVal==null && hasLocal) || (remoteSig!==localSig)){
                 const p=ref.set(payload);
                 if(p&&typeof p.catch==='function') p.catch(function(){});
@@ -35976,6 +36010,8 @@ paint()})();</script>
       }catch(_){ add('si-v13-concentration-margin-and-batch-clean', false, 'error'); }
       var passed = 0; checks.forEach(function(c){ if(c.ok) passed++; });
       var res = {
+        /* 2026-12-27 패치 C — selfAudit 반환 버전 태그를 엔진 버전(si-v13)과 동기화(기존에는 version 필드가 없었다) */
+        version: '2026.12.27-si-v13',
         at: now.toISOString().slice(0, 19).replace('T', ' '), total: checks.length, passed: passed, failed: checks.length - passed, checks: checks,
         lessons: ['다음주 요일은 다음 주 월요일 시작 기준', '괄호 안 분수((1/2)·(3/4))는 날짜가 아니다', 'AI 정밀 분석은 Gemini 키가 있으면 자동 실행',
           '연속 날짜 범위는 최대 14일 · 상대 날짜(오늘/내일/모레) 정확 계산', '초성·약어(ㅊㄱ·ㅇㄱ·ㅍㅈ·ㅎㄱ·ㅍㅊ·ㅅㅅ) 구역 분류',
