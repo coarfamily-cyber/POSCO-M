@@ -13784,7 +13784,7 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       <div class="grid grid-cols-3 gap-2.5 my-4" id="modalMetricsGrid"></div>
 
       <div class="bg-slate-950/80 border border-white/10 rounded-xl p-3.5 mb-5">
-        <div class="text-xs font-bold text-slate-300 mb-2">실시간 설비 및 센서 로그</div>
+        <div class="text-xs font-bold text-slate-300 mb-2" id="modalLogsTitle">실시간 설비 및 센서 로그</div>
         <ul class="space-y-1.5 text-xs text-slate-300" id="modalLogs"></ul>
       </div>
 
@@ -13795,69 +13795,209 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     </div>
   </div>
 
-  <script>
+  <script id="jisu-zone-details-js">
+    /* 2026-12-27 수뽕 님 승인 — ZONE_DETAILS 4종(입고·출고·포장·피치)의 가짜(샘플) 수치·센서 로그를 전부 제거.
+       · 여기에는 구역 제목·설명 같은 정적 라벨만 둔다.
+       · KPI 3칸과 최근 내역은 아래 window.jisuBuildZoneDetails(zoneKey) 가
+         대시보드의 실제 상태(금일작업 jisu-commands-v1 · 특이사항 jisu-memos-v1 ·
+         입고 중량일지 jisu-inbound-records-v1 · 피치 작업일지 jisu-pitch-records-v1)에서 계산한다.
+       · 데이터가 없으면 지어내지 않고 0건 / 집계 전 / "등록된 금일 작업·특이사항이 없습니다." 를 표시한다. */
     const ZONE_DETAILS = {
       outbound: {
         category: 'OUTBOUND LOGISTICS · 출고 구역',
         title: '출고 대기 및 자동 상차 구역',
-        subtitle: '포장 라인에서 완료된 완제품 팔레트가 AGV를 통해 출고 도크로 자동 이송됩니다.',
-        metrics: [
-          { label: '금일 누적 출고', value: '428 Ton', color: 'text-sky-300' },
-          { label: '대기/상차 차량', value: '3대 상차중', color: 'text-amber-300' }
-        ],
-        logs: [
-          '19:17:42 - GATE #2 25톤 카고트럭 상차 완료 (Lot #PM-261105-09)',
-          '19:16:15 - 포장라인 → 출고 버퍼 구간 AGV #04 이송 완료',
-          '19:14:03 - RFID 자동 출문 스캔 정상 확인'
-        ]
+        subtitle: '포장 라인에서 완료된 완제품 팔레트가 AGV를 통해 출고 도크로 자동 이송됩니다.'
       },
       inbound: {
         category: 'INBOUND RECEIVING · 입고 구역',
         title: '원자재 입고 및 품질 검수 구역 (1동~3동 하단)',
-        subtitle: '외부 반입 원자재 하차 후 1동~3동 공정 투입 전 샘플링 검수를 수행합니다.',
-        metrics: [
-          { label: '금일 누적 입고', value: '512 Ton', color: 'text-emerald-300' },
-          { label: '입고 검수 합격률', value: '98.7%', color: 'text-sky-300' },
-          { label: '하차 대기 차량', value: '2대 대기', color: 'text-amber-300' }
-        ],
-        logs: [
-          '19:18:01 - BAY #A 원자재 코일/분말 하차 완료 (중량 센서 정상)',
-          '19:15:29 - 입고 품질 스펙트럼 자동 판독 적합 판정',
-          '19:12:48 - 3동 원료 저장 사일로 이송 밸브 오픈'
-        ]
+        subtitle: '외부 반입 원자재 하차 후 1동~3동 공정 투입 전 샘플링 검수를 수행합니다.'
       },
       packaging: {
         category: 'PACKAGING PROCESS · 포장 공정',
         title: '자동 포장·래핑 라인',
-        subtitle: '피치 공정을 거친 제품을 방습 래핑 및 자동 팔레타이징하여 출고 구역으로 전달합니다.',
-        metrics: [
-          { label: '시간당 처리량', value: '84 PLT/h', color: 'text-amber-300' },
-          { label: '설비 종합효율', value: '96.4%', color: 'text-emerald-300' },
-          { label: '로봇 패커 상태', value: '4기 모두 정상', color: 'text-sky-300' }
-        ],
-        logs: [
-          '19:17:55 - 자동 스트레치 래핑기 #2 필름 잔량 78% (정상)',
-          '19:16:30 - 바코드/QR 라벨 비전 검사 100% 일치',
-          '19:13:12 - 포장 구역 온습도 21.4°C / 42% RH 유지'
-        ]
+        subtitle: '피치 공정을 거친 제품을 방습 래핑 및 자동 팔레타이징하여 출고 구역으로 전달합니다.'
       },
       pitch: {
         category: 'PITCH COATING · 피치 공정',
         title: '피치(Pitch) 정밀 공정',
-        subtitle: '고온 열처리 및 피치 코팅·함침 공정을 실시간 온도·압력 센서로 정밀 제어합니다.',
-        metrics: [
-          { label: '챔버 내부 온도', value: '742 °C', color: 'text-purple-300' },
-          { label: '공정 수율', value: '99.1%', color: 'text-emerald-300' },
-          { label: '내부 압력', value: '2.4 bar', color: 'text-amber-300' }
-        ],
-        logs: [
-          '19:18:05 - 피치 열처리 챔버 #1~#3 온도 편차 ±0.4°C 이내 안정',
-          '19:15:40 - 배기가스 집진 필터 차압 정상 (98.9% 정화)',
-          '19:11:22 - 중앙 생산 라인 연속 공정 피딩 정상'
-        ]
+        subtitle: '고온 열처리 및 피치 코팅·함침 공정을 실시간 온도·압력 센서로 정밀 제어합니다.'
       }
     };
 
+    /* 구역 상세 실데이터 집계기 — 모든 값은 이 기기의 실제 대시보드 상태에서만 계산한다(가짜 값 없음). */
+    (function () {
+      'use strict';
+      function readArr(key) { try { var v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } }
+      function readObj(key) { try { var v = JSON.parse(localStorage.getItem(key) || '{}'); return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; } catch (_) { return {}; } }
+      function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+      function todayYmd() {
+        try { if (typeof window.jisuKstYmd === 'function') return window.jisuKstYmd(new Date()); } catch (_) {}
+        var d = new Date(Date.now() + 9 * 3600000);
+        return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+      }
+      /* 금일작업·공지·특이사항의 날짜 읽기 — 대시보드 dayOf() 와 같은 규칙 */
+      function dayOf(rec) {
+        if (!rec) return '';
+        if (rec.day) return String(rec.day).slice(0, 10);
+        var ats = String(rec.at || '');
+        var m4 = ats.match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./);
+        if (m4) return m4[1] + '-' + pad2(+m4[2]) + '-' + pad2(+m4[3]);
+        var m = ats.match(/(\d{1,2})\.\s*(\d{1,2})\./);
+        if (!m) return rec.sched ? String(rec.sched).slice(0, 10) : '';
+        var td = todayYmd(), ty = +td.slice(0, 4);
+        var k = ty + '-' + pad2(+m[1]) + '-' + pad2(+m[2]);
+        if (k > td) k = (ty - 1) + k.slice(4);
+        return k;
+      }
+      function hmOf(s) { var m = String(s || '').match(/(\d{1,2}:\d{2})/); return m ? m[1] : ''; }
+      /* 대시보드 targetHits() 와 같은 규칙: 출고/입고 하위 품목(outbound:*, inbound:*) 포함 */
+      function zoneHits(target, k) {
+        var t = String(target || '');
+        if (t === k) return true;
+        if (k === 'outbound' && t.indexOf('outbound:') === 0) return true;
+        if (k === 'inbound' && t.indexOf('inbound:') === 0) return true;
+        return false;
+      }
+      function isCarryover(x) {
+        if (typeof window.jisuIsCarryover === 'function') { try { return !!window.jisuIsCarryover(x); } catch (_) {} }
+        if (!x || x.closed || x.kind === 'notice' || x.completed) return false;
+        var td = todayYmd(), d = dayOf(x);
+        if (x.origDay && String(x.origDay) < td) return true;
+        if (Number(x.carryCount) > 0) return true;
+        return !!(d && d < td);
+      }
+      function numOf(v) {
+        try { if (typeof window.jisuParseNum === 'function') { var n = window.jisuParseNum(v); return isFinite(n) ? n : NaN; } } catch (_) {}
+        var s = String(v == null ? '' : v).replace(/[A-Za-z가-힣]+/g, '').trim().replace(/,/g, '');
+        var n2 = Number(s); return isFinite(n2) ? n2 : NaN;
+      }
+      /* 작업지시 문장에 적힌 TON 목표 합계 / 완료 합계 (대시보드 jisuGoalQty 파서 사용) */
+      function tonSum(items) {
+        var goal = 0, got = 0;
+        (items || []).forEach(function (x) {
+          if (!x || x.kind === 'notice') return;
+          var g = null;
+          try { if (typeof window.jisuGoalQty === 'function') g = window.jisuGoalQty(x.text); } catch (_) {}
+          if (!g) { var m = String(x.text || '').match(/(\d+(?:,\d{3})*(?:[.,]\d+)?)\s*(?:TON|톤)(?!\s*윙)/i); if (m) g = { n: numOf(m[1]), u: 'TON' }; }
+          if (!g || !/^(TON|톤)$/i.test(String(g.u || ''))) return;
+          var n = Number(g.n); if (!(n > 0)) return;
+          goal += n;
+          var d = (x.completed && !x.short && (x.done == null || x.done === '')) ? n : (Number(x.done) || 0);
+          got += Math.min(Math.max(d, 0), n);
+        });
+        return { goal: goal, got: got };
+      }
+      function round1(n) { return Math.round(n * 10) / 10; }
+      function statusOf(x) {
+        if (x.kind === 'notice') return '공지';
+        if (x.ended) return '종료';
+        if (x.completed) return x.short ? '부족 완료' : '완료';
+        if (isCarryover(x)) return '이월';
+        if (x.working) return '작업중';
+        return '남음';
+      }
+      function build(zoneKey) {
+        var st = ZONE_DETAILS[zoneKey];
+        if (!st) return null;
+        var today = todayYmd();
+
+        /* ① 금일작업 (jisu-commands-v1) — 대시보드 '오늘 전체 현황'·구역 알림과 같은 기준(마감·공지 제외) */
+        var todayCmds = readArr('jisu-commands-v1').filter(function (x) {
+          return x && x.id !== 'demo_dispatch_1' && !x.closed && zoneHits(x.target, zoneKey) && dayOf(x) === today;
+        });
+        var work = todayCmds.filter(function (x) { return x.kind !== 'notice' && !x.closed; });
+        var total = work.length;
+        var done = work.filter(function (x) { return !!x.completed; }).length;
+        var working = work.filter(function (x) { return !!x.working && !x.completed; }).length;
+        var remain = total - done;
+        var carry = work.filter(isCarryover).length;
+
+        /* ② 입고 중량일지 (jisu-inbound-records-v1) — 중량>0 행 합계 (대시보드 inbOf() 와 같은 계산) */
+        var inb = null;
+        if (zoneKey === 'inbound') {
+          var ir = readObj('jisu-inbound-records-v1')[today];
+          if (ir && typeof ir === 'object') {
+            var rows = [];
+            try {
+              if (typeof window.jisuDedupeInboundRows === 'function') {
+                rows = window.jisuDedupeInboundRows(ir.archivedRows, ir.rows);
+              } else {
+                var seenRid = {};
+                rows = [].concat(ir.archivedRows || [], ir.rows || []).filter(function (r) {
+                  if (!r) return false;
+                  if (!r.rid) return true;
+                  if (seenRid[r.rid]) return false;
+                  seenRid[r.rid] = 1; return true;
+                });
+              }
+            } catch (_) { rows = []; }
+            var kg = 0;
+            (rows || []).forEach(function (r) { var n = numOf(r && r.kg); if (isFinite(n) && n > 0) kg += n; });
+            var ws = String(ir.workState || 'idle');
+            if ((rows && rows.length) || ws === 'work' || ws === 'done') {
+              inb = { bags: (rows || []).length, kg: kg, ton: Math.round(kg / 10) / 100,
+                state: ws !== 'idle' ? ws : ((ir.archivedRows || []).length ? 'done' : 'record') };
+            }
+          }
+        }
+
+        /* ③ 피치 작업일지 (jisu-pitch-records-v1) — 분쇄 BAG 합계 (대시보드 jisuPitchBag() 사용) */
+        var pit = null;
+        if (zoneKey === 'pitch') {
+          var pr = readObj('jisu-pitch-records-v1')[today];
+          if (pr && typeof pr === 'object') {
+            var bags = 0;
+            try { bags = (typeof window.jisuPitchBag === 'function') ? window.jisuPitchBag(pr) : ((parseFloat(pr.grind1) || 0) + (parseFloat(pr.grind2) || 0)); } catch (_) { bags = 0; }
+            var hasAdd = [].concat(pr.add1s || [], pr.add2s || [], pr.moves || []).some(function (v) { return String(v || '').trim(); });
+            var pws = String(pr.workState || 'idle');
+            if (bags > 0 || hasAdd || pws === 'work' || pws === 'done') {
+              pit = { bags: Math.round(bags * 1000) / 1000, state: pws !== 'idle' ? pws : 'record' };
+            }
+          }
+        }
+
+        /* KPI 3칸 — 전체 작업 / 남은 작업 / 합계 톤수 */
+        var ts = tonSum(work);
+        var tonValue = '집계 전', tonSub = '톤수 데이터 없음';
+        if (zoneKey === 'inbound' && inb) {
+          tonValue = inb.ton + ' TON';
+          tonSub = '입고 중량일지 ' + inb.bags + ' BAG';
+        } else if (ts.goal > 0) {
+          tonValue = round1(ts.got) + ' / ' + round1(ts.goal) + ' TON';
+          tonSub = '완료 / 목표(작업지시 톤수)';
+        } else if (zoneKey === 'pitch' && pit) {
+          tonSub = '분쇄 ' + pit.bags + ' BAG · 톤수 기록 없음';
+        }
+        var metrics = [
+          { label: '전체 작업', value: total + '건', sub: '완료 ' + done + '건', color: 'text-sky-300' },
+          { label: '남은 작업', value: remain + '건', sub: '작업중 ' + working + '건 · 이월 ' + carry + '건', color: 'text-amber-300' },
+          { label: '합계 톤수', value: tonValue, sub: tonSub, color: 'text-emerald-300' }
+        ];
+
+        /* 최근 내역 — 실제 금일작업·특이사항·현장 일지만. 최신 등록 순. */
+        var logs = [];
+        todayCmds.slice().reverse().forEach(function (x) {
+          var t = hmOf((x.completed && x.completedAt) ? x.completedAt : x.at) || hmOf(x.at);
+          logs.push((t ? t + ' · ' : '') + statusOf(x) + ' · ' + String(x.text == null ? '' : x.text));
+        });
+        readArr('jisu-memos-v1').filter(function (m) { return m && zoneHits(m.target, zoneKey) && dayOf(m) === today; }).slice().reverse().forEach(function (m) {
+          var t = hmOf(m.at);
+          logs.push((t ? t + ' · ' : '') + '특이사항 · ' + String(m.text == null ? '' : m.text) + (m.ack ? ' (확인)' : ' (미확인)'));
+        });
+        if (inb) logs.push('입고 중량일지 · ' + inb.bags + ' BAG · ' + inb.ton + ' TON · ' + (inb.state === 'done' ? '입고완료' : (inb.state === 'work' ? '입고중' : '기록')));
+        if (pit) logs.push('피치 작업일지 · 분쇄 ' + pit.bags + ' BAG · ' + (pit.state === 'done' ? '작업완료' : (pit.state === 'work' ? '작업중' : '기록')));
+        if (!logs.length) logs.push('등록된 금일 작업·특이사항이 없습니다.');
+        else if (logs.length > 12) { var more = logs.length - 12; logs = logs.slice(0, 12); logs.push('… 외 ' + more + '건'); }
+
+        return {
+          key: zoneKey, category: st.category, title: st.title, subtitle: st.subtitle,
+          metrics: metrics, logs: logs,
+          counts: { total: total, done: done, working: working, remain: remain, carry: carry, tonGoal: ts.goal, tonDone: ts.got, inbound: inb, pitch: pit }
+        };
+      }
+      window.jisuBuildZoneDetails = build;
+    })();
     const HOTSPOT_TITLES = {
       warehouse: '원자재 창고 및 입고 검수 구역',
       'production-a': '생산A 상세 관제',
@@ -13921,20 +14061,39 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
     }
 
     function openZoneModal(zoneKey) {
-      const info = ZONE_DETAILS[zoneKey];
+      let info = null;
+      try { if (typeof window !== 'undefined' && typeof window.jisuBuildZoneDetails === 'function') info = window.jisuBuildZoneDetails(zoneKey); } catch (_) { info = null; }
+      if (!info) info = ZONE_DETAILS[zoneKey];
       if (!info) return;
       document.getElementById('modalCategory').textContent = info.category;
       document.getElementById('modalTitle').textContent = info.title;
       document.getElementById('modalSubtitle').textContent = info.subtitle;
 
+      /* KPI 3칸 — 동적 값은 HTML 로 해석하지 않고 textContent 로만 넣는다 (XSS 방어) */
       const grid = document.getElementById('modalMetricsGrid');
-      grid.innerHTML = info.metrics.map(m => `
-        <div class="bg-white/5 border border-white/10 rounded-xl p-3">
-          <div class="text-[11px] text-slate-400">${m.label}</div>
-          <div class="text-base font-extrabold mt-0.5 ${m.color}">${m.value}</div>
-        </div>
-      `).join('');
+      grid.innerHTML = '';
+      (info.metrics || []).forEach(function (m) {
+        const card = document.createElement('div');
+        card.className = 'bg-white/5 border border-white/10 rounded-xl p-3';
+        const lb = document.createElement('div');
+        lb.className = 'text-[11px] text-slate-400';
+        lb.textContent = String(m.label == null ? '' : m.label);
+        const val = document.createElement('div');
+        val.className = 'text-base font-extrabold mt-0.5 ' + String(m.color || 'text-sky-300').replace(/[^a-zA-Z0-9_-]/g, ' ');
+        val.textContent = String(m.value == null ? '' : m.value);
+        card.appendChild(lb);
+        card.appendChild(val);
+        if (m.sub) {
+          const sb = document.createElement('div');
+          sb.className = 'text-[10px] text-slate-400 mt-0.5 leading-snug';
+          sb.textContent = String(m.sub);
+          card.appendChild(sb);
+        }
+        grid.appendChild(card);
+      });
 
+      const lt = document.getElementById('modalLogsTitle');
+      if (lt) lt.textContent = '금일 작업 · 특이사항 내역';
       const logs = document.getElementById('modalLogs');
       /* M-4: 로그 문자열은 DB·외부에서 올 수 있으므로 HTML 로 해석하지 않고 textContent 로 넣는다 */
       logs.innerHTML = '';
@@ -13962,6 +14121,8 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       document.getElementById('modalCategory').textContent = 'BUILDING STATUS · 동별 실시간 제원';
       document.getElementById('modalTitle').textContent = b.title;
       document.getElementById('modalSubtitle').textContent = b.desc;
+      const lt = document.getElementById('modalLogsTitle');
+      if (lt) lt.textContent = '실시간 설비 및 센서 로그';
 
       const grid = document.getElementById('modalMetricsGrid');
       grid.innerHTML = `
@@ -13996,28 +14157,49 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
       modal.classList.remove('flex');
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      // Reuse the full modal detail set inside each transparent inline card.
-      document.querySelectorAll('[data-inline-details]').forEach(panel => {
-        const info = ZONE_DETAILS[panel.getAttribute('data-inline-details')];
+    /* 인라인 상세 패널 — ZONE_DETAILS 실데이터를 DOM(textContent)으로만 그린다 (XSS 방어) */
+    function renderInlineZoneDetails(root) {
+      const scope = root || document;
+      scope.querySelectorAll('[data-inline-details]').forEach(panel => {
+        const key = panel.getAttribute('data-inline-details');
+        let info = null;
+        try { if (typeof window !== 'undefined' && typeof window.jisuBuildZoneDetails === 'function') info = window.jisuBuildZoneDetails(key); } catch (_) { info = null; }
+        if (!info) info = ZONE_DETAILS[key];
         if (!info) return;
-        panel.innerHTML = `
-          <section class="mt-3 border-t border-white/15 pt-3">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-200">${info.category}</div>
-            <h4 class="mt-1 text-sm font-extrabold text-white">${info.title}</h4>
-            <p class="mt-1 text-xs leading-relaxed text-slate-200">${info.subtitle}</p>
-            <div class="mt-3 grid grid-cols-2 gap-2">
-              ${info.metrics.map(m => `<div class="rounded-xl border border-white/10 bg-white/5 p-2.5"><div class="text-[10px] text-slate-300">${m.label}</div><div class="mt-1 text-sm font-extrabold ${m.color}">${m.value}</div></div>`).join('')}
-            </div>
-            <div class="mt-3">
-              <h5 class="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-300">최근 관제 로그</h5>
-              <ul class="space-y-2 text-[10px] leading-relaxed text-slate-200">
-                ${info.logs.map(log => `<li class="flex items-start gap-2"><span class="shrink-0 text-amber-300">●</span><span>${log}</span></li>`).join('')}
-              </ul>
-            </div>
-          </section>
-        `;
+        const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = String(text); return el; };
+        panel.textContent = '';
+        const section = make('section', 'mt-3 border-t border-white/15 pt-3');
+        section.appendChild(make('div', 'text-[10px] font-bold uppercase tracking-wider text-amber-200', info.category));
+        section.appendChild(make('h4', 'mt-1 text-sm font-extrabold text-white', info.title));
+        section.appendChild(make('p', 'mt-1 text-xs leading-relaxed text-slate-200', info.subtitle));
+        const mgrid = make('div', 'mt-3 grid grid-cols-2 gap-2');
+        (info.metrics || []).forEach(m => {
+          const card = make('div', 'rounded-xl border border-white/10 bg-white/5 p-2.5');
+          card.appendChild(make('div', 'text-[10px] text-slate-300', m.label));
+          card.appendChild(make('div', 'mt-1 text-sm font-extrabold ' + String(m.color || 'text-sky-300').replace(/[^a-zA-Z0-9_-]/g, ' '), m.value));
+          if (m.sub) card.appendChild(make('div', 'mt-0.5 text-[10px] text-slate-400', m.sub));
+          mgrid.appendChild(card);
+        });
+        section.appendChild(mgrid);
+        const lwrap = make('div', 'mt-3');
+        lwrap.appendChild(make('h5', 'mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-300', '금일 작업 · 특이사항 내역'));
+        const ul = make('ul', 'space-y-2 text-[10px] leading-relaxed text-slate-200');
+        (info.logs || []).forEach(l => {
+          const li = make('li', 'flex items-start gap-2');
+          li.appendChild(make('span', 'shrink-0 text-amber-300', '●'));
+          li.appendChild(make('span', '', l));
+          ul.appendChild(li);
+        });
+        lwrap.appendChild(ul);
+        section.appendChild(lwrap);
+        panel.appendChild(section);
       });
+    }
+    window.jisuRenderInlineZoneDetails = renderInlineZoneDetails;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // 인라인 상세 패널 — 실데이터(ZONE_DETAILS 정적 라벨 + jisuBuildZoneDetails 집계)로 그린다.
+      renderInlineZoneDetails(document);
       // Wire zone pills on map
       document.querySelectorAll('[data-toggle-zone]').forEach(btn => {
         btn.addEventListener('click', (e) => {
