@@ -15,6 +15,9 @@ kind == 'memo'(특이사항) 예약은 금일작업이 아니라 jisu-memos-v1 �
 - s.date <  today : 지난 예약 → at "MM. DD. 00:00", closed=true (이월/과거 기록)
 - s.date == today : 오늘 예약 → at "MM. DD. HH:MM"(현재 KST), closed 없음
 - 이미 같은 id('s'+s.id)의 작업이 있으면 카드는 추가하지 않고 applied 마킹만 한다.
+- 내용 기반 중복 가드(2026-12-29): 같은 날 같은 구역의 미마감 카드와 핵심 문구가 같거나, 같은 톤수에
+  한쪽은 기본 대상(outbound)·다른 쪽은 세부 대상(outbound:RAS-2)이거나 문구가 톤수만('52.5 TON')이면
+  두 번째 카드를 만들지 않고 applied·dupOf(existing card id)만 마킹한다.
 - 본문에 "오전 … 오후 …" 가 함께 있으면 index.html 과 같은 규칙으로 두 작업으로 나눈다
   (두 번째부터 id 뒤에 -1, -2 … / 사진·톤수는 첫 작업에만).
 - 파렛트·팔레트 품목의 EA/개 수량은 288 EA = 1대로 환산한다(index.html 과 같은 규칙).
@@ -34,6 +37,7 @@ DB 구조가 v2(구역 묶음, jisu/config/syncMode = "v2")면 자동으로 v2 �
 사용:
     python3 jisu_apply_schedule.py            # 실제 반영
     python3 jisu_apply_schedule.py --dry-run  # 읽기만 하고 무엇을 할지 출력
+    python3 jisu_apply_schedule.py --now 2026-12-30T08:00 --dry-run   # 시각 고정 점검(쓰기 없음)
 환경:
     JISU_APPLY_BY             기록용 실행 주체 표기
     JISU_ZONE_MIRROR=0        구역 복사본 갱신 끄기
@@ -71,7 +75,12 @@ MAX_TRIES = 5
 
 
 # ---------------------------------------------------------------- 시간 표기
+_NOW_ARG: datetime | None = None      # 테스트·점검용 --now 고정 시각 (KST)
+
+
 def kst_now() -> datetime:
+    if _NOW_ARG is not None:
+        return _NOW_ARG
     return datetime.now(KST)
 
 
@@ -448,6 +457,96 @@ def _inline_head(m):
     return m.group(0) if not d else f"{d}대"
 
 
+# ---------------------------------------------------------------- 내용 기반 중복 가드 (2026-12-29)
+# 메일 자동등록(지수-메일자동등록)과 캘린더 예약이 같은 출고 지시를 각각 예약으로 넣어
+# 08시 반영 때 같은 작업 카드가 두 장 생기던 문제(12-29 C3B 12.6 TON · 12-30 52.5 TON)를 막는다.
+_TON_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:TON|톤)", re.IGNORECASE)
+_PAREN_RE = re.compile(r"\([^()]*\)|（[^（）]*）")
+_PURE_TON_RE = re.compile(r"\d+(?:[.,]\d+)?TON")
+_NORM_KEEP_RE = re.compile(r"[^0-9A-Z가-힣]")
+
+
+def _norm_core(text) -> str:
+    """중복 비교용 핵심 문구: 괄호 태그((변경)·(LOT …))를 걷어내고 공백·구두점을 지운다."""
+    t = str(text or "")
+    for _ in range(5):                 # 안쪽 괄호부터 차례로
+        nxt = _PAREN_RE.sub(" ", t)
+        if nxt == t:
+            break
+        t = nxt
+    return _NORM_KEEP_RE.sub("", t.upper())
+
+
+def _ton_set(*texts) -> set:
+    """문구·tonText 에서 0 보다 큰 TON 숫자를 모은다. (예: '52.5 TON' → {52.5})"""
+    vals = set()
+    for t in texts:
+        for m in _TON_RE.finditer(str(t or "")):
+            try:
+                v = round(float(m.group(1).replace(",", ".")), 3)
+            except (TypeError, ValueError):
+                continue
+            if v > 0:
+                vals.add(v)
+    return vals
+
+
+def _base_zone(target) -> str:
+    return str(target or "").split(":")[0].strip().lower()
+
+
+def _target_generic(target) -> bool:
+    """세부 대상이 없는 기본 대상인지 (outbound → True, outbound:RAS-2 → False)"""
+    parts = str(target or "").split(":")
+    return len(parts) < 2 or not parts[1].strip()
+
+
+def _same_sched_day(card: dict, date: str) -> bool:
+    return str(card.get("day") or "") == date or str(card.get("sched") or "") == date
+
+
+def find_duplicate_card(s: dict, txt: str, idx: int, date: str, cmds: list):
+    """이 예약 txt 와 내용이 겹치는 '같은 날 · 같은 기본 구역' 미마감 카드의 id 를 돌려준다.
+
+    1) 괄호 태그·공백·구두점을 걷어낸 핵심 문구가 정확히 같으면 중복
+       ('출고 · C3B 오창 12.6 TON (변경)' == '출고 · C3B 오창 12.6 TON (600 KG · LOT …)')
+    2) 같은 양수 톤수를 갖고 (한쪽은 기본 대상 outbound, 다른 쪽은 세부 대상 outbound:RAS-2)
+       이거나 한쪽 문구가 톤수만('52.5 TON')이면 중복
+    3) 톤수가 다르거나(52.5 TON vs 12.6 TON) 세부 대상이 서로 다르거나(C3B vs RAS-2)
+       구역이 다르면(outbound vs packaging) 중복이 아니다.
+    """
+    zone = _base_zone(s.get("target"))
+    core = _norm_core(txt)
+    if not core:
+        return None
+    c_tons = _ton_set(txt, s.get("tonText") if idx == 0 else None)
+    c_pure = bool(_PURE_TON_RE.fullmatch(core))
+    c_generic = _target_generic(s.get("target"))
+
+    exact_id = None
+    ton_id = None
+    for c in cmds:
+        if not isinstance(c, dict):
+            continue
+        if c.get("closed") or c.get("completed") is True:
+            continue                     # 이미 마감된 카드는 비교 대상에서 뺀다
+        if _base_zone(c.get("target")) != zone:
+            continue
+        if not _same_sched_day(c, date):
+            continue
+        cid = c.get("id")
+        if not cid:
+            continue
+        if exact_id is None and _norm_core(c.get("text")) == core:
+            exact_id = cid
+            break                        # 핵심 문구가 같은 카드가 가장 확실한 중복
+        if ton_id is None and (c_tons & _ton_set(c.get("text"), c.get("tonText"))):
+            b_pure = bool(_PURE_TON_RE.fullmatch(_norm_core(c.get("text"))))
+            if (c_generic != _target_generic(c.get("target"))) or c_pure or b_pure:
+                ton_id = cid
+    return exact_id or ton_id
+
+
 # ---------------------------------------------------------------- 반영 규칙
 def apply_schedules(sch: list, cmds: list, today: str, now_s: str, memos: list | None = None):
     """달력 예약을 금일작업으로 옮긴다. (추가된 카드 수, 마킹 수, 새로 넣은 특이사항 목록)
@@ -506,11 +605,18 @@ def apply_schedules(sch: list, cmds: list, today: str, now_s: str, memos: list |
             continue
 
         texts = split_am_pm(s.get("text"), s.get("kind"))
+        added_for_s, dup_of_s = 0, None
         for idx, txt in enumerate(texts):
             txt = normalize_pallet(txt, s.get("target"))
             rid = "s" + str(s.get("id")) + (("-" + str(idx)) if idx else "")
             if rid in have:
                 print(f"  = 이미 등록됨 {rid} (마킹만)")
+                continue
+            # 2026-12-29 내용 기반 중복 가드 — 같은 날 같은 구역의 미마감 카드와 겹치면 두 번째 카드를 만들지 않는다
+            dup_id = find_duplicate_card(s, txt, idx, date, cmds)
+            if dup_id:
+                dup_of_s = dup_of_s or dup_id
+                print(f"  = 중복 일정 건너뜀 {s.get('id')} -> {dup_id} [{date}] {s.get('target')} — {txt}")
                 continue
             rec = {
                 "id": rid,
@@ -541,11 +647,14 @@ def apply_schedules(sch: list, cmds: list, today: str, now_s: str, memos: list |
             cmds.append(rec)
             have.add(rid)
             added += 1
+            added_for_s += 1
             print(f"  + 카드 추가 {rid} [{date}] {rec.get('target')} "
                   f"{'공지' if rec['kind'] == 'notice' else '지시'} — {rec.get('text')}")
 
         s["applied"] = True
         s["appliedAt"] = now_s
+        if dup_of_s and not added_for_s:
+            s["dupOf"] = dup_of_s          # 중복이라 카드를 만들지 않은 예약 — 어느 카드의 중복인지 남긴다
         marked += 1
     return added, marked, new_memos
 
@@ -1031,4 +1140,14 @@ def run(dry: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(run(dry="--dry-run" in sys.argv))
+    _args = sys.argv[1:]
+    if "--now" in _args:
+        try:
+            _raw = _args[_args.index("--now") + 1]
+            _n = datetime.fromisoformat(_raw)
+            if _n.tzinfo is None:
+                _n = _n.replace(tzinfo=KST)
+            _NOW_ARG = _n.astimezone(KST)
+        except Exception as _e:
+            raise SystemExit(f"[error] --now 값 해석 실패: {_e}")
+    sys.exit(run(dry="--dry-run" in _args))
