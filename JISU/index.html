@@ -58839,5 +58839,403 @@ html.tbm-open #obLightbox.is-open{z-index:2147483300 !important;}
 }
 </style>
 
+
+<style id="jisu-sidebar-v8-css">
+/* ═══════════════════════════════════════════════════════════════════════════
+   POSCO-M 지수 사이드바 v8 — 1안(기본) 전용 (2026-12-29 수뽕 님 #70699)
+   · 1안(기본) = 지도 1안 + 새 사이드바 : 바깥 #0f1218 · 안쪽 섹션 #151922 + 1px 유리 테두리
+                 (머리 패널 · 빠른 메뉴 3박스 벤토 · 공지사항 등록 아코디언 · 구역별 알림 · 미확인 특이사항)
+   · 2안(기존) = 지도 2안 + 수정 전 사이드바 그대로 : 아래 규칙은 전부 html[data-map-style="1"] 에서만 켜진다.
+   · 2안에서는 #jisuV8Jh / #jisuV8Acc* 래퍼가 display:contents 라 상자 없이 펼쳐져 수정 전과 같은 배치다.
+   · 전역 `border-color:transparent !important` 규칙이 있어 테두리는 inset box-shadow(1px) 로 그린다. */
+#jisuV8Bento{display:none;}
+#jisuV8Jh,#jisuV8AccCollapse,#jisuV8AccClip,#jisuV8AccPanel{display:contents;}
+
+/* ── 1) 바깥 사이드바 (#0f1218) ─────────────────────────────────────────── */
+html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
+  gap:10px !important;
+  padding:10px !important;
+  border-radius:24px !important;
+  background:#0f1218 !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 34px 90px rgba(0,0,0,.60) !important;
+}
+@media (max-width:900px){
+  html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
+    border-radius:22px !important;
+  }
+}
+@media (min-width:901px){
+  /* v8 벤토 3박스가 17px 제목까지 여유 있게 들어가는 폭 — 1280 에서 345px, 1920 에서 396px.
+     지도 왼쪽 첫 버튼(1280 기준 x=401)보다 오른쪽 끝(362)이 앞에 있어 지도 버튼을 가리지 않는다. */
+  html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
+    width:clamp(320px, 27vw, 396px) !important;
+  }
+  /* 상태 범례는 사이드바 오른쪽 30px 부터 — 넓어진 사이드바 폭에 맞춰 함께 민다 */
+  html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #mapStage .state-legend{
+    left:calc(16px + clamp(320px, 27vw, 396px) + 30px) !important;
+  }
+}
+
+/* ── 2) 머리 패널 : 금일작업 · 공지 등록 (제목줄 + 비서실장 + 근무조 + 이월) ── */
+html[data-map-style="1"] #jisuV8Jh{
+  display:flex; flex-direction:column; gap:11px; flex:0 0 auto;
+  padding:14px; border-radius:20px; position:relative; isolation:isolate; overflow:hidden;
+  background:#151922 !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+html[data-map-style="1"] #jisuV8Jh #shiftCrewBadge{
+  border-color:transparent !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.09) !important;
+}
+html[data-map-style="1"] #jisuV8Jh #sideToolsRow{margin:0 !important; grid-template-columns:1fr !important;}
+html[data-map-style="1"] #jisuV8Jh #jisuNotifAsk{margin:0 !important;}
+/* 제목줄 '금일작업 · 공지 등록' — 1안 사이드바 폭(345px~)에서도 말줄임 없이 한 줄로 */
+html[data-map-style="1"] #jisuV8Jh .side-title-row h2{font-size:14px !important; letter-spacing:-.02em;}
+html[data-map-style="1"] #jisuV8Jh .side-title-row{gap:4px !important;}
+
+/* ── 3) 빠른 메뉴 · 3가지 벤토 (승인 시안 v8 그대로) ──────────────────────── */
+html[data-map-style="1"] #jisuV8Bento{
+  display:flex; flex-direction:column; flex:0 0 auto; padding:12px;
+  border-radius:20px; position:relative;
+  background:#151922 !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-bento-head{height:28px; margin-bottom:9px; display:flex; align-items:center; gap:8px; flex:0 0 auto;}
+html[data-map-style="1"] #jisuV8Bento .jv8-intro-ico{width:28px; height:28px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:#2c2e33; color:#fff; flex:0 0 auto;}
+html[data-map-style="1"] #jisuV8Bento .jv8-intro-ico svg{width:13px; height:13px;}
+html[data-map-style="1"] #jisuV8Bento .jv8-bento-head h2{margin:0 !important; font-size:15px !important; font-weight:800 !important; letter-spacing:-.03em; line-height:1; color:#fff !important;}
+html[data-map-style="1"] #jisuV8Bento .jv8-bento-tag{margin-left:auto; font-size:10px; font-weight:700; letter-spacing:.02em; color:rgba(255,255,255,.44); border-radius:999px; padding:4px 9px; line-height:1; box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
+html[data-map-style="1"] #jisuV8Bento .jv8-bento-cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:146px 132px; gap:10px; container-type:inline-size;}
+
+html[data-map-style="1"] #jisuV8Bento .jv8-card{
+  position:relative; overflow:hidden; border-radius:20px; padding:11px 12px 12px;
+  display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; text-align:left;
+  color:#fff; isolation:isolate; min-width:0; min-height:0; width:100%; height:100%; margin:0;
+  font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  box-sizing:border-box; --hvs:1; --hvt:0px;
+  box-shadow:0 10px 26px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.16);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card *, html[data-map-style="1"] #jisuV8Bento .jv8-card::before, html[data-map-style="1"] #jisuV8Bento .jv8-card::after{box-sizing:border-box;}
+html[data-map-style="1"] #cmdSide #jisuV8Bento .jv8-card:hover{
+  scale:1.012 !important; translate:0 -2px !important; z-index:3 !important;
+  box-shadow:0 16px 34px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.20) !important;
+}
+html[data-map-style="1"] #cmdSide #jisuV8Bento .jv8-card:active{scale:.985 !important; translate:0 0 !important;}
+html[data-map-style="1"] #cmdSide #jisuV8Bento .jv8-card:focus-visible{box-shadow:0 0 0 2px #fff, 0 0 0 4px rgba(15,18,24,.9) !important;}
+
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-featured{grid-column:1 / -1; padding:13px 14px 14px;}
+/* 01 달력 — 밝은 형광 민트·라임 그린 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-yellow{background:linear-gradient(152deg,#d6fbe2 0%,#a9f0bf 36%,#6fd894 68%,#4fae74 100%);}
+/* 02 주간 · 월간 PPT — 밝은 파스텔 옐로우 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green{background:linear-gradient(150deg,#fbf2bf 0%,#f7e58e 36%,#efd269 68%,#d6bb70 100%);}
+/* 03 공지사항 등록 — Apple Liquid Glass 프로스트 펄-실버 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass{
+  border-radius:26px; padding:12px 14px 13px;
+  background:
+    radial-gradient(90% 84% at 84% 88%, rgba(174,180,188,.94) 0%, rgba(160,166,174,.84) 24%, rgba(146,152,160,.58) 46%, rgba(140,146,154,.22) 66%, rgba(140,146,154,0) 82%),
+    radial-gradient(70% 60% at 52% 84%, rgba(154,160,168,.50) 0%, rgba(140,146,154,.24) 46%, rgba(140,146,154,0) 78%),
+    radial-gradient(88% 86% at 4% 82%, rgba(42,46,52,.40) 0%, rgba(42,46,52,.16) 46%, rgba(42,46,52,0) 74%),
+    linear-gradient(154deg, #484d54 0%, #565b62 24%, #686d74 48%, #797f86 68%, #888e95 86%, #959ba2 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.92), inset 0 -1.2px 0 rgba(255,255,255,.34),
+             inset 1.2px 0 0 rgba(255,255,255,.40), inset -1.2px 0 0 rgba(255,255,255,.32),
+             inset 0 0 24px rgba(255,255,255,.10), inset -12px -16px 32px rgba(255,255,255,.10),
+             0 12px 28px rgba(0,0,0,.48) !important;
+}
+html[data-map-style="1"] #cmdSide #jisuV8Bento .jv8-card.jv8-c-glass:hover{
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,1), inset 0 -1.2px 0 rgba(255,255,255,.38),
+             inset 1.2px 0 0 rgba(255,255,255,.46), inset -1.2px 0 0 rgba(255,255,255,.36),
+             inset 0 0 28px rgba(255,255,255,.13), inset -12px -16px 34px rgba(255,255,255,.14),
+             0 18px 36px rgba(0,0,0,.56) !important;
+}
+
+/* 맞춤 3D 아트 PNG — 카드 전체를 채우고 오른쪽에 주인공, 왼쪽 아래는 텍스트 여백 */
+html[data-map-style="1"] #jisuV8Bento .jv8-art{
+  position:absolute; inset:0; z-index:0; width:100%; height:100%; display:block;
+  object-fit:cover; object-position:50% 50%; pointer-events:none; -webkit-user-drag:none; user-select:none;
+}
+/* 02 PPT 아트 — 왼쪽 아래(제목 자리) 기준 1.18배 + 아래 6px : 제목 'T' 가 상승 막대에 겹치지 않는다
+   · 왼쪽 정렬(object-position:0% 50%): 카드가 164~185px 로 좁아져도 상승 막대가 제목 쪽으로 당겨지지 않는다
+     (가운데 정렬이면 좁은 카드에서 좌우가 잘려 막대가 15px 왼쪽으로 와 'T' 와 겹친다) */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green .jv8-art{object-position:0% 50%; transform-origin:0% 100%; transform:translate(3px, 6px) scale(1.18); transform:translate(1.2cqw, 6px) scale(1.18);}
+/* 01 달력 아트 — 골든아트 → 밝은 민트·라임 형광 그린 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-yellow .jv8-art{filter:hue-rotate(82deg) saturate(.86) brightness(1.30) contrast(.86);}
+/* 02 PPT 아트 — 초록아트 → 밝은 파스텔 옐로우·크림골드 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green .jv8-art{filter:hue-rotate(-106deg) saturate(1) brightness(1.75) contrast(.78);}
+
+/* 왼쪽 아래 스크림 + 프로스트 베일 */
+html[data-map-style="1"] #jisuV8Bento .jv8-scrim{
+  position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:radial-gradient(115% 130% at 0% 100%, rgba(0,0,0,.62) 0%, rgba(0,0,0,.34) 38%, rgba(0,0,0,0) 66%),
+             linear-gradient(to top, rgba(0,0,0,.46) 0%, rgba(0,0,0,.12) 34%, rgba(0,0,0,0) 58%);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-yellow .jv8-scrim{
+  background:
+    linear-gradient(158deg, rgba(255,255,255,.34) 0%, rgba(232,255,240,.10) 40%, rgba(255,255,255,0) 66%),
+    linear-gradient(to top, rgba(245,255,248,.66) 0%, rgba(228,255,238,.30) 30%, rgba(21,25,34,.05) 54%, rgba(21,25,34,0) 72%),
+    radial-gradient(125% 125% at 72% 30%, rgba(21,25,34,0) 58%, rgba(21,25,34,.20) 100%);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green .jv8-scrim{
+  background:
+    linear-gradient(155deg, rgba(255,249,196,.44) 0%, rgba(255,246,178,.16) 40%, rgba(255,255,255,0) 66%),
+    linear-gradient(to top, rgba(255,253,236,.70) 0%, rgba(255,246,200,.32) 30%, rgba(21,25,34,.04) 54%, rgba(21,25,34,0) 72%),
+    radial-gradient(125% 125% at 72% 30%, rgba(21,25,34,0) 60%, rgba(21,25,34,.14) 100%);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-grain{
+  position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.08; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass .jv8-grain{opacity:0;}
+html[data-map-style="1"] #jisuV8Bento .jv8-card::before{
+  content:""; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10);
+  background:radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.10), transparent 46%);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass::before{
+  background:radial-gradient(56% 48% at 46% 64%, rgba(255,255,255,.20) 0%, rgba(236,242,249,.09) 46%, rgba(255,255,255,0) 76%),
+             radial-gradient(84% 74% at 90% 98%, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 62%),
+             linear-gradient(118deg, rgba(255,255,255,0) 8%, rgba(255,255,255,.16) 30%, rgba(255,255,255,.04) 46%, rgba(255,255,255,0) 62%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10); mix-blend-mode:screen;
+}
+/* 흰-실버 스페큘러 림 — 모서리를 따라 빛나는 1.4px 유리 테두리 */
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass::after{
+  content:""; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit; padding:1.4px;
+  background:linear-gradient(142deg, rgba(255,255,255,.98) 0%, rgba(238,243,250,.80) 16%, rgba(255,255,255,.30) 42%, rgba(255,255,255,.26) 66%, rgba(246,250,255,.80) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite:exclude;
+}
+
+/* 상단 좌측 '지수 01 · 02' — 화이트 프로스트 글래스 알약 + 짙은 차콜 글씨 */
+html[data-map-style="1"] #jisuV8Bento .jv8-pill{
+  position:relative; z-index:3; display:inline-flex; align-items:center; justify-content:center; height:22px;
+  padding:0 10px; border-radius:999px; background:rgba(255,255,255,.30);
+  -webkit-backdrop-filter:blur(10px) saturate(1.15); backdrop-filter:blur(10px) saturate(1.15);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.62), inset 0 1px 0 rgba(255,255,255,.68), inset 0 -1px 0 rgba(255,255,255,.20), 0 3px 10px rgba(18,26,20,.14);
+  color:#1b1f1a; font-size:10.5px; font-weight:800; letter-spacing:-.015em; line-height:1; white-space:nowrap;
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-txt{position:relative; z-index:3; display:flex; flex-direction:column; min-width:0; width:100%;}
+html[data-map-style="1"] #jisuV8Bento .jv8-title{
+  display:block; font-size:15px; font-size:clamp(13px, 5.1cqw, 15px); line-height:1.06; font-weight:800; letter-spacing:-.035em; white-space:nowrap;
+  color:#fff; text-shadow:0 1px 14px rgba(0,0,0,.48), 0 1px 2px rgba(0,0,0,.38);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-sub{
+  display:block; margin-top:4px; font-size:9.5px; font-size:clamp(9px, 2.85cqw, 10px); line-height:1.28; font-weight:600; letter-spacing:-.01em;
+  color:rgba(255,255,255,.92); text-shadow:0 1px 8px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.32); word-break:keep-all; white-space:nowrap;
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-featured .jv8-title{font-size:19px; font-size:clamp(18px, 6.0cqw, 21px); letter-spacing:-.04em;}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-featured .jv8-sub{font-size:10px; font-size:clamp(10px, 3.1cqw, 11px); margin-top:5px;}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-yellow .jv8-title,
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green .jv8-title{color:#1b1f1a; text-shadow:0 1px 0 rgba(255,255,255,.32);}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-yellow .jv8-sub,
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-green .jv8-sub{color:rgba(27,31,26,.84); text-shadow:0 1px 0 rgba(255,255,255,.26);}
+html[data-map-style="1"] #jisuV8Bento .jv8-pill{font-size:10px; font-size:clamp(9.5px, 2.85cqw, 10.5px);}
+
+html[data-map-style="1"] #jisuV8Bento .jv8-glass-top{position:relative; z-index:3; display:flex; align-items:center; justify-content:space-between; width:100%;}
+html[data-map-style="1"] #jisuV8Bento .jv8-glass-lbl{font-size:9.5px; font-weight:500; letter-spacing:.01em; color:rgba(255,255,255,.94); line-height:1; text-shadow:0 1px 4px rgba(22,26,32,.46);}
+html[data-map-style="1"] #jisuV8Bento .jv8-glass-no{font-size:8.5px; font-weight:500; letter-spacing:.02em; color:rgba(255,255,255,.72); line-height:1; text-shadow:0 1px 4px rgba(22,26,32,.40);}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass .jv8-title{
+  position:relative; z-index:3; font-size:17px; font-size:clamp(15.5px, 5.2cqw, 19px); line-height:1.14; font-weight:500; letter-spacing:-.02em;
+  color:#fff; white-space:normal;
+  text-shadow:0 1px 2px rgba(18,22,28,.56), 0 2px 10px rgba(18,22,28,.50), 0 0 18px rgba(18,22,28,.26);
+}
+html[data-map-style="1"] #jisuV8Bento .jv8-card.jv8-c-glass .jv8-sub{
+  position:relative; z-index:3; margin-top:0; font-size:9px; font-size:clamp(8.5px, 2.7cqw, 9.5px); line-height:1.2; font-weight:500; letter-spacing:-.005em;
+  color:rgba(255,255,255,.95); white-space:nowrap;
+  text-shadow:0 1px 1px rgba(18,22,28,.44), 0 1px 6px rgba(18,22,28,.50);
+}
+
+/* ── 4) 공지사항 등록 아코디언 (#2) : 3번 박스를 누르면 기존 폼이 스르르 펼쳐진다 ── */
+html[data-map-style="1"] #jisuV8AccCollapse{
+  display:grid; grid-template-rows:0fr;
+  transition:grid-template-rows .30s cubic-bezier(.2,.7,.2,1);
+}
+html[data-map-style="1"] #jisuV8AccCollapse.is-open{grid-template-rows:1fr;}
+html[data-map-style="1"] #jisuV8AccCollapse:not(.is-open){margin-bottom:-10px;}
+html[data-map-style="1"] #jisuV8AccClip{display:block; overflow:hidden; min-height:0; visibility:hidden; transition:visibility 0s linear .30s;}
+html[data-map-style="1"] #jisuV8AccCollapse.is-open #jisuV8AccClip{visibility:visible; transition:visibility 0s;}
+html[data-map-style="1"] #jisuV8AccPanel{
+  display:flex; flex-direction:column; gap:10px;
+  padding:14px; border-radius:20px;
+  background:#151922 !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+
+/* ── 5) 아래 섹션 : 구역별 알림 · 상태 / 미확인 특이사항 / 오늘 전체 현황 → #151922 ── */
+html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdList .home-zones,
+html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdList .home-memo,
+html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdList .home-sum{
+  background:#151922 !important;
+  margin:0 !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+
+/* ── 6) 폰(≤900px) : 벤토 카드 높이는 시안 모바일 값 그대로 ── */
+@media (max-width:900px){
+  html[data-map-style="1"] #jisuV8Bento .jv8-bento-cards{grid-template-rows:138px 128px;}
+}
+@media (max-width:380px){
+  html[data-map-style="1"] #jisuV8Bento .jv8-bento-cards{grid-template-rows:132px 122px;}
+}
+@media (prefers-reduced-motion:reduce){
+  html[data-map-style="1"] #jisuV8AccCollapse{transition:none;}
+}
+</style>
+
+<script id="jisu-sidebar-v8-js">
+/* ═══════════════════════════════════════════════════════════════════════════
+   POSCO-M 지수 사이드바 v8 — 1안 전용 연결 (2026-12-29 수뽕 님 #70699)
+   · 머리(제목줄 + 근무조 + 이월 도구)를 #jisuV8Jh 패널로 묶는다.
+   · 그 아래 '빠른 메뉴 3가지' 벤토(#jisuV8Bento)를 넣는다 — 1안에서만 보인다(2안은 CSS 로 숨김).
+   · 기존 등록 폼(대상 버튼 ~ 등록 버튼)은 #jisuV8AccCollapse 안으로 옮긴다.
+       1안 : 3번 박스(공지사항 등록)를 누르면 펼쳐지는 아코디언 (#2)
+       2안 : 래퍼가 display:contents 라 상자 없이 수정 전 그대로 항상 펼쳐진 폼
+   · 기존 요소의 id · 이벤트 리스너 · Firebase 저장 로직은 하나도 바꾸지 않는다(노드만 옮긴다).
+   · 노드 이동은 디자인 래퍼뿐이며, 2안으로 바꾸면 CSS 가 래퍼를 평평하게 펼쳐 원형 그대로 돌아간다. */
+(function(){
+  'use strict';
+  if(window.__jisuSidebarV8) return;
+  var side = document.getElementById('cmdSide');
+  if(!side) return;
+  var titleRow = side.querySelector('.side-title-row');
+  var shift = document.getElementById('shiftCrewBadge');
+  var tools = document.getElementById('sideToolsRow');
+  var targetSel = document.getElementById('cmdTarget');
+  var submitBtn = document.getElementById('cmdSubmit');
+  if(!titleRow || !shift || !tools || !targetSel || !submitBtn) return;
+
+  /* ── 1) 머리 패널 ─────────────────────────────────────────────────────── */
+  var jh = document.createElement('div');
+  jh.id = 'jisuV8Jh';
+  side.insertBefore(jh, titleRow);
+  jh.appendChild(titleRow);
+  jh.appendChild(shift);
+  var notif0 = document.getElementById('jisuNotifAsk');      /* 모바일 인라인 알림 알약이 이미 있으면 함께 넣는다 */
+  if(notif0 && notif0.parentNode === side) jh.appendChild(notif0);
+  jh.appendChild(tools);
+
+  /* ── 2) 빠른 메뉴 · 3가지 벤토 ─────────────────────────────────────────── */
+  var bento = document.createElement('div');
+  bento.id = 'jisuV8Bento';
+  bento.setAttribute('aria-label', '빠른 메뉴 3가지 · 달력 · 주간월간 PPT · 공지사항 등록');
+  bento.innerHTML =
+      '<div class="jv8-bento-head">'
+    +   '<span class="jv8-intro-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+    +   '<h2>빠른 메뉴</h2>'
+    +   '<span class="jv8-bento-tag">3가지</span>'
+    + '</div>'
+    + '<div class="jv8-bento-cards">'
+    +   '<button type="button" class="jv8-card jv8-c-yellow jv8-featured" id="jisuV8CardCal" data-card="01" aria-label="지수 01 달력 · 작업 스케줄 달력">'
+    +     '<img class="jv8-art" src="./assets/card-calendar-3d.png" alt="" draggable="false" />'
+    +     '<span class="jv8-scrim" aria-hidden="true"></span>'
+    +     '<span class="jv8-grain" aria-hidden="true"></span>'
+    +     '<span class="jv8-pill">지수 01</span>'
+    +     '<span class="jv8-txt"><span class="jv8-title">달력</span><span class="jv8-sub">작업 스케줄 달력 · 일정 확인</span></span>'
+    +   '</button>'
+    +   '<button type="button" class="jv8-card jv8-c-green" id="jisuV8CardPpt" data-card="02" aria-label="지수 02 주간 · 월간 PPT · 숨김 보고서 바로 열기">'
+    +     '<img class="jv8-art" src="./assets/card-ppt-3d.png" alt="" draggable="false" />'
+    +     '<span class="jv8-scrim" aria-hidden="true"></span>'
+    +     '<span class="jv8-grain" aria-hidden="true"></span>'
+    +     '<span class="jv8-pill">지수 02</span>'
+    +     '<span class="jv8-txt"><span class="jv8-title">주간 · 월간 PPT</span><span class="jv8-sub">숨김 보고서 바로 열기</span></span>'
+    +   '</button>'
+    +   '<button type="button" class="jv8-card jv8-c-glass" id="jisuV8CardNotice" data-card="03" aria-expanded="false" aria-controls="jisuV8AccCollapse" aria-label="지수 03 공지사항 등록 · 공지 작성 · 즉시 공유">'
+    +     '<span class="jv8-glass-top"><span class="jv8-glass-lbl">공지 등록</span><span class="jv8-glass-no">지수 03</span></span>'
+    +     '<span class="jv8-title jv8-glass-title">공지사항<br />등록</span>'
+    +     '<span class="jv8-sub jv8-glass-sub">공지 작성 · 즉시 공유</span>'
+    +   '</button>'
+    + '</div>';
+  side.insertBefore(bento, jh.nextSibling);
+
+  /* ── 3) 기존 등록 폼 → 아코디언 래퍼 (id·리스너 그대로, 노드만 옮김) ──────── */
+  var collapse = document.createElement('div');
+  collapse.id = 'jisuV8AccCollapse';
+  var clip = document.createElement('div');
+  clip.id = 'jisuV8AccClip';
+  var panel = document.createElement('div');
+  panel.id = 'jisuV8AccPanel';
+  collapse.appendChild(clip); clip.appendChild(panel);
+
+  var startNode = targetSel.previousElementSibling;   /* <label for="cmdTarget">대상 버튼</label> */
+  var moving = [], n = startNode;
+  while(n){
+    moving.push(n);
+    if(n === submitBtn) break;
+    n = n.nextElementSibling;
+  }
+  for(var i = 0; i < moving.length; i++) panel.appendChild(moving[i]);
+  side.insertBefore(collapse, bento.nextSibling);
+
+  /* ── 4) 카드 동작 ──────────────────────────────────────────────────────── */
+  var btnCal = document.getElementById('jisuV8CardCal');
+  var btnPpt = document.getElementById('jisuV8CardPpt');
+  var btnNotice = document.getElementById('jisuV8CardNotice');
+
+  function openCalendar(){
+    /* 기존 상단 시계(#liveClock) = 작업 스케줄 달력 여는 버튼 그대로 누른다 */
+    var clock = document.getElementById('liveClock');
+    if(clock) clock.click();
+  }
+  function openPpt(){
+    /* 기존 주간·월간 실적 모달(#perfBtn)을 연 뒤, 그 안의 PPT 버튼(#pfPptBtn) 핸들러를 그대로 누른다 */
+    try{
+      var perf = document.getElementById('perfBtn');
+      if(perf) perf.click(); else if(window.jisuPerfOpen) window.jisuPerfOpen();
+      var ppt = document.getElementById('pfPptBtn');
+      if(ppt) ppt.click();
+    }catch(_){}
+  }
+  function isOpen(){ return collapse.classList.contains('is-open'); }
+  function reveal(){
+    /* 펼친 폼이 접힌 화면 아래로 넘치면 사이드바(폰은 페이지)를 그만큼 내려 보여 준다 */
+    try{
+      setTimeout(function(){
+        var r = collapse.getBoundingClientRect(), sr = side.getBoundingClientRect();
+        if(!(r.height > 4)) return;
+        if(side.scrollHeight > side.clientHeight + 4){
+          if(r.bottom > sr.bottom - 8){
+            side.scrollTo({ top: side.scrollTop + (r.top - sr.top) - 10, behavior: 'smooth' });
+          }
+        }else if(r.bottom > window.innerHeight - 8){
+          window.scrollBy({ top: Math.min(r.bottom - window.innerHeight + 16, r.top - 70), behavior: 'smooth' });
+        }
+      }, 80);
+    }catch(_){}
+  }
+  function setOpen(v){
+    var next = !!v;
+    collapse.classList.toggle('is-open', next);
+    if(btnNotice) btnNotice.setAttribute('aria-expanded', next ? 'true' : 'false');
+    if(next) reveal();
+    return next;
+  }
+  function toggle(){ return setOpen(!isOpen()); }
+
+  if(btnCal) btnCal.addEventListener('click', function(e){ e.preventDefault(); openCalendar(); });
+  if(btnPpt) btnPpt.addEventListener('click', function(e){ e.preventDefault(); openPpt(); });
+  if(btnNotice) btnNotice.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); toggle(); });
+
+  /* ── 5) 모바일 인라인 알림 알약은 나중에도 다시 만들어질 수 있다 → 머리 패널 안으로 ── */
+  try{
+    var mo = new MutationObserver(function(){
+      var p = document.getElementById('jisuNotifAsk');
+      if(p && p.parentNode === side) jh.appendChild(p);
+    });
+    mo.observe(side, { childList: true });
+  }catch(_){}
+
+  window.__jisuSidebarV8 = true;
+  window.jisuSidebarV8 = {
+    version: 'v8',
+    open: function(){ return setOpen(true); },
+    close: function(){ return setOpen(false); },
+    toggle: toggle,
+    isOpen: isOpen,
+    bento: bento,
+    openCalendar: openCalendar,
+    openPpt: openPpt
+  };
+})();
+</script>
+
 </body>
 </html>
