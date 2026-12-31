@@ -22476,6 +22476,26 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     }
     /* 05·14번 pill — 모바일 412/360에서 값(환경 100%)이 막대 오른쪽에 밀려 잘리지 않도록 막대가 남는 폭만큼 줄어든다 */
     .jpr-prow .jpr-pbar{flex-shrink:1;min-width:0;}
+    /* ── 2026-12-31 (수뽕 님 지시): 단어 단위 줄바꿈 — 한글이 단어 중간에서 끊기지 않게 .jpr-* 전수 + 인쇄 공용 ── */
+    #perfModal .jpr-deck, #perfModal .jpr-deck *{word-break:keep-all !important;overflow-wrap:break-word !important;}
+    @media print{ #perfModal .jpr-deck, #perfModal .jpr-deck *{word-break:keep-all !important;overflow-wrap:break-word !important;} }
+    /* ── 2026-12-31 (수뽕 님 지시): 화면 직접 편집 모드 — 툴바 토글·점선 편집 표시·초기화·토스트 ── */
+    #perfModal .pf-edit-btn,#perfModal .pf-edit-reset{flex:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;height:32px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid #B8A99A;background:#F5EFE4;color:#33241E;box-shadow:inset 0 0 0 1px #B8A99A;letter-spacing:-.01em;}
+    #perfModal .pf-edit-btn[aria-pressed="true"]{background:linear-gradient(135deg,#33241E,#5A3D34);color:#F5EFE4;border-color:#33241E;box-shadow:0 3px 10px rgba(51,36,30,.25), inset 0 0 0 1px #A6854D;}
+    #perfModal .pf-edit-reset{background:#FEF2F2;color:#991B1B;border-color:#FECACA;box-shadow:inset 0 0 0 1px #FECACA;}
+    #perfModal .pf-edit-reset[hidden]{display:none !important;}
+    #perfModal .pf-edit-reset.armed{background:#B91C1C;color:#FFFFFF;border-color:#B91C1C;box-shadow:inset 0 0 0 1px #B91C1C;}
+    @media (max-width:600px){ #perfModal .pf-toc{gap:6px;} #perfModal .pf-edit-btn,#perfModal .pf-edit-reset{height:30px;padding:0 8px;font-size:11px;} #perfModal.pf-editing .pf-toc-pos{display:none;} }
+    /* 전역 'border-color:transparent·outline-color:transparent !important'(:is(#nb#nb#nb#nb,*), 특이도 4,0,0)를 이기려면 ID 5번 반복 필요 */
+    #perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"]{outline:1px dashed #A6854D !important;outline-offset:2px !important;outline-color:#A6854D !important;border-radius:3px;cursor:text;caret-color:#A6854D;}
+    #perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"]:hover{outline-style:solid !important;}
+    #perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"]:focus{outline:2px solid #A6854D !important;outline-offset:2px !important;outline-color:#A6854D !important;box-shadow:0 0 0 4px rgba(166,133,77,.18);}
+    #perfModal .pf-edit-toast{position:absolute;left:50%;bottom:26px;transform:translate(-50%,10px);z-index:99;max-width:min(92vw,520px);padding:9px 16px;border-radius:999px;background:#33241E;color:#F5EFE4;font-size:12.5px;font-weight:800;box-shadow:0 10px 24px rgba(51,36,30,.32), inset 0 0 0 1px #A6854D;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;text-align:center;word-break:keep-all;}
+    #perfModal .pf-edit-toast.on{opacity:1;transform:translate(-50%,0);}
+    @media print{
+      #perfModal .pf-edit-btn,#perfModal .pf-edit-reset,#perfModal .pf-edit-toast{display:none !important;}
+      #perfModal .jpr-deck [contenteditable],#perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"],#perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"]:hover,#perfModal#perfModal#perfModal#perfModal#perfModal.pf-editing .jpr-deck [contenteditable="true"]:focus{outline:none !important;box-shadow:none !important;}
+    }
   </style>
   <div id="perfModal" class="cal-modal" hidden><div class="cal-box perf-box" role="dialog" aria-label="실적">
     <div class="perf-top"><div class="perf-seg"><button type="button" data-pf-mode="week" class="on">주간</button><button type="button" data-pf-mode="month">월간</button></div>
@@ -22484,7 +22504,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       <button type="button" class="pf-ppt-btn" id="pfPptBtn">📊 PPT</button>
       <button type="button" class="pf-pdf-btn" id="pfPdfBtn" title="현재 주간·월간 보고서를 PDF로 저장하거나 인쇄합니다">🖨 PDF·인쇄</button>
       <button type="button" class="cal-close" id="pfClose" aria-label="닫기">✕</button></div>
-    <div class="pf-toc" id="pfTocBar"><label class="pf-toc-lbl" for="pfToc">목차</label><select class="pf-toc-sel" id="pfToc" aria-label="슬라이드 목차 빠른 이동"></select><span class="pf-toc-pos" id="pfTocPos">01 / 18</span></div>
+    <div class="pf-toc" id="pfTocBar"><label class="pf-toc-lbl" for="pfToc">목차</label><select class="pf-toc-sel" id="pfToc" aria-label="슬라이드 목차 빠른 이동"></select><button type="button" class="pf-edit-btn" id="pfEditBtn" aria-pressed="false" title="슬라이드 문구를 화면에서 직접 고칩니다">✏️ 편집</button><button type="button" class="pf-edit-reset" id="pfEditReset" hidden title="이 기간의 수정 내용을 원본 문구로 되돌립니다">↺ 초기화</button><span class="pf-toc-pos" id="pfTocPos">01 / 18</span></div>
     <div class="perf-stage"><button type="button" class="perf-arrow l" data-pf-go="-1" aria-label="이전 슬라이드">‹</button><div class="perf-slide" id="pfSlide"></div><button type="button" class="perf-arrow r" data-pf-go="1" aria-label="다음 슬라이드">›</button></div>
     <div class="perf-dots" id="pfDots"></div>  </div></div>
   <script>
@@ -22646,10 +22666,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       }
       return !!snap[t];
     }
-    window.jisuDailyClose18=()=>{ const ok=syncDailyClose18(); if(!modal.hidden) draw(); return ok; };
+    window.jisuDailyClose18=()=>{ const ok=syncDailyClose18(); if(!modal.hidden&&!editing) draw(); return ok; };
     syncDailyClose18();
     /* 저장값이 손상돼도 30초마다 미처리 예외가 반복되지 않게 감싼다 (2026-12-02) */
-    setInterval(()=>{ let had=false; try{ const jv=JSON.parse(localStorage.getItem(CLOSE_KEY)||'{}'); had=!!(jv&&jv[today()]); }catch(_){ had=false; } const nowClosed=syncDailyClose18(); if(nowClosed&&!had&&!modal.hidden) draw(); },30000);
+    setInterval(()=>{ let had=false; try{ const jv=JSON.parse(localStorage.getItem(CLOSE_KEY)||'{}'); had=!!(jv&&jv[today()]); }catch(_){ had=false; } const nowClosed=syncDailyClose18(); if(nowClosed&&!had&&!modal.hidden&&!editing) draw(); },30000);
     let mode='week', shift=0, includeLive=false;
 
     function rangeFor(sh){ const t=today(); if(mode==='week'){ const dw=(D(t).getUTCDay()+6)%7; const s=add(add(t,-dw),sh*7); return [s,add(s,6)]; }
@@ -23760,18 +23780,107 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const sheets=el.querySelectorAll('section.jpr-sheet'); sheets.forEach((s,i)=>{ s.setAttribute('data-pf-n',String(i+1)); if(!s.id) s.id='pfSheet'+(i+1); });
       try{ el.scrollTop=0; }catch(_){}
       syncToc();
+      edAfterRender();
       if(cached===null){
         const seq=++drawSeq;
         collectFieldPhotos(d.work,d.s,d.e).then(ph=>{
           photoCache={key:pk,list:ph};
-          if(seq===drawSeq){ const host=document.getElementById('jprPhotoBoard'); if(host) host.innerHTML=photoBoardHtml(ph); }
+          if(seq===drawSeq){ const host=document.getElementById('jprPhotoBoard'); if(host) host.innerHTML=photoBoardHtml(ph); edAfterRender(); }
         }).catch(()=>{
           photoCache={key:pk,list:[]};
-          const host=document.getElementById('jprPhotoBoard'); if(host) host.innerHTML=photoBoardHtml([]);
+          const host=document.getElementById('jprPhotoBoard'); if(host) host.innerHTML=photoBoardHtml([]); edAfterRender();
         });
       }
     }
     function title(d){ if(mode==='week') return (shift===0?'이번 주':(shift===-1?'지난 주':md(d.s)+' 주'))+' · '+md(d.s)+' ~ '+md(d.e); return (+d.s.slice(0,4))+'년 '+(+d.s.slice(5,7))+'월'+(shift===0?' (이번 달)':''); }
+    /* ── 2026-12-31 (수뽕 님 지시): 화면 직접 편집 모드 — 브라우저 localStorage에만 저장(운영 Firebase RTDB 쓰기 0) ──
+       · 편집 키 = 기간 키(주간/월간 + 시작일~종료일) + 슬라이드 번호 + 그 슬라이드 안 편집 요소 순번(s1e0 …)
+       · 저장 시 원본 자동 문구(o)를 함께 남기고, 다시 그릴 때 현재 자동 문구가 o와 같을 때만 덮어쓴다(데이터가 바뀌어 구조가 달라진 경우 오적용 방지) */
+    const EDIT_LS='jisu-ppt-edit-v1';
+    let editing=false, editResetArmed=0, editToastTimer=0;
+    const edNorm=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
+    const edRead=()=>{ try{ const v=JSON.parse(localStorage.getItem(EDIT_LS)||'{}'); return (v&&typeof v==='object'&&!Array.isArray(v))?v:{}; }catch(_){ return {}; } };
+    const edWrite=o=>{ try{ localStorage.setItem(EDIT_LS,JSON.stringify(o)); }catch(_){} };
+    const edPeriodKey=(d)=>{ d=d||lastCur; return d?(mode+'|'+d.s+'~'+d.e):''; };
+    function edIsEditable(el){
+      if(!el||el.nodeType!==1||el.childElementCount!==0) return false;
+      if(el.closest('svg,button,select,textarea,input,script,style,noscript,[aria-hidden="true"],.jpr-steps,.jpr-pg,.jpr-cov-bars,.jpr-zdot')) return false;
+      const t=edNorm(el.textContent); if(!t||/^[·•∙\-–—|/:：,.()\[\]\s]+$/.test(t)) return false;
+      return true;
+    }
+    function edCollect(){
+      const out=[]; tocSheets().forEach((s,si)=>{ let i=0;
+        s.querySelectorAll('*').forEach(el=>{ if(!edIsEditable(el)) return; out.push({el:el,key:'s'+(si+1)+'e'+(i++)}); }); });
+      return out;
+    }
+    function edApply(){    /* innerHTML 재생성 직후 호출: 자동 문구(__pfAuto) 기록 + 저장된 수정 문구 덮어쓰기 */
+      const pk=edPeriodKey(), map=(edRead()[pk])||{}; let applied=0;
+      edCollect().forEach(({el,key})=>{
+        /* 재적용(사진 보드 갱신 등)에도 원본 자동 문구를 유지하고, 사용자가 입력 중인 문구(cur≠auto)는 건드리지 않는다 */
+        const auto=(el.__pfAuto!=null)?el.__pfAuto:edNorm(el.textContent); el.__pfAuto=auto;
+        const cur=edNorm(el.textContent), ov=map[key];
+        const hit=!!(ov&&typeof ov.t==='string'&&edNorm(ov.o)===auto&&ov.t);
+        if(hit&&cur===auto){ el.textContent=ov.t; el.setAttribute('data-pf-edited','1'); applied++; }
+        else if(hit&&cur===edNorm(ov.t)){ el.setAttribute('data-pf-edited','1'); applied++; }
+        else if(!hit&&cur===auto){ el.removeAttribute('data-pf-edited'); }
+      });
+      window.__jisuPerfEdit={periodKey:pk,editing:editing,applied:applied,saved:Object.keys(map).length};
+      return applied;
+    }
+    function edSetEditable(on){
+      edCollect().forEach(({el,key})=>{
+        if(on){ el.setAttribute('contenteditable','true'); el.setAttribute('spellcheck','false'); el.setAttribute('data-pf-ekey',key); }
+        else { el.removeAttribute('contenteditable'); el.removeAttribute('spellcheck'); el.removeAttribute('data-pf-ekey'); }
+      });
+    }
+    function edAfterRender(){ edApply(); if(editing) edSetEditable(true); }
+    function edToast(msg){
+      let t=$('pfEditToast');
+      if(!t){ t=document.createElement('div'); t.id='pfEditToast'; t.className='pf-edit-toast'; t.setAttribute('role','status'); t.setAttribute('aria-live','polite'); modal.appendChild(t); }
+      t.textContent=msg; t.classList.add('on'); clearTimeout(editToastTimer); editToastTimer=setTimeout(()=>t.classList.remove('on'),2400);
+    }
+    function edSyncButtons(){
+      const b=$('pfEditBtn'), r=$('pfEditReset');
+      if(b){ b.textContent=editing?'💾 편집 완료':'✏️ 편집'; b.setAttribute('aria-pressed',editing?'true':'false'); b.classList.toggle('on',editing); }
+      if(r){ r.hidden=!editing; r.textContent='↺ 초기화'; r.classList.remove('armed'); }
+      modal.classList.toggle('pf-editing',editing);
+      window.__jisuPerfEdit={periodKey:edPeriodKey(),editing:editing,applied:(window.__jisuPerfEdit||{}).applied||0,saved:Object.keys((edRead()[edPeriodKey()])||{}).length};
+    }
+    function edEnter(){
+      if(editing||modal.hidden) return; editing=true; editResetArmed=0; edSyncButtons(); edSetEditable(true);
+      edToast('문구를 눌러 바로 고치세요 · 다 고치면 💾 편집 완료');
+    }
+    function edCommit(){
+      const pk=edPeriodKey(); if(!pk) return 0;
+      const st=edRead(), map=st[pk]||{}; const used=new Set();
+      edCollect().forEach(({el,key})=>{
+        let cur=edNorm(el.textContent);
+        if(el.childElementCount) el.textContent=cur;   /* 입력·붙여넣기로 생긴 태그 구조 제거(평문만 유지) */
+        const auto=(el.__pfAuto!=null)?el.__pfAuto:cur;
+        if(!cur){ cur=auto; el.textContent=auto; }      /* 빈 문구는 저장하지 않고 원본 자동 문구로 되돌림 */
+        if(cur===auto){ delete map[key]; el.removeAttribute('data-pf-edited'); return; }
+        map[key]={o:auto,t:cur}; used.add(key); el.setAttribute('data-pf-edited','1');
+      });
+      if(Object.keys(map).length) st[pk]=map; else delete st[pk];
+      edWrite(st);
+      window.__jisuPerfEdit={periodKey:pk,editing:editing,applied:used.size,saved:Object.keys(map).length};
+      return used.size;
+    }
+    function edExit(){
+      if(!editing) return;
+      edSetEditable(false); const n=edCommit(); editing=false; editResetArmed=0; edSyncButtons();
+      edToast(n?'수정 내용을 저장했습니다 ('+n+'곳) · 같은 기간을 다시 열어도 유지됩니다':'저장할 수정 내용이 없습니다');
+    }
+    function edResetPeriod(){
+      const pk=edPeriodKey(); const st=edRead(); const had=!!(st[pk]&&Object.keys(st[pk]).length); delete st[pk]; edWrite(st);
+      const stEl=$('pfSlide'), top=stEl?stEl.scrollTop:0;
+      draw();
+      if(stEl){ stEl.scrollTop=top; }
+      updateTocPos();
+      edToast(had?'이 기간의 수정 내용을 원본 문구로 되돌렸습니다':'되돌릴 수정 내용이 없습니다');
+      return had;
+    }
+    window.jisuPerfEditState=()=>{ const o=edRead(), pk=edPeriodKey(); return {editing:editing,periodKey:pk,saved:o[pk]||{},periods:Object.keys(o)}; };
     /* ── PPT(.pptx) V3: 임원보고용 18장 Executive Deck (OOXML · 현장 사진 <p:pic> 자동 삽입 · 2026-12-30 v4 화이트·무채색 18장 통일) ──
        · 모달 미리보기와 1:1 같은 18장 구성 — 밝은 슬라이드(03·04·05·06·07·09·10·11·12·13·14·15·17) ↔ 어두운 슬라이드(01 표지·02 요약·08 이월 리스크·16 사진 보드·18 클로징)는 monoXml 후처리로 화이트 페이퍼 톤으로 반전
        · 2026-12-30 #71424: 카드·배경·틀·텍스트는 화이트·무채색 유지, 데이터 슬라이드(03~17)의 데이터 팔레트(PAL_KEEP)만 색 보존 — 모달 미리보기와 100% 동일
@@ -23780,6 +23889,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     async function downloadPptReport(d, prev){
       const cur=d;
       const te=new TextEncoder();
+      /* 2026-12-31: 화면 직접 편집 저장값(이 기간) — .pptx 는 <a:t> 런 전문이 원본 문구(o)와 완전히 같고, 덱 전체에서 그 런이 딱 1곳에만 있는 문구만 새 문구(t)로 치환한다(안전 매핑).
+         여러 런/문장으로 나뉜 문구·런 안 일부만 해당하는 문구·숫자 '0'·'1' 처럼 여러 칸에 겹치는 문구는 엉뚱한 곳이 바뀌지 않도록 XML 원본을 유지한다. */
+      const pfEdCand=(function(){ try{ const st=JSON.parse(localStorage.getItem('jisu-ppt-edit-v1')||'{}'); const m=st[mode+'|'+cur.s+'~'+cur.e]||{}; const o={}; Object.keys(m).forEach(k=>{ const it=m[k]; if(it&&typeof it.o==='string'&&typeof it.t==='string'){ const a=String(it.o).replace(/\s+/g,' ').trim(), b=String(it.t).replace(/\s+/g,' ').trim(); if(a&&b&&a!==b) o[a]=b; } }); return o; }catch(_){ return {}; } })();
+      let pfEdMap={}, pfEdKeys=Object.keys(pfEdCand), pfEdCandN=pfEdKeys.length, pfEdUnique=0, pfEdHits=0;
+      const pfEdDec=s=>String(s).replace(/&quot;/g,'"').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
+      const pfEdFilter=(xmls)=>{ const cnt={}; xmls.forEach(x=>{ x.replace(/<a:t>([\s\S]*?)<\/a:t>/g,(m,inner)=>{ const d=pfEdDec(inner).replace(/\s+/g,' ').trim(); if(Object.prototype.hasOwnProperty.call(pfEdCand,d)) cnt[d]=(cnt[d]||0)+1; return m; }); }); pfEdMap={}; pfEdCandN=pfEdKeys.length; pfEdKeys.forEach(k=>{ if(cnt[k]===1) pfEdMap[k]=pfEdCand[k]; }); pfEdKeys=Object.keys(pfEdMap); pfEdUnique=pfEdKeys.length; };
+      const pfEdXml=(xml)=>{ if(!pfEdKeys.length) return xml; return xml.replace(/<a:t>([\s\S]*?)<\/a:t>/g,(m,inner)=>{ const dec=pfEdDec(inner).replace(/\s+/g,' ').trim(); const rep=pfEdMap[dec]; if(rep==null) return m; pfEdHits++; return '<a:t>'+xEsc(String(rep).replace(/\r?\n/g,' '))+'</a:t>'; }); };
       const crcTable=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[i]=c;}return t;})();
       const crc32=u8=>{let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=crcTable[(c^u8[i])&0xFF]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};
       function zipStore(entries){
@@ -24761,8 +24877,10 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         ['ppt/theme/theme1.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="JisuExecutiveV3"><a:themeElements><a:clrScheme name="JisuExecutiveV3"><a:dk1><a:srgbClr val="18181B"/></a:dk1><a:lt1><a:srgbClr val="FAF8F4"/></a:lt1><a:dk2><a:srgbClr val="1E3A5F"/></a:dk2><a:lt2><a:srgbClr val="EFECE5"/></a:lt2><a:accent1><a:srgbClr val="D96B43"/></a:accent1><a:accent2><a:srgbClr val="059669"/></a:accent2><a:accent3><a:srgbClr val="FF8A00"/></a:accent3><a:accent4><a:srgbClr val="0686EF"/></a:accent4><a:accent5><a:srgbClr val="EC4899"/></a:accent5><a:accent6><a:srgbClr val="64748B"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="059669"/></a:folHlink></a:clrScheme><a:fontScheme name="JisuExecutiveV3"><a:majorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface="Malgun Gothic"/></a:majorFont><a:minorFont><a:latin typeface="Malgun Gothic"/><a:ea typeface="Malgun Gothic"/><a:cs typeface="Malgun Gothic"/></a:minorFont></a:fontScheme><a:fmtScheme name="JisuExecutiveV3"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>']
       ];
       mediaEntries.forEach(m=>entries.push(m));
+      const pfEdSlideXml=slides.map((item,i)=>monoXml(slideXml(item[0],item[1]),DARK_PAGES.has(i+1),PAL_PAGES.has(i+1)).replace(/srgbClr val="T:([0-9A-F]{6})"/g,'srgbClr val="$1"'));
+      if(pfEdCandN) pfEdFilter(pfEdSlideXml);
       slides.forEach((item,i)=>{
-        entries.push(['ppt/slides/slide'+(i+1)+'.xml',monoXml(slideXml(item[0],item[1]),DARK_PAGES.has(i+1),PAL_PAGES.has(i+1)).replace(/srgbClr val="T:([0-9A-F]{6})"/g,'srgbClr val="$1"')]);
+        entries.push(['ppt/slides/slide'+(i+1)+'.xml',pfEdXml(pfEdSlideXml[i])]);
         const extraRels=(i===15&&slide10Rels.length)?slide10Rels.join(''):'';
         entries.push(['ppt/slides/_rels/slide'+(i+1)+'.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'+extraRels+'</Relationships>']);
       });
@@ -24774,12 +24892,13 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       a.download='지수_'+(mode==='week'?'주간보고서_'+cur.s.replace(/-/g,''):'월간보고서_'+cur.s.slice(0,7).replace(/-/g,''))+'_V3.pptx';
       document.body.appendChild(a); a.click(); a.remove();
       const hexes=[...new Set((entries.filter(e=>/^ppt\/slides\/slide\d+\.xml$/.test(e[0])).map(e=>e[1]).join('').match(/srgbClr val="([0-9A-Fa-f]{6})"/g)||[]).map(s=>s.replace(/^.*val="/,'').replace(/"$/,'').toUpperCase()))];
-      window.__jisuPerfPpt={slides:slides.length,photos:photos.length,bytes:(blob.size||0),hexes:hexes,version:'V3',mono:true,total:slides.length};
+      window.__jisuPerfPpt={slides:slides.length,photos:photos.length,bytes:(blob.size||0),hexes:hexes,version:'V3',mono:true,total:slides.length,edits:pfEdCandN,editUnique:pfEdUnique,editHits:pfEdHits};
       window.__jisuPerfPptBlob=blob;
       setTimeout(()=>URL.revokeObjectURL(url),4000);
     }
     const pptBtn=$('pfPptBtn'); if(pptBtn) pptBtn.addEventListener('click', async e=>{
       e.stopPropagation(); if(!(lastCur&&lastPrev)) return;
+      if(editing){ edToast('편집을 완료한 뒤 PPT를 받아 주세요'); return; }
       const isWeek=(mode==='week');
       const fname='지수_'+(isWeek?'주간보고서_'+lastCur.s.replace(/-/g,''):'월간보고서_'+lastCur.s.slice(0,7).replace(/-/g,''))+'_V3.pptx';
       const okDl=await window.jisuConfirmDownload({
@@ -24794,13 +24913,31 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const pdfBtn=$('pfPdfBtn'); if(pdfBtn) pdfBtn.addEventListener('click',e=>{ e.stopPropagation(); try{ window.print(); }catch(_){} });
     const tocSelEl=$('pfToc'); if(tocSelEl) tocSelEl.addEventListener('change',()=>{ const n=parseInt(tocSelEl.value,10)||1; gotoSlide(n); });
     const pfStageEl=$('pfSlide'); if(pfStageEl) pfStageEl.addEventListener('scroll',()=>{ if(rafToc) return; rafToc=(window.requestAnimationFrame||function(f){return setTimeout(f,80);})(function(){ rafToc=0; updateTocPos(); }); },{passive:true});
-    btn.addEventListener('click',e=>{ e.stopPropagation(); shift=0; modal.hidden=false; draw(); });
-    const liveToggleBtn=$('pfLiveToggle'); if(liveToggleBtn) liveToggleBtn.addEventListener('click',e=>{ e.stopPropagation(); includeLive=!includeLive; draw(); });
-    $('pfClose').addEventListener('click',()=>{ modal.hidden=true; });
-    modal.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===modal){ modal.hidden=true; return; }
+    btn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ editing=false; editResetArmed=0; edSetEditable(false); edSyncButtons(); } shift=0; modal.hidden=false; draw(); });
+    const liveToggleBtn=$('pfLiveToggle'); if(liveToggleBtn) liveToggleBtn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ edToast('편집을 완료한 뒤 집계 기준을 바꿔 주세요'); return; } includeLive=!includeLive; draw(); });
+    $('pfClose').addEventListener('click',()=>{ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; });
+    modal.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===modal){ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; return; }
       const b=e.target.closest('button'); if(!b) return;
-      if(b.dataset.pfMode){ mode=b.dataset.pfMode; shift=0; draw(); } else if(b.dataset.pfShift){ shift+=+b.dataset.pfShift; draw(); } });
-    document.addEventListener('keydown',e=>{ if(modal.hidden) return; if(e.key==='Escape'){ modal.hidden=true; } });
+      if(b.dataset.pfMode){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } mode=b.dataset.pfMode; shift=0; draw(); } else if(b.dataset.pfShift){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } shift+=+b.dataset.pfShift; draw(); } });
+    document.addEventListener('keydown',e=>{ if(modal.hidden) return; if(e.key==='Escape'){ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; } });
+    /* 2026-12-31: 화면 직접 편집 — ✏️ 편집 / 💾 편집 완료 토글 · ↺ 초기화(두 번 눌러 확인) · 붙여넣기 평문 전용 */
+    const editBtnEl=$('pfEditBtn'); if(editBtnEl) editBtnEl.addEventListener('click',e=>{ e.stopPropagation(); if(editing) edExit(); else edEnter(); });
+    const editResetEl=$('pfEditReset'); if(editResetEl) editResetEl.addEventListener('click',e=>{ e.stopPropagation(); if(!editing) return;
+      if(!editResetArmed){ editResetArmed=Date.now(); editResetEl.textContent='↺ 한 번 더 누르면 초기화'; editResetEl.classList.add('armed');
+        setTimeout(()=>{ if(editResetArmed){ editResetArmed=0; editResetEl.textContent='↺ 초기화'; editResetEl.classList.remove('armed'); } },3200); return; }
+      editResetArmed=0; editResetEl.textContent='↺ 초기화'; editResetEl.classList.remove('armed'); edResetPeriod(); });
+    if(pfStageEl){
+      pfStageEl.addEventListener('paste',e=>{
+        if(!editing) return; const t=e.target&&e.target.closest&&e.target.closest('[contenteditable="true"]'); if(!t) return;
+        e.preventDefault(); let raw=''; try{ raw=(e.clipboardData||window.clipboardData).getData('text/plain')||''; }catch(_){ raw=''; }
+        const clean=edNorm(raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,''));
+        let ok=false; try{ ok=document.execCommand('insertText',false,clean); }catch(_){ ok=false; }
+        if(!ok){ try{ const sel=window.getSelection(); if(sel&&sel.rangeCount){ const r=sel.getRangeAt(0); r.deleteContents(); const tn=document.createTextNode(clean); r.insertNode(tn); r.setStartAfter(tn); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); } }catch(_){} }
+      },true);
+      pfStageEl.addEventListener('drop',e=>{ if(editing&&e.target&&e.target.closest&&e.target.closest('[contenteditable="true"]')) e.preventDefault(); },true);
+      pfStageEl.addEventListener('keydown',e=>{ if(!editing) return; if(e.target&&e.target.closest&&e.target.closest('[contenteditable="true"]')&&e.key==='Enter') e.preventDefault(); },true);
+    }
+    window.addEventListener('beforeunload',e=>{ if(editing){ e.preventDefault(); e.returnValue=''; return ''; } });
     window.jisuPerfOpen=()=>btn.click();
     /* 2026-12-18 — 모바일 관리자 창(#jgAdmin)의 [엑셀 보고서]·[주간/월간 실적] 버튼이 숨겨진 상단 버튼을 대신 누른다 */
     window.jisuOpenReportEntry=function(kind){ const b=$(kind==='perf'?'perfBtn':'xlsxDoneBtn'); if(b){ b.click(); return true; } return false; };
