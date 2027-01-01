@@ -2275,19 +2275,26 @@
 
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
-          closeWorkerModal();
-          resetModal.classList.remove("open");
+          const wOpen = document.getElementById("workerModal").classList.contains("open");
+          const rOpen = resetModal.classList.contains("open");
+          if (wOpen || rOpen) {
+            closeWorkerModal();
+            resetModal.classList.remove("open");
+          } else if (window.parent && window.parent !== window) {
+            try { window.parent.postMessage({ type: "jisu-shift-mgr-close" }, window.location.origin); } catch (err) {}
+          }
         }
       });
 
       const closePageBtn = document.getElementById("btnClosePage");
       if (closePageBtn) {
         closePageBtn.addEventListener("click", () => {
-          try {
-            if (window.parent && window.parent !== window) {
+          if (window.parent && window.parent !== window) {
+            try {
               window.parent.postMessage({ type: "jisu-shift-mgr-close" }, window.location.origin);
-            }
-          } catch (err) {}
+            } catch (err) {}
+            return;
+          }
           try { window.close(); } catch (err) {}
           setTimeout(() => {
             if (!window.closed) {
