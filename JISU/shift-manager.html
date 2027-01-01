@@ -276,6 +276,7 @@
       font-weight: 700;
       letter-spacing: -0.01em;
       color: var(--text);
+      white-space: nowrap;
     }
 
     .panel-meta {
@@ -395,6 +396,54 @@
       object-position: center;
       display: block;
     }
+
+    /* 2027-01-01 근무조 리더(상주 파트장·조 주임) 초상화·이름 편집 버튼 */
+    .sup-avatar-btn {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      display: block;
+    }
+    .sup-avatar-btn .sup-avatar { display: block; width: 100%; height: 100%; }
+    .sup-avatar-btn:hover .sup-avatar,
+    .sup-avatar-btn:focus-visible .sup-avatar { border-color: #d8f25a; box-shadow: 0 0 0 2px rgba(200, 232, 74, 0.28); }
+    .sup-photo-badge {
+      position: absolute;
+      right: -3px;
+      bottom: -3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(16, 21, 30, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: #e9eef7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .sup-edit-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-deep);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+    }
+    .sup-edit-btn:hover { border-color: var(--border-strong); color: var(--text); background: var(--surface-elevated); }
+    .sup-name-edit-input { width: 100%; }
 
     .sup-info {
       min-width: 0;
@@ -1520,13 +1569,13 @@
     <!-- Main Two-Panel Workspace -->
     <main class="workspace">
       <!-- Left Panel: Supervisors (상주 1 + 교대 1~4조) -->
-      <section class="panel" aria-label="근무조 주임 목록">
+      <section class="panel" aria-label="근무조 리더 목록">
         <div class="panel-header">
           <div class="panel-title-wrap">
-            <h2 class="panel-title">근무조 주임</h2>
-            <span class="panel-meta">상주 1 · 교대 4개 조</span>
+            <h2 class="panel-title">근무조 리더</h2>
+            <span class="panel-meta">상주 파트장 · 교대 4조</span>
           </div>
-          <span class="panel-meta">상태 클릭으로 변경</span>
+          <span class="panel-meta">상태 클릭 변경</span>
         </div>
         <div id="supervisorList"></div>
       </section>
@@ -1578,7 +1627,7 @@
         <path d="M12 16v-4" />
         <path d="M12 8h.01" />
       </svg>
-      <span>조 카드를 선택하고 오른쪽 근무자를 터치해 배정하세요 · 배정된 근무자를 한 번 더 터치하면 취소됩니다</span>
+      <span>조 카드를 선택하고 오른쪽 근무자를 터치해 배정하세요 · 배정된 근무자를 한 번 더 터치하면 취소 · 사진·연필 아이콘으로 리더 사진·이름 변경</span>
     </footer>
   </div>
 
@@ -1741,7 +1790,7 @@
 
       // Unified shift model: 1 supervisor per shift manages BOTH 생산 and 포장
       const DEFAULT_SUPERVISORS = [
-        { id: "fixed", kind: "fixed", shift: "0", shiftLabel: "상주", name: "상주 주임", status: "근무중", avatarIdx: 12 },
+        { id: "fixed", kind: "fixed", shift: "0", shiftLabel: "상주", name: "상주 파트장", status: "근무중", avatarIdx: 12 },
         { id: "shift-1", kind: "shift", shift: "1", shiftLabel: "주간", name: "1조 주임", status: "근무중", avatarIdx: 13 },
         { id: "shift-2", kind: "shift", shift: "2", shiftLabel: "야간", name: "2조 주임", status: "대기", avatarIdx: 14 },
         { id: "shift-3", kind: "shift", shift: "3", shiftLabel: "휴무", name: "3조 주임", status: "휴무", avatarIdx: 15 },
@@ -1813,6 +1862,28 @@
         });
         return list;
       }
+      /* 2027-01-01 상주 주임 → 상주 파트장 명칭 이관 + 리더 초상화 필드 정리(기존 저장분 호환) */
+      function ensureSupervisorFields(list) {
+        (list || []).forEach(function (s) {
+          if (!s || typeof s !== "object") return;
+          if (s.id === "fixed" && s.name === "상주 주임") {
+            s.name = "상주 파트장";
+            s.metaUpdatedAt = Math.max(Number(s.metaUpdatedAt) || 0, Date.now());
+          }
+          const src = avatarSrcFor(s);
+          if (src && safeAvatarSrc(s.avatarSrc) !== src) s.avatarSrc = src;
+          if (!s.avatarId) {
+            const key = avatarKeyFor(s);
+            if (key) s.avatarId = key;
+          }
+          if (!s.avatarName) {
+            const n = Number(s.avatarIdx);
+            const p = AVATAR_PRESETS[isFinite(n) ? Math.abs(Math.round(n)) % AVATAR_PRESETS.length : 0];
+            if (p && String(p.key) === String(s.avatarId)) s.avatarName = p.label;
+          }
+        });
+        return list;
+      }
       function notifyRosterChanged() {
         try {
           if (window.parent && window.parent !== window) {
@@ -1822,9 +1893,16 @@
       }
       function saveState(silent) {
         ensureWorkerAvatarFields(state.workers);
+        ensureSupervisorFields(state.supervisors);
         const workersOut = state.workers.map(function (w) {
           const o = Object.assign({}, w);
           const src = avatarSrcFor(w);
+          if (src) o.avatarSrc = src;
+          return o;
+        });
+        const supervisorsOut = state.supervisors.map(function (s) {
+          const o = Object.assign({}, s);
+          const src = avatarSrcFor(s);
           if (src) o.avatarSrc = src;
           return o;
         });
@@ -1832,7 +1910,7 @@
           localStorage.setItem(
             STORAGE_KEY,
             JSON.stringify({
-              supervisors: state.supervisors,
+              supervisors: supervisorsOut,
               workers: workersOut,
               selectedSupervisorId: state.selectedSupervisorId,
               teamTab: state.teamTab,
@@ -1847,14 +1925,20 @@
           if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushWorkers === "function") {
             window.JISU_ROSTER_SYNC.pushWorkers(workersOut);
           }
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushSupervisors === "function") {
+            window.JISU_ROSTER_SYNC.pushSupervisors(supervisorsOut);
+          }
         } catch (err) {}
         if (!silent) notifyRosterChanged();
       }
 
       let state = loadState();
       ensureWorkerAvatarFields(state.workers);
+      ensureSupervisorFields(state.supervisors);
       let modalContext = { supId: "shift-1", targetGroup: "prod", tab: "assign", avatarIdx: 0, avatarSrc: "", avatarId: "", avatarName: "", pickerQ: "", pickerRole: "all", pickerSort: "default" };
       let avatarEdit = { workerId: "", workerName: "", src: "", idx: 0, avatarIdx: 0, avatarSrc: "", avatarId: "", avatarName: "", pickerQ: "", pickerRole: "all", pickerSort: "default" };
+      let supEdit = null;
+      let avatarModalMode = "worker";
 
       /* ── 전체 LoL 챔피언 목록 (Data Dragon, localStorage 7일 캐시) ───────────── */
       let ddVersion = "";
@@ -2270,11 +2354,12 @@
                 <div class="sup-card ${fixedSelected ? "selected" : ""} ${statusAccentClass(fixedSup.status)}" data-sup-id="${fixedSup.id}" data-kind="fixed" role="button" tabindex="0" aria-pressed="${fixedSelected}">
                   <div class="sup-top">
                     <div class="sup-identity">
-                      <div class="sup-avatar">${buildAvatarHtml(fixedSup)}</div>
+                      <button type="button" class="sup-avatar-btn" data-action="edit-supervisor" data-sup-id="${fixedSup.id}" title="터치하여 초상화·이름 변경" aria-label="${esc(fixedSup.name)} 초상화·이름 편집"><span class="sup-avatar">${buildAvatarHtml(fixedSup)}</span><span class="sup-photo-badge" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>
                       <div class="sup-info">
                         <div class="sup-name-row">
                           <span class="sup-name">${esc(fixedSup.name)}</span>
                           <span class="shift-badge fixed">상주</span>
+                          <button type="button" class="sup-edit-btn" data-action="edit-supervisor" data-sup-id="${fixedSup.id}" title="초상화·이름 편집" aria-label="${esc(fixedSup.name)} 편집"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                         </div>
                         <div class="sup-sub">고정 근무 · ${fixedWorkers.length}명</div>
                       </div>
@@ -2319,11 +2404,12 @@
             <div class="sup-card ${isSelected ? "selected" : ""} ${statusAccentClass(sup.status)}" data-sup-id="${sup.id}" data-kind="shift" role="button" tabindex="0" aria-pressed="${isSelected}">
               <div class="sup-top">
                 <div class="sup-identity">
-                  <div class="sup-avatar">${buildAvatarHtml(sup)}</div>
+                  <button type="button" class="sup-avatar-btn" data-action="edit-supervisor" data-sup-id="${sup.id}" title="터치하여 초상화·이름 변경" aria-label="${esc(sup.name)} 초상화·이름 편집"><span class="sup-avatar">${buildAvatarHtml(sup)}</span><span class="sup-photo-badge" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>
                   <div class="sup-info">
                     <div class="sup-name-row">
                       <span class="sup-name">${esc(sup.name)}</span>
                       <span class="shift-badge ${badgeClass}">${esc(sup.shiftLabel)}</span>
+                      <button type="button" class="sup-edit-btn" data-action="edit-supervisor" data-sup-id="${sup.id}" title="초상화·이름 편집" aria-label="${esc(sup.name)} 편집"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                     </div>
                     <div class="sup-sub">생산 ${prodList.length} · 포장 ${packList.length} (총 ${totalInShift}명)</div>
                   </div>
@@ -2365,7 +2451,7 @@
         const pill = document.getElementById("activeTargetPill");
         pill.setAttribute("data-kind", selSup.kind);
         if (selSup.kind === "fixed") {
-          pill.innerHTML = `<span class="dot dot-fixed"></span>선택 조: ${esc(selSup.name)} (상주)`;
+          pill.innerHTML = `<span class="dot dot-fixed"></span>선택 조: ${esc(selSup.name)}`;
         } else {
           pill.innerHTML = `
             <span class="dual-dots">
@@ -2653,6 +2739,12 @@
         const m = document.getElementById("avatarModal");
         if (m) m.classList.remove("open");
       }
+      function setAvatarModalChrome(title, applyLabel) {
+        const t = document.getElementById("avatarModalTitle");
+        if (t) t.textContent = title;
+        const b = document.getElementById("btnApplyAvatarModal");
+        if (b) b.textContent = applyLabel;
+      }
       function renderAvatarEditor() {
         const w = findWorker(avatarEdit.workerId);
         if (!w) { closeAvatarEditor(); return; }
@@ -2679,6 +2771,9 @@
       function openAvatarEditor(workerId) {
         const w = findWorker(workerId);
         if (!w) return;
+        avatarModalMode = "worker";
+        supEdit = null;
+        setAvatarModalChrome("초상화 변경", "이 초상화로 변경");
         avatarEdit = {
           workerId: w.id,
           workerName: w.name,
@@ -2696,6 +2791,7 @@
         document.getElementById("avatarModal").classList.add("open");
       }
       function applyAvatarEditor() {
+        if (avatarModalMode === "supervisor") { applySupervisorEditor(); return; }
         const w = findWorker(avatarEdit.workerId);
         if (!w) { closeAvatarEditor(); return; }
         w.avatarIdx = Number(avatarEdit.avatarIdx) || 0;
@@ -2715,8 +2811,99 @@
         showToast(`${w.name}님의 초상화가 변경되었습니다`, w.group || "neutral");
       }
 
+      // ===== 2027-01-01 근무조 리더(상주 파트장·조 주임) 초상화·이름 편집 =====
+      function openSupervisorEditor(supId) {
+        const sup = getSupervisor(supId);
+        if (!sup) return;
+        avatarModalMode = "supervisor";
+        supEdit = {
+          supId: sup.id,
+          name: sup.name,
+          avatarIdx: Number(sup.avatarIdx) || 0,
+          avatarSrc: avatarSrcFor(sup),
+          avatarId: String(sup.avatarId || avatarKeyFor(sup) || ""),
+          avatarName: String(sup.avatarName || ""),
+          pickerQ: "",
+          pickerRole: "all",
+          pickerSort: "default",
+        };
+        setAvatarModalChrome(sup.kind === "fixed" ? "상주 파트장 편집" : "근무조 주임 편집", "저장");
+        renderSupervisorEditor();
+        document.getElementById("avatarModal").classList.add("open");
+        loadDdChampions();
+      }
+      function renderSupervisorEditor() {
+        if (!supEdit) { closeAvatarEditor(); return; }
+        const sup = getSupervisor(supEdit.supId);
+        if (!sup) { closeAvatarEditor(); return; }
+        const body = document.getElementById("avatarModalBody");
+        const curLabel = supEdit.avatarName || "기본 초상화";
+        body.innerHTML = `
+          <div class="avatar-edit-head">
+            <div class="avatar-edit-preview"><img data-avatar-edit-preview src="${esc(avatarSrcFor(supEdit))}" alt="" /></div>
+            <div>
+              <div class="avatar-edit-name">${esc(sup.name)}</div>
+              <div class="avatar-edit-sub">${sup.kind === "fixed" ? "상주 팀 · 고정 근무" : `${esc(sup.shiftLabel)} · ${esc(sup.shift)}조 주임`}</div>
+              <div class="avatar-edit-current" data-avatar-edit-current>현재 초상화: ${esc(curLabel)}</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="supEditName">표시 이름</label>
+            <input type="text" id="supEditName" class="form-input sup-name-edit-input" maxlength="24" placeholder="${sup.kind === "fixed" ? "예: 김OO 파트장" : "예: 1조 박OO 주임"}" value="${esc(supEdit.name)}" autocomplete="off" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">초상화 선택</label>
+            <div class="avatar-picker-host" id="supEditPicker"></div>
+          </div>`;
+        const nameInput = document.getElementById("supEditName");
+        nameInput.addEventListener("input", function () { supEdit.name = nameInput.value; });
+        const host = document.getElementById("supEditPicker");
+        mountAvatarPicker(host, supEdit, function () {
+          const pv = body.querySelector("[data-avatar-edit-preview]");
+          if (pv) pv.src = avatarSrcFor(supEdit);
+          const cl = body.querySelector("[data-avatar-edit-current]");
+          if (cl) cl.textContent = "선택한 초상화: " + (supEdit.avatarName || "기본 초상화");
+        });
+      }
+      function applySupervisorEditor() {
+        if (!supEdit) { closeAvatarEditor(); return; }
+        const sup = getSupervisor(supEdit.supId);
+        if (!sup) { closeAvatarEditor(); return; }
+        const nameInput = document.getElementById("supEditName");
+        if (nameInput) supEdit.name = nameInput.value;
+        const name = String(supEdit.name || "").trim();
+        if (!name) {
+          if (nameInput) nameInput.focus();
+          showToast("표시 이름을 입력해 주세요", "neutral");
+          return;
+        }
+        const now = Date.now();
+        sup.name = name;
+        sup.avatarIdx = Number(supEdit.avatarIdx) || 0;
+        sup.avatarSrc = supEdit.avatarSrc || presetSrcOf(sup.avatarIdx);
+        sup.avatarId = supEdit.avatarId || avatarKeyFor(sup.avatarIdx);
+        sup.avatarName = supEdit.avatarName || "";
+        sup.avatarCustom = false;
+        sup.avatarUpdatedAt = now;
+        sup.metaUpdatedAt = now;
+        saveState();
+        renderAll();
+        try {
+          if (document.getElementById("workerModal").classList.contains("open")) renderModal();
+        } catch (err) {}
+        closeAvatarEditor();
+        showToast(`${sup.name} 정보가 저장되었습니다`, sup.kind === "fixed" ? "fixed" : "neutral");
+      }
+
       // ===== Event Delegation =====
       document.getElementById("supervisorList").addEventListener("click", (e) => {
+        const editBtn = e.target.closest("[data-action='edit-supervisor']");
+        if (editBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSupervisorEditor(editBtn.dataset.supId);
+          return;
+        }
         const statusBtn = e.target.closest("[data-action='cycle-status']");
         if (statusBtn) {
           e.stopPropagation();
@@ -2884,6 +3071,7 @@
       document.getElementById("btnConfirmReset").addEventListener("click", () => {
         state = defaultState();
         ensureWorkerAvatarFields(state.workers);
+        ensureSupervisorFields(state.supervisors);
         document.getElementById("searchInput").value = "";
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
         resetModal.classList.remove("open");
@@ -2896,13 +3084,14 @@
         if (modalContext.tab === "create" && document.getElementById("workerModal").classList.contains("open")) return; /* 입력 중 덮어쓰기 방지 */
         const next = loadState();
         ensureWorkerAvatarFields(next.workers);
+        ensureSupervisorFields(next.supervisors);
         const curSel = state.selectedSupervisorId;
         state.workers = next.workers;
         state.supervisors = next.supervisors;
         state.nextWorkerNum = next.nextWorkerNum;
         if (!state.supervisors.some((s) => s.id === curSel)) state.selectedSupervisorId = next.selectedSupervisorId;
         renderAll();
-        if (document.getElementById("avatarModal").classList.contains("open")) renderAvatarEditor();
+        if (document.getElementById("avatarModal").classList.contains("open") && avatarModalMode !== "supervisor") renderAvatarEditor();
         /* 2027-01-01 — 다른 기기에서 바뀐 초상화를 받았을 때 열려 있는 '기존 근무자 배정' 목록도 바로 갱신 */
         try {
           if (document.getElementById("workerModal").classList.contains("open")) renderModal();

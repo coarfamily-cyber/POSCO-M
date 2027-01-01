@@ -24,13 +24,15 @@
   var MAX_AVATAR_CHARS = 15000;        /* RTDB 에 올리는 썸네일 dataURL 길이 상한(≈11KB 바이너리) */
   var MAX_REMOTE_AVATAR_CHARS = 40000; /* 받는 쪽 상한(비정상적으로 큰 값 차단) */
   var MAX_AVATAR_PX = 128;
+  var MAX_SUP_AVATAR_CHARS = 1800;   /* 근무조 리더 초상화: CDN URL·작은 데이터만 올림(추천 초상화는 avatarIdx 로 복원) — supervisors 필드 ≤ 2KB */
   var RETRY_MAX = 80;
 
   var attached = false, ref = null, cb = null, errCb = null;
   var authHooked = false, authUid = '', retryTimer = null, retryTries = 0;
   var hasSnapshot = false, lastRaw = null;
-  var lastRemote = { workers: {}, clearedAt: 0 };
+  var lastRemote = { workers: {}, supervisors: {}, clearedAt: 0 };
   var pushTimer = null, pendingIds = {}, pendingAll = false;
+  var pendingSupIds = {}, pendingSupAll = false;
   var warned = {};
 
   function warnOnce(key, msg, err) {
@@ -168,6 +170,37 @@
     };
   }
 
+  /* ── 근무조 리더(상주 파트장·조 주임) 레코드 — 기존 workers 와 같은 경로 아래 supervisors 필드 ── */
+  function normalizeRemoteSupervisor(keyId, raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var id = safeId(raw.id) || safeId(keyId);
+    if (!id) return null;
+    var name = safeText(raw.name, 40);
+    if (id === 'fixed' && name === '상주 주임') name = '상주 파트장';   /* 예전 명칭 이관 */
+    var avatarSrc = safeAvatar(raw.avatarSrc);
+    var avatarId = safeText(raw.avatarId, 64);
+    var avatarValid = (!!avatarSrc && avatarSrc.length <= MAX_SUP_AVATAR_CHARS) || !!avatarId;
+    return {
+      id: id, name: name, avatarIdx: num(raw.avatarIdx), avatarId: avatarId,
+      avatarName: safeText(raw.avatarName, 64), avatarCustom: !!raw.avatarCustom,
+      avatarSrc: (avatarSrc && avatarSrc.length <= MAX_SUP_AVATAR_CHARS) ? avatarSrc : '',
+      avatarUpdatedAt: ts(raw.avatarUpdatedAt), metaUpdatedAt: ts(raw.metaUpdatedAt),
+      avatarValid: avatarValid, metaValid: !!name
+    };
+  }
+  function supervisorPayload(s) {
+    var id = safeId(s && s.id);
+    if (!id) return null;
+    var av = safeAvatar(s.avatarSrc);
+    if (av && av.length > MAX_SUP_AVATAR_CHARS) av = '';   /* 큰 추천 초상화 dataURL 은 avatarIdx 로 복원 */
+    return {
+      id: id, name: safeText(s.name, 40), avatarIdx: num(s.avatarIdx),
+      avatarId: safeText(s.avatarId, 64), avatarName: safeText(s.avatarName, 64),
+      avatarCustom: !!s.avatarCustom, avatarSrc: av,
+      avatarUpdatedAt: ts(s.avatarUpdatedAt), metaUpdatedAt: ts(s.metaUpdatedAt)
+    };
+  }
+
   /* ── 원격 스냅샷 → 로컬 병합 (최신 우선·영역별) ───────────────────────────── */
   function applyRemote(val) {
     hasSnapshot = true; lastRaw = val;
@@ -178,11 +211,17 @@
       var rec = normalizeRemoteWorker(k, rw[k]);
       if (rec) remoteWorkers[rec.id] = rec;
     });
-    lastRemote = { workers: remoteWorkers, clearedAt: ts(val.clearedAt) };
+    var rs = (val.supervisors && typeof val.supervisors === 'object') ? val.supervisors : {};
+    var remoteSups = {};
+    Object.keys(rs).forEach(function (k) {
+      var rec = normalizeRemoteSupervisor(k, rs[k]);
+      if (rec) remoteSups[rec.id] = rec;
+    });
+    lastRemote = { workers: remoteWorkers, supervisors: remoteSups, clearedAt: ts(val.clearedAt) };
 
     var roster = readRoster();
     if (!roster) return;       /* 이 기기에 편성 데이터가 생기기 전에는 건드리지 않는다 */
-    var changed = false, needPush = [];
+    var changed = false, needPush = [], needSupPush = false;
 
     /* 1) 원격 초기화(clearedAt) — 그 시각 이전에 마지막으로 수정된 로컬 근무자는 제거 */
     var localCleared = ts(roster.syncClearedAt);
@@ -241,6 +280,29 @@
       changed = true;
     });
 
+    /* 2b) 근무조 리더 — 같은 id 의 초상화(avatarUpdatedAt) / 이름(metaUpdatedAt) 각각 최신 우선 */
+    var localSups = Array.isArray(roster.supervisors) ? roster.supervisors : [];
+    localSups.forEach(function (s) {
+      if (!s || typeof s !== 'object') return;
+      var id = safeId(s.id);
+      if (!id) return;
+      var r = remoteSups[id];
+      if (r) {
+        if (r.avatarValid && r.avatarUpdatedAt > ts(s.avatarUpdatedAt)) {
+          s.avatarIdx = r.avatarIdx; s.avatarId = r.avatarId; s.avatarName = r.avatarName;
+          s.avatarCustom = r.avatarCustom; s.avatarSrc = r.avatarSrc; s.avatarUpdatedAt = r.avatarUpdatedAt;
+          changed = true;
+        }
+        if (r.metaValid && r.metaUpdatedAt > ts(s.metaUpdatedAt)) {
+          s.name = r.name; s.metaUpdatedAt = r.metaUpdatedAt;
+          changed = true;
+        }
+      }
+      var lAv = ts(s.avatarUpdatedAt), lMeta = ts(s.metaUpdatedAt);
+      var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
+      if (lAv > rAv || lMeta > rMeta) { pendingSupIds[id] = true; needSupPush = true; }
+    });
+
     if (changed) {
       if (writeRoster(roster)) notifyOwn();
     }
@@ -248,6 +310,7 @@
       needPush.forEach(function (id) { pendingIds[id] = true; });
       schedulePush();
     }
+    if (needSupPush) schedulePush();
   }
 
   /* ── 연결(subscribe) ──────────────────────────────────────────────────────── */
@@ -389,9 +452,11 @@
       return;
     }
     var roster = readRoster();
-    if (!roster) { pendingIds = {}; pendingAll = false; return; }
+    if (!roster) { pendingIds = {}; pendingAll = false; pendingSupIds = {}; pendingSupAll = false; return; }
     var want = pendingAll ? null : pendingIds;
     pendingIds = {}; pendingAll = false;
+    var wantSup = pendingSupAll ? null : pendingSupIds;
+    pendingSupIds = {}; pendingSupAll = false;
     var db = dbHandle(); if (!db) return;
     roster.workers.forEach(function (w) {
       if (!w || typeof w !== 'object') return;
@@ -400,6 +465,14 @@
       if (want && !want[id]) return;
       var pay = localPayload(w);
       if (pay) pushOne(db, pay);
+    });
+    (Array.isArray(roster.supervisors) ? roster.supervisors : []).forEach(function (s) {
+      if (!s || typeof s !== 'object') return;
+      var id = safeId(s.id);
+      if (!id) return;
+      if (wantSup && !wantSup[id]) return;
+      var pay = supervisorPayload(s);
+      if (pay) pushOneSup(db, pay);
     });
   }
   function schedulePush() {
@@ -415,7 +488,16 @@
     }
     if (any) schedulePush();
   }
-  function pushAll() { pendingAll = true; schedulePush(); }
+  function pushSupervisors(list) {
+    if (!list || typeof list.length !== 'number') return;
+    var any = false;
+    for (var i = 0; i < list.length; i++) {
+      var id = safeId(list[i] && list[i].id);
+      if (id) { pendingSupIds[id] = true; any = true; }
+    }
+    if (any) schedulePush();
+  }
+  function pushAll() { pendingAll = true; pendingSupAll = true; schedulePush(); }
   function clearRemote() {
     if (!authReady()) return Promise.resolve(false);
     var db = dbHandle(); if (!db) return Promise.resolve(false);
@@ -423,10 +505,39 @@
     try {
       var p = db.ref(PATH).set({ clearedAt: now });
       return Promise.resolve(p).then(function () {
-        lastRemote = { workers: {}, clearedAt: now };
+        lastRemote = { workers: {}, supervisors: {}, clearedAt: now };
         return true;
       }, function () { return false; });
     } catch (_) { return Promise.resolve(false); }
+  }
+  function pushOneSup(db, pay) {
+    var r = (lastRemote.supervisors || {})[pay.id] || null;
+    var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
+    var needAv = pay.avatarUpdatedAt > rAv && (!!pay.avatarSrc || !!pay.avatarId);
+    var needMeta = !!pay.name && pay.metaUpdatedAt > rMeta;
+    if (!needAv && !needMeta) return;
+    var fields = { id: pay.id };
+    if (needAv) {
+      fields.avatarSrc = pay.avatarSrc; fields.avatarIdx = pay.avatarIdx;
+      fields.avatarId = pay.avatarId; fields.avatarName = pay.avatarName;
+      fields.avatarCustom = pay.avatarCustom; fields.avatarUpdatedAt = pay.avatarUpdatedAt;
+    }
+    if (needMeta) { fields.name = pay.name; fields.metaUpdatedAt = pay.metaUpdatedAt; }
+    try {
+      var p = db.ref(PATH + '/supervisors/' + pay.id).update(fields);
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          var cur = (lastRemote.supervisors || {})[pay.id] || { id: pay.id, avatarUpdatedAt: 0, metaUpdatedAt: 0 };
+          if (fields.avatarUpdatedAt && fields.avatarUpdatedAt > (cur.avatarUpdatedAt || 0)) {
+            cur.avatarUpdatedAt = fields.avatarUpdatedAt; cur.avatarSrc = fields.avatarSrc; cur.avatarValid = true;
+          }
+          if (fields.metaUpdatedAt && fields.metaUpdatedAt > (cur.metaUpdatedAt || 0)) {
+            cur.metaUpdatedAt = fields.metaUpdatedAt; cur.metaValid = true;
+          }
+          lastRemote.supervisors[pay.id] = cur;
+        }, function (err) { warnOnce('pushSup', '근무조 리더 정보를 DB에 올리지 못했습니다.', err); });
+      }
+    } catch (err) { warnOnce('pushSup2', '근무조 리더 정보를 DB에 올리지 못했습니다.', err); }
   }
   function recheck() {
     if (!hasSnapshot) return;
@@ -436,7 +547,7 @@
   window.JISU_ROSTER_SYNC = {
     path: PATH, storageKey: STORAGE_KEY, maxAvatarChars: MAX_AVATAR_CHARS, maxAvatarPx: MAX_AVATAR_PX,
     compactAvatar: compactAvatar,
-    pushWorkers: pushWorkers, pushAll: pushAll, clearRemote: clearRemote,
+    pushWorkers: pushWorkers, pushSupervisors: pushSupervisors, pushAll: pushAll, clearRemote: clearRemote,
     recheck: recheck, ensure: ensureAttached,
     state: function () {
       return { attached: attached, auth: authReady(), hasSnapshot: hasSnapshot,
