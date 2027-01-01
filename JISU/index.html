@@ -24094,6 +24094,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       if(tocPos) tocPos.textContent=String(n).padStart(2,'0')+' / '+sheets.length;
     }
     function draw(){
+      if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.draw==='function'){ window.__jisuEditorialPpt.draw(); return; }
       const d=dataFor(shift), prev=dataFor(shift-1);
       lastCur=d; lastPrev=prev;
       $('pfRange').textContent=title(d);
@@ -24127,7 +24128,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     const edNorm=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
     const edRead=()=>{ try{ const v=JSON.parse(localStorage.getItem(EDIT_LS)||'{}'); return (v&&typeof v==='object'&&!Array.isArray(v))?v:{}; }catch(_){ return {}; } };
     const edWrite=o=>{ try{ localStorage.setItem(EDIT_LS,JSON.stringify(o)); }catch(_){} };
-    const edPeriodKey=(d)=>{ d=d||lastCur; return d?(mode+'|'+d.s+'~'+d.e):''; };
+    const edPeriodKey=(d)=>{ d=d||lastCur; const src=(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.getSource==='function')?window.__jisuEditorialPpt.getSource():''; return d?((src?src+'|':'')+mode+'|'+d.s+'~'+d.e):''; };
     function edIsEditable(el){
       if(!el||el.nodeType!==1||el.childElementCount!==0) return false;
       if(el.closest('svg,button,select,textarea,input,script,style,noscript,[aria-hidden="true"],.jpr-steps,.jpr-pg,.jpr-cov-bars,.jpr-zdot,.jpr-cb,.jpr-src,.jpr-srcgrp,.jpr-hdr-sum,.jpr-cbase,.jpr-evtbl')) return false;
@@ -25501,6 +25502,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     /* 2027-01-01 P0-5: 다운로드 중복 클릭 방지(inFlight) — 사진 수집·생성 중 재클릭 무시 */
     let pptInFlight=false;
     const pptBtn=$('pfPptBtn'); if(pptBtn) pptBtn.addEventListener('click', async e=>{
+      if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.onPptBtnClick==='function'){ return window.__jisuEditorialPpt.onPptBtnClick(e); }
       e.stopPropagation(); if(pptInFlight) return; if(!(lastCur&&lastPrev)) return;
       if(editing){ edToast('편집을 완료한 뒤 PPT를 받아 주세요'); return; }
       pptInFlight=true;
@@ -25533,12 +25535,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     /* 2027-01-01 P1-3: 스크롤 컨테이너를 .perf-stage 하나로 — 목차 위치·이동·스크롤 리스너 모두 stage 기준 */
     const pfScrollEl=modal.querySelector('.perf-stage')||$('pfSlide');
     const pfStageEl=pfScrollEl; if(pfStageEl) pfStageEl.addEventListener('scroll',()=>{ if(rafToc) return; rafToc=(window.requestAnimationFrame||function(f){return setTimeout(f,80);})(function(){ rafToc=0; updateTocPos(); }); },{passive:true});
-    btn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ try{ edCommit(); }catch(_){} editing=false; editResetArmed=0; edSetEditable(false); edSyncButtons(); } shift=0; modal.hidden=false; draw(); });
-    const liveToggleBtn=$('pfLiveToggle'); if(liveToggleBtn) liveToggleBtn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ edToast('편집을 완료한 뒤 집계 기준을 바꿔 주세요'); return; } includeLive=!includeLive; draw(); });
+    btn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ try{ edCommit(); }catch(_){} editing=false; editResetArmed=0; edSetEditable(false); edSyncButtons(); } shift=0; if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.onOpen==='function'){ window.__jisuEditorialPpt.onOpen(); } modal.hidden=false; draw(); });
+    const liveToggleBtn=$('pfLiveToggle'); if(liveToggleBtn) liveToggleBtn.addEventListener('click',e=>{ e.stopPropagation(); if(editing){ edToast('편집을 완료한 뒤 집계 기준을 바꿔 주세요'); return; } includeLive=!includeLive; if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.onPeriodControl==='function'){ window.__jisuEditorialPpt.onPeriodControl(); } draw(); });
     $('pfClose').addEventListener('click',()=>{ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; });
     modal.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===modal){ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; return; }
       const b=e.target.closest('button'); if(!b) return;
-      if(b.dataset.pfMode){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } mode=b.dataset.pfMode; shift=0; draw(); } else if(b.dataset.pfShift){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } shift+=+b.dataset.pfShift; draw(); } });
+      if(b.dataset.pfMode){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } mode=b.dataset.pfMode; shift=0; if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.onPeriodControl==='function'){ window.__jisuEditorialPpt.onPeriodControl(); } draw(); } else if(b.dataset.pfShift){ if(editing){ edToast('편집을 완료한 뒤 기간을 바꿔 주세요'); return; } shift+=+b.dataset.pfShift; if(window.__jisuEditorialPpt&&typeof window.__jisuEditorialPpt.onPeriodControl==='function'){ window.__jisuEditorialPpt.onPeriodControl(); } draw(); } });
     document.addEventListener('keydown',e=>{ if(modal.hidden) return; if(e.key==='Escape'){ if(editing){ edToast('편집 중에는 닫을 수 없습니다 — 💾 편집 완료를 먼저 눌러 주세요'); return; } modal.hidden=true; } });
     /* 2026-12-31: 화면 직접 편집 — ✏️ 편집 / 💾 편집 완료 토글 · ↺ 초기화(두 번 눌러 확인) · 붙여넣기 평문 전용 */
     const editBtnEl=$('pfEditBtn'); if(editBtnEl) editBtnEl.addEventListener('click',e=>{ e.stopPropagation(); if(editing) edExit(); else edEnter(); });
@@ -25561,6 +25563,14 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     window.jisuPerfOpen=()=>btn.click();
     /* 2026-12-18 — 모바일 관리자 창(#jgAdmin)의 [엑셀 보고서]·[주간/월간 실적] 버튼이 숨겨진 상단 버튼을 대신 누른다 */
     window.jisuOpenReportEntry=function(kind){ const b=$(kind==='perf'?'perfBtn':'xlsxDoneBtn'); if(b){ b.click(); return true; } return false; };
+    window.__jisuPerfCore={
+      getState:()=>({mode,shift,includeLive,lastCur,lastPrev,editing}),
+      setLast:(c,p)=>{ lastCur=c; lastPrev=p; },
+      dataFor, volumeBetween, weekBuckets, groupStats, crewStats, lineStats,
+      carryInsights, tbmSummary, envSummary, issuesSummary:issueSummary, issueSummary,
+      zoneRecs, lastAuthor, title, deckTitle, dayOf, zoneOf, itemOf, recTon, pctOf,
+      loadCommands:()=>load(CK), NAMES, edRead, edPeriodKey, edAfterRender, edToast
+    };
     window.jisuPerfDebug=function(){
       if(!lastCur) return null;
       const d=lastCur, prev=lastPrev, v=volumeBetween(d.s,d.e), ci=carryInsights(d);
@@ -25576,6 +25586,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     };
   })();
   </script>
+  <script src="./ppt-editorial-v3.js?v=20270101ed3"></script>
   <script>
   /* 키오스크: K 키로 공장 화면 / 일반 화면 전환, 3초 동안 마우스 안 움직이면 커서 숨김 */
   (function(){
