@@ -1588,6 +1588,11 @@
     .role-preset-chip.active { border-color: #c8e84a; background: var(--prod-soft); color: #d8f25a; }
     .role-preset-chip:active { transform: scale(0.97); }
 
+    /* ===== 2027-01-01 배정 근무조 선택 — 초상화 변경 모달 드롭다운(다크 테마) ===== */
+    .avatar-group-select { font-weight: 600; color-scheme: dark; cursor: pointer; }
+    .avatar-group-select option { background: #131924; color: #e9eef7; }
+    .avatar-group-select.is-dirty { border-color: var(--prod-border); }
+
     /* ===== 2027-01-01 리더(파트장·주임) 원클릭 지정 — 배정 모달 칩 + 근무자 카드 토글 ===== */
     .assign-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .assign-auth-tag {
@@ -3721,6 +3726,37 @@
       }
       function avatarEditorRoleValue() { return cleanRoleText(avatarEdit.role, ROLE_TEXT_MAX); }
       function avatarEditorRoleDirty() { return avatarEditorRoleValue() !== cleanRoleText(avatarEdit.origRole, ROLE_TEXT_MAX); }
+      /* 2027-01-01 배정 근무조 선택 — 상주·생산 1~4조·포장 1~4조·미배정 */
+      const AVATAR_TEAM_OPTIONS = [
+        { value: "", label: "미배정" },
+        { value: "fixed:0", label: "상주" },
+        { value: "prod:1", label: "생산 1조" },
+        { value: "prod:2", label: "생산 2조" },
+        { value: "prod:3", label: "생산 3조" },
+        { value: "prod:4", label: "생산 4조" },
+        { value: "pack:1", label: "포장 1조" },
+        { value: "pack:2", label: "포장 2조" },
+        { value: "pack:3", label: "포장 3조" },
+        { value: "pack:4", label: "포장 4조" },
+      ];
+      function workerTeamValue(w) {
+        if (!w || typeof w !== "object") return "";
+        const g = String(w.group || "");
+        const s = String(w.shift == null ? "" : w.shift);
+        if (g === "fixed" && s === "0") return "fixed:0";
+        if ((g === "prod" || g === "pack") && /^[1-4]$/.test(s)) return g + ":" + s;
+        return "";
+      }
+      function avatarTeamLabel(v) {
+        const k = String(v == null ? "" : v);
+        const hit = AVATAR_TEAM_OPTIONS.find(function (o) { return o.value === k; });
+        return hit ? hit.label : "미배정";
+      }
+      function avatarEditorTeamValue() {
+        const v = String(avatarEdit.team == null ? "" : avatarEdit.team);
+        return AVATAR_TEAM_OPTIONS.some(function (o) { return o.value === v; }) ? v : "";
+      }
+      function avatarEditorTeamDirty() { return avatarEditorTeamValue() !== String(avatarEdit.origTeam == null ? "" : avatarEdit.origTeam); }
       function avatarEditorAvatarDirty() {
         return Number(avatarEdit.avatarIdx) !== Number(avatarEdit.origAvatarIdx)
           || String(avatarEdit.avatarSrc || "") !== String(avatarEdit.origAvatarSrc || "")
@@ -3737,11 +3773,15 @@
           btn.classList.toggle("active", on);
           btn.setAttribute("aria-pressed", on ? "true" : "false");
         });
+        const teamVal = avatarEditorTeamValue();
+        const teamSel = body.querySelector("#avatarGroupSelect");
+        if (teamSel && teamSel.value !== teamVal) teamSel.value = teamVal;
+        if (teamSel) teamSel.classList.toggle("is-dirty", avatarEditorTeamDirty());
         const sub = body.querySelector("[data-avatar-edit-sub]");
         const w = findWorker(avatarEdit.workerId);
-        if (sub && w) sub.textContent = (cur || "현장 근무") + " · " + getWorkerBadgeLabel(w);
+        if (sub && w) sub.textContent = (cur || "현장 근무") + " · " + (avatarEditorTeamDirty() ? avatarTeamLabel(teamVal) : getWorkerBadgeLabel(w));
         const b = document.getElementById("btnApplyAvatarModal");
-        if (b) b.textContent = avatarEditorRoleDirty() ? "변경 저장" : "이 초상화로 변경";
+        if (b) b.textContent = (avatarEditorRoleDirty() || avatarEditorTeamDirty()) ? "변경 저장" : "이 초상화로 변경";
       }
       function renderAvatarEditor() {
         const w = findWorker(avatarEdit.workerId);
@@ -3751,6 +3791,10 @@
         const roleVal = String(avatarEdit.role == null ? "" : avatarEdit.role).slice(0, ROLE_TEXT_MAX);
         const roleChips = ROLE_PRESET_CHIPS.map(function (label) {
           return `<button type="button" class="role-preset-chip" data-role-preset="${esc(label)}" aria-pressed="false">${esc(label)}</button>`;
+        }).join("");
+        const teamVal = avatarEditorTeamValue();
+        const teamOptions = AVATAR_TEAM_OPTIONS.map(function (o) {
+          return `<option value="${esc(o.value)}"${o.value === teamVal ? " selected" : ""}>${esc(o.label)}</option>`;
         }).join("");
         body.innerHTML = `
           <div class="avatar-edit-head">
@@ -3766,7 +3810,18 @@
             <input type="text" id="editWorkerRole" class="form-input sup-name-edit-input role-edit-input" maxlength="${ROLE_TEXT_MAX}" placeholder="예: 라인 오퍼레이터" value="${esc(roleVal)}" autocomplete="off" />
             <div class="role-preset-chips" role="group" aria-label="담당 공정 빠른 선택">${roleChips}</div>
           </div>
+          <div class="form-group">
+            <label class="form-label" for="avatarGroupSelect">배정 근무조</label>
+            <select id="avatarGroupSelect" class="form-select avatar-group-select" aria-label="배정 근무조">${teamOptions}</select>
+          </div>
           <div class="avatar-picker-host" id="editAvatarPicker"></div>`;
+        const teamSelect = document.getElementById("avatarGroupSelect");
+        if (teamSelect) {
+          teamSelect.addEventListener("change", function () {
+            avatarEdit.team = teamSelect.value;
+            refreshAvatarEditorState();
+          });
+        }
         const roleInput = document.getElementById("editWorkerRole");
         if (roleInput) {
           roleInput.addEventListener("input", function () {
@@ -3805,6 +3860,7 @@
         const curIdx = Number(w.avatarIdx) || 0;
         const curId = String(w.avatarId || avatarKeyFor(w) || "");
         const curName = String(w.avatarName || "");
+        const curTeam = workerTeamValue(w);
         avatarEdit = {
           workerId: w.id,
           workerName: w.name,
@@ -3820,6 +3876,8 @@
           origAvatarName: curName,
           role: curRole,
           origRole: curRole,
+          team: curTeam,
+          origTeam: curTeam,
           pickerQ: "",
           pickerRole: "all",
           pickerSort: "default",
@@ -3834,13 +3892,16 @@
         if (!w) { closeAvatarEditor(); return; }
         const roleDirty = avatarEditorRoleDirty();
         const avatarDirty = avatarEditorAvatarDirty();
-        if (!roleDirty && !avatarDirty) {
+        const teamDirty = avatarEditorTeamDirty();
+        if (!roleDirty && !avatarDirty && !teamDirty) {
           closeAvatarEditor();
           showToast("변경된 내용이 없습니다", "neutral");
           return;
         }
         const now = Date.now();
         const newRole = avatarEditorRoleValue();
+        const nextTeam = avatarEditorTeamValue();
+        const nextTeamLabel = avatarTeamLabel(nextTeam);
         if (avatarDirty) {
           w.avatarIdx = Number(avatarEdit.avatarIdx) || 0;
           w.avatarSrc = avatarEdit.avatarSrc || presetSrcOf(w.avatarIdx);
@@ -3848,6 +3909,37 @@
           w.avatarName = avatarEdit.avatarName || "";
           w.avatarCustom = false;
           w.avatarUpdatedAt = now;
+        }
+        if (teamDirty) {
+          if (isAuthMirrorWorker(w)) {
+            /* 실제 계정 미러 — 미배정은 authOverrides[authKey].group 을 비운다(원본 auth_users 불변) */
+            if (!nextTeam) {
+              w.group = "";
+              w.shift = "";
+            } else {
+              const parts = nextTeam.split(":");
+              w.group = parts[0] === "fixed" ? "fixed" : (parts[0] === "pack" ? "pack" : "prod");
+              w.shift = parts[0] === "fixed" ? "0" : String(parts[1] || "");
+            }
+          } else if (!nextTeam) {
+            /* 기존 배정 취소(assignWorkerToShift)와 동일 — 소속 팀(group)은 유지하고 조(shift)만 비운다 */
+            w.group = (w.group === "fixed" || w.group === "prod" || w.group === "pack") ? w.group : "prod";
+            w.shift = "";
+          } else {
+            const parts = nextTeam.split(":");
+            w.group = parts[0] === "fixed" ? "fixed" : (parts[0] === "pack" ? "pack" : "prod");
+            w.shift = parts[0] === "fixed" ? "0" : String(parts[1] || "");
+          }
+          w.metaUpdatedAt = now; /* 배정 변경 시각 — 기기 간 최신 우선 동기화 기준 */
+          /* 이 근무자를 리더로 연동한 근무조 밖으로 이동하면 낡은 리더 연동을 정리한다 */
+          (state.supervisors || []).forEach(function (sup) {
+            if (!sup || typeof sup !== "object") return;
+            if (sup.leaderWorkerId === w.id && !isWorkerAssignedToSup(w, sup)) {
+              sup.leaderWorkerId = "";
+              sup.leaderMode = "";
+              resetSupervisorToDefault(sup, now);
+            }
+          });
         }
         if (roleDirty) {
           if (isAuthMirrorWorker(w)) {
@@ -3867,6 +3959,8 @@
           const key = String(w.authKey);
           if (!state.authOverrides || typeof state.authOverrides !== "object") state.authOverrides = {};
           const ov = Object.assign({}, state.authOverrides[key] || {});
+          ov.group = (w.group === "fixed" || w.group === "prod" || w.group === "pack") ? w.group : "";
+          ov.shift = ov.group ? String(w.shift == null ? "" : w.shift) : "";
           if (w.roleOverride) ov.role = w.roleOverride;
           else delete ov.role;
           ov.metaUpdatedAt = Math.max(Number(ov.metaUpdatedAt) || 0, now);
@@ -3888,9 +3982,14 @@
           }
         } catch (err) {}
         closeAvatarEditor();
-        if (avatarDirty && roleDirty) showToast(`${w.name}님의 초상화·담당 공정이 변경되었습니다`, w.group || "neutral");
-        else if (roleDirty) showToast(`${w.name}님의 담당 공정이 '${w.role}'${roleJosaRo(w.role)} 변경되었습니다`, w.group || "neutral");
-        else showToast(`${w.name}님의 초상화가 변경되었습니다`, w.group || "neutral");
+        const toastAccent = w.group || "neutral";
+        if (avatarDirty && roleDirty && teamDirty) showToast(`${w.name}님의 초상화·담당 공정·배정 근무조가 ${nextTeamLabel}${roleJosaRo(nextTeamLabel)} 변경되었습니다`, toastAccent);
+        else if (avatarDirty && teamDirty) showToast(`${w.name}님의 초상화가 변경되고 ${nextTeamLabel}${roleJosaRo(nextTeamLabel)} 이동되었습니다`, toastAccent);
+        else if (roleDirty && teamDirty) showToast(`${w.name}님이 ${nextTeamLabel}${roleJosaRo(nextTeamLabel)} 이동되고 담당 공정이 '${w.role}'${roleJosaRo(w.role)} 변경되었습니다`, toastAccent);
+        else if (teamDirty) showToast(nextTeam ? `${w.name}님이 ${nextTeamLabel}${roleJosaRo(nextTeamLabel)} 이동되었습니다` : `${w.name}님이 미배정으로 변경되었습니다`, toastAccent);
+        else if (avatarDirty && roleDirty) showToast(`${w.name}님의 초상화·담당 공정이 변경되었습니다`, toastAccent);
+        else if (roleDirty) showToast(`${w.name}님의 담당 공정이 '${w.role}'${roleJosaRo(w.role)} 변경되었습니다`, toastAccent);
+        else showToast(`${w.name}님의 초상화가 변경되었습니다`, toastAccent);
       }
 
       // ===== 2027-01-01 근무조 리더(상주 파트장·조 주임) 초상화·이름 편집 =====
