@@ -28224,6 +28224,7 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="./roster-sync.js?v=20270101"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
 <script src="./login-gate.js?v=202612200030"></script>
@@ -52031,7 +52032,7 @@ paint()})();</script>
   var frame = document.getElementById('jisuShiftMgrFrame');
   if (!trigger || !modal || !frame) return;
 
-  var FRAME_URL = './shift-manager.html?v=20270101modal';
+  var FRAME_URL = './shift-manager.html?v=20270101neon';
   function isOpen() { return !modal.hasAttribute('hidden'); }
   function open() {
     if (frame.getAttribute('src') !== FRAME_URL) frame.setAttribute('src', FRAME_URL);
@@ -54210,27 +54211,46 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         delete e.img.dataset.inbFailedSrc;
         e.img.src = dataUrl;
         writeHeroPhoto(e.zone, dataUrl, editorKey);
-        /* 2027-01-01 편성관리 연동 — 이 구역 대표 근무자가 편성관리 근무자면 그 초상화도 함께 갱신(양방향) */
-        try { applyHeroPickToRoster(e.zone, dataUrl); } catch (_) {}
-        /* 지금 대표 근무자 지문과 함께 저장 — 같은 근무자가 유지되는 동안만 수동 사진이 우선하고, 근무자가 바뀌면 새 근무자 사진으로 전환 */
-        var repSig = heroRepSig(e.zone);
-        writeHeroManualSig(e.zone, editorKey, heroRepSig(e.zone));
-        /* RTDB jisu/state/zone_hero_photos/{zone} 로 실시간 동기화 — 실패해도 로컬 저장은 유지하고 토스트로 알린다 */
-        var remoteRec = { src: dataUrl, by: editorKey, kind: 'manual', updatedAt: Date.now(), sig: repSig };
-        cacheHeroRemotePhoto(e.zone, remoteRec);
-        var pendingHero = remoteWriteHeroPhoto(e.zone, remoteRec);
-        if (pendingHero && typeof pendingHero.then === 'function') {
-          pendingHero.then(function () {
-            heroToast('구역 사진이 저장되어 모든 기기에 동기화되었습니다.');
-          }).catch(function () {
-            heroToast('구역 사진은 이 기기에 저장됐지만 DB 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+        /* 2027-01-01 편성관리 연동 — 이 구역 대표 근무자가 편성관리 근무자면 그 초상화도 함께 갱신(양방향) ·
+           RTDB(jisu/state/shift_roster_sync_v1)에는 128px 썸네일만 올려 다른 기기의 편성관리 카드·구역 히어로에
+           즉시 반영한다. 대표 지문(sig)은 썸네일 기준으로 계산해 모든 기기에서 같은 값이 되게 한다. */
+        var finishHeroSync = function (rosterSrc) {
+          try { applyHeroPickToRoster(e.zone, rosterSrc || dataUrl); } catch (_) {}
+          /* 지금 대표 근무자 지문과 함께 저장 — 같은 근무자가 유지되는 동안만 수동 사진이 우선하고, 근무자가 바뀌면 새 근무자 사진으로 전환 */
+          var repSig = heroRepSig(e.zone);
+          writeHeroManualSig(e.zone, editorKey, repSig);
+          /* RTDB jisu/state/zone_hero_photos/{zone} 로 실시간 동기화 — 실패해도 로컬 저장은 유지하고 토스트로 알린다 */
+          var remoteRec = { src: dataUrl, by: editorKey, kind: 'manual', updatedAt: Date.now(), sig: repSig };
+          cacheHeroRemotePhoto(e.zone, remoteRec);
+          /* 2027-01-01 — 로스터 초상화는 128px 썸네일을 쓰므로, 방금 서버로 올린 480px 원본(remoteRec)이
+             가령 이 기기의 히어로에 보이도록 한 번 더 맞춘다(대표 지문 sig 가 같으면 원본을 우선 표시). */
+          try { syncAllZoneHeroPhotos(); } catch (_) {}
+          var pendingHero = remoteWriteHeroPhoto(e.zone, remoteRec);
+          if (pendingHero && typeof pendingHero.then === 'function') {
+            pendingHero.then(function () {
+              heroToast('구역 사진이 저장되어 모든 기기에 동기화되었습니다.');
+            }).catch(function () {
+              heroToast('구역 사진은 이 기기에 저장됐지만 DB 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+            });
+          } else {
+            heroToast('구역 사진은 이 기기에 저장됐지만 DB에 연결되지 않아 다른 기기로 전송되지 않았습니다.');
+          }
+          e.root.setAttribute('data-hero-source', 'manual');
+          reapplyHeroFx(e.img);
+          try { e.input.value = ''; } catch (_) {}
+        };
+        var rosterSyncMod = window.JISU_ROSTER_SYNC;
+        if (rosterSyncMod && typeof rosterSyncMod.compactAvatar === 'function') {
+          rosterSyncMod.compactAvatar(dataUrl).then(function (thumb) {
+            if (!heroEditorKey(e.zone)) return;
+            finishHeroSync(thumb || '');
+          }, function () {
+            if (!heroEditorKey(e.zone)) return;
+            finishHeroSync('');
           });
         } else {
-          heroToast('구역 사진은 이 기기에 저장됐지만 DB에 연결되지 않아 다른 기기로 전송되지 않았습니다.');
+          finishHeroSync('');
         }
-        e.root.setAttribute('data-hero-source', 'manual');
-        reapplyHeroFx(e.img);
-        try { e.input.value = ''; } catch (_) {}
       });
     });
     applyHeroPermission(root);
@@ -54706,7 +54726,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
      · 공유 저장소: localStorage['factory_shift_roster_v3'] (shift-manager 와 같은 출처)
      · 구역 → 편성팀 매핑: 생산A~H → 생산(prod), 포장 2·3동 → 포장(pack), 입고·출고·피치·환경 → 상주(fixed)
      · 교대(1~4조)는 기존 4조 2교대 엔진(shiftWorkingCrews)으로 지금 근무 중인 조만 표시한다.
-     · localStorage 만 사용(Firebase RTDB 스키마 변경 없음) → 다른 기기와의 자동 동기화는 제한. */
+     · 2027-01-01 실시간 동기화 추가 — roster-sync.js 가 같은 저장소를 RTDB jisu/state/shift_roster_sync_v1 과
+       기기별 최신 우선(avatarUpdatedAt·metaUpdatedAt)으로 양방향 동기화한다(모바일 업로드 사진 → 데스크탑 근무자 이미지). */
   var SHIFT_ROSTER_KEY = 'factory_shift_roster_v3';
   var ZONE_ROSTER_GROUP = {
     'production-a': 'prod', 'production-b': 'prod', 'production-c': 'prod', 'production-d': 'prod',
@@ -54761,7 +54782,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         key: 'shift:' + String(w.id || ('idx-' + i)),
         rosterWorkerId: String(w.id || ('idx-' + i)),
         name: String(w.name || '근무자'),
-        photo: rosterSafeAvatar(w.avatarSrc),
+        photo: rosterSafeAvatar(w.avatarSrc || w.avatar),
         at: 0, /* 편성관리 목록 순서를 대표 순서로 유지(수정 시각 정렬로 대표가 바뀌지 않게) */
         me: false, temp: false,
         crew: crewLabel,
@@ -54788,7 +54809,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (!rep || rep.source !== 'roster' || !rep.rosterWorkerId) return false;
     var roster = readShiftRoster();
     if (!roster) return false;
-    var changed = false;
+    var changed = false, changedWorker = null;
     for (var i = 0; i < roster.workers.length; i++) {
       var w = roster.workers[i];
       if (!w || typeof w !== 'object') continue;
@@ -54800,11 +54821,20 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       w.avatarName = '직접 업로드';
       w.avatarCustom = true;
       w.avatarUpdatedAt = Date.now();
+      changedWorker = w;
       changed = true;
       break;
     }
     if (!changed) return false;
-    try { localStorage.setItem(SHIFT_ROSTER_KEY, JSON.stringify(roster)); } catch (_) { return false; }
+    try {
+      localStorage.setItem(SHIFT_ROSTER_KEY, JSON.stringify(roster));
+      /* 2027-01-01 실시간 동기화 — 바뀐 근무자(128px 썸네일)를 RTDB 로 올려 다른 기기의 편성관리 카드에도 즉시 반영 */
+      try {
+        if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushWorkers === 'function') {
+          window.JISU_ROSTER_SYNC.pushWorkers([changedWorker]);
+        }
+      } catch (_) {}
+    } catch (_) { return false; }
     notifyShiftRosterChanged();
     return true;
   }

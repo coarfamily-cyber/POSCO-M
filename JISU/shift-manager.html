@@ -338,19 +338,8 @@
       width: 100%;
     }
 
-    /* 2027-01-01 수뽕 님 지시 — 카드 왼쪽 형광 상태 액센트(근무중=네온 민트 · 대기=일렉트릭 시안 · 휴무=핫 코랄) */
-    .sup-card.status-on {
-      box-shadow: inset 4px 0 0 0 #22FF88, inset 18px 0 16px -14px rgba(34, 255, 136, 0.55);
-    }
-
-    .sup-card.status-standby {
-      box-shadow: inset 4px 0 0 0 #00DCFF, inset 18px 0 16px -14px rgba(0, 229, 255, 0.50);
-    }
-
-    .sup-card.status-off {
-      box-shadow: inset 4px 0 0 0 #FF3B6B, inset 18px 0 16px -14px rgba(255, 59, 107, 0.50);
-    }
-
+    /* 2027-01-01 수뽕 님 지시 — 카드 왼쪽 형광 상태 액센트(4px 왼쪽 띠·글로우)는 넣지 않는다("사각형 앞에 왼쪽선에 색상은 넣지마").
+       근무 상태는 오른쪽 형광 상태 배지(근무중·대기·휴무)로만 표시한다. */
     .sup-card:hover {
       background: var(--surface-elevated);
       border-color: var(--border-strong);
@@ -1232,7 +1221,12 @@
       border-radius: var(--radius-sm);
       background: var(--surface-deep);
       border: 1px solid var(--border);
+      /* 2027-01-01 — 행 전체가 배정/배정 취소 버튼이다(안내 문구 "근무자를 터치하면 …"). 모바일 터치 강조 제거 */
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
+
+    .assign-item:active { background: var(--surface-elevated); }
 
     .assign-item:hover {
       border-color: var(--border-strong);
@@ -1653,6 +1647,25 @@
   <!-- Toast Container -->
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
+  <!-- 2027-01-01 편성·초상화 실시간 동기화 — index.html 과 같은 Firebase RTDB(jisu/state)를 쓴다.
+       SDK·인증이 없거나 오프라인이어도 localStorage 동작은 그대로(roster-sync.js 가 조용히 재시도). -->
+  <script>
+    window.JISU_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyA8b5Am0NOyZlN3hzlYWFcJN-8J4qkrICc",
+      authDomain: "posco-m-jisu.firebaseapp.com",
+      databaseURL: "https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "posco-m-jisu",
+      storageBucket: "posco-m-jisu.firebasestorage.app",
+      messagingSenderId: "1036931213595",
+      appId: "1:1036931213595:web:132e909e0435bccce7cbbe"
+    };
+    window.JISU_DB_ROOT = "jisu";
+  </script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="./roster-sync.js?v=20270101"></script>
+
   <script>
     (function () {
       "use strict";
@@ -1695,7 +1708,8 @@
       }
       function avatarSrcFor(target) {
         if (target && typeof target === "object") {
-          const saved = safeAvatarSrc(target.avatarSrc);
+          /* 2027-01-01 — 저장 형식이 다른 예전 데이터(avatar)도 함께 읽는다: avatarSrc 우선, 없으면 avatar */
+          const saved = safeAvatarSrc(target.avatarSrc) || safeAvatarSrc(target.avatar);
           if (saved) return saved;
           return presetSrcOf(target.avatarIdx);
         }
@@ -1826,6 +1840,13 @@
               nextWorkerNum: state.nextWorkerNum,
             })
           );
+        } catch (err) {}
+        /* 2027-01-01 실시간 동기화 — 로컬에서 바뀐 근무자 초상화·배정을 RTDB(jisu/state/shift_roster_sync_v1)로 올린다.
+           (스냅샷 도착 전이거나 로그인 전이면 roster-sync.js 가 안전하게 건너뛰고, 연결되면 이어서 올린다) */
+        try {
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushWorkers === "function") {
+            window.JISU_ROSTER_SYNC.pushWorkers(workersOut);
+          }
         } catch (err) {}
         if (!silent) notifyRosterChanged();
       }
@@ -2178,6 +2199,7 @@
 
         if (worker.group === nextGroup && worker.shift === nextShift) {
           worker.shift = "";
+          worker.metaUpdatedAt = Date.now(); /* 배정 변경 시각 — 기기 간 최신 우선 동기화 기준 */
           saveState();
           renderAll();
           showToast(`${worker.name} · ${prevLabel} 배정 취소`, "neutral");
@@ -2186,6 +2208,7 @@
 
         worker.group = nextGroup;
         worker.shift = nextShift;
+        worker.metaUpdatedAt = Date.now(); /* 배정 변경 시각 — 기기 간 최신 우선 동기화 기준 */
         saveState();
         renderAll();
         showToast(`${worker.name} · ${prevLabel} → ${getWorkerBadgeLabel(worker)} 배정 완료`, nextGroup);
@@ -2507,7 +2530,7 @@
                 ? (w.group === "fixed" && w.shift === "0")
                 : (w.shift === sup.shift && w.group === modalContext.targetGroup);
               return `
-                <div class="assign-item">
+                <div class="assign-item" role="button" tabindex="0" data-modal-assign="${esc(w.id)}" title="${esc(isHere ? w.name + " · 다시 터치하여 배정 취소" : w.name + " · 터치하여 " + targetLabel + "에 배정")}">
                   <div class="assign-item-left">
                     <div class="assign-avatar" data-edit-avatar="${esc(w.id)}" title="터치하여 초상화 변경">${buildAvatarHtml(w)}</div>
                     <div>
@@ -2612,6 +2635,7 @@
           avatarId: modalContext.avatarId || avatarKeyFor(modalContext.avatarIdx),
           avatarName: modalContext.avatarName || "",
           avatarUpdatedAt: Date.now(),
+          metaUpdatedAt: Date.now(),
         });
         state.nextWorkerNum += 1;
         state.selectedSupervisorId = sup.id;
@@ -2682,6 +2706,11 @@
         w.avatarUpdatedAt = Date.now();
         saveState();
         renderAll();
+        /* 2027-01-01 버그 수정("초상화 변경했는데 적용이 안되네") — 뒤에 열려 있는 '기존 근무자 배정' 목록의
+           초상화도 방금 바뀐 이미지로 즉시 다시 그린다(renderAll 은 workerModal 을 다시 그리지 않았다). */
+        try {
+          if (document.getElementById("workerModal").classList.contains("open")) renderModal();
+        } catch (err) {}
         closeAvatarEditor();
         showToast(`${w.name}님의 초상화가 변경되었습니다`, w.group || "neutral");
       }
@@ -2810,10 +2839,22 @@
         }
         const assignBtn = e.target.closest("[data-modal-assign]");
         if (assignBtn) {
+          /* 2027-01-01 — 행 전체 터치·버튼 클릭 모두 배정/배정 취소로 동작. 다시 그려도 목록 스크롤 위치는 유지 */
+          const bodyEl = document.getElementById("modalBody");
+          const keepScroll = bodyEl ? bodyEl.scrollTop : 0;
           assignWorkerToShift(assignBtn.dataset.modalAssign, modalContext.supId, modalContext.targetGroup);
           renderModal();
+          const nb = document.getElementById("modalBody");
+          if (nb) nb.scrollTop = keepScroll;
           return;
         }
+      });
+      document.getElementById("modalBody").addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const row = e.target.closest && e.target.closest(".assign-item[data-modal-assign]");
+        if (!row || e.target !== row) return;
+        e.preventDefault();
+        row.click();
       });
 
       document.getElementById("modalBody").addEventListener("change", (e) => {
@@ -2862,6 +2903,10 @@
         if (!state.supervisors.some((s) => s.id === curSel)) state.selectedSupervisorId = next.selectedSupervisorId;
         renderAll();
         if (document.getElementById("avatarModal").classList.contains("open")) renderAvatarEditor();
+        /* 2027-01-01 — 다른 기기에서 바뀐 초상화를 받았을 때 열려 있는 '기존 근무자 배정' 목록도 바로 갱신 */
+        try {
+          if (document.getElementById("workerModal").classList.contains("open")) renderModal();
+        } catch (err) {}
       }
       window.addEventListener("storage", (ev) => {
         if (ev && ev.key === STORAGE_KEY) reloadFromSharedStorage();
@@ -2870,6 +2915,10 @@
         if (ev.origin !== window.location.origin) return;
         const d = ev.data;
         if (d && typeof d === "object" && d.type === ROSTER_UPDATED_MSG) reloadFromSharedStorage();
+      });
+      /* 2027-01-01 RTDB 실시간 동기화(roster-sync.js)가 다른 기기의 초상화·배정을 이 기기 저장소에 합치면 다시 그린다 */
+      document.addEventListener("jisu-shift-roster-changed", () => {
+        try { reloadFromSharedStorage(); } catch (err) {}
       });
 
       document.addEventListener("keydown", (e) => {
@@ -2913,6 +2962,10 @@
       renderAll();
       /* 기존 저장분(avatarSrc 없던 근무자)에 초상화 소스 필드를 채워 구역 대시보드와 공유 */
       saveState(true);
+      /* 2027-01-01 실시간 동기화 — 첫 스냅샷이 이 저장보다 먼저 왔을 수 있어 한 번 더 병합한다 */
+      try {
+        if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.recheck === "function") window.JISU_ROSTER_SYNC.recheck();
+      } catch (err) {}
     })();
   </script>
 </body>
