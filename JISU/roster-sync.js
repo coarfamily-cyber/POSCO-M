@@ -11,6 +11,9 @@
        - avatarSrc 는 Riot Data Dragon URL 그대로 또는 128px 이하 썸네일(dataURL ≤ 15,000자)만 올린다.
          (운영 RTDB 무료 Spark 트래픽을 지키기 위해 원본 업로드 사진은 올리지 않는다)
        - 루트 clearedAt: shift-manager 의 '초기화'가 모든 기기에 적용되게 하는 시각.
+       - 2027-01-01 일반 근무자 삭제: deletedWorkers/{id} = deletedAt(ms) tombstone.
+         삭제 시각이 workers/{id} 의 최신 수정 시각(avatarUpdatedAt·metaUpdatedAt)보다 최신이면
+         그 근무자를 모든 기기의 편성 명단에서 제거한다(되살아남 방지). '초기화'는 tombstone 을 지운다.
    · 2027-01-01 실제 가입 계정(jisu/auth_users) 미러의 편성·초상화·담당 공정 덮어쓰기:
        - jisu/state/shift_roster_sync_v1/authWorkers/{authKey} = { authKey, group, shift, role,
            avatarIdx, avatarId, avatarName, avatarCustom, avatarSrc, avatarUpdatedAt, metaUpdatedAt }
@@ -38,10 +41,11 @@
   var attached = false, ref = null, cb = null, errCb = null;
   var authHooked = false, authUid = '', retryTimer = null, retryTries = 0;
   var hasSnapshot = false, lastRaw = null;
-  var lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, clearedAt: 0 };
+  var lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, deletedWorkers: {}, clearedAt: 0 };
   var pushTimer = null, pendingIds = {}, pendingAll = false;
   var pendingSupIds = {}, pendingSupAll = false;
   var pendingAuthKeys = {}, pendingAuthAll = false;
+  var pendingDeletes = {};   /* 2027-01-01 삭제 tombstone: id → deletedAt(ms) */
   var warned = {};
 
   function warnOnce(key, msg, err) {
@@ -315,11 +319,42 @@
       var rec = normalizeRemoteAuthOverride(k, ra[k]);
       if (rec) remoteAuth[rec.key] = rec;
     });
-    lastRemote = { workers: remoteWorkers, supervisors: remoteSups, authWorkers: remoteAuth, clearedAt: ts(val.clearedAt) };
+    /* 2027-01-01 삭제 tombstone: deletedWorkers/{id} = deletedAt(ms) (또는 {deletedAt}) */
+    var rd = (val.deletedWorkers && typeof val.deletedWorkers === 'object') ? val.deletedWorkers : {};
+    var remoteDeleted = {};
+    Object.keys(rd).forEach(function (k) {
+      var did = safeId(k);
+      if (!did) return;
+      var rawD = rd[k];
+      var dt = (rawD && typeof rawD === 'object') ? ts(rawD.deletedAt || rawD.at || rawD.ts) : ts(rawD);
+      if (dt > 0) remoteDeleted[did] = dt;
+    });
+    lastRemote = { workers: remoteWorkers, supervisors: remoteSups, authWorkers: remoteAuth, deletedWorkers: remoteDeleted, clearedAt: ts(val.clearedAt) };
 
     var roster = readRoster();
     if (!roster) return;       /* 이 기기에 편성 데이터가 생기기 전에는 건드리지 않는다 */
     var changed = false, needPush = [], needSupPush = false;
+
+    /* 1-0) 2027-01-01 삭제 tombstone — 원격·로컬 삭제 기록을 합치고, 삭제 시각이 근무자 최신 수정 시각보다
+       최신이면 그 근무자를 로컬 명단에서도 제거한다(다른 기기에서 되살아나지 않게). */
+    if (!roster.deletedWorkers || typeof roster.deletedWorkers !== 'object' || Array.isArray(roster.deletedWorkers)) roster.deletedWorkers = {};
+    var localDeleted = roster.deletedWorkers;
+    Object.keys(remoteDeleted).forEach(function (id) {
+      var t = remoteDeleted[id];
+      if (t > ts(localDeleted[id])) { localDeleted[id] = t; changed = true; }
+    });
+    if (roster.workers.length) {
+      var beforeDelCount = roster.workers.length;
+      roster.workers = roster.workers.filter(function (w) {
+        if (!w || typeof w !== 'object') return true;
+        var id = safeId(w.id);
+        if (!id) return true;
+        var delT = Math.max(ts(localDeleted[id]), ts(remoteDeleted[id]));
+        if (delT > 0 && delT >= workerMaxTs(w)) return false;
+        return true;
+      });
+      if (roster.workers.length !== beforeDelCount) changed = true;
+    }
 
     /* 1) 원격 초기화(clearedAt) — 그 시각 이전에 마지막으로 수정된 로컬 근무자는 제거 */
     var localCleared = ts(roster.syncClearedAt);
@@ -368,6 +403,8 @@
       if (seen[id]) return;
       var r = remoteWorkers[id];
       if (!r.metaValid) return;
+      var delT = Math.max(ts(localDeleted[id]), ts(remoteDeleted[id]));
+      if (delT > 0 && delT >= workerMaxTs(r)) return;   /* 삭제된 근무자는 되살리지 않는다 */
       if (lastRemote.clearedAt && workerMaxTs(r) < lastRemote.clearedAt) return;
       roster.workers.push({
         id: r.id, name: r.name, role: r.role, group: r.group, shift: r.shift,
@@ -531,6 +568,9 @@
   function pushOne(db, pay) {
     var r = lastRemote.workers[pay.id] || null;
     var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
+    /* 삭제 tombstone 이 더 최신이면 삭제된 근무자를 다시 올리지 않는다 */
+    var delT = ts((lastRemote.deletedWorkers || {})[pay.id]);
+    if (delT > 0 && delT >= Math.max(pay.avatarUpdatedAt, pay.metaUpdatedAt)) return;
     var needAv = !!pay.avatarSrc && pay.avatarUpdatedAt > rAv;
     var needMeta = !!pay.group && pay.metaUpdatedAt > rMeta;
     if (!needAv && !needMeta) return;
@@ -588,14 +628,33 @@
       return;
     }
     var roster = readRoster();
-    if (!roster) { pendingIds = {}; pendingAll = false; pendingSupIds = {}; pendingSupAll = false; pendingAuthKeys = {}; pendingAuthAll = false; return; }
+    if (!roster) { pendingIds = {}; pendingAll = false; pendingSupIds = {}; pendingSupAll = false; pendingAuthKeys = {}; pendingAuthAll = false; pendingDeletes = {}; return; }
     var want = pendingAll ? null : pendingIds;
     pendingIds = {}; pendingAll = false;
     var wantSup = pendingSupAll ? null : pendingSupIds;
     pendingSupIds = {}; pendingSupAll = false;
     var wantAuth = pendingAuthAll ? null : pendingAuthKeys;
     pendingAuthKeys = {}; pendingAuthAll = false;
+    var wantDel = pendingDeletes;
+    pendingDeletes = {};
     var db = dbHandle(); if (!db) return;
+    Object.keys(wantDel).forEach(function (id) {
+      var delTs = ts(wantDel[id]);
+      if (!delTs || delTs <= ts((lastRemote.deletedWorkers || {})[id])) return;
+      try {
+        var fields = {};
+        fields['deletedWorkers/' + id] = delTs;
+        fields['workers/' + id] = null;
+        var pd = db.ref(PATH).update(fields);
+        if (pd && typeof pd.then === 'function') {
+          pd.then(function () {
+            if (!lastRemote.deletedWorkers) lastRemote.deletedWorkers = {};
+            lastRemote.deletedWorkers[id] = Math.max(ts(lastRemote.deletedWorkers[id]), delTs);
+            delete lastRemote.workers[id];
+          }, function (err) { warnOnce('delPush', '근무자 삭제를 DB에 반영하지 못했습니다.', err); });
+        }
+      } catch (err) { warnOnce('delPush2', '근무자 삭제를 DB에 반영하지 못했습니다.', err); }
+    });
     roster.workers.forEach(function (w) {
       if (!w || typeof w !== 'object') return;
       var id = safeId(w.id);
@@ -651,14 +710,40 @@
     if (any) schedulePush();
   }
   function pushAll() { pendingAll = true; pendingSupAll = true; pendingAuthAll = true; schedulePush(); }
+  /* 2027-01-01 삭제 tombstone 올리기 — 로컬 deletedWorkers{id: ts} 중 원격보다 최신인 것만 큐에 넣는다 */
+  function pushDeletes(map) {
+    if (!map || typeof map !== 'object') return;
+    var any = false;
+    Object.keys(map).forEach(function (k) {
+      var id = safeId(k);
+      var t = ts(map[k]);
+      if (!id || !t) return;
+      if (t > ts((lastRemote.deletedWorkers || {})[id])) { pendingDeletes[id] = t; any = true; }
+    });
+    if (any) schedulePush();
+  }
+  /* '초기화'가 기본 근무자를 다시 보이게 할 때 — 원격 삭제 tombstone 을 모두 지운다 */
+  function clearDeletions() {
+    pendingDeletes = {};
+    if (!authReady()) return Promise.resolve(false);
+    var db = dbHandle(); if (!db) return Promise.resolve(false);
+    try {
+      var p = db.ref(PATH + '/deletedWorkers').remove();
+      return Promise.resolve(p).then(function () {
+        lastRemote.deletedWorkers = {};
+        return true;
+      }, function () { return false; });
+    } catch (_) { return Promise.resolve(false); }
+  }
   function clearRemote() {
     if (!authReady()) return Promise.resolve(false);
     var db = dbHandle(); if (!db) return Promise.resolve(false);
     var now = Date.now();
+    pendingDeletes = {};
     try {
       var p = db.ref(PATH).set({ clearedAt: now });
       return Promise.resolve(p).then(function () {
-        lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, clearedAt: now };
+        lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, deletedWorkers: {}, clearedAt: now };
         return true;
       }, function () { return false; });
     } catch (_) { return Promise.resolve(false); }
@@ -701,11 +786,13 @@
     path: PATH, storageKey: STORAGE_KEY, maxAvatarChars: MAX_AVATAR_CHARS, maxAvatarPx: MAX_AVATAR_PX,
     compactAvatar: compactAvatar,
     pushWorkers: pushWorkers, pushSupervisors: pushSupervisors, pushAuthWorkers: pushAuthWorkers, pushAll: pushAll, clearRemote: clearRemote,
+    pushDeletes: pushDeletes, clearDeletions: clearDeletions,
     recheck: recheck, ensure: ensureAttached,
     state: function () {
       return { attached: attached, auth: authReady(), hasSnapshot: hasSnapshot,
         remoteWorkers: Object.keys(lastRemote.workers).length,
         remoteAuthWorkers: Object.keys(lastRemote.authWorkers || {}).length,
+        remoteDeleted: Object.keys(lastRemote.deletedWorkers || {}).length,
         clearedAt: lastRemote.clearedAt };
     }
   };

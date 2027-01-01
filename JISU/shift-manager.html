@@ -1550,6 +1550,28 @@
       display: flex; align-items: center; justify-content: center; pointer-events: none;
     }
     #avatarModal { z-index: 120; }
+    #deleteWorkerModal { z-index: 130; }
+
+    /* ===== 2027-01-01 일반 근무자 완전 삭제 — 초상화 변경 모달 푸터 왼쪽 [삭제] (실제 계정·리더 편집은 숨김) ===== */
+    .modal-foot.avatar-foot { justify-content: space-between; }
+    .avatar-foot-left { display: flex; align-items: center; min-width: 0; flex: 1 1 auto; gap: 8px; }
+    .avatar-foot-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .btn-delete-worker {
+      height: 34px; padding: 0 12px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(235, 112, 112, 0.36);
+      background: rgba(235, 112, 112, 0.07);
+      color: #ef8f8f; font-size: 12px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .btn-delete-worker:hover { background: rgba(235, 112, 112, 0.16); border-color: rgba(235, 112, 112, 0.58); color: #ffb1b1; }
+    .btn-delete-worker:active { transform: scale(0.98); }
+    .avatar-auth-note {
+      font-size: 10.5px; line-height: 1.25; color: var(--text-muted);
+      white-space: normal; word-break: keep-all; min-width: 0;
+    }
+    .btn-delete-worker[hidden], .avatar-auth-note[hidden] { display: none !important; }
 
     /* ===== 2027-01-01 담당 공정 편집 — 초상화 변경 모달 입력 + 빠른 추천 칩 ===== */
     .role-edit-input { font-weight: 600; }
@@ -1628,6 +1650,11 @@
       .avatar-pick-name { font-size: 9px; }
       .avatar-picker-scroll { max-height: 220px; }
       .toast-wrap { left: 12px; right: 12px; bottom: 14px; }
+      .modal-foot.avatar-foot { gap: 6px; padding: 10px 12px; }
+      .avatar-foot-left { gap: 6px; }
+      .avatar-foot-right { gap: 6px; }
+      .avatar-foot-right .btn-secondary, .avatar-foot-right .btn-primary { padding: 0 10px; }
+      .btn-delete-worker { padding: 0 10px; }
     }
   </style>
 </head>
@@ -1788,9 +1815,39 @@
         </button>
       </div>
       <div class="modal-body" id="avatarModalBody"></div>
+      <div class="modal-foot avatar-foot" id="avatarModalFoot">
+        <div class="avatar-foot-left">
+          <button type="button" class="btn-delete-worker" id="btnDeleteWorker" title="편성 명단에서 삭제" hidden>삭제</button>
+          <span class="avatar-auth-note" id="avatarAuthNote" hidden>실제 계정은 삭제할 수 없어요</span>
+        </div>
+        <div class="avatar-foot-right">
+          <button type="button" class="btn-secondary" id="btnCancelAvatarModal">취소</button>
+          <button type="button" class="btn-primary" id="btnApplyAvatarModal">이 초상화로 변경</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Worker Confirm Modal (2027-01-01 일반 근무자 완전 삭제 확인 — resetModal 과 같은 스타일) -->
+  <div class="modal-backdrop" id="deleteWorkerModal" role="dialog" aria-modal="true" aria-labelledby="deleteWorkerTitle">
+    <div class="modal" style="max-width: 360px;">
+      <div class="modal-head">
+        <h3 class="modal-title" id="deleteWorkerTitle">근무자 삭제</h3>
+        <button type="button" class="modal-close" id="btnCloseDeleteWorker" aria-label="닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="deleteWorkerMsg" style="font-size: 13px; color: var(--text-secondary); line-height: 1.55;"></p>
+        <p style="font-size: 11.5px; color: var(--text-muted); line-height: 1.5; margin-top: 8px;">
+          삭제한 근무자는 편성 명단에서 완전히 사라지며 모든 기기에 함께 반영됩니다.
+        </p>
+      </div>
       <div class="modal-foot">
-        <button type="button" class="btn-secondary" id="btnCancelAvatarModal">취소</button>
-        <button type="button" class="btn-primary" id="btnApplyAvatarModal">이 초상화로 변경</button>
+        <button type="button" class="btn-secondary" id="btnCancelDeleteWorker">취소</button>
+        <button type="button" class="btn-danger" id="btnConfirmDeleteWorker">삭제</button>
       </div>
     </div>
   </div>
@@ -1815,7 +1872,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="./roster-sync.js?v=20270101c"></script>
+  <script src="./roster-sync.js?v=20270101d"></script>
 
   <script>
     (function () {
@@ -2241,12 +2298,19 @@
           supervisors: clone(DEFAULT_SUPERVISORS),
           workers: clone(DEFAULT_WORKERS),
           authOverrides: {},
+          deletedWorkers: {},
           selectedSupervisorId: "shift-1",
           teamTab: "all",
           shiftFilter: "all",
           search: "",
           nextWorkerNum: 13,
         };
+      }
+      /* 2027-01-01 삭제 tombstone 비교용 — 근무자의 마지막 수정(초상화·배정) 시각 */
+      function workerSyncTs(w) {
+        if (!w || typeof w !== "object") return 0;
+        const a = Number(w.avatarUpdatedAt) || 0, m = Number(w.metaUpdatedAt) || 0;
+        return Math.max(a > 0 ? a : 0, m > 0 ? m : 0);
       }
 
       function loadState() {
@@ -2264,11 +2328,25 @@
           /* 2027-01-01 실제 가입 계정 미러(auth_)는 workers 배열에 저장하지 않는다 — 예전 저장분은 내리고
              덮어쓰기(편성·초상화)만 authOverrides 로 읽는다. */
           const authOverridesIn = (parsed.authOverrides && typeof parsed.authOverrides === "object" && !Array.isArray(parsed.authOverrides)) ? parsed.authOverrides : {};
-          const workersIn = parsed.workers.filter(function (w) { return !isAuthMirrorWorker(w); });
+          /* 2027-01-01 삭제 tombstone — 삭제 시각이 근무자 최신 수정 시각보다 최신이면 명단에서 제외(새로고침·다른 기기에서도 유지) */
+          const deletedIn = (parsed.deletedWorkers && typeof parsed.deletedWorkers === "object" && !Array.isArray(parsed.deletedWorkers)) ? parsed.deletedWorkers : {};
+          const deletedClean = {};
+          Object.keys(deletedIn).forEach(function (k) {
+            const t = Number(deletedIn[k]) || 0;
+            if (k && t > 0) deletedClean[k] = t;
+          });
+          const workersIn = parsed.workers.filter(function (w) {
+            if (!w || typeof w !== "object") return false;
+            if (isAuthMirrorWorker(w)) return false;
+            const t = Number(deletedClean[w.id]) || 0;
+            if (t > 0 && t >= workerSyncTs(w)) return false;
+            return true;
+          });
           return {
             supervisors: parsed.supervisors,
             workers: workersIn,
             authOverrides: authOverridesIn,
+            deletedWorkers: deletedClean,
             selectedSupervisorId: parsed.selectedSupervisorId,
             teamTab: parsed.teamTab || "all",
             shiftFilter: parsed.shiftFilter || "all",
@@ -2341,6 +2419,7 @@
               supervisors: supervisorsOut,
               workers: workersOut,
               authOverrides: authOverridesOut,
+              deletedWorkers: state.deletedWorkers || {},
               selectedSupervisorId: state.selectedSupervisorId,
               teamTab: state.teamTab,
               shiftFilter: state.shiftFilter,
@@ -2359,6 +2438,10 @@
           }
           if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushAuthWorkers === "function") {
             window.JISU_ROSTER_SYNC.pushAuthWorkers(Object.keys(authOverridesOut));
+          }
+          /* 2027-01-01 삭제 tombstone 을 RTDB(deletedWorkers/<id>)로 올려 다른 기기에서도 되살아나지 않게 한다 */
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushDeletes === "function") {
+            window.JISU_ROSTER_SYNC.pushDeletes(state.deletedWorkers || {});
           }
         } catch (err) {}
         if (!silent) notifyRosterChanged();
@@ -3018,6 +3101,15 @@
           if (!sup || typeof sup !== "object") return;
           let mode = sup.leaderMode === "manual" ? "manual" : (sup.leaderMode === "auto" ? "auto" : (sup.leaderMode === "off" ? "off" : ""));
           let linked = sup.leaderWorkerId ? state.workers.find(function (w) { return w.id === sup.leaderWorkerId; }) || null : null;
+          /* 2027-01-01 삭제된 근무자를 가리키던 리더 연동 정리 — 연동을 깨고 기본 이름·초상화로 되돌린 뒤 필요하면 자동 재연동 */
+          if (sup.leaderWorkerId && !linked) {
+            sup.leaderWorkerId = "";
+            changed = true;
+            if (mode === "manual" || mode === "auto") {
+              mode = "";
+              if (resetSupervisorToDefault(sup, now)) changed = true;
+            }
+          }
           if (!mode && linked) mode = "manual";
           if (mode === "off") return; /* 리더 편집 모달에서 직접 바꾼 값 — 자동 연동하지 않는다 */
           if (mode === "manual" && linked) {
@@ -3602,6 +3694,22 @@
         const b = document.getElementById("btnApplyAvatarModal");
         if (b) b.textContent = applyLabel;
       }
+      /* 2027-01-01 초상화 변경 모달 푸터 — 일반 근무자만 [삭제], 실제 계정은 안내 문구, 리더 편집 모드는 둘 다 숨김 */
+      function refreshAvatarFooter() {
+        const delBtn = document.getElementById("btnDeleteWorker");
+        const note = document.getElementById("avatarAuthNote");
+        if (!delBtn) return;
+        let showDel = false, showNote = false;
+        if (avatarModalMode === "worker") {
+          const w = findWorker(avatarEdit.workerId);
+          if (w) {
+            if (isAuthMirrorWorker(w)) showNote = true;
+            else showDel = true;
+          }
+        }
+        delBtn.hidden = !showDel;
+        if (note) note.hidden = !showNote;
+      }
       /* 2027-01-01 담당 공정 편집 — 초상화 변경 모달의 빠른 추천 칩(한 번 터치로 입력) */
       const ROLE_PRESET_CHIPS = ["설비 점검", "라인 오퍼레이터", "사출 공정", "조립 공정", "품질 확인", "포장 라인", "라벨링·출하", "입고", "출고", "환경", "피치", "자재 관리"];
       const ROLE_TEXT_MAX = 30;
@@ -3717,6 +3825,7 @@
           pickerSort: "default",
         };
         renderAvatarEditor();
+        refreshAvatarFooter();
         document.getElementById("avatarModal").classList.add("open");
       }
       function applyAvatarEditor() {
@@ -3802,6 +3911,7 @@
         };
         setAvatarModalChrome(sup.kind === "fixed" ? "상주 파트장 편집" : "근무조 주임 편집", "저장");
         renderSupervisorEditor();
+        refreshAvatarFooter();
         document.getElementById("avatarModal").classList.add("open");
         loadDdChampions();
       }
@@ -3869,6 +3979,58 @@
         } catch (err) {}
         closeAvatarEditor();
         showToast(`${sup.name} 정보가 저장되었습니다`, sup.kind === "fixed" ? "fixed" : "neutral");
+      }
+
+      // ===== 2027-01-01 일반 근무자 완전 삭제(확인창 · 실제 계정 보호) =====
+      let deleteTarget = null;
+      function openDeleteWorkerConfirm() {
+        if (avatarModalMode !== "worker") return;
+        const w = findWorker(avatarEdit.workerId);
+        if (!w) return;
+        if (isAuthMirrorWorker(w)) {
+          /* 실제 계정(jisu/auth_users 미러)은 절대 삭제하지 않는다 */
+          showToast("실제 계정은 삭제할 수 없어요", "neutral");
+          return;
+        }
+        deleteTarget = { id: w.id, name: w.name };
+        const msg = document.getElementById("deleteWorkerMsg");
+        if (msg) msg.innerHTML = `<strong style="color: var(--text);">${esc(w.name)}</strong>님을 편성 명단에서 삭제할까요?`;
+        const m = document.getElementById("deleteWorkerModal");
+        if (m) m.classList.add("open");
+      }
+      function closeDeleteWorkerConfirm() {
+        const m = document.getElementById("deleteWorkerModal");
+        if (m) m.classList.remove("open");
+        deleteTarget = null;
+      }
+      function confirmDeleteWorker() {
+        const id = deleteTarget && deleteTarget.id;
+        if (!id) { closeDeleteWorkerConfirm(); return; }
+        const w = findWorker(id);
+        if (!w || isAuthMirrorWorker(w)) { closeDeleteWorkerConfirm(); return; }
+        const name = w.name;
+        const now = Date.now();
+        state.workers = state.workers.filter(function (x) { return !x || x.id !== id; });
+        /* 삭제된 근무자를 가리키던 리더(상주 파트장·조 주임) 연동 정리 */
+        (state.supervisors || []).forEach(function (sup) {
+          if (!sup || typeof sup !== "object") return;
+          if (sup.leaderWorkerId === id) {
+            sup.leaderWorkerId = "";
+            sup.leaderMode = "";
+            resetSupervisorToDefault(sup, now);
+          }
+        });
+        if (!state.deletedWorkers || typeof state.deletedWorkers !== "object") state.deletedWorkers = {};
+        state.deletedWorkers[id] = now;
+        syncLeaderLinks(now); /* 남은 리더 후보가 있으면 자동 재연동 */
+        saveState();           /* localStorage + RTDB tombstone(deletedWorkers/<id>) 전파 */
+        renderAll();
+        closeDeleteWorkerConfirm();
+        closeAvatarEditor();
+        try {
+          if (document.getElementById("workerModal").classList.contains("open")) renderModal();
+        } catch (err) {}
+        showToast(`${name}님이 명단에서 삭제되었습니다`, "neutral");
       }
 
       // ===== Event Delegation =====
@@ -3984,6 +4146,13 @@
       document.getElementById("btnCloseAvatarModal").addEventListener("click", closeAvatarEditor);
       document.getElementById("btnCancelAvatarModal").addEventListener("click", closeAvatarEditor);
       document.getElementById("btnApplyAvatarModal").addEventListener("click", applyAvatarEditor);
+      document.getElementById("btnDeleteWorker").addEventListener("click", openDeleteWorkerConfirm);
+      document.getElementById("btnCloseDeleteWorker").addEventListener("click", closeDeleteWorkerConfirm);
+      document.getElementById("btnCancelDeleteWorker").addEventListener("click", closeDeleteWorkerConfirm);
+      document.getElementById("btnConfirmDeleteWorker").addEventListener("click", confirmDeleteWorker);
+      document.getElementById("deleteWorkerModal").addEventListener("click", (e) => {
+        if (e.target.id === "deleteWorkerModal") closeDeleteWorkerConfirm();
+      });
       document.getElementById("avatarModal").addEventListener("click", (e) => {
         if (e.target.id === "avatarModal") closeAvatarEditor();
       });
@@ -4078,6 +4247,12 @@
         syncLeaderLinks();
         document.getElementById("searchInput").value = "";
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
+        /* 2027-01-01 삭제 tombstone 도 초기화 — 기본 근무자(예: 박지훈)가 모든 기기에서 다시 보이게 한다 */
+        try {
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.clearDeletions === "function") {
+            window.JISU_ROSTER_SYNC.clearDeletions();
+          }
+        } catch (err) {}
         resetModal.classList.remove("open");
         renderAll();
         notifyRosterChanged();
@@ -4093,10 +4268,13 @@
         state.workers = next.workers;
         state.supervisors = next.supervisors;
         state.nextWorkerNum = next.nextWorkerNum;
+        /* 2027-01-01 삭제 tombstone 동기화 — 다른 기기에서 삭제된 근무자를 이 기기에서도 유지 */
+        state.deletedWorkers = (next.deletedWorkers && typeof next.deletedWorkers === "object") ? next.deletedWorkers : {};
         /* 2027-01-01 다른 기기에서 온 실제 계정 편성·초상화 덮어쓰기(authOverrides) 합치고 미러를 다시 병합 */
         if (next.authOverrides && typeof next.authOverrides === "object") state.authOverrides = next.authOverrides;
         else if (!state.authOverrides) state.authOverrides = {};
         syncAuthMirrorWorkers();
+        if (deleteTarget && !findWorker(deleteTarget.id)) closeDeleteWorkerConfirm();
         if (!state.supervisors.some((s) => s.id === curSel)) state.selectedSupervisorId = next.selectedSupervisorId;
         /* 2027-01-01 다른 기기에서 온 근무자 배정·초상화에 맞춰 리더 자동 연동도 다시 맞춘다 */
         if (syncLeaderLinks()) { try { saveState(true); } catch (err) {} }
@@ -4128,10 +4306,13 @@
 
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+          const dOpen = document.getElementById("deleteWorkerModal").classList.contains("open");
           const aOpen = document.getElementById("avatarModal").classList.contains("open");
           const wOpen = document.getElementById("workerModal").classList.contains("open");
           const rOpen = resetModal.classList.contains("open");
-          if (aOpen) {
+          if (dOpen) {
+            closeDeleteWorkerConfirm();
+          } else if (aOpen) {
             closeAvatarEditor();
           } else if (wOpen || rOpen) {
             closeWorkerModal();
