@@ -1305,7 +1305,7 @@
       document.head.appendChild(st);
     }
 
-    var v = '?v=202612181220';
+    var v = '?v=202701011830';
     var pool = [
       './assets/chief-terrier.webp' + v,
       './assets/zone-outbound.webp' + v,
