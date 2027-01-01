@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202701011940">
+  <meta name="jisu-build" content="202701011945">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -18760,7 +18760,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     function inferBatchYear(mo){
       const p=kstToday().split('-').map(Number);
       const curY=p[0], curM=p[1];
-      return (curM>=10 && mo<=3)?(curY+1):curY;
+      if(curM>=10 && mo<=3) return curY+1;
+      if(curM<=2 && mo>=11) return curY-1; /* 2027-01-01 버그수정: 연초(1~2월)에 12/30~1/2·12/31 입력 시 1년 뒤가 아닌 직전 해로 추론 */
+      return curY;
     }
 
     /* 줄 정리 (2026-11-25): 메신저에서 복사한 글은 전각 숫자·전각 슬래시·탭·연속 공백이 섞여 온다.
@@ -36453,8 +36455,9 @@ paint()})();</script>
           && /^\s*(?:톤|ton|t(?![A-Za-z가-힣])|파렛트|파레트|팔레트|plt|lot|롯트|로트|박스|box|백|bag|개|ea|포(?!장)대?|대|차|kg|키로|교대|분기|팀|조|반|번호?|회차?|차수|주차|단계|호기|라인|버전|ver\.?|v\d)/i.test(afterM2);
         if(!parenFrac && !qtyFrac){
           var yr = baseYear;
-          /* 연말(11~12월)에 연초(1~2월) 날짜가 입력되면 다음 해로 자동 롤오버 */
+          /* 연말(11~12월) -> 연초(1~2월) +1년, 연초(1~2월) -> 직전 연말(11~12월) -1년 대칭 해넘김 (2027-01-01 버그수정) */
           if(baseMonth >= 11 && mo <= 2 && !/작년|지난해/.test(s)) yr = baseYear + 1;
+          else if(baseMonth <= 2 && mo >= 11 && !/올해|내년|명년/.test(s)) yr = baseYear - 1;
           else if(/내년|명년/.test(s)) yr = baseYear + 1;
           var cand2 = yr + '-' + String(mo).padStart(2,'0') + '-' + String(dy).padStart(2,'0');
           if(isValidYmd(cand2)) return cand2;
@@ -39699,8 +39702,10 @@ paint()})();</script>
         var baseYr = Number(curDate.slice(0, 4));
         var baseMo = Number(curDate.slice(5, 7));
         var mo1 = Number(m[2]), d1 = Number(m[3]);
-        /* 2026-12-26 버그수정 — 연말(11~12월)에 '1/2~1/4'·'1월 2일~4일' 입력 시 전년(2026-01)이 아닌 다음 해(2027-01)로 자동 해넘김 */
-        var y1 = m[1] ? Number(m[1]) : ((baseMo >= 11 && mo1 <= 2 && !/작년|지난해/.test(s)) ? (baseYr + 1) : baseYr);
+        /* 2026-12-26 / 2027-01-01 버그수정 — 연말→연초(+1년) 및 연초(1~2월) '12/30~1/2'(-1년) 대칭 해넘김 */
+        var y1 = m[1] ? Number(m[1])
+          : ((baseMo >= 11 && mo1 <= 2 && !/작년|지난해/.test(s)) ? (baseYr + 1)
+            : ((baseMo <= 2 && mo1 >= 11 && !/올해|내년|명년/.test(s)) ? (baseYr - 1) : baseYr));
         var mo2 = m[5] ? Number(m[5]) : mo1;
         var d2 = Number(m[6]);
         var y2 = m[4] ? Number(m[4]) : (mo2 < mo1 ? y1 + 1 : y1);
@@ -39840,12 +39845,18 @@ paint()})();</script>
           if(strippedRange.length < 2) continue;
           rawLine = strippedRange;
         }else{
-          var detectedDate = parseKoreanDate(rawLine.replace(/^[◆❖•]\s*/, ''), null);
+          var dateLeadLine = rawLine.replace(/^[◆❖•·※＊★☆▶▷▸→○●◎◇■□\-\s]+/, '');
+          var detectedDate = parseKoreanDate(dateLeadLine, null);
           if(detectedDate){
-            curDate = detectedDate;
-            curDates = [detectedDate];
-            var strippedDate = rawLine.replace(/^[◆❖•]\s*/, '').replace(/(\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}일?|\d{2}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}\s*[./월]\s*\d{1,2}일?|\([일월화수목금토](?:요일)?\)|오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일)/g, '').trim();
-            if(strippedDate.length < 2) continue;
+            var strippedDate = dateLeadLine.replace(/(\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}일?|\d{2}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}\s*[./월]\s*\d{1,2}일?|\([일월화수목금토](?:요일)?\)|오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일)/g, '').trim();
+            var startsWithDate = /^(?:\d{4}[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}일?|\d{2}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}\s*[./월]\s*\d{1,2}일?|오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일)/.test(dateLeadLine);
+            /* 2027-01-01 버그수정 — 단독 날짜 헤더이거나 줄 맨 앞이 날짜로 시작할 때만 curDate를 바꾼다.
+               '※ [공지] 내일 바닥 청소'처럼 본문 중간의 상대 날짜가 다음 줄 날짜까지 오염시키지 않게 한다. */
+            if(strippedDate.length < 2 || startsWithDate){
+              curDate = detectedDate;
+              curDates = [detectedDate];
+              if(strippedDate.length < 2) continue;
+            }
           }
         }
 
@@ -39897,7 +39908,7 @@ paint()})();</script>
           var explicitItemDate = parseKoreanDate(ln.replace(/^[◆❖•]\s*/, ''), null);
           var targetDates = explicitItemDate ? [explicitItemDate] : (curDates.length ? curDates : [curDate]);
           var clean = ln
-            .replace(/^(?:[•\-*▪▫◆①-⑳]+|\d+[.)])\s*/, '')
+            .replace(/^(?:[•·\-*▪▫◆◇■□▶▷▸→※＊★☆○●◎①-⑳]+|\d+[.)])\s*/, '')
             .replace(/^(?:(?:\[\s*긴급\s*\]|\(\s*긴급\s*\)|【\s*긴급\s*】)\s*)[①-⑳]+\s*/, '[긴급] ')
             .replace(/^(?:오늘|내일|모레|글피|금일|명일|(?:다다음\s*주|다음\s*주|차\s*주|이번\s*주|금\s*주)?\s*[일월화수목금토]요일|\d{1,2}\s*[./월]\s*\d{1,2}일?(?:\s*\([일월화수목금토](?:요일)?\))?)\s+/, '')
             .replace(/\s*(?:잡아주고|올려줘|등록해줘|등록해|해줘|부탁해)\.?$/, '')
