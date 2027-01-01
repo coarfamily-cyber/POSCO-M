@@ -1043,7 +1043,7 @@
       g.setAttribute('aria-modal', 'true');
       g.setAttribute('aria-label', '지수 통합 관제 상황실 로그인');
       g.innerHTML =
-        '<div class="jg-bgwrap"><img class="jg-bg" src="./assets/plant-map-real-rain.webp?v=20270101real" alt=""><div class="jg-tint"></div><div class="jg-vig"></div></div>' +
+        '<div class="jg-bgwrap"><img class="jg-bg" src="./assets/plant-map-real-rain.webp?v=202701011940" alt=""><div class="jg-tint"></div><div class="jg-vig"></div></div>' +
         '<div class="jg-scrim"></div>' +
         '<div class="jg-wrap">' +
           /* 2026-12-05 2안: 어서 오세요! 말풍선 + 퓨처엠 유니폼 전신 (클릭 통과 · aria-hidden) */

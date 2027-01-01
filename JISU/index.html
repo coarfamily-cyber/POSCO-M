@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202701011930">
+  <meta name="jisu-build" content="202701011940">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -12845,7 +12845,9 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
            실사 지도(plant-map-real{,-rain,-snow}.webp 2048×1152) 픽셀을 재서 맞춘 따뜻한 공장 조명.
            눈·비 공통으로 켜지고 맑음(낮)은 opacity 0, 작업자 구역 화면은 display:none. 모두 pointer-events:none.
            색온도 판(#mapRainTint, mix-blend-mode:color)은 실제로 불이 켜진 창·문 유리 자리에만 깐다.
-           [2027-01-01 #75875] 사무동(오른쪽 건물 열)은 도형을 두지 않는다 — 원본 사진의 조명이 그대로 보이게. -->
+           [2027-01-01 #75875] 사무동(오른쪽 건물 열)은 도형을 두지 않는다 — 원본 사진의 조명이 그대로 보이게.
+           [2027-01-01 #75943 수뽕 님 "눈이오나 비가오나 사무동은 항상 불켜놓으라고"] 눈·비 WebP 자체에 맑음 사진의
+           실제 켜진 사무동 유리 아트리움·남측/서측 창·별관 문·창 픽셀을 합성해 넣었다(CSS 조명 상자 0). -->
       <div class="rain-tint-overlay" id="mapRainTint" aria-hidden="true">
         <!-- 2동 남측 창문 띠 · 정문 · 하역장 -->
         <i class="rl-hall" style="left:59.5%;top:44.5%;--w:12.0;--h:2.0;--o:.55"></i>
@@ -30527,11 +30529,11 @@ paint()})();</script>
 /* ══ 실시간 날씨 효과 ══════════════════════════════════════════════════════
    · met.no(무료·키 없음) 지점 예보 1순위, 맑음·실패면 wttr.in 을 함께 봐 눈·비를 교차확인 → 조감도 사진 3종 + 캔버스 효과
      지도 1안(기본·마법공학)  clear ./assets/plant-map-real.webp?v=20270101real
-                              rain  ./assets/plant-map-real-rain.webp?v=20270101real   (진짜 빗속 1안 그림 + 기존 조명·빗줄기)
-                              snow  ./assets/plant-map-real-snow.webp?v=20270101real   (진짜 설경 1안 그림 + 캔버스 눈발)
+                              rain  ./assets/plant-map-real-rain.webp?v=202701011940   (진짜 빗속 1안 그림 + 기존 조명·빗줄기)
+                              snow  ./assets/plant-map-real-snow.webp?v=202701011940   (진짜 설경 1안 그림 + 캔버스 눈발)
      지도 2안(기존) clear ./assets/plant-map-real.webp?v=20270101real        (효과 없음·애니메이션 정지 = CPU 0)
-                   rain  ./assets/plant-map-real-rain.webp?v=20270101real   (빗줄기 3겹 + 물웅덩이 물방울 파문)
-                   snow  ./assets/plant-map-real-snow.webp?v=20270101real   (눈송이 다중 크기 + 구역 버튼 캡슐)
+                   rain  ./assets/plant-map-real-rain.webp?v=202701011940   (빗줄기 3겹 + 물웅덩이 물방울 파문)
+                   snow  ./assets/plant-map-real-snow.webp?v=202701011940   (눈송이 다중 크기 + 구역 버튼 캡슐)
    · 기준 좌표: POSCO퓨처엠 세종 2공장(세종 소정면 매실로 294). 10분마다 새로 받는다.
    · 화면 어디에도 날씨 배지·글씨를 두지 않는다 — 조감도 배경과 효과만.
    · 확인용: 주소 뒤에 ?weather=clear|rain|snow 를 붙이면 그 상태로 고정(실서비스 경로는 실시간 API).
@@ -30547,12 +30549,12 @@ paint()})();</script>
   /* ?zone= 작업자 전용 화면은 조감도를 감추므로 효과를 켜지 않는다 */
   if(document.documentElement.classList.contains('worker-zone-only')) return;
 
-  var PHOTO={ clear:'./assets/plant-map-real.webp?v=20270101real', rain:'./assets/plant-map-real-rain.webp?v=20270101real', snow:'./assets/plant-map-real-snow.webp?v=20270101real' };
+  var PHOTO={ clear:'./assets/plant-map-real.webp?v=20270101real', rain:'./assets/plant-map-real-rain.webp?v=202701011940', snow:'./assets/plant-map-real-snow.webp?v=202701011940' };
   /* 1안(기본) 마법공학 지도 — [2026-12-25] 날씨별 '진짜 그림'으로 교체(2안은 위 기존 날씨 3종 그대로).
      맑음·비·눈 3장 모두 2048×1152 동일 구도. 1줄 롤백(data-snow-disabled="true")이면 눈도 맑은 그림으로. */
   var HEX='./assets/plant-map-real.webp?v=20270101real';
-  var HEX_SNOW='./assets/plant-map-real-snow.webp?v=20270101real';
-  var HEX_RAIN='./assets/plant-map-real-rain.webp?v=20270101real';
+  var HEX_SNOW='./assets/plant-map-real-snow.webp?v=202701011940';
+  var HEX_RAIN='./assets/plant-map-real-rain.webp?v=202701011940';
   /* 지도 선택: localStorage['jisu-map-style'] '1'(기본·마법공학) | '2'(기존). 새로고침·재접속 뒤에도 그대로다. */
   function mapMode(){ return '1'; }   /* [2027-01-01] 실사 지도 단일화 — 항상 1안 */
   /* 1줄 롤백: html·body·#mapStage 어디에든 data-snow-disabled="true" → 눈일 때도 맑은 지도·숲 */
