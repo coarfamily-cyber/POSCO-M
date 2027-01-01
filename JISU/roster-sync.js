@@ -11,6 +11,12 @@
        - avatarSrc 는 Riot Data Dragon URL 그대로 또는 128px 이하 썸네일(dataURL ≤ 15,000자)만 올린다.
          (운영 RTDB 무료 Spark 트래픽을 지키기 위해 원본 업로드 사진은 올리지 않는다)
        - 루트 clearedAt: shift-manager 의 '초기화'가 모든 기기에 적용되게 하는 시각.
+   · 2027-01-01 실제 가입 계정(jisu/auth_users) 미러의 편성·초상화 덮어쓰기:
+       - jisu/state/shift_roster_sync_v1/authWorkers/{authKey} = { authKey, group, shift,
+           avatarIdx, avatarId, avatarName, avatarCustom, avatarSrc, avatarUpdatedAt, metaUpdatedAt }
+       - localStorage roster.authOverrides{authKey} 에 같은 모양으로 저장한다.
+       - 이 값은 workers 배열에 넣지 않는다(index.html 의 근무자 선택·구역 아바타에 같은 계정이
+         두 번 뜨지 않게). auth_users 원본은 절대 쓰지 않는다.
    · 로그아웃·오프라인·권한 거부·SDK 없음이어도 localStorage 동작은 그대로이고,
      연결되면 자동으로 다시 붙는다(로그·재시도만).
    ========================================================================== */
@@ -30,9 +36,10 @@
   var attached = false, ref = null, cb = null, errCb = null;
   var authHooked = false, authUid = '', retryTimer = null, retryTries = 0;
   var hasSnapshot = false, lastRaw = null;
-  var lastRemote = { workers: {}, supervisors: {}, clearedAt: 0 };
+  var lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, clearedAt: 0 };
   var pushTimer = null, pendingIds = {}, pendingAll = false;
   var pendingSupIds = {}, pendingSupAll = false;
+  var pendingAuthKeys = {}, pendingAuthAll = false;
   var warned = {};
 
   function warnOnce(key, msg, err) {
@@ -201,6 +208,87 @@
     };
   }
 
+  /* ── 실제 가입 계정(auth_users) 미러의 편성·초상화 덮어쓰기 레코드 ───────────────
+     · auth_<key> 근무자는 localStorage roster.workers 가 아니라 roster.authOverrides[authKey] 에만
+       덮어쓰기를 남긴다(= index.html 근무자 선택 시트와 중복 없음). · metaUpdatedAt 은 group 이 비어
+       있어도 '미배정'이라는 뜻으로 전송한다. */
+  function normalizeRemoteAuthOverride(keyId, raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var key = safeId(raw.authKey) || safeId(keyId);
+    if (!key) return null;
+    var group = (raw.group === 'fixed' || raw.group === 'prod' || raw.group === 'pack') ? raw.group : '';
+    var shiftRaw = String(raw.shift == null ? '' : raw.shift);
+    var shift = (group && /^[0-4]$/.test(shiftRaw)) ? shiftRaw : '';
+    var avatarSrc = safeAvatar(raw.avatarSrc);
+    var avatarValid = !!avatarSrc && avatarSrc.length <= MAX_REMOTE_AVATAR_CHARS;
+    return {
+      key: key, group: group, shift: shift,
+      avatarIdx: num(raw.avatarIdx), avatarId: safeText(raw.avatarId, 64), avatarName: safeText(raw.avatarName, 64),
+      avatarCustom: !!raw.avatarCustom, avatarSrc: avatarValid ? avatarSrc : '',
+      avatarUpdatedAt: ts(raw.avatarUpdatedAt), metaUpdatedAt: ts(raw.metaUpdatedAt), avatarValid: avatarValid
+    };
+  }
+  function authOverridePayload(key, o) {
+    key = safeId(key);
+    if (!key || !o || typeof o !== 'object') return null;
+    var group = (o.group === 'fixed' || o.group === 'prod' || o.group === 'pack') ? o.group : '';
+    var shiftRaw = String(o.shift == null ? '' : o.shift);
+    var av = safeAvatar(o.avatarSrc);
+    return {
+      authKey: key, group: group, shift: (group && /^[0-4]$/.test(shiftRaw)) ? shiftRaw : '',
+      avatarIdx: num(o.avatarIdx), avatarId: safeText(o.avatarId, 64), avatarName: safeText(o.avatarName, 64),
+      avatarCustom: !!o.avatarCustom, avatarSrc: av,
+      avatarUpdatedAt: ts(o.avatarUpdatedAt), metaUpdatedAt: ts(o.metaUpdatedAt)
+    };
+  }
+  function pushOneAuth(db, pay) {
+    var r = (lastRemote.authWorkers || {})[pay.authKey] || null;
+    var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
+    var needAv = !!pay.avatarSrc && pay.avatarUpdatedAt > rAv;
+    var needMeta = pay.metaUpdatedAt > 0 && pay.metaUpdatedAt > rMeta;
+    if (!needAv && !needMeta) return;
+    function go(avatarSrc) {
+      var fields = {}, any = false;
+      if (needAv && avatarSrc) {
+        fields.avatarSrc = avatarSrc;
+        fields.avatarIdx = pay.avatarIdx;
+        fields.avatarId = pay.avatarId;
+        fields.avatarName = pay.avatarName;
+        fields.avatarCustom = pay.avatarCustom;
+        fields.avatarUpdatedAt = pay.avatarUpdatedAt;
+        any = true;
+      }
+      if (needMeta) {
+        fields.group = pay.group;
+        fields.shift = pay.shift;
+        fields.metaUpdatedAt = pay.metaUpdatedAt;
+        any = true;
+      }
+      if (!any) return;
+      fields.authKey = pay.authKey;
+      try {
+        var p = db.ref(PATH + '/authWorkers/' + pay.authKey).update(fields);
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            var cur = (lastRemote.authWorkers || {})[pay.authKey] || { key: pay.authKey, avatarUpdatedAt: 0, metaUpdatedAt: 0 };
+            if (fields.avatarUpdatedAt && fields.avatarUpdatedAt > (cur.avatarUpdatedAt || 0)) {
+              cur.avatarUpdatedAt = fields.avatarUpdatedAt; cur.avatarSrc = fields.avatarSrc; cur.avatarValid = true;
+            }
+            if (fields.metaUpdatedAt && fields.metaUpdatedAt > (cur.metaUpdatedAt || 0)) {
+              cur.metaUpdatedAt = fields.metaUpdatedAt; cur.group = fields.group; cur.shift = fields.shift;
+            }
+            lastRemote.authWorkers[pay.authKey] = cur;
+          }, function (err) { warnOnce('pushAuth', '실제 계정 편성 정보를 DB에 올리지 못했습니다.', err); });
+        }
+      } catch (err) { warnOnce('pushAuth2', '실제 계정 편성 정보를 DB에 올리지 못했습니다.', err); }
+    }
+    if (needAv && !isCompactAvatar(pay.avatarSrc)) {
+      compactAvatar(pay.avatarSrc).then(function (out) { go(out || ''); });
+    } else {
+      go(pay.avatarSrc);
+    }
+  }
+
   /* ── 원격 스냅샷 → 로컬 병합 (최신 우선·영역별) ───────────────────────────── */
   function applyRemote(val) {
     hasSnapshot = true; lastRaw = val;
@@ -217,7 +305,13 @@
       var rec = normalizeRemoteSupervisor(k, rs[k]);
       if (rec) remoteSups[rec.id] = rec;
     });
-    lastRemote = { workers: remoteWorkers, supervisors: remoteSups, clearedAt: ts(val.clearedAt) };
+    var ra = (val.authWorkers && typeof val.authWorkers === 'object') ? val.authWorkers : {};
+    var remoteAuth = {};
+    Object.keys(ra).forEach(function (k) {
+      var rec = normalizeRemoteAuthOverride(k, ra[k]);
+      if (rec) remoteAuth[rec.key] = rec;
+    });
+    lastRemote = { workers: remoteWorkers, supervisors: remoteSups, authWorkers: remoteAuth, clearedAt: ts(val.clearedAt) };
 
     var roster = readRoster();
     if (!roster) return;       /* 이 기기에 편성 데이터가 생기기 전에는 건드리지 않는다 */
@@ -302,6 +396,43 @@
       var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
       if (lAv > rAv || lMeta > rMeta) { pendingSupIds[id] = true; needSupPush = true; }
     });
+
+    /* 2c) 실제 가입 계정(auth_users) 미러의 편성·초상화 덮어쓰기 — authWorkers/{authKey}, 최신 우선 */
+    var localAuth = (roster.authOverrides && typeof roster.authOverrides === 'object') ? roster.authOverrides : (roster.authOverrides = {});
+    if (lastRemote.clearedAt > localCleared) {
+      Object.keys(localAuth).forEach(function (k) {
+        var o = localAuth[k];
+        if (!o || typeof o !== 'object') { delete localAuth[k]; changed = true; return; }
+        if (Math.max(ts(o.avatarUpdatedAt), ts(o.metaUpdatedAt)) < lastRemote.clearedAt) { delete localAuth[k]; changed = true; }
+      });
+    }
+    Object.keys(remoteAuth).forEach(function (k) {
+      var r = remoteAuth[k];
+      if (lastRemote.clearedAt && Math.max(r.avatarUpdatedAt, r.metaUpdatedAt) < lastRemote.clearedAt) return;
+      var o = localAuth[k];
+      if (!o || typeof o !== 'object') {
+        o = localAuth[k] = { group: '', shift: '', avatarSrc: '', avatarIdx: 0, avatarId: '', avatarName: '', avatarCustom: false, avatarUpdatedAt: 0, metaUpdatedAt: 0 };
+      }
+      if (r.avatarValid && r.avatarUpdatedAt > ts(o.avatarUpdatedAt)) {
+        o.avatarSrc = r.avatarSrc; o.avatarIdx = r.avatarIdx; o.avatarId = r.avatarId; o.avatarName = r.avatarName;
+        o.avatarCustom = r.avatarCustom; o.avatarUpdatedAt = r.avatarUpdatedAt;
+        changed = true;
+      }
+      if (r.metaUpdatedAt > 0 && r.metaUpdatedAt > ts(o.metaUpdatedAt)) {
+        o.group = r.group; o.shift = r.shift; o.metaUpdatedAt = r.metaUpdatedAt;
+        changed = true;
+      }
+    });
+    var needAuthPush = false;
+    Object.keys(localAuth).forEach(function (k) {
+      var o = localAuth[k];
+      if (!o || typeof o !== 'object') return;
+      var r = remoteAuth[k];
+      var lAv = ts(o.avatarUpdatedAt), lMeta = ts(o.metaUpdatedAt);
+      var rAv = r ? r.avatarUpdatedAt : 0, rMeta = r ? r.metaUpdatedAt : 0;
+      if ((lAv > rAv && !!safeAvatar(o.avatarSrc)) || (lMeta > 0 && lMeta > rMeta)) { pendingAuthKeys[k] = true; needAuthPush = true; }
+    });
+    if (needAuthPush) schedulePush();
 
     if (changed) {
       if (writeRoster(roster)) notifyOwn();
@@ -452,11 +583,13 @@
       return;
     }
     var roster = readRoster();
-    if (!roster) { pendingIds = {}; pendingAll = false; pendingSupIds = {}; pendingSupAll = false; return; }
+    if (!roster) { pendingIds = {}; pendingAll = false; pendingSupIds = {}; pendingSupAll = false; pendingAuthKeys = {}; pendingAuthAll = false; return; }
     var want = pendingAll ? null : pendingIds;
     pendingIds = {}; pendingAll = false;
     var wantSup = pendingSupAll ? null : pendingSupIds;
     pendingSupIds = {}; pendingSupAll = false;
+    var wantAuth = pendingAuthAll ? null : pendingAuthKeys;
+    pendingAuthKeys = {}; pendingAuthAll = false;
     var db = dbHandle(); if (!db) return;
     roster.workers.forEach(function (w) {
       if (!w || typeof w !== 'object') return;
@@ -473,6 +606,12 @@
       if (wantSup && !wantSup[id]) return;
       var pay = supervisorPayload(s);
       if (pay) pushOneSup(db, pay);
+    });
+    var authMap = (roster.authOverrides && typeof roster.authOverrides === 'object') ? roster.authOverrides : {};
+    Object.keys(authMap).forEach(function (k) {
+      if (wantAuth && !wantAuth[k]) return;
+      var payA = authOverridePayload(k, authMap[k]);
+      if (payA) pushOneAuth(db, payA);
     });
   }
   function schedulePush() {
@@ -497,7 +636,16 @@
     }
     if (any) schedulePush();
   }
-  function pushAll() { pendingAll = true; pendingSupAll = true; schedulePush(); }
+  function pushAuthWorkers(keys) {
+    if (!keys || typeof keys.length !== 'number') return;
+    var any = false;
+    for (var i = 0; i < keys.length; i++) {
+      var k = safeId(keys[i]);
+      if (k) { pendingAuthKeys[k] = true; any = true; }
+    }
+    if (any) schedulePush();
+  }
+  function pushAll() { pendingAll = true; pendingSupAll = true; pendingAuthAll = true; schedulePush(); }
   function clearRemote() {
     if (!authReady()) return Promise.resolve(false);
     var db = dbHandle(); if (!db) return Promise.resolve(false);
@@ -505,7 +653,7 @@
     try {
       var p = db.ref(PATH).set({ clearedAt: now });
       return Promise.resolve(p).then(function () {
-        lastRemote = { workers: {}, supervisors: {}, clearedAt: now };
+        lastRemote = { workers: {}, supervisors: {}, authWorkers: {}, clearedAt: now };
         return true;
       }, function () { return false; });
     } catch (_) { return Promise.resolve(false); }
@@ -547,11 +695,13 @@
   window.JISU_ROSTER_SYNC = {
     path: PATH, storageKey: STORAGE_KEY, maxAvatarChars: MAX_AVATAR_CHARS, maxAvatarPx: MAX_AVATAR_PX,
     compactAvatar: compactAvatar,
-    pushWorkers: pushWorkers, pushSupervisors: pushSupervisors, pushAll: pushAll, clearRemote: clearRemote,
+    pushWorkers: pushWorkers, pushSupervisors: pushSupervisors, pushAuthWorkers: pushAuthWorkers, pushAll: pushAll, clearRemote: clearRemote,
     recheck: recheck, ensure: ensureAttached,
     state: function () {
       return { attached: attached, auth: authReady(), hasSnapshot: hasSnapshot,
-        remoteWorkers: Object.keys(lastRemote.workers).length, clearedAt: lastRemote.clearedAt };
+        remoteWorkers: Object.keys(lastRemote.workers).length,
+        remoteAuthWorkers: Object.keys(lastRemote.authWorkers || {}).length,
+        clearedAt: lastRemote.clearedAt };
     }
   };
 

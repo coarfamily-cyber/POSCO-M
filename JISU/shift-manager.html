@@ -1034,6 +1034,19 @@
       border-color: var(--border-strong);
     }
 
+    /* 2027-01-01 실제 가입 계정(jisu/auth_users) 미러 — 차분한 청록 배지 */
+    .worker-corner-badge.auth {
+      color: #7fe3d4;
+      background: rgba(94, 214, 196, 0.12);
+      border-color: rgba(94, 214, 196, 0.34);
+    }
+    .worker-card.auth-user {
+      border-style: dashed;
+    }
+    .worker-card.auth-user.in-selected {
+      border-style: solid;
+    }
+
     .worker-check {
       position: absolute;
       top: 8px;
@@ -1540,6 +1553,11 @@
 
     /* ===== 2027-01-01 리더(파트장·주임) 원클릭 지정 — 배정 모달 칩 + 근무자 카드 토글 ===== */
     .assign-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .assign-auth-tag {
+      display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px;
+      border: 1px solid rgba(94, 214, 196, 0.34); background: rgba(94, 214, 196, 0.12); color: #7fe3d4;
+      font-size: 9.5px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap;
+    }
     .btn-leader-mini {
       height: 22px; padding: 0 9px; border-radius: 999px; flex-shrink: 0;
       border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-secondary);
@@ -1782,7 +1800,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="./roster-sync.js?v=20270101"></script>
+  <script src="./roster-sync.js?v=20270101b"></script>
 
   <script>
     (function () {
@@ -1830,7 +1848,9 @@
       function avatarSrcFor(target) {
         if (target && typeof target === "object") {
           /* 2027-01-01 — 저장 형식이 다른 예전 데이터(avatar)도 함께 읽는다: avatarSrc 우선, 없으면 avatar */
-          const saved = safeAvatarSrc(target.avatarSrc) || safeAvatarSrc(target.avatar);
+          /* 2027-01-01 실제 가입 계정 미러는 가입 사진(jisu/auth_users.photo, dataURL·https 모두)을 그대로 쓴다 */
+          const saved = safeAvatarSrc(target.avatarSrc) || safeAvatarSrc(target.avatar)
+            || (target.isAuthUser ? safeAuthPhoto(target.avatarSrc) : "");
           if (saved) return saved;
           return presetSrcOf(target.avatarIdx);
         }
@@ -1850,6 +1870,310 @@
         const src = avatarSrcFor(target);
         const label = (target && typeof target === "object" && (target.avatarName || target.name)) || "";
         return `<img class="av-img" src="${esc(src)}" alt="${esc(label)}" loading="eager" decoding="async" />`;
+      }
+
+      /* ══════════════════════════════════════════════════════════════════════════
+         2027-01-01 실제 가입 작업자(jisu/auth_users) 자동 미러 — "근무자에 왜 없어 류석경"
+         · 승인된(status==='approved') 실제 로그인 계정을 편성관리의 근무자 목록 맨 위에 '읽기 전용'으로 합친다.
+           → jisu/auth_users 원본은 절대 쓰지/지우지/바꾸지 않는다.
+           → 초상화·팀 배정을 편성관리에서 바꾸면 이 기기의 authOverrides(공유 roster 의 authOverrides,
+             RTDB shift_roster_sync_v1/authWorkers)에만 남는다.
+         · 출처: ① window.parent.JISU_LOGIN.state.users (index.html iframe) ② 같은 창 JISU_LOGIN
+                 ③ localStorage['jisu-auth-users-v1'] (login-gate 캐시·폴백) ④ Firebase RTDB /jisu/auth_users 실시간 구독
+         · id = auth_<authKey> 로 고정 → 다시 받아도·여러 출처가 와도 중복이 생기지 않는다.
+         · 이 미러는 공유 roster(factory_shift_roster_v3)의 workers 배열에 절대 넣지 않는다
+           (index.html '근무자 선택' 시트·구역 아바타에 같은 계정이 두 번 뜨지 않게 authOverrides 로만 저장).
+         ══════════════════════════════════════════════════════════════════════════ */
+      const AUTH_USERS_CACHE_KEY = "jisu-auth-users-v1";
+      const AUTH_MIRROR_PREFIX = "auth_";
+      const AUTH_ZONE_KO = {
+        "outbound": "출고", "inbound": "입고", "pitch": "피칭", "packaging": "포장", "packaging-d": "포장D",
+        "environment": "환경", "production-a": "생산 A", "production-b": "생산 B", "production-c": "생산 C",
+        "production-d": "생산 D", "production-e": "생산 E", "production-f": "생산 F", "production-g": "생산 G", "production-h": "생산 H",
+      };
+      let authUsersCache = {};      /* authKey → { name, zone, crew, photo, status, at, approvedAt } */
+      let authUsersSig = "";
+      let authUsersRank = 0;        /* 1 캐시 · 2 부모/같은 창 · 3 RTDB (높은 쪽이 최신) */
+      let authMirrorBound = false, authDbAttached = false, authDbRef = null, authDbCb = null, authDbTries = 0, authDbTimer = null, authAuthHooked = false, authPollTimer = null;
+
+      /* 가입 사진(auth_users.photo): data:image base64 또는 http(s) URL — login-gate safePhotoUrl 과 같은 허용 범위 */
+      function safeAuthPhoto(v) {
+        const t = String(v == null ? "" : v).trim();
+        if (!t) return "";
+        if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(t)) return t;
+        if (/^https?:\/\//i.test(t)) return t.replace(/[\s"'<>`]/g, function (ch) { return "%" + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"); });
+        return "";
+      }
+      function authHashIdx(str, mod) {
+        const s = String(str || "");
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        return Math.abs(h) % mod;
+      }
+      function authZoneKorean(zone) {
+        const z = String(zone == null ? "" : zone).trim();
+        if (!z) return "";
+        return AUTH_ZONE_KO[z] || z;
+      }
+      function authCrewKorean(crew) {
+        const c = String(crew == null ? "" : crew).replace(/\s+/g, "");
+        return /^[1-4]조$/.test(c) ? c : "";
+      }
+      function authMirrorIdOf(key) { return AUTH_MIRROR_PREFIX + String(key || ""); }
+      function isAuthMirrorWorker(w) {
+        return !!(w && typeof w === "object" && (w.isAuthUser === true || String(w.id || "").indexOf(AUTH_MIRROR_PREFIX) === 0));
+      }
+      /* 미러 근무자의 소속 표시 — 예: "출고" · "생산 A · 1조" */
+      function workerZoneCrewText(w) {
+        if (!w || typeof w !== "object") return "";
+        return [w.authZone || "", w.authCrew || ""].filter(Boolean).join(" · ");
+      }
+      function normalizeAuthUsersObject(raw) {
+        const out = {};
+        if (!raw || typeof raw !== "object") return out;
+        Object.keys(raw).forEach(function (k) {
+          const key = String(k || "").trim();
+          if (!/^[A-Za-z0-9_-]{1,56}$/.test(key)) return;
+          const u = raw[k];
+          if (!u || typeof u !== "object") return;
+          const name = String(u.name == null ? "" : u.name).trim().slice(0, 40);
+          if (!name) return;
+          out[key] = {
+            name: name,
+            zone: String(u.zone == null ? "" : u.zone).slice(0, 32),
+            crew: authCrewKorean(u.crew),
+            photo: String(u.photo == null ? "" : u.photo),
+            status: String(u.status == null ? "" : u.status),
+            at: Number(u.at) || 0,
+            approvedAt: Number(u.approvedAt) || 0,
+          };
+        });
+        return out;
+      }
+      function authUsersSigOf(map) {
+        const keys = Object.keys(map).sort();
+        return keys.map(function (k) {
+          const u = map[k];
+          const ph = String(u.photo || "");
+          return [k, u.name, u.status, u.zone, u.crew, u.approvedAt, u.at, ph.length, ph.slice(0, 40), ph.slice(-24)].join("|");
+        }).join("||");
+      }
+      function buildAuthMirrorWorker(key, u) {
+        const ov = (state && state.authOverrides && state.authOverrides[key]) || {};
+        const zoneKo = authZoneKorean(u.zone);
+        const crew = authCrewKorean(u.crew);
+        const grp = (ov.group === "fixed" || ov.group === "prod" || ov.group === "pack") ? ov.group : "";
+        const shRaw = String(ov.shift == null ? "" : ov.shift);
+        const sh = /^[0-4]$/.test(shRaw) ? shRaw : "";
+        const idx0 = authHashIdx(key, AVATAR_PRESETS.length);
+        const ovSrc = safeAvatarSrc(ov.avatarSrc);
+        const basePhoto = safeAuthPhoto(u.photo);
+        const w = {
+          id: authMirrorIdOf(key),
+          authKey: key,
+          isAuthUser: true,
+          name: String(u.name || "").trim().slice(0, 40),
+          role: [zoneKo, crew, "실제 계정"].filter(Boolean).join(" · "),
+          authZone: zoneKo,
+          authCrew: crew,
+          group: grp,
+          shift: grp ? sh : "",
+          avatarIdx: idx0,
+          avatarId: "",
+          avatarName: "",
+          avatarCustom: false,
+          avatarSrc: presetSrcOf(idx0),
+          avatarUpdatedAt: 0,
+          metaUpdatedAt: Number(ov.metaUpdatedAt) || 0,
+        };
+        if (ovSrc) {
+          /* 편성관리에서 직접 바꾼 초상화가 최우선 (auth_users 원본은 그대로) */
+          w.avatarIdx = Number(ov.avatarIdx) || 0;
+          w.avatarSrc = ovSrc;
+          w.avatarId = String(ov.avatarId || "");
+          w.avatarName = String(ov.avatarName || "");
+          w.avatarCustom = !!ov.avatarCustom;
+          w.avatarUpdatedAt = Number(ov.avatarUpdatedAt) || 0;
+        } else if (basePhoto) {
+          w.avatarSrc = basePhoto;
+          w.avatarName = "가입 사진";
+        }
+        return w;
+      }
+      function workersMirrorSig(list) {
+        return (list || []).map(function (w) {
+          if (!w || typeof w !== "object") return "";
+          const src = String(w.avatarSrc || "");
+          return [w.id, w.name, w.role || "", w.group || "", w.shift || "", w.isAuthUser ? "1" : "0",
+            src.length, src.slice(0, 40), src.slice(-24),
+            Number(w.avatarUpdatedAt) || 0, Number(w.metaUpdatedAt) || 0].join("|");
+        }).join("&&");
+      }
+      /* 승인된 실제 계정을 state.workers 맨 위에 병합(나머지 근무자 순서·내용은 그대로) */
+      function syncAuthMirrorWorkers() {
+        if (!state || !Array.isArray(state.workers)) return false;
+        const others = state.workers.filter(function (w) { return !isAuthMirrorWorker(w); });
+        const keys = Object.keys(authUsersCache).filter(function (k) {
+          const u = authUsersCache[k];
+          return !!(u && u.status === "approved" && String(u.name || "").trim());
+        });
+        keys.sort(function (a, b) {
+          const ua = authUsersCache[a], ub = authUsersCache[b];
+          const ta = Number(ua.approvedAt || ua.at) || 0, tb = Number(ub.approvedAt || ub.at) || 0;
+          if (tb !== ta) return tb - ta;
+          return String(ua.name || "").localeCompare(String(ub.name || ""), "ko");
+        });
+        const mirrors = keys.map(function (k) { return buildAuthMirrorWorker(k, authUsersCache[k]); });
+        const next = mirrors.concat(others);
+        if (workersMirrorSig(next) === workersMirrorSig(state.workers)) return false;
+        state.workers = next;
+        return true;
+      }
+      /* 실제 계정이 auth_users 에서 사라지면(승인 취소·삭제) 그 계정의 덮어쓰기도 정리 — 목록을 받은 경우에만 */
+      function pruneAuthOverrides() {
+        if (!state || !state.authOverrides || typeof state.authOverrides !== "object") return;
+        const has = Object.keys(authUsersCache).length;
+        if (!has) return;
+        Object.keys(state.authOverrides).forEach(function (k) {
+          const u = authUsersCache[k];
+          if (!u || u.status !== "approved") { delete state.authOverrides[k]; }
+        });
+      }
+      function refreshOpenMirrorModals() {
+        try { if (document.getElementById("workerModal").classList.contains("open")) renderModal(); } catch (err) {}
+        try { if (document.getElementById("avatarModal").classList.contains("open") && avatarModalMode !== "supervisor") renderAvatarEditor(); } catch (err) {}
+      }
+      /* auth_users 목록 적용 — source: 'cache'(1) · 'parent'/'window'(2) · 'rtdb'(3) */
+      function applyAuthUsersRaw(raw, source, opts) {
+        const rank = source === "rtdb" ? 3 : (source === "cache" ? 1 : 2);
+        if (rank < authUsersRank && !(opts && opts.force)) return false;
+        const next = normalizeAuthUsersObject(raw);
+        const sig = authUsersSigOf(next);
+        if (sig === authUsersSig && rank === authUsersRank) return false;
+        const prevSig = authUsersSig;
+        authUsersSig = sig;
+        authUsersRank = rank;
+        authUsersCache = next;
+        const changed = syncAuthMirrorWorkers();
+        pruneAuthOverrides();
+        if (changed && !(opts && opts.silent)) {
+          try { renderAll(); } catch (err) {}
+          refreshOpenMirrorModals();
+        }
+        return true;
+      }
+      function authReadCache() {
+        try {
+          const v = JSON.parse(localStorage.getItem(AUTH_USERS_CACHE_KEY) || "null");
+          if (v && typeof v === "object" && Object.keys(v).length) return v;
+        } catch (err) {}
+        return null;
+      }
+      function authReadParentUsers() {
+        try {
+          if (window.parent && window.parent !== window) {
+            const api = window.parent.JISU_LOGIN;
+            const users = api && api.state && api.state.users;
+            if (users && typeof users === "object" && Object.keys(users).length) return users;
+          }
+        } catch (err) {}
+        return null;
+      }
+      function authReadOwnLoginUsers() {
+        try {
+          const api = window.JISU_LOGIN;
+          const users = api && api.state && api.state.users;
+          if (users && typeof users === "object" && Object.keys(users).length) return users;
+        } catch (err) {}
+        return null;
+      }
+      function refreshAuthFromLiveSources() {
+        let got = false;
+        try { const o = authReadOwnLoginUsers(); if (o) got = applyAuthUsersRaw(o, "window") || got; } catch (err) {}
+        try { const p = authReadParentUsers(); if (p) got = applyAuthUsersRaw(p, "parent") || got; } catch (err) {}
+        return got;
+      }
+      function authFirebaseReady() {
+        try {
+          if (!window.firebase || typeof window.firebase.database !== "function") return null;
+          if (!window.firebase.apps || !window.firebase.apps.length) return null;
+          if (typeof window.firebase.auth === "function") {
+            const a = window.firebase.auth();
+            if (!a || !a.currentUser) return null;
+          }
+          return window.firebase;
+        } catch (err) { return null; }
+      }
+      function scheduleAuthDbRetry() {
+        if (authDbTimer) return;
+        if (authDbTries >= 40) return;
+        authDbTries++;
+        const delay = authDbTries <= 4 ? 1000 : 6000;
+        authDbTimer = setTimeout(function () { authDbTimer = null; try { attachAuthUsersDb(); } catch (err) {} }, delay);
+      }
+      function attachAuthUsersDb() {
+        if (authDbAttached) return true;
+        const fb = authFirebaseReady();
+        if (!fb) return false;
+        try {
+          const db = fb.database();
+          if (!db || typeof db.ref !== "function") return false;
+          const root = String(window.JISU_DB_ROOT || "jisu").replace(/^\/+|\/+$/g, "");
+          const r = db.ref(root + "/auth_users");
+          const c = function (snap) {
+            try {
+              const v = snap && typeof snap.val === "function" ? snap.val() : null;
+              if (v && typeof v === "object") applyAuthUsersRaw(v, "rtdb");
+              else if (v == null && authUsersRank === 3) applyAuthUsersRaw({}, "rtdb");
+            } catch (err) {}
+          };
+          const e = function () {
+            /* 권한 거부(작업자 토큰은 auth_users 를 못 읽음) · 오프라인 — 조용히 재시도만 */
+            authDbAttached = false; authDbRef = null; authDbCb = null;
+            scheduleAuthDbRetry();
+          };
+          r.on("value", c, e);
+          authDbRef = r; authDbCb = c; authDbAttached = true; authDbTries = 0;
+          return true;
+        } catch (err) { return false; }
+      }
+      function hookAuthMirrorAuthState() {
+        if (authAuthHooked) return;
+        try {
+          if (!window.firebase || typeof window.firebase.auth !== "function") return;
+          const a = window.firebase.auth();
+          if (!a || typeof a.onAuthStateChanged !== "function") return;
+          authAuthHooked = true;
+          a.onAuthStateChanged(function (u) {
+            if (u) { authDbTries = 0; try { attachAuthUsersDb(); } catch (err) {} }
+            else {
+              try { if (authDbRef && authDbCb) authDbRef.off("value", authDbCb); } catch (err) {}
+              authDbAttached = false; authDbRef = null; authDbCb = null;
+            }
+          });
+        } catch (err) {}
+      }
+      function bootAuthMirror() {
+        if (authMirrorBound) return;
+        authMirrorBound = true;
+        try {
+          if (window.parent && window.parent !== window && window.parent.document) {
+            window.parent.document.addEventListener("jisu-auth-changed", function () { try { refreshAuthFromLiveSources(); } catch (err) {} });
+            window.parent.document.addEventListener("visibilitychange", function () { try { refreshAuthFromLiveSources(); } catch (err) {} });
+          }
+        } catch (err) {}
+        window.addEventListener("storage", function (ev) {
+          if (!ev || ev.key !== AUTH_USERS_CACHE_KEY) return;
+          if (authUsersRank > 1) return;   /* 라이브 출처(RTDB·부모 창)가 있으면 오래된 캐시로 되돌리지 않는다 */
+          try { const v = JSON.parse(ev.newValue || "null"); if (v && typeof v === "object") applyAuthUsersRaw(v, "cache"); } catch (err) {}
+        });
+        window.addEventListener("focus", function () { try { refreshAuthFromLiveSources(); } catch (err) {} });
+        if (authPollTimer) clearInterval(authPollTimer);
+        authPollTimer = setInterval(function () { try { refreshAuthFromLiveSources(); } catch (err) {} }, 2500);
+        hookAuthMirrorAuthState();
+        try { attachAuthUsersDb(); } catch (err) {}
+        setTimeout(function () { authDbTries = 0; try { attachAuthUsersDb(); } catch (err) {} }, 800);
+        setTimeout(function () { authDbTries = 0; try { attachAuthUsersDb(); } catch (err) {} }, 3000);
       }
       /* 초상화 이미지 로드 실패(오프라인·CDN 장애) 시 실루엣 폴백 — 깨진 이미지 아이콘 방지 */
       document.addEventListener("error", function (e) {
@@ -1892,6 +2216,7 @@
         return {
           supervisors: clone(DEFAULT_SUPERVISORS),
           workers: clone(DEFAULT_WORKERS),
+          authOverrides: {},
           selectedSupervisorId: "shift-1",
           teamTab: "all",
           shiftFilter: "all",
@@ -1912,14 +2237,19 @@
           if (!validIds.has(parsed.selectedSupervisorId)) {
             parsed.selectedSupervisorId = "shift-1";
           }
+          /* 2027-01-01 실제 가입 계정 미러(auth_)는 workers 배열에 저장하지 않는다 — 예전 저장분은 내리고
+             덮어쓰기(편성·초상화)만 authOverrides 로 읽는다. */
+          const authOverridesIn = (parsed.authOverrides && typeof parsed.authOverrides === "object" && !Array.isArray(parsed.authOverrides)) ? parsed.authOverrides : {};
+          const workersIn = parsed.workers.filter(function (w) { return !isAuthMirrorWorker(w); });
           return {
             supervisors: parsed.supervisors,
-            workers: parsed.workers,
+            workers: workersIn,
+            authOverrides: authOverridesIn,
             selectedSupervisorId: parsed.selectedSupervisorId,
             teamTab: parsed.teamTab || "all",
             shiftFilter: parsed.shiftFilter || "all",
             search: "",
-            nextWorkerNum: Number(parsed.nextWorkerNum) || parsed.workers.length + 1,
+            nextWorkerNum: Number(parsed.nextWorkerNum) || workersIn.length + 1,
           };
         } catch (err) {
           return defaultState();
@@ -1966,7 +2296,9 @@
       function saveState(silent) {
         ensureWorkerAvatarFields(state.workers);
         ensureSupervisorFields(state.supervisors);
-        const workersOut = state.workers.map(function (w) {
+        /* 2027-01-01 실제 가입 계정 미러의 편성·초상화 덮어쓰기 갱신 — auth_users 원본은 건드리지 않는다 */
+        const authOverridesOut = collectAuthOverrides();
+        const workersOut = state.workers.filter(function (w) { return !isAuthMirrorWorker(w); }).map(function (w) {
           const o = Object.assign({}, w);
           const src = avatarSrcFor(w);
           if (src) o.avatarSrc = src;
@@ -1984,6 +2316,7 @@
             JSON.stringify({
               supervisors: supervisorsOut,
               workers: workersOut,
+              authOverrides: authOverridesOut,
               selectedSupervisorId: state.selectedSupervisorId,
               teamTab: state.teamTab,
               shiftFilter: state.shiftFilter,
@@ -2000,14 +2333,64 @@
           if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushSupervisors === "function") {
             window.JISU_ROSTER_SYNC.pushSupervisors(supervisorsOut);
           }
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.pushAuthWorkers === "function") {
+            window.JISU_ROSTER_SYNC.pushAuthWorkers(Object.keys(authOverridesOut));
+          }
         } catch (err) {}
         if (!silent) notifyRosterChanged();
+      }
+      /* state.workers 의 실제 계정 미러에서 편성(group/shift)·초상화 덮어쓰기만 뽑아 state.authOverrides 에 반영 */
+      function collectAuthOverrides() {
+        const out = Object.assign({}, (state && state.authOverrides && typeof state.authOverrides === "object") ? state.authOverrides : {});
+        const hasAuthList = Object.keys(authUsersCache).length > 0;
+        (state.workers || []).forEach(function (w) {
+          if (!isAuthMirrorWorker(w) || !w.authKey) return;
+          const key = String(w.authKey);
+          const grp = (w.group === "fixed" || w.group === "prod" || w.group === "pack") ? w.group : "";
+          const shRaw = String(w.shift == null ? "" : w.shift);
+          const sh = /^[0-4]$/.test(shRaw) ? shRaw : "";
+          const ov = Object.assign({}, out[key] || {});
+          ov.group = grp;
+          ov.shift = grp ? sh : "";
+          if (Number(w.avatarUpdatedAt) > 0 && safeAvatarSrc(w.avatarSrc)) {
+            ov.avatarSrc = safeAvatarSrc(w.avatarSrc);
+            ov.avatarIdx = Number(w.avatarIdx) || 0;
+            ov.avatarId = String(w.avatarId || "");
+            ov.avatarName = String(w.avatarName || "");
+            ov.avatarCustom = !!w.avatarCustom;
+            ov.avatarUpdatedAt = Number(w.avatarUpdatedAt) || 0;
+          }
+          ov.metaUpdatedAt = Number(w.metaUpdatedAt) || 0;
+          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0)) delete out[key];
+          else out[key] = ov;
+        });
+        /* 승인 목록을 받은 상태면 목록에 없는 계정의 덮어쓰기는 정리 */
+        if (hasAuthList) {
+          Object.keys(out).forEach(function (k) {
+            const u = authUsersCache[k];
+            if (!u || u.status !== "approved") delete out[k];
+          });
+        }
+        state.authOverrides = out;
+        return out;
       }
 
       let state = loadState();
       ensureWorkerAvatarFields(state.workers);
       ensureSupervisorFields(state.supervisors);
       syncLeaderLinks(); /* 2027-01-01 로드 시 리더(파트장·주임) 자동 연동 — 예: 상주 김지수 → '김지수 파트장' + 초상화 */
+      /* 2027-01-01 실제 가입 계정(jisu/auth_users) 미러 — 저장된 캐시부터 먼저 합치고(화면 깜빡임 없이),
+         부모 창(JISU_LOGIN)·RTDB 라이브 구독은 아래 bootAuthMirror() 가 붙인다. */
+      (function initAuthMirrorFromCache() {
+        try {
+          const c = authReadCache();
+          if (c) applyAuthUsersRaw(c, "cache", { silent: true });
+          const o = authReadOwnLoginUsers();
+          if (o) applyAuthUsersRaw(o, "window", { silent: true });
+          const p = authReadParentUsers();
+          if (p) applyAuthUsersRaw(p, "parent", { silent: true });
+        } catch (err) {}
+      })();
       let modalContext = { supId: "shift-1", targetGroup: "prod", tab: "assign", avatarIdx: 0, avatarSrc: "", avatarId: "", avatarName: "", pickerQ: "", pickerRole: "all", pickerSort: "default" };
       let avatarEdit = { workerId: "", workerName: "", src: "", idx: 0, avatarIdx: 0, avatarSrc: "", avatarId: "", avatarName: "", pickerQ: "", pickerRole: "all", pickerSort: "default" };
       let supEdit = null;
@@ -2480,6 +2863,12 @@
       }
 
       function getWorkerBadgeLabel(worker) {
+        if (worker && worker.isAuthUser) {
+          /* 2027-01-01 실제 가입 계정： 배정 전에는 '실제 계정' 배지, 배정되면 다른 근무자처럼 소속 팀 배지 */
+          if (!worker.shift || !worker.group) return "실제 계정";
+          if (worker.group === "fixed") return "상주";
+          return `${GROUP_META[worker.group].label} ${worker.shift}조`;
+        }
         if (!worker.shift) {
           return worker.group === "fixed" ? "상주 · 미배정" : `${GROUP_META[worker.group].label} · 미배정`;
         }
@@ -2948,13 +3337,13 @@
         grid.innerHTML = filtered
           .map((w) => {
             const inSelected = isWorkerInSupervisorShift(w, selSup);
-            const badgeCls = w.shift ? w.group : "unassigned";
+            const badgeCls = (w.isAuthUser && !(w.shift && w.group)) ? "auth" : (w.shift ? w.group : "unassigned");
             const tip = inSelected ? `${w.name} · 다시 터치하여 배정 취소` : `${w.name} · 터치하여 ${selSup.name}에 배정`;
             /* 2027-01-01 이 근무자가 배정된 근무조의 리더 토글(파트장/주임 지정) */
             const teamSup = w.shift ? (state.supervisors.find((s) => isWorkerInSupervisorShift(w, s)) || null) : null;
             const leaderOn = !!(teamSup && teamSup.leaderWorkerId === w.id);
             return `
-              <button type="button" class="worker-card ${inSelected ? "in-selected" : ""}" data-worker-id="${w.id}" data-group="${w.group}" title="${esc(tip)}">
+              <button type="button" class="worker-card ${inSelected ? "in-selected" : ""} ${w.isAuthUser ? "auth-user" : ""}" data-worker-id="${esc(w.id)}" data-group="${esc(w.group || "")}" data-auth-user="${w.isAuthUser ? "1" : "0"}" title="${esc(tip)}">
                 <span class="worker-corner-badge ${badgeCls}">${esc(getWorkerBadgeLabel(w))}</span>
                 <span class="worker-check" aria-hidden="true">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
@@ -3008,6 +3397,9 @@
       function renderModal() {
         const sup = getSupervisor(modalContext.supId);
         const targetLabel = sup.kind === "fixed" ? "상주" : `${sup.shift}조 ${GROUP_META[modalContext.targetGroup].label}`;
+        /* 2027-01-01 실제 가입 계정 미러를 맨 위로 — 다른 출처로 순서가 바뀌어도 모달에서는 항상 상단 고정 */
+        const modalWorkers = state.workers.filter(function (w) { return w && w.isAuthUser; })
+          .concat(state.workers.filter(function (w) { return w && !w.isAuthUser; }));
 
         document.getElementById("modalTitle").innerHTML = `
           <span class="dot dot-${modalContext.targetGroup}"></span>
@@ -3035,7 +3427,7 @@
           `;
 
         if (modalContext.tab === "assign") {
-          const items = state.workers
+          const items = modalWorkers
             .map((w) => {
               const isHere = sup.kind === "fixed"
                 ? (w.group === "fixed" && w.shift === "0")
@@ -3044,6 +3436,7 @@
               const assignedHere = isWorkerInSupervisorShift(w, sup);
               const leaderOn = !!(assignedHere && sup.leaderWorkerId === w.id);
               const leaderLabel = leaderRoleLabel(sup);
+              const subText = w.isAuthUser ? (workerZoneCrewText(w) || "실제 계정") : (w.role || "현장 근무");
               return `
                 <div class="assign-item" role="button" tabindex="0" data-modal-assign="${esc(w.id)}" title="${esc(isHere ? w.name + " · 다시 터치하여 배정 취소" : w.name + " · 터치하여 " + targetLabel + "에 배정")}">
                   <div class="assign-item-left">
@@ -3051,9 +3444,10 @@
                     <div>
                       <div class="assign-name-row">
                         <span class="assign-name">${esc(w.name)}</span>
+                        ${w.isAuthUser ? `<span class="assign-auth-tag" title="실제 로그인 계정(jisu/auth_users)에서 자동 연동 — 계정 정보는 수정되지 않습니다">실제 계정</span>` : ""}
                         ${assignedHere ? `<button type="button" class="btn-leader-mini ${leaderOn ? "on" : ""}" data-kind="${sup.kind}" data-leader-set="${esc(sup.id)}" data-leader-worker="${esc(w.id)}" aria-pressed="${leaderOn ? "true" : "false"}" title="${leaderOn ? esc("현재 " + leaderTitleFor(sup, w) + "(으)로 지정됨") : esc(w.name + " 님을 " + leaderLabel + "으로 지정")}">${leaderOn ? `✓ ${leaderLabel} 지정됨` : `${leaderLabel} 지정`}</button>` : ""}
                       </div>
-                      <div class="assign-cur">현재: ${esc(getWorkerBadgeLabel(w))} · ${esc(w.role || "현장 근무")}</div>
+                      <div class="assign-cur">현재: ${esc(getWorkerBadgeLabel(w))} · ${esc(subText)}</div>
                     </div>
                   </div>
                   <div class="assign-actions">
@@ -3532,6 +3926,8 @@
       });
       document.getElementById("btnConfirmReset").addEventListener("click", () => {
         state = defaultState();
+        /* 2027-01-01 초기화해도 실제 가입 계정(auth_) 근무자는 목록에서 절내지 않는다 — 기본 편성으로 되돌린 뒤 다시 합친다 */
+        syncAuthMirrorWorkers();
         ensureWorkerAvatarFields(state.workers);
         ensureSupervisorFields(state.supervisors);
         syncLeaderLinks();
@@ -3552,6 +3948,10 @@
         state.workers = next.workers;
         state.supervisors = next.supervisors;
         state.nextWorkerNum = next.nextWorkerNum;
+        /* 2027-01-01 다른 기기에서 온 실제 계정 편성·초상화 덮어쓰기(authOverrides) 합치고 미러를 다시 병합 */
+        if (next.authOverrides && typeof next.authOverrides === "object") state.authOverrides = next.authOverrides;
+        else if (!state.authOverrides) state.authOverrides = {};
+        syncAuthMirrorWorkers();
         if (!state.supervisors.some((s) => s.id === curSel)) state.selectedSupervisorId = next.selectedSupervisorId;
         /* 2027-01-01 다른 기기에서 온 근무자 배정·초상화에 맞춰 리더 자동 연동도 다시 맞춘다 */
         if (syncLeaderLinks()) { try { saveState(true); } catch (err) {} }
@@ -3634,6 +4034,23 @@
       renderAll();
       /* 기존 저장분(avatarSrc 없던 근무자)에 초상화 소스 필드를 채워 구역 대시보드와 공유 */
       saveState(true);
+      /* 2027-01-01 실제 가입 계정(jisu/auth_users) 라이브 미러 시작 — 부모 창 JISU_LOGIN · 캐시 · RTDB 구독 */
+      try { bootAuthMirror(); } catch (err) {}
+      /* 점검·시험용 공개 API (읽기 전용 — auth_users 는 절대 쓰지 않는다) */
+      try {
+        window.JISU_AUTH_MIRROR = {
+          state: function () {
+            return {
+              source: authUsersRank, dbAttached: authDbAttached, cachedUsers: Object.keys(authUsersCache).length,
+              approved: Object.keys(authUsersCache).filter(function (k) { return authUsersCache[k] && authUsersCache[k].status === "approved"; }).length,
+              mirrors: (state.workers || []).filter(isAuthMirrorWorker).map(function (w) { return { id: w.id, name: w.name, group: w.group, shift: w.shift, role: w.role }; }),
+              overrides: Object.keys(state.authOverrides || {}),
+            };
+          },
+          get: function (id) { return (state.workers || []).find(function (w) { return w.id === id; }) || null; },
+          refresh: function () { try { refreshAuthFromLiveSources(); } catch (err) {} },
+        };
+      } catch (err) {}
       /* 2027-01-01 실시간 동기화 — 첫 스냅샷이 이 저장보다 먼저 왔을 수 있어 한 번 더 병합한다 */
       try {
         if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.recheck === "function") window.JISU_ROSTER_SYNC.recheck();
