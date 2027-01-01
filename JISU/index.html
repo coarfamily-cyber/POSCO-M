@@ -6394,13 +6394,24 @@ html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
   html:not(.kiosk) body:not(.worker-zone-only) .cmd-layout{display:block !important; height:0 !important; gap:0 !important;}
   html:not(.kiosk) body:not(.worker-zone-only) .cmd-map-wrap{display:block !important; height:0 !important;}
 
-  /* 지도: 배경과 같은 배율 S·같은 중심으로 함께 커지고 작아진다 */
+  /* 지도: 사이드바 오른쪽에 겹치지 않게 — 왼쪽 끝 = 사이드바(16px + clamp(320px,27vw,396px)) + 20px,
+     오른쪽 끝은 화면 오른쪽 끝(100vw)에 붙이고, 16:9(2048×1152 원본 비율)로 맞춘다(2027-01-01).
+     · --mc-side : 사이드바 오른쪽 끝
+     · --mc-h/w  : 남은 가로 폭과 '헤더 아래~범례 위' 가용 높이 중 작은 쪽으로 정한 지도 높이·폭
+     · top      : 헤더 아래(--mc-top0)와 범례 위(--mc-bottom0) 사이 세로 가운데
+     · 범례(.state-legend)도 이 --mc-w 를 물려받아 지도 가로 가운데에 놓인다 */
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage{
+    --mc-side:calc(16px + clamp(320px, 27vw, 396px));
+    --mc-gap:20px;
+    --mc-top0:81px;
+    --mc-bottom0:calc(100vh - 45px);
+    --mc-h:min(calc((100vw - var(--mc-side) - var(--mc-gap)) * 9 / 16), calc(var(--mc-bottom0) - var(--mc-top0) - 32px));
+    --mc-w:calc(var(--mc-h) * 16 / 9);
     position:fixed !important;
-    left:calc(min(100vw * 320 / 1440, 50vw - 100vh * 400 / 900)) !important;
-    top:calc(min(50vh - 100vw * 313 / 1440, 100vh * 137 / 900)) !important;
-    width:calc(max(100vw * 1120 / 1440, 100vh * 1120 / 900)) !important;
-    height:calc(max(100vw * 625 / 1440, 100vh * 625 / 900)) !important;
+    left:calc(100vw - var(--mc-w)) !important;
+    top:calc(var(--mc-top0) + (var(--mc-bottom0) - var(--mc-top0) - var(--mc-h)) / 2) !important;
+    width:var(--mc-w) !important;
+    height:var(--mc-h) !important;
     max-width:none !important; max-height:none !important;
     aspect-ratio:auto !important;
     margin:0 !important;
@@ -6689,8 +6700,11 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
 @media (min-width:901px){
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage .state-legend{
     position:fixed !important;
-    /* 사이드바(왼쪽 16px + 폭) 오른쪽에서 늘 30px 떨어지게 — 사이드바 폭이 화면 따라 바뀌어도 붙지 않음(11-22, 폭 규칙과 함께 11-27 갱신) */
-    left:calc(16px + clamp(288px, 20.5vw, 396px) + 30px) !important;
+    /* 지도 가로 가운데 아래에 — 지도 폭(--mc-w)이 화면 따라 바뀌어도 함께 가운데(2027-01-01) */
+    left:calc(100vw - var(--mc-w, 1120px) / 2) !important;
+    transform:translateX(-50%) !important;
+    width:max-content !important;
+    max-width:calc(100vw - 24px) !important;
     bottom:16px !important;
     top:auto !important;
     right:auto !important;
@@ -60426,9 +60440,10 @@ html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) aside#cmdSide.c
   html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
     width:clamp(320px, 27vw, 396px) !important;
   }
-  /* 상태 범례는 사이드바 오른쪽 30px 부터 — 넓어진 사이드바 폭에 맞춰 함께 민다 */
+  /* 상태 범례는 지도 가로 가운데 아래에 — 지도 폭(--mc-w)과 함께 가운데(2027-01-01) */
   html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #mapStage .state-legend{
-    left:calc(16px + clamp(320px, 27vw, 396px) + 30px) !important;
+    left:calc(100vw - var(--mc-w, 1120px) / 2) !important;
+    transform:translateX(-50%) !important;
   }
 }
 
