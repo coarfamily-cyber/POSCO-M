@@ -51923,6 +51923,10 @@ paint()})();</script>
     if (e.origin !== location.origin) return;
     var d = e.data;
     if (d && typeof d === 'object' && d.type === 'jisu-shift-mgr-close') close();
+    if (d && typeof d === 'object' && d.type === 'jisu-shift-roster-changed') {
+      try { if (window.renderZoneAvatars) window.renderZoneAvatars(); } catch (_) {}
+      try { if (window.jisuZoneHero && typeof window.jisuZoneHero.sync === 'function') window.jisuZoneHero.sync(); } catch (_) {}
+    }
   });
 
   window.jisuShiftMgr = { open: open, close: close, isOpen: isOpen };
@@ -53896,6 +53900,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     }
     function workingInZone(w) {
       if (!w || !w.key) return false;
+      if (w.source === 'roster') return true; /* 편성관리 초상화는 구역·교대 매핑으로 이미 걸러진 근무자 */
       var u = users[w.key];
       if (u && String(u.zone || '') === zoneKey && !shiftWorkerOnDuty(u, now)) return false; /* 4조 2교대: 휴무·반대 교대 조는 근무자 아님 */
       if (u && u.status === 'approved' && String(u.zone || '') === zoneKey) return true;
@@ -53910,10 +53915,11 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       var photo = heroSafeAutoPhoto(w.photo);
       if (!photo) continue;
       var u2 = users[w.key];
-      var isTemp = !!w.temp || !(u2 && String(u2.zone || '') === zoneKey);
-      var rank = isTemp ? 1 : 2;
-      if (meKey && String(w.key) === meKey) rank = 0;
-      rows.push({ rank: rank, at: Number(w.at || 0), idx: i, key: String(w.key), name: String(w.name || ''), photo: photo, temp: isTemp, me: rank === 0 });
+      var isRoster = w.source === 'roster';
+      var isTemp = !isRoster && (!!w.temp || !(u2 && String(u2.zone || '') === zoneKey));
+      var rank = isRoster ? -1 : (isTemp ? 1 : 2);
+      if (!isRoster && meKey && String(w.key) === meKey) rank = 0;
+      rows.push({ rank: rank, at: Number(w.at || 0), idx: i, key: String(w.key), name: String(w.name || ''), photo: photo, temp: isTemp, me: rank === 0, source: isRoster ? 'roster' : '', rosterWorkerId: w.rosterWorkerId || '' });
     }
     if (!rows.length) return null;
     rows.sort(function (a, b) {
@@ -54066,6 +54072,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         delete e.img.dataset.inbFailedSrc;
         e.img.src = dataUrl;
         writeHeroPhoto(e.zone, dataUrl, editorKey);
+        /* 2027-01-01 편성관리 연동 — 이 구역 대표 근무자가 편성관리 근무자면 그 초상화도 함께 갱신(양방향) */
+        try { applyHeroPickToRoster(e.zone, dataUrl); } catch (_) {}
         /* 지금 대표 근무자 지문과 함께 저장 — 같은 근무자가 유지되는 동안만 수동 사진이 우선하고, 근무자가 바뀌면 새 근무자 사진으로 전환 */
         var repSig = heroRepSig(e.zone);
         writeHeroManualSig(e.zone, editorKey, heroRepSig(e.zone));
@@ -54555,9 +54563,118 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     if (/^https?:\/\//i.test(t)) return t.replace(/[\s"'<>`]/g, function (ch) { return '%' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'); });
     return '';
   }
+  /* ══════════════════════════════════════════════════════════════════════════
+     편성관리(shift-manager.html) 초상화 ↔ 구역 대시보드 연동 (2027-01-01)
+     · 공유 저장소: localStorage['factory_shift_roster_v3'] (shift-manager 와 같은 출처)
+     · 구역 → 편성팀 매핑: 생산A~H → 생산(prod), 포장 2·3동 → 포장(pack), 입고·출고·피치·환경 → 상주(fixed)
+     · 교대(1~4조)는 기존 4조 2교대 엔진(shiftWorkingCrews)으로 지금 근무 중인 조만 표시한다.
+     · localStorage 만 사용(Firebase RTDB 스키마 변경 없음) → 다른 기기와의 자동 동기화는 제한. */
+  var SHIFT_ROSTER_KEY = 'factory_shift_roster_v3';
+  var ZONE_ROSTER_GROUP = {
+    'production-a': 'prod', 'production-b': 'prod', 'production-c': 'prod', 'production-d': 'prod',
+    'production-e': 'prod', 'production-f': 'prod', 'production-g': 'prod', 'production-h': 'prod',
+    'packaging': 'pack', 'packaging-d': 'pack',
+    'outbound': 'fixed', 'inbound': 'fixed', 'pitch': 'fixed', 'environment': 'fixed'
+  };
+  function rosterSafeAvatar(v) {
+    var t = String(v == null ? '' : v).trim();
+    if (!t) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(t)) return t;
+    if (/^https:\/\/ddragon\.leagueoflegends\.com\/cdn\/\d+\.\d+\.\d+\/img\/champion\/[A-Za-z0-9_]+\.png$/.test(t)) return t;
+    return '';
+  }
+  function readShiftRoster() {
+    try {
+      var raw = localStorage.getItem(SHIFT_ROSTER_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.workers)) return null;
+      return parsed;
+    } catch (_) { return null; }
+  }
+  function rosterGroupForZone(zoneKey) {
+    return ZONE_ROSTER_GROUP[String(zoneKey || '')] || '';
+  }
+  function shiftRosterWorkers(zoneKey, nowMs) {
+    var roster = readShiftRoster();
+    if (!roster) return [];
+    var group = rosterGroupForZone(zoneKey);
+    if (!group) return [];
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    var working = [];
+    try { working = shiftWorkingCrews(new Date(now)) || []; } catch (_) { working = []; }
+    var out = [];
+    for (var i = 0; i < roster.workers.length; i++) {
+      var w = roster.workers[i];
+      if (!w || typeof w !== 'object') continue;
+      if (String(w.group || '') !== group) continue;
+      var sh = String(w.shift == null ? '' : w.shift);
+      var crewLabel = '';
+      if (group === 'fixed') {
+        if (sh !== '0') continue; /* 상주 팀은 shift 0 만 (미배정 '' 제외) */
+        crewLabel = '상주';
+      } else {
+        if (!/^[1-4]$/.test(sh)) continue;
+        var crew = sh + '조';
+        if (working.indexOf(crew) < 0) continue; /* 지금 근무 중인 조만 */
+        crewLabel = (w.group === 'pack' ? '포장 ' : '생산 ') + crew;
+      }
+      out.push({
+        key: 'shift:' + String(w.id || ('idx-' + i)),
+        rosterWorkerId: String(w.id || ('idx-' + i)),
+        name: String(w.name || '근무자'),
+        photo: rosterSafeAvatar(w.avatarSrc),
+        at: 0, /* 편성관리 목록 순서를 대표 순서로 유지(수정 시각 정렬로 대표가 바뀌지 않게) */
+        me: false, temp: false,
+        crew: crewLabel,
+        source: 'roster',
+        group: group,
+        shift: sh
+      });
+    }
+    return out;
+  }
+  function notifyShiftRosterChanged() {
+    try { document.dispatchEvent(new CustomEvent('jisu-shift-roster-changed')); } catch (_) {}
+    try {
+      var fr = document.getElementById('jisuShiftMgrFrame');
+      if (fr && fr.contentWindow) fr.contentWindow.postMessage({ type: 'jisu-shift-roster-updated', at: Date.now() }, location.origin);
+    } catch (_) {}
+  }
+  /* 구역 대시보드의 왼쪽 위(히어로 사진/아바타)에서 사진을 고르면 편성관리 대표 근무자의 초상화도 같이 갱신 */
+  function applyHeroPickToRoster(zoneKey, dataUrl) {
+    var safe = rosterSafeAvatar(dataUrl);
+    if (!safe) return false;
+    var rep = null;
+    try { rep = zoneHeroRepWorker(zoneKey); } catch (_) { rep = null; }
+    if (!rep || rep.source !== 'roster' || !rep.rosterWorkerId) return false;
+    var roster = readShiftRoster();
+    if (!roster) return false;
+    var changed = false;
+    for (var i = 0; i < roster.workers.length; i++) {
+      var w = roster.workers[i];
+      if (!w || typeof w !== 'object') continue;
+      var wid = String(w.id || ('idx-' + i));
+      if (wid !== String(rep.rosterWorkerId)) continue;
+      w.avatarSrc = safe;
+      w.avatarIdx = Number(w.avatarIdx) || 0;
+      w.avatarId = '';
+      w.avatarName = '직접 업로드';
+      w.avatarCustom = true;
+      w.avatarUpdatedAt = Date.now();
+      changed = true;
+      break;
+    }
+    if (!changed) return false;
+    try { localStorage.setItem(SHIFT_ROSTER_KEY, JSON.stringify(roster)); } catch (_) { return false; }
+    notifyShiftRosterChanged();
+    return true;
+  }
+
   function zoneWorkers(zoneKey) {
     var api = window.JISU_LOGIN || null;
     var users = (api && api.state && api.state.users) || {};
+    var rosterList = shiftRosterWorkers(zoneKey);
     var list = [];
     Object.keys(users).forEach(function (k) {
       var u = users[k];
@@ -54594,7 +54711,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         }
       }
     }
-    return list;
+    return rosterList.concat(list);
   }
 
   var avPop = null;
@@ -54689,6 +54806,11 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         if (w.photo) {
           var im = document.createElement('img');
           im.src = w.photo; im.alt = w.name; im.draggable = false;
+          im.addEventListener('error', function () {
+            if (im.parentNode === item) item.removeChild(im);
+            item.classList.add('shift-avatar-initial');
+            item.textContent = String(w.name || '?').trim().slice(0, 1) || '?';
+          });
           item.appendChild(im);
         } else {
           item.classList.add('shift-avatar-initial');
@@ -55280,10 +55402,14 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   document.addEventListener('jisu-shift-config-changed', function () {
     try { renderZoneAvatars(); syncAllZoneHeroPhotos(); renderShiftCrewBadge(); } catch (_) {}
   });
+  document.addEventListener('jisu-shift-roster-changed', function () {
+    try { renderZoneAvatars(); syncAllZoneHeroPhotos(); } catch (_) {}
+  });
   try {
     window.addEventListener('storage', function (ev) {
       if (ev && (ev.key === ADMIN_KEY || ev.key === K_PASSES || ev.key === K_REQS)) { try { syncShiftAdminUI(); renderZoneAvatars(); } catch (_) {} }
       if (ev && (ev.key === SHIFT_CONFIG_KEY || ev.key === K_WORKER || ev.key === K_USERS)) { try { renderZoneAvatars(); renderShiftCrewBadge(); } catch (_) {} }
+      if (ev && ev.key === SHIFT_ROSTER_KEY) { try { renderZoneAvatars(); syncAllZoneHeroPhotos(); } catch (_) {} }
       if (ev && (ev.key === K_ADMIN || ev.key === K_WORKER || ev.key === K_USERS)) { try { refreshAllHeroPermissions(); } catch (_) {} }
     });
   } catch (_) {}
