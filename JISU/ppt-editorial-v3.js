@@ -221,16 +221,18 @@
         { label: '메인통로 B', done: 1, work: 0, total: 2, pct: 50 },
       ],
       issues: {
+        /* 상태 3분류 합계 = total → 미확인(특이사항) 1 + 미완료(긴급 작업) 1 + 확인·완료 2 = 4 */
         total: 4,
         urgent: 1,
         memo: 2,
         env: 1,
-        unacked: 2,
+        unacked: 1,
+        pending: 1,
         acked: 2,
         rows: [
-          { kind: '긴급', zone: '생산 D라인', text: '냉연 코일 포장 대기 지연 · 야간조 인계 필요', state: '미확인' },
-          { kind: '특이', zone: '포장 구역', text: '특수 규격 밴딩 자재 하루 순연 · 대체 확보', state: '확인완료' },
-          { kind: '특이', zone: '출고 2도크', text: '12/30 배차 도착 지연 40분 · 고객사 통보', state: '확인완료' },
+          { kind: '긴급', zone: '생산 D라인', text: '냉연 코일 포장 대기 지연 · 야간조 인계 필요', state: '미완료' },
+          { kind: '특이', zone: '포장 구역', text: '특수 규격 밴딩 자재 하루 순연 · 대체 확보', state: '확인' },
+          { kind: '특이', zone: '출고 2도크', text: '12/30 배차 도착 지연 40분 · 고객사 통보', state: '확인' },
           { kind: '환경', zone: '3호기', text: '호퍼 하부 잔여 분진 청소 연장 · 재점검', state: '미확인' },
         ],
       },
@@ -246,9 +248,9 @@
         { p: 'P3 PRIORITY', title: 'TBM 서명 100%', sub: '교대 직후 5분 내 확인', pct: 100 },
       ],
       finance: [
-        { title: 'Monthly Revenue', value: '직접 입력 하기', sub: '월 매출 수동 입력' },
-        { title: 'Monthly Expenses', value: '자동화 안해줌', sub: '월 지출 수동 입력' },
-        { title: 'Monthly Operating Income', value: '파이팅', sub: '매출 − 지출 수동 입력' },
+        { title: 'Monthly Revenue', value: '미입력', sub: '월 매출 수동 입력' },
+        { title: 'Monthly Expenses', value: '미입력', sub: '월 지출 수동 입력' },
+        { title: 'Monthly Operating Income', value: '미입력', sub: '매출 − 지출 수동 입력' },
       ],
     };
   }
@@ -519,20 +521,26 @@
       pct: Math.round(u.pct || 0),
     }));
 
-    /* 특이사항·긴급 이슈 (S16) */
+    /* 특이사항·긴급 이슈 (S16)
+       상태 3분류 — 미확인(특이사항 미확인) / 미완료(긴급 작업 미완료) / 확인·완료(확인된 특이사항 + 완료된 긴급 작업).
+       합계는 항상 전체 건수(total)와 같다: acked = total − unacked − pending.
+       (이전에는 미완료 긴급 작업이 미확인·확인 어느 쪽에도 안 잡혀 막대 합계가 100%가 되지 않았다) */
     const issItems = (issRaw && issRaw.items) ? issRaw.items : [];
+    const issUnacked = issItems.filter((x) => x.kind === '특이사항' && !x.ack).length;
+    const issPending = issItems.filter((x) => x.kind === '긴급 작업' && !x.ack).length;
     const issues = {
       total: issItems.length,
       urgent: issRaw ? (issRaw.urgent || 0) : 0,
       memo: issRaw ? (issRaw.memos || 0) : 0,
       env: issItems.filter((x) => api.zoneOf(x.target) === 'environment').length,
-      unacked: issRaw ? (issRaw.unacked || 0) : 0,
-      acked: issItems.filter((x) => x.ack).length,
+      unacked: issUnacked,
+      pending: issPending,
+      acked: Math.max(0, issItems.length - issUnacked - issPending),
       rows: issItems.slice(0, 6).map((it) => ({
         kind: it.urgent ? '긴급' : (api.zoneOf(it.target) === 'environment' ? '환경' : '특이'),
         zone: it.zoneLabel || '전체',
         text: String(it.text || '').slice(0, 46),
-        state: it.state || (it.ack ? '확인완료' : '미확인'),
+        state: it.kind === '긴급 작업' ? (it.ack ? '완료' : '미완료') : (it.ack ? '확인' : '미확인'),
       })),
     };
 
@@ -664,9 +672,9 @@
       schedules: futureScheds.length ? futureScheds : [{ date: '예정 일정', text: '달력에 등록된 차기 예약 일정이 없습니다.' }],
       actions: actions,
       finance: [
-        { title: 'Monthly Revenue', value: '직접 입력 하기', sub: '월 매출 수동 입력 (✏️ 편집 가능)' },
-        { title: 'Monthly Expenses', value: '자동화 안해줌', sub: '월 지출 수동 입력 (✏️ 편집 가능)' },
-        { title: 'Monthly Operating Income', value: '파이팅', sub: '매출 − 지출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Revenue', value: '미입력', sub: '월 매출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Expenses', value: '미입력', sub: '월 지출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Operating Income', value: '미입력', sub: '매출 − 지출 수동 입력 (✏️ 편집 가능)' },
       ],
     };
   }
@@ -1234,6 +1242,27 @@
     });
   }
 
+  /* ── S16 이슈 분포 막대 조각 — 모달(HTML %)과 PPTX(EMU)가 같은 분모·같은 조각 폭·같은 색을 쓰도록 한 곳에서 계산 ──
+     상태 3분류: 미확인(특이사항) / 미완료(긴급 작업) / 확인·완료 — 합계 = total(전체 건수).
+     조각 폭은 정수 %(최대 나머지 배분)로 합계 100을 보장하고, PPTX 막대 폭(10752000 EMU)은 100으로 나누어떨어져
+     같은 %가 그대로 EMU로 떨어진다(1% = 107520 EMU). 0건이면 pct 0·counts 0을 돌려주고 호출부에서 회색 막대를 그린다. */
+  function issueBarSegs(iss) {
+    const total = Math.max(0, Math.floor(Number(iss && iss.total) || 0));
+    const un = Math.max(0, Math.min(total, Math.floor(Number(iss && iss.unacked) || 0)));
+    const pend = Math.max(0, Math.min(total - un, Math.floor(Number(iss && iss.pending) || 0)));
+    const done = Math.max(0, total - un - pend);
+    const counts = [un, pend, done];
+    if (total <= 0) return { total: 0, counts: [0, 0, 0], pct: [0, 0, 0] };
+    const raw = counts.map((n) => (n / total) * 100);
+    const pct = raw.map((v) => Math.floor(v));
+    let rem = 100 - pct.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => ({ i: i, frac: v - Math.floor(v) }))
+      .filter((o) => counts[o.i] > 0)
+      .sort((a, b) => (b.frac - a.frac) || (a.i - b.i));
+    for (let k = 0; rem > 0 && k < order.length; k++) { pct[order[k].i] += 1; rem -= 1; }
+    return { total: total, counts: counts, pct: pct };
+  }
+
   /* ── 4. 19장 에디토리얼 모달 HTML 렌더러 ────────────────────────────────── */
   function edHead(sec, ym, kicker, title, enSub) {
     return (
@@ -1499,16 +1528,23 @@
       edFoot(M.footNote, 15)
     );
 
-    /* 16 Issues & Memo */
-    const iTot = Math.max(1, M.issues.total);
+    /* 16 Issues & Memo — 모달·PPTX 공용 issueBarSegs()로 분모·조각 폭·색을 일치시킨다 */
+    const iss16 = issueBarSegs(M.issues);
+    const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
+    const iss16Cols = [C.terra2, C.ochre, C.sage];
+    const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
+    const iss16Keys = ['unacked', 'pending', 'done'];
     const s16 = edSheet(16,
       edHead('05 / ISSUES & MEMO', M.ymTag, 'ISSUES', '특이사항·긴급 이슈 모아보기', 'Severity Breakdown') +
       '<div class="ed-panel" style="margin-bottom:14px;">' +
-        '<div class="ed-ptitle">이슈 처리 상태 분포 (총 ' + M.issues.total + '건 · 미확인 ' + M.issues.unacked + '건 · 확인 ' + M.issues.acked + '건)</div>' +
+        '<div class="ed-ptitle">이슈 처리 상태 분포 (총 ' + iss16.total + '건 · 미확인 ' + iss16.counts[0] + '건 · 미완료 ' + iss16.counts[1] + '건 · 확인·완료 ' + iss16.counts[2] + '건)</div>' +
         '<div class="ed-iss-bar">' +
-          (M.issues.total > 0
-            ? '<i style="width:' + Math.round((M.issues.unacked / iTot) * 100) + '%;background:' + C.terra2 + '"></i><i style="width:' + Math.round((M.issues.acked / iTot) * 100) + '%;background:' + C.sage + '"></i>'
+          (iss16.total > 0
+            ? iss16.pct.map((p, i) => (p > 0 ? '<i data-iss-seg="' + iss16Keys[i] + '" style="width:' + p + '%;background:' + iss16Cols[i] + '"></i>' : '')).join('')
             : '<i style="width:100%;background:' + C.stone + '"></i>') +
+        '</div>' +
+        '<div class="ed-iss-legend">' +
+          iss16.counts.map((n, i) => '<span data-iss-lg="' + iss16Keys[i] + '"><i style="background:' + iss16Cols[i] + '"></i>' + esc(iss16Names[i]) + ' ' + n + '건</span>').join('') +
         '</div>' +
       '</div>' +
       '<div class="ed-tbl-wrap"><table class="ed-tbl"><thead><tr><th>구분</th><th>구역</th><th>이슈 내용</th><th>상태</th></tr></thead><tbody>' +
@@ -1516,6 +1552,7 @@
           ? M.issues.rows.map((r) => '<tr><td><span class="ed-tag ' + (r.kind === '긴급' ? 'terra' : 'sage') + '">' + esc(r.kind) + '</span></td><td><b>' + esc(r.zone) + '</b></td><td>' + esc(r.text) + '</td><td>' + esc(r.state) + '</td></tr>').join('')
           : '<tr><td colspan="4" class="c">기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)</td></tr>') +
       '</tbody></table></div>' +
+      (iss16More > 0 ? '<div class="ed-iss-more">표에는 최근 ' + M.issues.rows.length + '건만 표시 · 외 ' + iss16More + '건 (전체 ' + iss16.total + '건)</div>' : '') +
       edFoot(M.footNote, 16)
     );
 
@@ -1925,21 +1962,25 @@
     });
     slides.push(s15 + foot(M.footNote, 15));
 
-    /* 16 Issues & Memo */
+    /* 16 Issues & Memo — 모달과 같은 issueBarSegs(): 같은 분모·같은 조각 폭(%)·같은 색 */
+    const iss16 = issueBarSegs(M.issues);
+    const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
+    const iss16Cols = [C.terra2, C.ochre, C.sage];
+    const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
     const iRows = [['구분', '구역', '이슈 내용', '상태']].concat(
       M.issues.rows.length ? M.issues.rows.map((r) => [r.kind, r.zone, r.text, r.state]) : [['—', '—', '기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)', '—']]
     );
-    const itot16 = Math.max(1, M.issues.total);
-    const unW = Math.round((SW - 2 * MG - 320000) * (M.issues.unacked / itot16));
-    const acW = Math.max(0, SW - 2 * MG - 320000 - unW);
+    const bar16X = MG + 160000, bar16Y = 1980000, bar16W = SW - 2 * MG - 320000;
+    const seg16W = iss16.pct.map((p) => Math.round((bar16W * p) / 100)); /* bar16W 10752000 → 1% = 107520 EMU 정확 */
     let s16 = head('05 / ISSUES & MEMO', 'ISSUES', '특이사항·긴급 이슈 모아보기', 'Severity Breakdown') +
       box(MG, 1520000, SW - 2 * MG, 860000, C.card, C.rule, 8000, '<a:p/>') +
-      txt(MG + 160000, 1620000, SW - 2 * MG - 320000, 240000, para('이슈 처리 상태 분포 (총 ' + M.issues.total + '건 · 미확인 ' + M.issues.unacked + '건 · 확인 ' + M.issues.acked + '건)', 10, C.ink, true, 'l')) +
-      (M.issues.total > 0
-        ? (unW > 0 ? box(MG + 160000, 1980000, unW, 180000, C.terra2, null, 30000, '<a:p/>') : '') +
-          (acW > 0 ? box(MG + 160000 + unW, 1980000, acW, 180000, C.sage, null, 30000, '<a:p/>') : '')
-        : box(MG + 160000, 1980000, SW - 2 * MG - 320000, 180000, C.stone, null, 30000, '<a:p/>')) +
+      txt(MG + 160000, 1620000, SW - 2 * MG - 320000, 240000, para('이슈 처리 상태 분포 (총 ' + iss16.total + '건 · 미확인 ' + iss16.counts[0] + '건 · 미완료 ' + iss16.counts[1] + '건 · 확인·완료 ' + iss16.counts[2] + '건)', 10, C.ink, true, 'l')) +
+      (iss16.total > 0
+        ? iss16.pct.map((p, i) => (p > 0 ? box(bar16X + seg16W.slice(0, i).reduce((a, b) => a + b, 0), bar16Y, seg16W[i], 180000, iss16Cols[i], null, 30000, '<a:p/>') : '')).join('')
+        : box(bar16X, bar16Y, bar16W, 180000, C.stone, null, 30000, '<a:p/>')) +
+      iss16.counts.map((n, i) => txt(bar16X + i * 3400000, 2168000, 3300000, 180000, para('■ ' + iss16Names[i] + ' ' + n + '건', 8.5, iss16Cols[i], true, 'l'))).join('') +
       tbl(MG, 2600000, SW - 2 * MG, 3440000, iRows, [0.9, 1.4, 4.2, 1.0], ['ctr', 'l', 'l', 'ctr'], 9.5) +
+      (iss16More > 0 ? txt(MG, 5720000, SW - 2 * MG, 240000, para('표에는 최근 ' + M.issues.rows.length + '건만 표시 · 외 ' + iss16More + '건 (전체 ' + iss16.total + '건)', 9, C.muted, true, 'l')) : '') +
       foot(M.footNote, 16);
     slides.push(s16);
 
@@ -2163,6 +2204,11 @@
       .ed-segs i.work{background:#C8872B;}
       .ed-env-sub{font-size:11.5px;color:#5D5249;}
       .ed-iss-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#DDD6C8;}
+      .ed-iss-bar i{display:block;height:100%;}
+      .ed-iss-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:11.5px;font-weight:700;color:#5D5249;}
+      .ed-iss-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+      .ed-iss-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;}
+      .ed-iss-more{margin-top:8px;font-size:11.5px;font-weight:700;color:#8B3F2E;}
       .ed-tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:800;}
       .ed-tag.terra{background:#EEDFD3;color:#8B3F2E;}
       .ed-tag.sage{background:#E3E1D6;color:#4A5635;}
