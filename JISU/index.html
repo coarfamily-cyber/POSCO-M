@@ -5116,14 +5116,19 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
          ① 트럭 전조등의 허연 덩어리 제거 — 크기를 절반 이하로 줄이고 앰버/골드로, 차량 바로 앞 노면에만 스며들게.
          ② 유리 천장 안쪽 실내등(앰버-골드)과 벽면 창문·출입구 빛(사다리꼴 번짐)을 살린다.
          ③ 가로등은 지도에 실제 등주가 있는 자리 중심으로 11개만, 작고 진한 호박색으로 젖은 도로에 번지게.
-       · 1안(마법공학) 지도에서 비(data-weather="rain")일 때만 켜진다 — 맑음·눈·2안·작업자 화면은 꺼짐(opacity 0).
-       · 층 순서: 지도 사진(1) → 우천 비네팅(2) → 색온도 판(3a) → 조명(3b) → 빗줄기 캔버스(4) → 번개(5)
+       · [2027-01-01 수뽕 님 "눈이 오나 비가오나 조명은 기존처럼 켜져있음 좋겠는데 더 분위기도 나고"]
+         눈(data-weather="snow")과 비(data-weather="rain") 모두에서 켜진다 — 맑음(clear)·작업자 구역 화면은 꺼짐(opacity 0).
+         눈은 흰 지붕이 날아가지 않게 색온도 판(tint)을 옅게(--rlm .82) 두고, 조명(screen)은 살짝 키운다(--rlm 1.34).
+       · 층 순서: 지도 사진(1) → 대기 비네팅(2) → 색온도 판(3a) → 조명(3b) → 빗줄기·눈발 캔버스(4) → 번개(5)
        · pointer-events:none — 버튼 클릭을 가로막지 않는다.
-       · 좌표는 지도 사진 % 기준 — 2048×1152 의 실제 픽셀을 재서 넣었다
-         (상단 도로 y 10.2 · 좌측 도로 등주 x 2.8/2.0/1.4 y 21.7/39.3/47.3 · 정문 기둥 32.0/40.4% y 92.3
-          · 1동 유리 x 7.5~20.9 y 51.4~71.1 · 2동 유리 x 54.3~84.3 y 16.5~34.3 · 3동 유리 x 54.3~84.3 y 54.6~72.4
-          · 2동 남측 창문 y 44.3 (x 52.8·58.1·73.8·81.3) · 중앙 출입구 69.4/45.2 · 4동 아래 루버 13.5·19.0/37.5).
-       · 크기는 --w(지도 폭 %), --h(지도 높이 %), 밝기는 --o 로 요소마다 조절한다. */
+       · 좌표는 실사 지도(plant-map-real{,-rain,-snow}.webp 2048×1152)의 실제 픽셀을 재서 % 로 넣었다
+         (상단 순환도로 y 11.1~11.8 · 좌측 도로 x 3.3~3.7 · 하단 내부도로 y 87.5 · 우측 내부 차로 x 88.5
+          · 정문 차단기 42.9/92.8 · 경비실 48.9/91.7 · 경비동 창 51.5/93.0
+          · 2동 남측 창문 띠 y 44.4 (x 54.4·57.2·60.4·63.4·66.2·76.0·80.6) · 정문 71.1/45.3 · 하역장 83.5/44.9
+          · 1동 남측 정문 17.6/83.0 · 창문 6.3~22.9/83.2~84.4 · 긴 건물 남단 27.9/85.3·29.6/83.2
+          · 4동 남측 13.0·17.4·21.3/38.7 · 3동 남측 53.3·59.8·72.9·84.1/84.2
+          · 오른쪽 건물: 상단 91.9/35.2 · 벽등 88.4/20.8 · 서측벽 90.2/56.6 · 유리 아트리움 95.3/68.9 · 온실 95.5/81.0).
+       · 크기는 --w(지도 폭 %), --h(지도 높이 %), 밝기는 --o × 날씨 배율(--rlm) 로 요소마다 조절한다. */
 
     /* ── 3a. 유리 천장 '안쪽 실내등' 색온도 판 ────────────────────────────────
        screen 만으로는 밝은 청록 유리가 따뜻해지지 않고(흰빛으로 뜬다), multiply 는 탁한 올리브로 죽는다.
@@ -5132,12 +5137,15 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
        · 가장자리 alpha 0 이라 유리 테두리·철골은 원래 색 그대로 남는다. */
     .map-stage > .rain-tint-overlay{
       position: absolute; inset: 0; z-index: 3;
-      pointer-events: none; opacity: 0;
+      pointer-events: none; opacity: 0; --rlm: 1;
       mix-blend-mode: color;
       border-radius: 16px; overflow: hidden;
       transition: opacity .6s ease;
     }
-    html[data-map-style="1"] #mapStage[data-weather="rain"] > .rain-tint-overlay{ opacity: 1; }
+    /* [2027-01-01] 비·눈 모두 켠다(맑음은 opacity 0 유지) — data-map-style 의존 없이 지도 카드에만 건다 */
+    #mapStage[data-weather="rain"] > .rain-tint-overlay{ opacity: 1; --rlm: 1; }
+    #mapStage[data-weather="snow"] > .rain-tint-overlay{ opacity: 1; --rlm: .82; }
+    #mapStage[data-weather="clear"] > .rain-tint-overlay{ opacity: 0; }
     html.kiosk .map-stage > .rain-tint-overlay{ border-radius: 0; }
     html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .rain-tint-overlay{ border-radius: 0; }
     html.worker-zone-only .map-stage > .rain-tint-overlay{ display: none !important; }
@@ -5149,7 +5157,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* 유리 천장 실내등 — 위쪽은 켜지고 아래 창 띠로 갈수록 꺼진다 */
     .map-stage .rl-warm{
       width: calc(var(--w, 30) * 1%); height: calc(var(--h, 18) * 1%);
-      opacity: var(--o, .95);
+      opacity: calc(var(--o, .95) * var(--rlm, 1));
       background: linear-gradient(180deg,
         rgba(255,192,122,.80) 0%, rgba(255,190,118,.90) 42%,
         rgba(255,188,114,.64) 64%, rgba(255,184,110,.16) 84%, rgba(255,182,108,0) 100%);
@@ -5160,7 +5168,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* 긴 복도 유리 — 좁고 길어서 은은한 타원으로 */
     .map-stage .rl-hall{
       width: calc(var(--w, 4.4) * 1%); height: calc(var(--h, 10) * 1%);
-      border-radius: 50%; opacity: var(--o, .3);
+      border-radius: 50%; opacity: calc(var(--o, .3) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,170,80,1) 0%, rgba(255,170,80,1) 40%,
         rgba(255,170,80,.55) 68%, rgba(255,170,80,0) 90%);
@@ -5170,12 +5178,15 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ── 3b. 조명(빛 번짐) 판 — screen ─────────────────────────────────────── */
     .map-stage > .rain-lighting-overlay{
       position: absolute; inset: 0; z-index: 3;
-      pointer-events: none; opacity: 0;
+      pointer-events: none; opacity: 0; --rlm: 1;
       mix-blend-mode: screen;
       border-radius: 16px; overflow: hidden;
       transition: opacity .6s ease;
     }
-    html[data-map-style="1"] #mapStage[data-weather="rain"] > .rain-lighting-overlay{ opacity: 1; }
+    /* [2027-01-01] 비·눈 모두 켠다 — 눈은 흰 지붕·적설 위에서도 온기가 보이도록 살짝 키운다(--rlm 1.16) */
+    #mapStage[data-weather="rain"] > .rain-lighting-overlay{ opacity: 1; --rlm: 1; }
+    #mapStage[data-weather="snow"] > .rain-lighting-overlay{ opacity: 1; --rlm: 1.34; }
+    #mapStage[data-weather="clear"] > .rain-lighting-overlay{ opacity: 0; }
     html.kiosk .map-stage > .rain-lighting-overlay{ border-radius: 0; }
     html:not(.kiosk) body:not(.worker-zone-only) #mapStage > .rain-lighting-overlay{ border-radius: 0; }
     html.worker-zone-only .map-stage > .rain-lighting-overlay{ display: none !important; }
@@ -5221,7 +5232,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ③ 유리 천장 안쪽 번짐 — 색온도 판 위에 얹는 은은한 빛 */
     .map-stage .rl-sky{
       width: calc(var(--w, 12) * 1%); height: calc(var(--h, 10) * 1%);
-      border-radius: 50%; opacity: var(--o, .2);
+      border-radius: 50%; opacity: calc(var(--o, .2) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,200,124,.52) 0%, rgba(255,182,100,.32) 38%,
         rgba(255,164,80,.13) 64%, rgba(255,150,60,0) 86%);
@@ -5230,7 +5241,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ③-b 실내등의 밝은 중심 — 안쪽 작업실이 은은히 비친다 */
     .map-stage .rl-core{
       width: calc(var(--w, 8) * 1%); height: calc(var(--h, 6) * 1%);
-      border-radius: 50%; opacity: var(--o, .2);
+      border-radius: 50%; opacity: calc(var(--o, .2) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,214,146,.60) 0%, rgba(255,192,112,.34) 40%,
         rgba(255,170,84,.12) 70%, rgba(255,150,60,0) 90%);
@@ -5239,7 +5250,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ③-b2 실내등이 밝게 모인 자리 — 참고 사진의 '켜진 작업실' 밝은 풀 */
     .map-stage .rl-pool{
       width: calc(var(--w, 8) * 1%); height: calc(var(--h, 5) * 1%);
-      border-radius: 50%; opacity: var(--o, .5);
+      border-radius: 50%; opacity: calc(var(--o, .5) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,222,160,.80) 0%, rgba(255,202,126,.46) 44%,
         rgba(255,182,100,.14) 72%, rgba(255,166,78,0) 90%);
@@ -5248,7 +5259,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ③-c 천장 등기구 — 유리 천장 북측에 줄지은 작은 앰버 등 */
     .map-stage .rl-fit{
       width: calc(var(--w, 2.2) * 1%); height: calc(var(--h, .62) * 1%);
-      border-radius: 50%; opacity: var(--o, .8);
+      border-radius: 50%; opacity: calc(var(--o, .8) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,230,170,.95) 0%, rgba(255,202,124,.55) 46%, rgba(255,176,86,0) 86%);
       filter: blur(.1cqw);
@@ -5256,7 +5267,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     /* ④ 벽면 창문 불빛 — 창틀 안쪽이 앰버로 켜진다 */
     .map-stage .rl-win{
       width: calc(var(--w, 2.2) * 1%); height: calc(var(--h, 1.8) * 1%);
-      border-radius: 50%; opacity: var(--o, .55);
+      border-radius: 50%; opacity: calc(var(--o, .55) * var(--rlm, 1));
       background: radial-gradient(ellipse at center,
         rgba(255,198,108,.92) 0%, rgba(255,168,64,.50) 40%,
         rgba(255,146,44,.14) 70%, rgba(255,140,40,0) 92%);
@@ -5266,7 +5277,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     .map-stage .rl-door{
       width: calc(var(--w, 5) * 1%); height: calc(var(--h, 4) * 1%);
       transform: translate(-50%, -50%) rotate(var(--r, 0deg));
-      opacity: var(--o, .55);
+      opacity: calc(var(--o, .55) * var(--rlm, 1));
       background: linear-gradient(0deg,
         rgba(255,206,128,.62) 0%, rgba(255,180,88,.34) 36%,
         rgba(255,158,56,.12) 68%, rgba(255,150,50,0) 98%);
@@ -5277,7 +5288,7 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     .map-stage .rl-head{
       width: calc(var(--w, 2.2) * 1%); height: calc(var(--h, 3) * 1%);
       transform: translate(-50%, -100%) rotate(var(--r, 0deg));
-      transform-origin: 50% 100%; opacity: var(--o, .58);
+      transform-origin: 50% 100%; opacity: calc(var(--o, .58) * var(--rlm, 1));
       background: radial-gradient(58% 100% at 50% 100%,
         rgba(255,205,110,.55) 0%, rgba(255,165,60,.18) 48%, rgba(255,160,56,0) 84%);
       clip-path: polygon(38% 100%, 62% 100%, 100% 4%, 0 4%);
@@ -5295,6 +5306,12 @@ body:not(#z1#z2#z3#z4#z5) .expand-card .enscape-inner-card{
     html[data-map-style="1"] body:not(#zz) #mapStage[data-weather="rain"] .hotspot-pill:hover{ background: rgba(15, 23, 42, 0.70) !important; }
 
     @keyframes rlLampBreathe{ 0%,100%{ opacity: .92; } 50%{ opacity: 1; } }
+    /* 눈에서는 가로등·정문등 번짐을 살짝 키워 회색 도로·적설에 온기가 보이게(흰 지붕은 screen 특성상 그대로) */
+    #mapStage[data-weather="snow"] > .rain-lighting-overlay .rl-lamp{ transform: translate(-50%, -50%) scale(1.20); }
+    #mapStage[data-weather="snow"] > .rain-lighting-overlay .rl-gate{ transform: translate(-50%, -50%) scale(1.12); }
+    @media (prefers-reduced-motion: reduce){
+      #mapStage[data-weather="snow"] > .rain-lighting-overlay .rl-lamp{ animation: none !important; }
+    }
   </style>
   <style id="neon-lime-glossy">
     /* ── 네온 라임 글로시 (2026-11-20 사용자 지정 팔레트) ────────────────────────
@@ -12857,6 +12874,119 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         document.documentElement.setAttribute('data-map-style','1');
       }catch(_){}})();
       </script>
+      <!-- 2027-01-01 수뽕 님 "눈이 오나 비가오나 조명은 기존처럼 켜져있음 좋겠는데 더 분위기도 나고" —
+           실사 지도(plant-map-real{,-rain,-snow}.webp 2048×1152) 픽셀을 재서 맞춘 따뜻한 공장 조명.
+           눈·비 공통으로 켜지고 맑음(낮)은 opacity 0, 작업자 구역 화면은 display:none. 모두 pointer-events:none.
+           색온도 판(#mapRainTint, mix-blend-mode:color)은 실제로 불이 켜진 창·문 유리 자리에만 깐다. -->
+      <div class="rain-tint-overlay" id="mapRainTint" aria-hidden="true">
+        <!-- 2동 남측 창문 띠 · 정문 · 하역장 -->
+        <i class="rl-hall" style="left:59.5%;top:44.5%;--w:12.0;--h:2.0;--o:.55"></i>
+        <i class="rl-hall" style="left:76.0%;top:44.5%;--w:2.6;--h:1.7;--o:.48"></i>
+        <i class="rl-hall" style="left:80.6%;top:44.5%;--w:2.6;--h:1.7;--o:.46"></i>
+        <i class="rl-hall" style="left:71.1%;top:45.4%;--w:2.8;--h:3.4;--o:.66"></i>
+        <i class="rl-hall" style="left:83.5%;top:45.0%;--w:2.9;--h:2.9;--o:.58"></i>
+        <!-- 1동 남측 정문 · 창문 -->
+        <i class="rl-hall" style="left:17.6%;top:83.0%;--w:4.0;--h:3.4;--o:.64"></i>
+        <i class="rl-hall" style="left:8.3%;top:83.3%;--w:6.6;--h:1.8;--o:.42"></i>
+        <i class="rl-hall" style="left:21.6%;top:84.1%;--w:3.0;--h:1.9;--o:.44"></i>
+        <!-- 긴 건물 남단 · 4동 남측 -->
+        <i class="rl-hall" style="left:28.6%;top:84.6%;--w:3.2;--h:2.8;--o:.44"></i>
+        <i class="rl-hall" style="left:17.2%;top:38.7%;--w:10.4;--h:1.9;--o:.38"></i>
+        <!-- 3동 남측 창문 띠 -->
+        <i class="rl-hall" style="left:53.3%;top:84.2%;--w:2.7;--h:1.7;--o:.46"></i>
+        <i class="rl-hall" style="left:59.8%;top:84.2%;--w:3.1;--h:1.7;--o:.50"></i>
+        <i class="rl-hall" style="left:72.9%;top:84.3%;--w:3.3;--h:1.8;--o:.50"></i>
+        <i class="rl-hall" style="left:84.1%;top:84.3%;--w:3.9;--h:1.8;--o:.48"></i>
+        <!-- 오른쪽 건물: 상단 건물 · 서측벽 · 유리 아트리움 · 온실 · 정문 경비동 -->
+        <i class="rl-hall" style="left:91.9%;top:35.2%;--w:2.9;--h:2.5;--o:.52"></i>
+        <i class="rl-hall" style="left:90.2%;top:56.6%;--w:1.7;--h:2.9;--o:.42"></i>
+        <i class="rl-hall" style="left:95.3%;top:68.9%;--w:3.0;--h:7.6;--o:.52"></i>
+        <i class="rl-hall" style="left:95.5%;top:81.0%;--w:5.4;--h:3.6;--o:.46"></i>
+        <i class="rl-hall" style="left:51.5%;top:93.0%;--w:4.2;--h:1.8;--o:.50"></i>
+      </div>
+      <div class="rain-lighting-overlay" id="mapRainLight" aria-hidden="true">
+        <!-- ① 외곽 순환도로 가로등 — 상단 도로 (도로 바닥 y 10.5~13) -->
+        <i class="rl-lamp" style="left:12.0%;top:11.8%;--w:3.6;--d:0s"></i>
+        <i class="rl-lamp" style="left:25.5%;top:11.7%;--w:3.6;--d:.8s"></i>
+        <i class="rl-lamp" style="left:39.5%;top:11.5%;--w:3.4;--d:1.6s"></i>
+        <i class="rl-lamp" style="left:53.5%;top:11.3%;--w:3.6;--d:.4s"></i>
+        <i class="rl-lamp" style="left:67.5%;top:11.1%;--w:3.4;--d:1.2s"></i>
+        <i class="rl-lamp" style="left:81.0%;top:11.1%;--w:3.6;--d:.2s"></i>
+        <!-- ① 좌측 외곽 도로 (x 2.1~4.6) -->
+        <i class="rl-lamp" style="left:3.65%;top:24.0%;--w:3.4;--d:.9s"></i>
+        <i class="rl-lamp" style="left:3.35%;top:44.0%;--w:3.2;--d:1.5s"></i>
+        <i class="rl-lamp" style="left:3.35%;top:64.0%;--w:3.2;--d:.5s"></i>
+        <!-- ① 하단 내부도로 (1·3동 남측 앞 도로 y 86~89.5) -->
+        <i class="rl-lamp" style="left:10.5%;top:87.7%;--w:3.4;--d:1.1s"></i>
+        <i class="rl-lamp" style="left:37.5%;top:87.2%;--w:3.2;--d:.3s"></i>
+        <i class="rl-lamp" style="left:58.0%;top:87.6%;--w:3.4;--d:1.4s"></i>
+        <i class="rl-lamp" style="left:78.5%;top:87.5%;--w:3.4;--d:.6s"></i>
+        <!-- ① 우측 내부 차로(3동 동측 ~ 오른쪽 건물 사이 x 87.5~90) -->
+        <i class="rl-lamp" style="left:88.6%;top:45.0%;--w:2.8;--d:1.7s"></i>
+        <i class="rl-lamp" style="left:88.4%;top:64.0%;--w:3.0;--d:.4s"></i>
+        <!-- ② 정문 — 차단기 기둥 · 경비실 · 경비동 창 -->
+        <i class="rl-gate" style="left:42.9%;top:92.8%;--w:2.6"></i>
+        <i class="rl-gate" style="left:48.9%;top:91.7%;--w:2.4"></i>
+        <i class="rl-win" style="left:51.5%;top:93.0%;--w:4.2;--h:1.7;--o:.60"></i>
+        <!-- ② 창고 야드 출입 기둥 -->
+        <i class="rl-gate" style="left:38.1%;top:37.3%;--w:2.2"></i>
+        <i class="rl-gate" style="left:38.8%;top:40.4%;--w:2.0"></i>
+        <!-- ③ 2동 남측 창문 띠 (y 44.4) · 정문 · 하역장 -->
+        <i class="rl-win" style="left:54.4%;top:44.4%;--w:2.2;--h:1.5;--o:.56"></i>
+        <i class="rl-win" style="left:57.2%;top:44.5%;--w:1.8;--h:1.4;--o:.50"></i>
+        <i class="rl-win" style="left:60.4%;top:44.4%;--w:2.2;--h:1.5;--o:.58"></i>
+        <i class="rl-win" style="left:63.4%;top:44.4%;--w:2.2;--h:1.5;--o:.56"></i>
+        <i class="rl-win" style="left:66.2%;top:44.4%;--w:1.8;--h:1.4;--o:.50"></i>
+        <i class="rl-win" style="left:76.0%;top:44.5%;--w:1.9;--h:1.4;--o:.52"></i>
+        <i class="rl-win" style="left:80.6%;top:44.5%;--w:2.0;--h:1.4;--o:.50"></i>
+        <i class="rl-win" style="left:71.1%;top:45.3%;--w:2.6;--h:2.8;--o:.72"></i>
+        <i class="rl-door" style="left:71.1%;top:48.7%;--w:4.6;--h:3.6;--o:.62"></i>
+        <i class="rl-pool" style="left:71.1%;top:50.8%;--w:7.5;--h:3.0;--o:.45"></i>
+        <i class="rl-win" style="left:83.5%;top:44.9%;--w:2.6;--h:2.4;--o:.62"></i>
+        <i class="rl-door" style="left:83.5%;top:48.2%;--w:3.4;--h:3.2;--o:.52"></i>
+        <i class="rl-pool" style="left:83.5%;top:50.2%;--w:5.5;--h:2.6;--o:.40"></i>
+        <!-- ④ 1동 남측 — 창문 · 큰 정문 · 정문 앞 눈밭 반사 -->
+        <i class="rl-win" style="left:6.3%;top:83.2%;--w:1.9;--h:1.5;--o:.50"></i>
+        <i class="rl-win" style="left:9.3%;top:83.3%;--w:1.7;--h:1.4;--o:.48"></i>
+        <i class="rl-win" style="left:11.7%;top:83.5%;--w:1.7;--h:1.4;--o:.46"></i>
+        <i class="rl-win" style="left:21.3%;top:83.7%;--w:2.0;--h:1.5;--o:.52"></i>
+        <i class="rl-win" style="left:22.9%;top:84.4%;--w:1.5;--h:1.3;--o:.44"></i>
+        <i class="rl-win" style="left:17.6%;top:83.0%;--w:3.8;--h:3.0;--o:.76"></i>
+        <i class="rl-door" style="left:17.6%;top:86.1%;--w:4.4;--h:3.4;--o:.66"></i>
+        <i class="rl-pool" style="left:17.6%;top:88.2%;--w:9.5;--h:3.0;--o:.55"></i>
+        <!-- ⑤ 긴 건물(환경동) 남단 · 양옆 골목등 -->
+        <i class="rl-win" style="left:27.9%;top:85.3%;--w:1.8;--h:1.5;--o:.54"></i>
+        <i class="rl-win" style="left:29.6%;top:83.2%;--w:1.4;--h:1.4;--o:.48"></i>
+        <i class="rl-win" style="left:31.9%;top:62.2%;--w:1.5;--h:3.4;--o:.40"></i>
+        <i class="rl-win" style="left:23.3%;top:65.1%;--w:1.3;--h:3.2;--o:.38"></i>
+        <!-- ⑥ 4동 남측 -->
+        <i class="rl-win" style="left:13.0%;top:38.7%;--w:2.2;--h:1.4;--o:.50"></i>
+        <i class="rl-win" style="left:17.4%;top:38.7%;--w:2.0;--h:1.4;--o:.48"></i>
+        <i class="rl-win" style="left:21.3%;top:38.7%;--w:2.0;--h:1.4;--o:.48"></i>
+        <!-- ⑦ 3동 남측 — 창문 · 하역장 문 · 앞 도로 반사 -->
+        <i class="rl-win" style="left:53.3%;top:84.2%;--w:2.0;--h:1.4;--o:.54"></i>
+        <i class="rl-win" style="left:59.8%;top:84.2%;--w:2.4;--h:1.4;--o:.56"></i>
+        <i class="rl-win" style="left:72.9%;top:84.3%;--w:2.6;--h:1.5;--o:.56"></i>
+        <i class="rl-win" style="left:84.1%;top:84.3%;--w:3.2;--h:1.5;--o:.58"></i>
+        <i class="rl-door" style="left:72.9%;top:86.8%;--w:3.8;--h:3.0;--o:.46"></i>
+        <i class="rl-pool" style="left:72.9%;top:88.4%;--w:6.0;--h:2.2;--o:.42"></i>
+        <i class="rl-door" style="left:84.1%;top:86.8%;--w:3.6;--h:3.0;--o:.46"></i>
+        <i class="rl-pool" style="left:84.1%;top:88.4%;--w:5.6;--h:2.2;--o:.40"></i>
+        <!-- ⑧ 오른쪽 건물들 — 상단 건물 · 벽등 · 서측벽 · 유리 아트리움 · 온실 -->
+        <i class="rl-win" style="left:91.9%;top:35.2%;--w:2.6;--h:2.2;--o:.58"></i>
+        <i class="rl-door" style="left:91.9%;top:37.6%;--w:3.4;--h:3.0;--o:.44"></i>
+        <i class="rl-pool" style="left:91.9%;top:39.3%;--w:5.5;--h:2.2;--o:.36"></i>
+        <i class="rl-win" style="left:88.4%;top:20.8%;--w:1.4;--h:3.0;--o:.40"></i>
+        <i class="rl-win" style="left:94.4%;top:41.8%;--w:1.6;--h:1.5;--o:.42"></i>
+        <i class="rl-win" style="left:90.2%;top:56.6%;--w:1.4;--h:2.6;--o:.44"></i>
+        <i class="rl-win" style="left:95.3%;top:68.9%;--w:2.8;--h:7.2;--o:.54"></i>
+        <i class="rl-pool" style="left:95.3%;top:68.9%;--w:5.0;--h:7.6;--o:.22"></i>
+        <i class="rl-win" style="left:95.5%;top:81.0%;--w:5.2;--h:3.4;--o:.50"></i>
+        <i class="rl-win" style="left:94.0%;top:82.9%;--w:2.4;--h:1.2;--o:.40"></i>
+        <!-- ⑨ 정문 앞마당 — 경비실·차단기 불빛이 고인 자리 -->
+        <i class="rl-pool" style="left:45.1%;top:94.2%;--w:8.8;--h:4.2;--o:.52"></i>
+        <i class="rl-pool" style="left:48.6%;top:89.6%;--w:5.0;--h:2.2;--o:.32"></i>
+      </div>
       <!-- 실시간 날씨 효과(비·눈) 캔버스: 조감도 위, 구역 버튼·동 표시·이동 동선 아래 -->
       <div class="atmo-overlay" id="mapAtmo" aria-hidden="true"></div>
       <div class="lightning-flash" id="mapFlash" aria-hidden="true"></div>
@@ -13498,11 +13628,19 @@ body:not(#z1#z2#z3#z4#z5) #inboundTbody .inb-kg-save,
         <div class="jr-zebra"></div>
         <div class="jr-mouth"></div>
         <div class="jr-wetglaze"></div>
+        <!-- 2027-01-01 눈·비일 때만 — 하단 2차선 도로에 은은한 가로등 빛 번짐(맑음 낮에는 꺼짐, pointer-events:none) -->
+        <div class="jr-lights" aria-hidden="true">
+          <i style="left:33%"></i>
+          <i style="left:48%"></i>
+          <i style="left:64%"></i>
+          <i style="left:82%"></i>
+        </div>
       </div>
       <div class="jr-stem">
         <i class="jr-stem-img s-clear"></i>
         <i class="jr-stem-img s-snow"></i>
         <i class="jr-stem-img s-rain"></i>
+        <i class="jr-stem-glow" aria-hidden="true"></i>
       </div>
     </div>
 
@@ -61140,6 +61278,41 @@ html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdLi
   html.weather-rain #jisuRoadLayer .jr-stem-img.s-clear{ opacity:0; }
   html.weather-snow #jisuRoadLayer .jr-stem-img.s-snow{ opacity:1; }
   html.weather-rain #jisuRoadLayer .jr-stem-img.s-rain{ opacity:1; }
+
+  /* ── 7b) [2027-01-01] 눈·비 조명 — 하단 2차선 도로 위 가로등 빛 번짐 + 정문 진입로 끝 온기 ──
+     · 맑음(낮)은 꺼짐(opacity 0). html.weather-snow / html.weather-rain 에서만 켜진다.
+     · 도로(.jr-road) 안에 얹고 pointer-events:none — 클릭·스크롤·범례(z 위)를 가리지 않는다. */
+  #jisuRoadLayer .jr-lights{
+    inset:0; opacity:0; pointer-events:none !important;
+    mix-blend-mode:screen; transition:opacity .55s ease;
+  }
+  html.weather-snow #jisuRoadLayer .jr-lights,
+  html.weather-rain #jisuRoadLayer .jr-lights{ opacity:1; }
+  #jisuRoadLayer .jr-lights > i{
+    position:absolute; top:48%; width:calc(var(--jr-h) * 2.15); height:calc(var(--jr-h) * 1.45);
+    transform:translate(-50%, -50%); border-radius:50%; pointer-events:none !important;
+    background:radial-gradient(ellipse at 50% 46%,
+      rgba(255,198,106,.68) 0%, rgba(255,168,68,.38) 34%, rgba(255,148,46,.14) 66%, rgba(255,140,40,0) 86%);
+    filter:blur(3px);
+  }
+  #jisuRoadLayer .jr-lights > i::after{
+    content:''; position:absolute; left:50%; top:2%; width:18%; aspect-ratio:1;
+    transform:translate(-50%, -50%); border-radius:50%;
+    background:radial-gradient(circle, rgba(255,228,154,.95) 0%, rgba(255,192,96,.55) 42%, rgba(255,162,60,0) 78%);
+  }
+  #jisuRoadLayer .jr-stem-glow{
+    position:absolute; left:6%; right:6%; top:-2px; height:82%; display:block;
+    opacity:0; pointer-events:none !important; mix-blend-mode:screen; transition:opacity .55s ease;
+    background:radial-gradient(ellipse 62% 100% at 50% 0%,
+      rgba(255,190,96,.64) 0%, rgba(255,164,62,.32) 42%, rgba(255,148,46,0) 78%);
+    filter:blur(2px);
+  }
+  html.weather-snow #jisuRoadLayer .jr-stem-glow,
+  html.weather-rain #jisuRoadLayer .jr-stem-glow{ opacity:1; }
+  @media (prefers-reduced-motion: reduce){
+    #jisuRoadLayer .jr-lights,
+    #jisuRoadLayer .jr-stem-glow{ transition:none !important; }
+  }
 
   /* ── 8) 상태 범례: 교차로(정문 입구)를 가리지 않게 화면 오른쪽 아래 구석으로 ── */
   html:not(.kiosk) body:not(.worker-zone-only) #mapStage .state-legend,
