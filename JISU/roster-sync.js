@@ -11,9 +11,11 @@
        - avatarSrc 는 Riot Data Dragon URL 그대로 또는 128px 이하 썸네일(dataURL ≤ 15,000자)만 올린다.
          (운영 RTDB 무료 Spark 트래픽을 지키기 위해 원본 업로드 사진은 올리지 않는다)
        - 루트 clearedAt: shift-manager 의 '초기화'가 모든 기기에 적용되게 하는 시각.
-   · 2027-01-01 실제 가입 계정(jisu/auth_users) 미러의 편성·초상화 덮어쓰기:
-       - jisu/state/shift_roster_sync_v1/authWorkers/{authKey} = { authKey, group, shift,
+   · 2027-01-01 실제 가입 계정(jisu/auth_users) 미러의 편성·초상화·담당 공정 덮어쓰기:
+       - jisu/state/shift_roster_sync_v1/authWorkers/{authKey} = { authKey, group, shift, role,
            avatarIdx, avatarId, avatarName, avatarCustom, avatarSrc, avatarUpdatedAt, metaUpdatedAt }
+       - role(담당 공정)은 group·shift 와 같이 metaUpdatedAt 으로 최신 우선(LWW)이며,
+         비어 있으면 기본 역할(예: '출고 · 실제 계정')을 쓴다는 뜻이다.
        - localStorage roster.authOverrides{authKey} 에 같은 모양으로 저장한다.
        - 이 값은 workers 배열에 넣지 않는다(index.html 의 근무자 선택·구역 아바타에 같은 계정이
          두 번 뜨지 않게). auth_users 원본은 절대 쓰지 않는다.
@@ -222,7 +224,7 @@
     var avatarSrc = safeAvatar(raw.avatarSrc);
     var avatarValid = !!avatarSrc && avatarSrc.length <= MAX_REMOTE_AVATAR_CHARS;
     return {
-      key: key, group: group, shift: shift,
+      key: key, group: group, shift: shift, role: safeText(raw.role, 30).trim(),
       avatarIdx: num(raw.avatarIdx), avatarId: safeText(raw.avatarId, 64), avatarName: safeText(raw.avatarName, 64),
       avatarCustom: !!raw.avatarCustom, avatarSrc: avatarValid ? avatarSrc : '',
       avatarUpdatedAt: ts(raw.avatarUpdatedAt), metaUpdatedAt: ts(raw.metaUpdatedAt), avatarValid: avatarValid
@@ -236,6 +238,7 @@
     var av = safeAvatar(o.avatarSrc);
     return {
       authKey: key, group: group, shift: (group && /^[0-4]$/.test(shiftRaw)) ? shiftRaw : '',
+      role: safeText(o.role, 30).trim(),
       avatarIdx: num(o.avatarIdx), avatarId: safeText(o.avatarId, 64), avatarName: safeText(o.avatarName, 64),
       avatarCustom: !!o.avatarCustom, avatarSrc: av,
       avatarUpdatedAt: ts(o.avatarUpdatedAt), metaUpdatedAt: ts(o.metaUpdatedAt)
@@ -261,6 +264,7 @@
       if (needMeta) {
         fields.group = pay.group;
         fields.shift = pay.shift;
+        fields.role = pay.role || '';
         fields.metaUpdatedAt = pay.metaUpdatedAt;
         any = true;
       }
@@ -275,7 +279,7 @@
               cur.avatarUpdatedAt = fields.avatarUpdatedAt; cur.avatarSrc = fields.avatarSrc; cur.avatarValid = true;
             }
             if (fields.metaUpdatedAt && fields.metaUpdatedAt > (cur.metaUpdatedAt || 0)) {
-              cur.metaUpdatedAt = fields.metaUpdatedAt; cur.group = fields.group; cur.shift = fields.shift;
+              cur.metaUpdatedAt = fields.metaUpdatedAt; cur.group = fields.group; cur.shift = fields.shift; cur.role = fields.role || '';
             }
             lastRemote.authWorkers[pay.authKey] = cur;
           }, function (err) { warnOnce('pushAuth', '실제 계정 편성 정보를 DB에 올리지 못했습니다.', err); });
@@ -411,7 +415,7 @@
       if (lastRemote.clearedAt && Math.max(r.avatarUpdatedAt, r.metaUpdatedAt) < lastRemote.clearedAt) return;
       var o = localAuth[k];
       if (!o || typeof o !== 'object') {
-        o = localAuth[k] = { group: '', shift: '', avatarSrc: '', avatarIdx: 0, avatarId: '', avatarName: '', avatarCustom: false, avatarUpdatedAt: 0, metaUpdatedAt: 0 };
+        o = localAuth[k] = { group: '', shift: '', role: '', avatarSrc: '', avatarIdx: 0, avatarId: '', avatarName: '', avatarCustom: false, avatarUpdatedAt: 0, metaUpdatedAt: 0 };
       }
       if (r.avatarValid && r.avatarUpdatedAt > ts(o.avatarUpdatedAt)) {
         o.avatarSrc = r.avatarSrc; o.avatarIdx = r.avatarIdx; o.avatarId = r.avatarId; o.avatarName = r.avatarName;
@@ -419,7 +423,7 @@
         changed = true;
       }
       if (r.metaUpdatedAt > 0 && r.metaUpdatedAt > ts(o.metaUpdatedAt)) {
-        o.group = r.group; o.shift = r.shift; o.metaUpdatedAt = r.metaUpdatedAt;
+        o.group = r.group; o.shift = r.shift; o.role = r.role || ''; o.metaUpdatedAt = r.metaUpdatedAt;
         changed = true;
       }
     });
@@ -562,6 +566,7 @@
             }
             if (fields.metaUpdatedAt && fields.metaUpdatedAt > (cur.metaUpdatedAt || 0)) {
               cur.metaUpdatedAt = fields.metaUpdatedAt; cur.metaValid = true;
+              cur.name = fields.name; cur.role = fields.role; cur.group = fields.group; cur.shift = fields.shift;
             }
             lastRemote.workers[pay.id] = cur;
           }, function (err) { warnOnce('push', '초상화·편성을 DB에 올리지 못했습니다.', err); });

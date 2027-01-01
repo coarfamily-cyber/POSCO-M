@@ -1551,6 +1551,21 @@
     }
     #avatarModal { z-index: 120; }
 
+    /* ===== 2027-01-01 담당 공정 편집 — 초상화 변경 모달 입력 + 빠른 추천 칩 ===== */
+    .role-edit-input { font-weight: 600; }
+    .role-preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .role-preset-chip {
+      flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-deep); color: var(--text-secondary);
+      font-size: 11.5px; font-weight: 600; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+    }
+    .role-preset-chip:hover { border-color: var(--border-strong); color: var(--text); }
+    .role-preset-chip.active { border-color: #c8e84a; background: var(--prod-soft); color: #d8f25a; }
+    .role-preset-chip:active { transform: scale(0.97); }
+
     /* ===== 2027-01-01 리더(파트장·주임) 원클릭 지정 — 배정 모달 칩 + 근무자 카드 토글 ===== */
     .assign-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .assign-auth-tag {
@@ -1800,7 +1815,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="./roster-sync.js?v=20270101b"></script>
+  <script src="./roster-sync.js?v=20270101c"></script>
 
   <script>
     (function () {
@@ -1928,6 +1943,10 @@
         if (!w || typeof w !== "object") return "";
         return [w.authZone || "", w.authCrew || ""].filter(Boolean).join(" · ");
       }
+      /* 2027-01-01 담당 공정 문자열 정리 — 제어문자 제거·공백 정리·길이 제한(기본 30자) */
+      function cleanRoleText(v, max) {
+        return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max || 30);
+      }
       function normalizeAuthUsersObject(raw) {
         const out = {};
         if (!raw || typeof raw !== "object") return out;
@@ -1968,12 +1987,17 @@
         const idx0 = authHashIdx(key, AVATAR_PRESETS.length);
         const ovSrc = safeAvatarSrc(ov.avatarSrc);
         const basePhoto = safeAuthPhoto(u.photo);
+        const defaultRole = [zoneKo, crew, "실제 계정"].filter(Boolean).join(" · ");
+        /* 2027-01-01 담당 공정 직접 편집 — authOverrides[key].role 이 있으면 기본 역할 대신 표시(auth_users 원본 불변) */
+        const ovRole = cleanRoleText(ov.role, 30);
         const w = {
           id: authMirrorIdOf(key),
           authKey: key,
           isAuthUser: true,
           name: String(u.name || "").trim().slice(0, 40),
-          role: [zoneKo, crew, "실제 계정"].filter(Boolean).join(" · "),
+          role: ovRole || defaultRole,
+          roleDefault: defaultRole,
+          roleOverride: ovRole,
           authZone: zoneKo,
           authCrew: crew,
           group: grp,
@@ -2360,8 +2384,12 @@
             ov.avatarCustom = !!w.avatarCustom;
             ov.avatarUpdatedAt = Number(w.avatarUpdatedAt) || 0;
           }
+          /* 2027-01-01 담당 공정 — 실제 계정 미러도 authOverrides[key].role 에만 저장(원본 auth_users 불변) */
+          const ovRole = cleanRoleText(w.roleOverride, 30);
+          if (ovRole) ov.role = ovRole;
+          else delete ov.role;
           ov.metaUpdatedAt = Number(w.metaUpdatedAt) || 0;
-          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0)) delete out[key];
+          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ovRole) delete out[key];
           else out[key] = ov;
         });
         /* 승인 목록을 받은 상태면 목록에 없는 계정의 덮어쓰기는 정리 */
@@ -3436,7 +3464,9 @@
               const assignedHere = isWorkerInSupervisorShift(w, sup);
               const leaderOn = !!(assignedHere && sup.leaderWorkerId === w.id);
               const leaderLabel = leaderRoleLabel(sup);
-              const subText = w.isAuthUser ? (workerZoneCrewText(w) || "실제 계정") : (w.role || "현장 근무");
+              const subText = w.isAuthUser
+                ? (w.roleOverride ? (workerZoneCrewText(w) ? w.roleOverride + " · " + workerZoneCrewText(w) : w.roleOverride) : (workerZoneCrewText(w) || "실제 계정"))
+                : (w.role || "현장 근무");
               return `
                 <div class="assign-item" role="button" tabindex="0" data-modal-assign="${esc(w.id)}" title="${esc(isHere ? w.name + " · 다시 터치하여 배정 취소" : w.name + " · 터치하여 " + targetLabel + "에 배정")}">
                   <div class="assign-item-left">
@@ -3572,28 +3602,89 @@
         const b = document.getElementById("btnApplyAvatarModal");
         if (b) b.textContent = applyLabel;
       }
+      /* 2027-01-01 담당 공정 편집 — 초상화 변경 모달의 빠른 추천 칩(한 번 터치로 입력) */
+      const ROLE_PRESET_CHIPS = ["설비 점검", "라인 오퍼레이터", "사출 공정", "조립 공정", "품질 확인", "포장 라인", "라벨링·출하", "입고", "출고", "환경", "피치", "자재 관리"];
+      const ROLE_TEXT_MAX = 30;
+      /* 받침 유무에 맞는 조사 — '출고 검수'로 / '입고 지원'으로 */
+      function roleJosaRo(word) {
+        const s = String(word || "").trim();
+        const c = s ? s.charCodeAt(s.length - 1) : 0;
+        return (c >= 0xAC00 && c <= 0xD7A3 && ((c - 0xAC00) % 28) !== 0) ? "으로" : "로";
+      }
+      function avatarEditorRoleValue() { return cleanRoleText(avatarEdit.role, ROLE_TEXT_MAX); }
+      function avatarEditorRoleDirty() { return avatarEditorRoleValue() !== cleanRoleText(avatarEdit.origRole, ROLE_TEXT_MAX); }
+      function avatarEditorAvatarDirty() {
+        return Number(avatarEdit.avatarIdx) !== Number(avatarEdit.origAvatarIdx)
+          || String(avatarEdit.avatarSrc || "") !== String(avatarEdit.origAvatarSrc || "")
+          || String(avatarEdit.avatarId || "") !== String(avatarEdit.origAvatarId || "")
+          || String(avatarEdit.avatarName || "") !== String(avatarEdit.origAvatarName || "");
+      }
+      function refreshAvatarEditorState() {
+        if (avatarModalMode === "supervisor") return;
+        const body = document.getElementById("avatarModalBody");
+        if (!body) return;
+        const cur = avatarEditorRoleValue();
+        body.querySelectorAll("[data-role-preset]").forEach(function (btn) {
+          const on = String(btn.getAttribute("data-role-preset") || "") === cur;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        const sub = body.querySelector("[data-avatar-edit-sub]");
+        const w = findWorker(avatarEdit.workerId);
+        if (sub && w) sub.textContent = (cur || "현장 근무") + " · " + getWorkerBadgeLabel(w);
+        const b = document.getElementById("btnApplyAvatarModal");
+        if (b) b.textContent = avatarEditorRoleDirty() ? "변경 저장" : "이 초상화로 변경";
+      }
       function renderAvatarEditor() {
         const w = findWorker(avatarEdit.workerId);
         if (!w) { closeAvatarEditor(); return; }
         const body = document.getElementById("avatarModalBody");
         const curLabel = avatarEdit.avatarName || (w.avatarCustom ? "직접 업로드한 사진" : "기본 초상화");
+        const roleVal = String(avatarEdit.role == null ? "" : avatarEdit.role).slice(0, ROLE_TEXT_MAX);
+        const roleChips = ROLE_PRESET_CHIPS.map(function (label) {
+          return `<button type="button" class="role-preset-chip" data-role-preset="${esc(label)}" aria-pressed="false">${esc(label)}</button>`;
+        }).join("");
         body.innerHTML = `
           <div class="avatar-edit-head">
             <div class="avatar-edit-preview"><img data-avatar-edit-preview src="${esc(avatarSrcFor(avatarEdit))}" alt="" /></div>
             <div>
               <div class="avatar-edit-name">${esc(w.name)}</div>
-              <div class="avatar-edit-sub">${esc(w.role || "현장 근무")} · ${esc(getWorkerBadgeLabel(w))}</div>
+              <div class="avatar-edit-sub" data-avatar-edit-sub>${esc(avatarEditorRoleValue() || "현장 근무")} · ${esc(getWorkerBadgeLabel(w))}</div>
               <div class="avatar-edit-current" data-avatar-edit-current>현재 초상화: ${esc(curLabel)}</div>
             </div>
           </div>
+          <div class="form-group">
+            <label class="form-label" for="editWorkerRole">담당 공정</label>
+            <input type="text" id="editWorkerRole" class="form-input sup-name-edit-input role-edit-input" maxlength="${ROLE_TEXT_MAX}" placeholder="예: 라인 오퍼레이터" value="${esc(roleVal)}" autocomplete="off" />
+            <div class="role-preset-chips" role="group" aria-label="담당 공정 빠른 선택">${roleChips}</div>
+          </div>
           <div class="avatar-picker-host" id="editAvatarPicker"></div>`;
+        const roleInput = document.getElementById("editWorkerRole");
+        if (roleInput) {
+          roleInput.addEventListener("input", function () {
+            avatarEdit.role = roleInput.value.slice(0, ROLE_TEXT_MAX);
+            refreshAvatarEditorState();
+          });
+        }
+        body.querySelectorAll("[data-role-preset]").forEach(function (btn) {
+          btn.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const label = btn.getAttribute("data-role-preset") || "";
+            avatarEdit.role = label;
+            if (roleInput) roleInput.value = label;
+            refreshAvatarEditorState();
+          });
+        });
         const host = document.getElementById("editAvatarPicker");
         mountAvatarPicker(host, avatarEdit, function () {
           const pv = body.querySelector("[data-avatar-edit-preview]");
           if (pv) pv.src = avatarSrcFor(avatarEdit);
           const cl = body.querySelector("[data-avatar-edit-current]");
           if (cl) cl.textContent = "선택한 초상화: " + (avatarEdit.avatarName || "기본 초상화");
+          refreshAvatarEditorState();
         });
+        refreshAvatarEditorState();
       }
       function openAvatarEditor(workerId) {
         const w = findWorker(workerId);
@@ -3601,15 +3692,26 @@
         avatarModalMode = "worker";
         supEdit = null;
         setAvatarModalChrome("초상화 변경", "이 초상화로 변경");
+        const curRole = cleanRoleText(w.role, ROLE_TEXT_MAX);
+        const curSrc = avatarSrcFor(w);
+        const curIdx = Number(w.avatarIdx) || 0;
+        const curId = String(w.avatarId || avatarKeyFor(w) || "");
+        const curName = String(w.avatarName || "");
         avatarEdit = {
           workerId: w.id,
           workerName: w.name,
-          src: avatarSrcFor(w),
-          idx: Number(w.avatarIdx) || 0,
-          avatarIdx: Number(w.avatarIdx) || 0,
-          avatarSrc: avatarSrcFor(w),
-          avatarId: String(w.avatarId || avatarKeyFor(w) || ""),
-          avatarName: String(w.avatarName || ""),
+          src: curSrc,
+          idx: curIdx,
+          avatarIdx: curIdx,
+          avatarSrc: curSrc,
+          avatarId: curId,
+          avatarName: curName,
+          origAvatarIdx: curIdx,
+          origAvatarSrc: curSrc,
+          origAvatarId: curId,
+          origAvatarName: curName,
+          role: curRole,
+          origRole: curRole,
           pickerQ: "",
           pickerRole: "all",
           pickerSort: "default",
@@ -3621,22 +3723,65 @@
         if (avatarModalMode === "supervisor") { applySupervisorEditor(); return; }
         const w = findWorker(avatarEdit.workerId);
         if (!w) { closeAvatarEditor(); return; }
-        w.avatarIdx = Number(avatarEdit.avatarIdx) || 0;
-        w.avatarSrc = avatarEdit.avatarSrc || presetSrcOf(w.avatarIdx);
-        w.avatarId = avatarEdit.avatarId || "";
-        w.avatarName = avatarEdit.avatarName || "";
-        w.avatarCustom = false;
-        w.avatarUpdatedAt = Date.now();
-        syncLeaderLinks(); /* 2027-01-01 리더로 연동된 근무자의 초상화가 바뀌면 리더 카드도 즉시 갱신 */
+        const roleDirty = avatarEditorRoleDirty();
+        const avatarDirty = avatarEditorAvatarDirty();
+        if (!roleDirty && !avatarDirty) {
+          closeAvatarEditor();
+          showToast("변경된 내용이 없습니다", "neutral");
+          return;
+        }
+        const now = Date.now();
+        const newRole = avatarEditorRoleValue();
+        if (avatarDirty) {
+          w.avatarIdx = Number(avatarEdit.avatarIdx) || 0;
+          w.avatarSrc = avatarEdit.avatarSrc || presetSrcOf(w.avatarIdx);
+          w.avatarId = avatarEdit.avatarId || "";
+          w.avatarName = avatarEdit.avatarName || "";
+          w.avatarCustom = false;
+          w.avatarUpdatedAt = now;
+        }
+        if (roleDirty) {
+          if (isAuthMirrorWorker(w)) {
+            /* 실제 가입 계정 미러 — 원본 jisu/auth_users 는 건드리지 않고 authOverrides[authKey].role 에만 저장.
+               기본 역할(예: '출고 · 실제 계정')로 되돌리면 덮어쓰기를 비운다. */
+            const defRole = String(w.roleDefault || "");
+            const nextRole = (newRole && newRole !== defRole) ? newRole : "";
+            w.roleOverride = nextRole;
+            w.role = nextRole || defRole || "실제 계정";
+          } else {
+            w.role = newRole;
+          }
+          w.metaUpdatedAt = now;
+        }
+        if (isAuthMirrorWorker(w) && w.authKey) {
+          /* authOverrides 즉시 반영(saveState 의 collectAuthOverrides 가 미러에서 다시 맞춘다) */
+          const key = String(w.authKey);
+          if (!state.authOverrides || typeof state.authOverrides !== "object") state.authOverrides = {};
+          const ov = Object.assign({}, state.authOverrides[key] || {});
+          if (w.roleOverride) ov.role = w.roleOverride;
+          else delete ov.role;
+          ov.metaUpdatedAt = Math.max(Number(ov.metaUpdatedAt) || 0, now);
+          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ov.role) delete state.authOverrides[key];
+          else state.authOverrides[key] = ov;
+        }
+        syncLeaderLinks(); /* 2027-01-01 리더로 연동된 근무자의 초상화·역할이 바뀌면 리더 카드도 즉시 갱신 */
         saveState();
         renderAll();
         /* 2027-01-01 버그 수정("초상화 변경했는데 적용이 안되네") — 뒤에 열려 있는 '기존 근무자 배정' 목록의
-           초상화도 방금 바뀐 이미지로 즉시 다시 그린다(renderAll 은 workerModal 을 다시 그리지 않았다). */
+           초상화·담당 공정도 방금 바뀐 값으로 즉시 다시 그린다(renderAll 은 workerModal 을 다시 그리지 않았다). */
         try {
-          if (document.getElementById("workerModal").classList.contains("open")) renderModal();
+          if (document.getElementById("workerModal").classList.contains("open")) {
+            const mb = document.getElementById("modalBody");
+            const keepScroll = mb ? mb.scrollTop : 0;
+            renderModal();
+            const nb = document.getElementById("modalBody");
+            if (nb) nb.scrollTop = keepScroll;
+          }
         } catch (err) {}
         closeAvatarEditor();
-        showToast(`${w.name}님의 초상화가 변경되었습니다`, w.group || "neutral");
+        if (avatarDirty && roleDirty) showToast(`${w.name}님의 초상화·담당 공정이 변경되었습니다`, w.group || "neutral");
+        else if (roleDirty) showToast(`${w.name}님의 담당 공정이 '${w.role}'${roleJosaRo(w.role)} 변경되었습니다`, w.group || "neutral");
+        else showToast(`${w.name}님의 초상화가 변경되었습니다`, w.group || "neutral");
       }
 
       // ===== 2027-01-01 근무조 리더(상주 파트장·조 주임) 초상화·이름 편집 =====
