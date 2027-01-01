@@ -218,6 +218,26 @@
       border-color: var(--border-strong);
     }
 
+    .btn-close-page {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-close-page:hover {
+      background: var(--status-off-bg);
+      color: var(--status-off-fg);
+      border-color: var(--status-off-bd);
+    }
+
     /* ===== Main Two-Panel Layout ===== */
     .workspace {
       flex: 1;
@@ -884,6 +904,12 @@
       border-color: rgba(90, 185, 245, 0.36);
     }
 
+    .worker-corner-badge.unassigned {
+      color: var(--text-muted);
+      background: var(--surface-deep);
+      border-color: var(--border-strong);
+    }
+
     .worker-check {
       position: absolute;
       top: 8px;
@@ -1323,7 +1349,8 @@
     }
 
     @media (max-width: 520px) {
-      .topbar { gap: 10px; }
+      .topbar { gap: 10px; position: relative; padding-right: 42px; }
+      .btn-close-page { position: absolute; top: 12px; right: 0; }
       .brand-title { font-size: 15.5px; }
       .summary-counts { font-size: 11.5px; padding: 4px 10px; }
       .worker-grid {
@@ -1364,6 +1391,11 @@
             <path d="M3 3v5h5" />
           </svg>
           초기화
+        </button>
+        <button type="button" class="btn-close-page" id="btnClosePage" title="닫기 (공장배치도로 돌아가기)" aria-label="편성관리 닫기">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
     </header>
@@ -1429,7 +1461,7 @@
         <path d="M12 16v-4" />
         <path d="M12 8h.01" />
       </svg>
-      <span>조 카드를 선택하고 오른쪽 근무자를 클릭해 바로 배정하세요 · 교대 이동 시 생산/포장 소속은 유지됩니다</span>
+      <span>조 카드를 선택하고 오른쪽 근무자를 터치해 배정하세요 · 배정된 근무자를 한 번 더 터치하면 취소됩니다</span>
     </footer>
   </div>
 
@@ -1615,6 +1647,9 @@
       }
 
       function getWorkerBadgeLabel(worker) {
+        if (!worker.shift) {
+          return worker.group === "fixed" ? "상주 · 미배정" : `${GROUP_META[worker.group].label} · 미배정`;
+        }
         if (worker.group === "fixed") return "상주";
         return `${GROUP_META[worker.group].label} ${worker.shift}조`;
       }
@@ -1638,11 +1673,12 @@
       }
 
       function isWorkerInSupervisorShift(worker, sup) {
-        if (sup.kind === "fixed") return worker.group === "fixed";
+        if (!worker.shift) return false;
+        if (sup.kind === "fixed") return worker.group === "fixed" && worker.shift === "0";
         return worker.group !== "fixed" && worker.shift === sup.shift;
       }
 
-      // Click-to-assign preserving 생산/포장 when moving between 1조~4조
+      // Click-to-assign preserving 생산/포장 when moving between 1조~4조; second tap cancels assignment
       function assignWorkerToShift(workerId, supId, forcedGroup = null) {
         const worker = state.workers.find((w) => w.id === workerId);
         const sup = getSupervisor(supId);
@@ -1665,7 +1701,10 @@
         }
 
         if (worker.group === nextGroup && worker.shift === nextShift) {
-          showToast(`${worker.name}님은 이미 ${prevLabel}에 배정되어 있습니다`, nextGroup);
+          worker.shift = "";
+          saveState();
+          renderAll();
+          showToast(`${worker.name} · ${prevLabel} 배정 취소`, "neutral");
           return;
         }
 
@@ -1709,7 +1748,7 @@
         const fixedSup = state.supervisors.find((s) => s.kind === "fixed");
         const shiftSups = state.supervisors.filter((s) => s.kind === "shift");
 
-        const fixedWorkers = state.workers.filter((w) => w.group === "fixed");
+        const fixedWorkers = state.workers.filter((w) => w.group === "fixed" && w.shift === "0");
         const fixedSelected = fixedSup && fixedSup.id === state.selectedSupervisorId;
 
         let html = "";
@@ -1748,7 +1787,7 @@
           `;
         }
 
-        const shiftTotal = state.workers.filter((w) => w.group !== "fixed").length;
+        const shiftTotal = state.workers.filter((w) => w.group !== "fixed" && w.shift && w.shift !== "0").length;
         html += `
           <div class="section-group">
             <div class="section-label shift">
@@ -1854,6 +1893,7 @@
           { key: "2", label: "2조" },
           { key: "3", label: "3조" },
           { key: "4", label: "4조" },
+          { key: "unassigned", label: "미배정" },
         ];
 
         document.getElementById("shiftPills").innerHTML = shifts
@@ -1871,7 +1911,11 @@
         const q = state.search.trim().toLowerCase();
         const filtered = state.workers.filter((w) => {
           if (state.teamTab !== "all" && w.group !== state.teamTab) return false;
-          if (state.shiftFilter !== "all" && w.shift !== state.shiftFilter) return false;
+          if (state.shiftFilter === "unassigned") {
+            if (w.shift) return false;
+          } else if (state.shiftFilter !== "all" && w.shift !== state.shiftFilter) {
+            return false;
+          }
           if (q) {
             const hay = `${w.name} ${w.role || ""} ${getWorkerBadgeLabel(w)}`.toLowerCase();
             if (!hay.includes(q)) return false;
@@ -1891,9 +1935,11 @@
         grid.innerHTML = filtered
           .map((w) => {
             const inSelected = isWorkerInSupervisorShift(w, selSup);
+            const badgeCls = w.shift ? w.group : "unassigned";
+            const tip = inSelected ? `${w.name} · 다시 터치하여 배정 취소` : `${w.name} · 터치하여 ${selSup.name}에 배정`;
             return `
-              <button type="button" class="worker-card ${inSelected ? "in-selected" : ""}" data-worker-id="${w.id}" data-group="${w.group}" title="${esc(w.name)} · 클릭하여 ${esc(selSup.name)}에 배정">
-                <span class="worker-corner-badge ${w.group}">${esc(getWorkerBadgeLabel(w))}</span>
+              <button type="button" class="worker-card ${inSelected ? "in-selected" : ""}" data-worker-id="${w.id}" data-group="${w.group}" title="${esc(tip)}">
+                <span class="worker-corner-badge ${badgeCls}">${esc(getWorkerBadgeLabel(w))}</span>
                 <span class="worker-check" aria-hidden="true">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m5 13 4 4L19 7" />
@@ -1963,7 +2009,7 @@
           const items = state.workers
             .map((w) => {
               const isHere = sup.kind === "fixed"
-                ? w.group === "fixed"
+                ? (w.group === "fixed" && w.shift === "0")
                 : (w.shift === sup.shift && w.group === modalContext.targetGroup);
               return `
                 <div class="assign-item">
@@ -1975,7 +2021,7 @@
                     </div>
                   </div>
                   <button type="button" class="btn-assign-mini ${isHere ? "assigned" : ""}" data-modal-assign="${w.id}">
-                    ${isHere ? "배정됨" : "배정"}
+                    ${isHere ? "배정 취소" : "배정"}
                   </button>
                 </div>
               `;
@@ -1985,7 +2031,7 @@
           body.innerHTML = `
             ${teamSwitcher}
             <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
-              근무자를 클릭하면 <strong style="color: var(--text);">${esc(targetLabel)}</strong>으로 바로 이동·배정됩니다.
+              근무자를 터치하면 <strong style="color: var(--text);">${esc(targetLabel)}</strong>으로 배정되며, 이미 배정된 근무자를 다시 터치하면 취소됩니다.
             </p>
             <div class="assign-list">${items}</div>
           `;
@@ -2233,6 +2279,27 @@
           resetModal.classList.remove("open");
         }
       });
+
+      const closePageBtn = document.getElementById("btnClosePage");
+      if (closePageBtn) {
+        closePageBtn.addEventListener("click", () => {
+          try {
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({ type: "jisu-shift-mgr-close" }, window.location.origin);
+            }
+          } catch (err) {}
+          try { window.close(); } catch (err) {}
+          setTimeout(() => {
+            if (!window.closed) {
+              if (document.referrer && document.referrer.indexOf(window.location.origin) === 0 && window.history.length > 1) {
+                window.history.back();
+              } else {
+                window.location.href = "./index.html";
+              }
+            }
+          }, 120);
+        });
+      }
 
       renderAll();
     })();
