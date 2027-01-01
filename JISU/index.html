@@ -24175,9 +24175,9 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const wChgLabel=(mode==='week')?'전주':(firstLabel?firstLabel+' ':'');
       const monthTotal=curV.total, prevMonthTotal=prevV.total;
       const flowChg=deltaPct(curV.flow,prevV.flow), hasPrevWork=prev.work.length>0, flChg=deltaPct(lastTot,firstTot);
-      const prevCarryTxtP=hasPrevWork?(cur.carry===prev.carry?('변동 없음 · '+periodWord()+' 대비'):((cur.carry-prev.carry>0?'+':'')+r1(cur.carry-prev.carry)+'건 '+periodWord()+' 대비')):'비교 기록 없음';
-      const totalCmpTxtP=prevMonthTotal>0?((deltaTon(monthTotal,prevMonthTotal)>0?'+':'')+r1(deltaTon(monthTotal,prevMonthTotal))+'t '+periodWord()+' 대비'):'비교 기록 없음';
-      const flowCmpTxtP=flowChg!=null?(chgText(flowChg)+' '+periodWord()+' 대비'):'비교 기록 없음';
+      const prevCarryTxtP=hasPrevWork?(cur.carry===prev.carry?('변동 없음 · '+periodWord()+' 대비'):((cur.carry-prev.carry>0?'+':'')+r1(cur.carry-prev.carry)+'건 '+periodWord()+' 대비')):'';
+      const totalCmpTxtP=prevMonthTotal>0?((deltaTon(monthTotal,prevMonthTotal)>0?'+':'')+r1(deltaTon(monthTotal,prevMonthTotal))+'t '+periodWord()+' 대비'):'';
+      const flowCmpTxtP=flowChg!=null?(chgText(flowChg)+' '+periodWord()+' 대비'):'';
       const author=authorName();
       const zoneCount=groups.filter(g=>g.n>0).length, prodDone=lines.reduce((a,l)=>a+l.done,0);
       const bestG=groups.filter(g=>g.pct>0).slice().sort((a,b)=>(b.pct-a.pct)||(b.n-a.n))[0];
@@ -24234,7 +24234,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       const cY=1740000, cH=1940000, cGap=160000, cW=Math.floor((SW-2*M-cGap*3)/4);
       const ciCrewPpt=crewInsights(cur), crewActive=ciCrewPpt.crews.filter(c=>c.key!=='미지정'&&c.n>0).length;
       const kCards=[
-        ['평균 목표 달성률',r1(pct)+'%',hasPrevWork?(periodWord()+' '+r1(prevPct)+'% 대비'):(periodWord()+' 기록 없음'),hasPrevWork?pctText(pct,prevPct,'%p'):'신규',TINT.goal],
+        ['평균 목표 달성률',r1(pct)+'%',hasPrevWork?(periodWord()+' '+r1(prevPct)+'% 대비'):(periodWord()+' 비교 기록이 없습니다'),hasPrevWork?pctText(pct,prevPct,'%p'):'',TINT.goal],
         [(mode==='week'?'주간':'월간')+' 출·입고 물량',num(curV.flow)+'t','출고 '+r1(curV.out)+' · 입고 '+r1(curV.inT),flowCmpTxtP,TINT.flow],
         [(mode==='week'?'주간':'월간')+' 누적 물량',num(curV.total)+'t','출고 '+r1(curV.out)+' · 입고 '+r1(curV.inT)+' · 생산·포장·피치 '+r1(curV.other),totalCmpTxtP,TINT.cumul],
         ['이월 · 인계 건수',cur.carry+'건','완료 '+cur.done+'건 · 이월 '+cur.carry+'건 인계',prevCarryTxtP,TINT.carry]
@@ -24246,17 +24246,17 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         s2+=txt(nid(),x+140000,cY+220000,0,cW-280000,260000,para(c[0],10,TT(tn.lbl),true,'l'),'t');
         s2+=txt(nid(),x+140000,cY+530000,0,cW-280000,580000,para(c[1],25,TT('#18181B'),true,'l'),'ctr');
         s2+=txt(nid(),x+140000,cY+1160000,0,cW-280000,300000,para(c[2],9.8,TT(tn.acc),true,'l'),'t');
-        s2+=txt(nid(),x+140000,cY+1510000,0,cW-280000,300000,para(c[3],9,TT(tn.acc),false,'l'),'t');
+        if(c[3]) s2+=txt(nid(),x+140000,cY+1510000,0,cW-280000,300000,para(c[3],9,TT(tn.acc),false,'l'),'t');
       });
       /* 하단 3단 다크 글래스 컨설팅 브리핑 카드 (성과 / 리스크 / 즉시조치) */
       const bY=3900000, bH=2320000, bGap=180000, bW=Math.floor((SW-2*M-bGap*2)/3);
       const winTxt='• '+(bestG?(bestG.label+' 구역 최고 달성률 '+r1(bestG.pct)+'% ('+bestG.done+'/'+bestG.n+'건)'):'실적 집계 대기')
-        +'\n• 최다 처리 조: '+(ciCrewPpt.best?(ciCrewPpt.best.key+' 완료 '+ciCrewPpt.best.done+'건 ('+ciCrewPpt.best.n+'건 중 '+r1(ciCrewPpt.best.pct)+'%) · 주력 '+crewTopZones(ciCrewPpt.best,2).map(z=>z.name).join('·')):'기록 없음')
+        +'\n• 최다 처리 조: '+(ciCrewPpt.best?(ciCrewPpt.best.key+' 완료 '+ciCrewPpt.best.done+'건 ('+ciCrewPpt.best.n+'건 중 '+r1(ciCrewPpt.best.pct)+'%) · 주력 '+crewTopZones(ciCrewPpt.best,2).map(z=>z.name).join('·')):'기록이 없습니다')
         +'\n• 총 출·입고 물량 '+num(curV.flow)+'t 처리 완료\n• 18:00 자동마감 기반 무허구 정량 집계';
       const riskTxt='• 미완료 이월 총 '+cur.carry+'건 관리 중'
-        +'\n• 이월 집중 조: '+(ciCrewPpt.hot?(ciCrewPpt.hot.key+' 이월 '+ciCrewPpt.hot.carry+'건 (이월률 '+r1(ciCrewPpt.hot.carryRate)+'% · 누적 '+ciCrewPpt.hot.carrySum+'회)'):'없음 — 1~4조 이월 0건')
+        +'\n• 이월 집중 조: '+(ciCrewPpt.hot?(ciCrewPpt.hot.key+' 이월 '+ciCrewPpt.hot.carry+'건 (이월률 '+r1(ciCrewPpt.hot.carryRate)+'% · 누적 '+ciCrewPpt.hot.carrySum+'회)'):'해당 없음 — 1~4조 이월 0건')
         +'\n• '+(lowG&&lowG.pct<100?(lowG.label+' 구역 달성률 '+r1(lowG.pct)+'% 집중 점검 필요'):'전 구역 목표 대비 안정권 유지')
-        +'\n• '+(carryRecs[0]?'주요 이월: '+String(carryRecs[0].text||'').slice(0,26):'긴급 지연 항목 없음');
+        +'\n• '+(carryRecs[0]?'주요 이월: '+String(carryRecs[0].text||'').slice(0,26):'긴급 지연 항목이 없습니다');
       const actTxt='• '+(lowG&&lowG.pct<100?(lowG.label+' 잔여 건 차주 최우선 처리'):'전 구역 표준 작업 유지')
         +'\n• 미완료 이월 건 담당자·완료예정일 추적\n• 현장 사진 및 차기 달력 일정 연동 점검';
       const bCols=[
@@ -24277,7 +24277,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         ? cur.days.filter(k=>k<=today()).map(k=>{ const v=volumeBetween(k,k); return {label:md(k),value:v.total,parts:zoneStack(v)}; })
         : started.map((b,i)=>({label:b.short,value:stVol[i].total,parts:zoneStack(stVol[i])}));
       let s3=head(3,'01 VOLUME TREND',false,1)+titleBlock(mode==='week'?'일자별 구역 물량 추이':'주차별 구역 물량 추이',
-        deckTitle(cur)+' 총 물량은 '+num(curV.total)+' TON이며 '+(wChg!=null?wChgLabel+' 대비 '+chgText(wChg):'비교 기록 없음')+'입니다.',null,sumVolTxt(curV,cur));
+        deckTitle(cur)+' 총 물량은 '+num(curV.total)+' TON이며 '+(wChg!=null?wChgLabel+' 대비 '+chgText(wChg):'비교 기록이 없습니다')+'입니다.',null,sumVolTxt(curV,cur));
       const tL=M, tLW=Math.round((SW-2*M)*0.67), tR=tL+tLW+180000, tRW=SW-M-tR;
       s3+=box(nid(),tL,1740000,tLW,4480000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
       s3+=txt(nid(),tL+180000,1880000,0,tLW-360000,260000,para('구역별 누적 물량 추이 (단위: TON · 달력 구역 색 기준)',11,'18181B',true,'l'),'ctr');
@@ -24329,16 +24329,16 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             s3+=box(nid(),tR+130000,yy,tRW-260000,evRowH-70000,last?EPN2:EPN,'<a:p/>',ELN2,12000,'ctr',{padX:50000,padY:10000});
             s3+=txt(nid(),tR+190000,yy+40000,0,880000,evRowH-150000,para(v.label,8.5,last?'2563EB':EESP,true,'l'),'ctr');
             const rp=[];
-            const pAll=(v.parts||[]).filter(p=>p.v>0.005); pAll.slice(0,2).forEach(p=>{ rp.push({t:'●',c:hx(p.color)}); rp.push({t:({outbound:'출',inbound:'입',production:'생',packaging:'포',pitch:'피'}[p.zone]||'')+num(p.v)+' ',c:'18181B'}); });
+            const pAll=(v.parts||[]).filter(p=>p.v>0.005); pAll.slice(0,2).forEach(p=>{ rp.push({t:'●',c:hx(p.color)}); rp.push({t:({outbound:'출고',inbound:'입고',production:'생산',packaging:'포장',pitch:'피치'}[p.zone]||'')+num(p.v)+' ',c:'18181B'}); });
             if(pAll.length>2) rp.push({t:'+'+(pAll.length-2)+' ',c:'7B5645'});
-            if(!rp.length) rp.push({t:'기록 없음',c:EMUT});
+            if(!rp.length) rp.push({t:'기록이 없습니다',c:EMUT});
             s3+=txt(nid(),tR+1090000,yy+40000,0,tRW-2020000,evRowH-150000,paraRuns(rp,7.2,false,'l'),'ctr');
             s3+=txt(nid(),tR+tRW-840000,yy+40000,0,660000,evRowH-150000,para(num(v.value)+'t',9,last?'2563EB':'18181B',true,'r'),'ctr');
           });
         }
         const outShare=curV.flow>0?Math.round(curV.out/curV.flow*1000)/10:0;
         const ins=[
-          ['최고 피크 시점', peakItem?(peakItem.label+' · '+num(peakItem.value)+'t'):'기록 없음', '기간 내 최대 물량 처리 시점',EAMBER],
+          ['최고 피크 시점', peakItem?(peakItem.label+' · '+num(peakItem.value)+'t'):'기록이 없습니다', '기간 내 최대 물량 처리 시점',EAMBER],
           [wChgLabel+' 대비 증감', wChg!=null?chgText(wChg):'비교 없음', '출고 '+num(curV.out)+'t · 입고 '+num(curV.inT)+'t (출고 '+outShare+'%)',EGREEN]
         ];
         ins.forEach((it,i)=>{
@@ -24346,11 +24346,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           s3+=box(nid(),tR+130000,yy,tRW-260000,720000,EESP,para(it[0],8.5,EAMBER,true,'l')+para(it[1],13,it[3],true,'l')+para(it[2],8,ECELL,false,'l'),ELN2,8000,'ctr');
         });
       })();
-      s3+=footNote('단위: TON | 점선 = 총 물량 추세선(#475569) · 막대 색 = 데이터 팔레트(출고 블루·입고 오렌지·생산 핑크·포장 슬레이트·피치 브라운)');
+      s3+=footNote('단위: TON | 점선 = 총 물량 추세선 · 막대 색 = 데이터 팔레트(출고 블루·입고 오렌지·생산 핑크·포장 슬레이트·피치 브라운)');
 
-      /* ── 04) 고객사·품목별 출하·물량 매트릭스 — 2026-12-30 달력형 7칸 그리드 (모달 04장과 동일 구조) ── */
-      let s4=head(4,'02 SHIPMENT MATRIX',false,2)+titleBlock('고객사·품목별 출하·물량 매트릭스 (9875 양식 통합)',
-        '날짜별 출·입고 합계를 달력형 7칸 그리드로 표시하고, 품목별 상세는 아래 요약표로 정리했습니다.');
+      /* ── 04) 고객사·품목별 출하·물량 매트릭스 — 2026-12-30 달력형 7칸 그리드 (모달 04장과 동일 구조)
+         2027-01-01: 상위 품목 비중 가로 막대(Pareto) 추가 — 주간 = 요약표 옆 차트 · 월간 = 품목별 비중 막대 목록 ── */
+      let s4=head(4,'02 SHIPMENT MATRIX',false,2)+titleBlock('고객사·품목별 출하·물량 매트릭스',
+        '날짜별 출·입고 합계를 달력형 7칸 그리드로 표시하고, 상위 품목 비중은 가로 막대(Pareto) 차트와 요약표로 정리했습니다.');
       (()=>{
         const dmap={}, itemMap={};
         const inCov=inboundCovered(cur), logs4=inboundLog(cur.s,cur.e);   /* #72081 P0-2: 입고 중량일지 반영 */
@@ -24368,6 +24369,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         Object.keys(logs4).forEach(dk=>{ const lgin=logs4[dk]; if(!lgin||!(lgin.ton>0)||dk<cur.s||dk>cur.e) return; const key='inbound|입고일지'; if(!itemMap[key]) itemMap[key]={zone:'inbound', label:'[입고] 입고일지', byDay:{}, hiDay:{}, sum:0}; markD(dk,false); itemMap[key].byDay[dk]=(itemMap[key].byDay[dk]||0)+lgin.ton; itemMap[key].sum+=lgin.ton; dmap[dk].inT+=lgin.ton; });
         const items=Object.values(itemMap).sort((a,b)=>b.sum-a.sum);
         const grand=items.reduce((a,r)=>a+r.sum,0);
+        const cumShare=[]; { let acc=0; items.forEach(it=>{ acc+=it.sum; cumShare.push(grand>0?acc/grand*100:0); }); }
+        const zc=z=>(z==='outbound'?{bar:'2563EB',dark:'1E40AF',tint:'EFF6FF',edge:'BFDBFE'}:{bar:'EA580C',dark:'9A3412',tint:'FFF7ED',edge:'FED7AA'});
         const cells=cur.days.map(k=>{ const v=dmap[k]||{out:0,inT:0,hi:false}; const total=v.out+v.inT; return {day:k,label:md(k),out:v.out,inT:v.inT,total:total,has:total>0,hi:v.hi&&total>0,dow:(D(k).getUTCDay()+6)%7}; });
         const W=SW-2*M, gap=60000, cw=Math.floor((W-gap*6)/7);
         const WD=['월','화','수','목','금','토','일'];
@@ -24376,77 +24379,110 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const x=M+i*(cw+gap);
           s4+=txt(nid(),x,hy,0,cw,hh,para(WD[i],9.5,i===5?'2563EB':(i===6?'DC2626':ESOIL),true,'ctr'),'ctr');
         }
-        const cellParas=(c,big)=>{
+        const cellParas=(c,big,compact)=>{
+          const sz=big?[9,18,7.5]:(compact?[6.6,10,5.6]:[8,12,6.5]);
           const dateClr=c.has?(c.hi?'92400E':(c.out>=c.inT?'2563EB':'EA580C')):EMUT;
           const numClr=c.has?(c.hi?'B45309':(c.out>=c.inT?'1E40AF':'9A3412')):EMUT;
-          const sub=c.has?('출 '+num(c.out)+'t · 입 '+num(c.inT)+'t'):'출·입고 없음';
-          return para(c.label,big?9:8,dateClr,true,'ctr')+para(c.has?num(c.total)+'t':'–',big?18:12,numClr,true,'ctr')+para(sub,big?7.5:6.5,c.has?ESOIL:EMUT,false,'ctr');
+          const sub=c.has?('출 '+num(c.out)+'t · 입 '+num(c.inT)+'t'):'출·입고 없습니다';
+          return para(c.label,sz[0],dateClr,true,'ctr')+para(c.has?num(c.total)+'t':'–',sz[1],numClr,true,'ctr')+para(sub,sz[2],c.has?ESOIL:EMUT,false,'ctr');
         };
-        const drawCell=(c,x,y,w,h,big)=>{
+        const drawCell=(c,x,y,w,h,big,compact)=>{
           const fill=c.has?(c.hi?'FEF3C7':(c.out>=c.inT?'EFF6FF':'FFF7ED')):EPN;
           const ln=c.has?(c.hi?'FDE68A':(c.out>=c.inT?'BFDBFE':'FED7AA')):ELN;
-          return box(nid(),x,y,w,h,fill,cellParas(c,big),ln,8000,'ctr',{padX:40000,padY:30000});
+          return box(nid(),x,y,w,h,fill,cellParas(c,big,compact),ln,8000,'ctr',{padX:40000,padY:big?30000:(compact?15000:22000)});
         };
         if(mode==='week'){
-          const cy=2020000, ch=1120000;
+          const cy=2020000, ch=1040000;
           for(let i=0;i<7;i++){
             const c=cells[i]; if(!c) continue;
             s4+=drawCell(c,M+i*(cw+gap),cy,cw,ch,true);
           }
-          s4+=txt(nid(),M,3260000,0,W,200000,para('■ 출고(블루) ■ 입고(오렌지) ■ 앰버 = 이월·미완료·긴급 · 칸 = 그날 출·입고 합계(t) · 합계 '+num(grand)+'t',8.5,EMUT,false,'l'),'ctr');
-          s4+=txt(nid(),M,3500000,0,W,230000,para('품목별 요약 (상위 '+Math.min(8,items.length)+'개'+(items.length>8?' / 전체 '+items.length+'개':'')+' · 단위 TON)',10.5,'18181B',true,'l'),'ctr');
+          s4+=txt(nid(),M,3140000,0,W,190000,para('■ 출고(블루) ■ 입고(오렌지) ■ 앰버 = 이월·미완료·긴급 · 칸 = 그날 출·입고 합계(t) · 합계 '+num(grand)+'t',8.5,EMUT,false,'l'),'ctr');
+          /* 좌: 품목별 요약 표 */
+          const tW=6760000, pGap2=180000, pX=M+tW+pGap2, pW=W-tW-pGap2;
+          s4+=txt(nid(),M,3420000,0,tW,230000,para('품목별 요약 (상위 '+Math.min(8,items.length)+'개'+(items.length>8?' / 전체 '+items.length+'개':'')+' · 단위 TON)',10,'18181B',true,'l'),'ctr');
           const rows=[['구분 (구역 · 품목)','합계(t)','일자별 물량 (날짜 금액 · ▲ = 이월·미완료·긴급)','비중']];
           items.slice(0,8).forEach(it=>{
             const days=Object.keys(it.byDay).filter(k=>it.byDay[k]>0).sort();
             const hasHi=days.some(k=>it.hiDay[k]);
-            const dtxt=days.slice(0,6).map(k=>md(k)+' '+num(it.byDay[k])+'t'+(it.hiDay[k]?'▲':'')).join(' · ')+(days.length>6?' · 외 '+(days.length-6)+'일':'');
+            const dtxt=days.slice(0,3).map(k=>md(k)+' '+num(it.byDay[k])+'t'+(it.hiDay[k]?'▲':'')).join(' · ')+(days.length>3?' · 외 '+(days.length-3)+'일':'');
             rows.push([
               {text:it.label, bg:(it.zone==='outbound'?'EFF6FF':'FFF7ED'), fg:(it.zone==='outbound'?'1E40AF':'9A3412'), bold:true, al:'l'},
               {text:num(it.sum), bold:true, al:'r'},
-              {text:dtxt||'기록 없음', bg:(hasHi?'FEF3C7':undefined), fg:(hasHi?'B45309':'18181B'), bold:hasHi, al:'l'},
+              {text:dtxt||'기록이 없습니다', bg:(hasHi?'FEF3C7':undefined), fg:(hasHi?'B45309':'18181B'), bold:hasHi, al:'l'},
               {text:r1(grand>0?it.sum/grand*100:0)+'%', al:'r'}
             ]);
           });
-          if(!items.length) rows.push([{text:'해당 기간 출·입고 물량 기록이 없습니다.', fg:'64748B', al:'l'}, {text:'0', fg:'64748B', al:'r'}, {text:'–', fg:'64748B', al:'l'}, {text:'0%', fg:'64748B', al:'r'}]);
-          s4+=tbl(nid(),M,3780000,W,0,rows,-1,{weights:[2.9,0.85,5.4,0.7],align:['l','r','l','r'],rowH:262000,font:8.5,hdrBg:EESP,hdrFg:'FFFFFF',lnClr:ELN});
+          if(!items.length) rows.push([{text:'출·입고 물량 기록이 없습니다.', fg:'64748B', al:'l'}, {text:'0', fg:'64748B', al:'r'}, {text:'–', fg:'64748B', al:'l'}, {text:'0%', fg:'64748B', al:'r'}]);
+          s4+=tbl(nid(),M,3700000,tW,0,rows,-1,{weights:[2.7,0.82,4.9,0.72],align:['l','r','l','r'],rowH:257000,font:8.5,hdrBg:EESP,hdrFg:'FFFFFF',lnClr:ELN});
+          /* 우: 상위 품목 비중 가로 막대(Pareto) — 출고 블루 · 입고 오렌지 · 누적 = 상위 합산 비중 */
+          const pY2=3420000, pH2=2640000;
+          s4+=box(nid(),pX,pY2,pW,pH2,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
+          s4+=txt(nid(),pX+140000,pY2+70000,0,pW-900000,230000,para('상위 품목 비중 (Pareto)',10,'18181B',true,'l'),'ctr');
+          s4+=box(nid(),pX+pW-660000,pY2+75000,520000,220000,EPN2,para('기간 합계',7,EMUT,true,'ctr'),ELN,45000,'ctr',{padX:20000,padY:5000});
+          if(items.length){
+            const n=Math.min(6,items.length), maxS=Math.max(1e-9,items[0].sum);
+            const r0=pY2+400000, st=330000, rw2=pW-220000, rx=pX+110000;
+            for(let i=0;i<n;i++){
+              const it=items[i], zc2=zc(it.zone), ry=r0+i*st;
+              s4+=box(nid(),rx,ry,rw2,300000,zc2.tint,'<a:p/>',zc2.edge,10000,'ctr',{padX:0,padY:0});
+              s4+=txt(nid(),rx+100000,ry+34000,0,1500000,150000,para(it.label,8.2,zc2.dark,true,'l'),'ctr');
+              s4+=txt(nid(),rx+rw2-980000,ry+34000,0,880000,150000,para(num(it.sum)+'t',8.8,'18181B',true,'r'),'ctr');
+              const tw2=1500000, tx=rx+100000, ty=ry+190000;
+              s4+=box(nid(),tx,ty,tw2,90000,EPN2,'<a:p/>',null,45000,null,{padX:0,padY:0});
+              s4+=box(nid(),tx,ty,Math.max(45000,Math.round(tw2*it.sum/maxS)),90000,zc2.bar,'<a:p/>',null,45000,null,{padX:0,padY:0});
+              s4+=txt(nid(),rx+1700000,ry+170000,0,rw2-1800000,120000,para('비중 '+r1(grand>0?it.sum/grand*100:0)+'% · 누적 '+r1(cumShare[i])+'%',6.8,EMUT,false,'r'),'ctr');
+            }
+            s4+=txt(nid(),pX+140000,r0+n*st+40000,0,pW-280000,190000,para('상위 '+n+'개 누적 비중 '+r1(cumShare[n-1])+'% · 전체 '+items.length+'개 품목 · 합계 '+num(grand)+'t',7.8,ESOIL,true,'ctr'),'ctr');
+          }else{
+            s4+=box(nid(),pX+140000,pY2+560000,pW-280000,860000,EPN2,para('해당 기간 출·입고 물량 기록이 없습니다.',9.5,EMUT,false,'ctr'),ELN,8000,'ctr');
+          }
         }else{
           const lead=cells.length?((D(cells[0].day).getUTCDay()+6)%7):0;
           const rowsN=Math.max(1,Math.ceil((lead+cells.length)/7));
-          const rowGap=45000, cy0=2020000, cyEnd=4940000;
-          const ch=Math.min(760000,Math.floor((cyEnd-cy0-rowGap*(rowsN-1))/rowsN));
+          const rowGap=45000, cy0=2020000, cyEnd=4700000;
+          const ch=Math.min(500000,Math.floor((cyEnd-cy0-rowGap*(rowsN-1))/rowsN));
+          const compactCells=rowsN>=6;
           for(let r=0;r<rowsN;r++){
             for(let col=0;col<7;col++){
               const idx=r*7+col-lead;
               const c=cells[idx];
               if(!c) continue;
-              s4+=drawCell(c,M+col*(cw+gap),cy0+r*(ch+rowGap),cw,ch,false);
+              s4+=drawCell(c,M+col*(cw+gap),cy0+r*(ch+rowGap),cw,ch,false,compactCells);
             }
           }
           const legY=cy0+rowsN*ch+(rowsN-1)*rowGap+70000;
           s4+=txt(nid(),M,legY,0,W,190000,para('■ 출고(블루) ■ 입고(오렌지) ■ 앰버 = 이월·미완료·긴급 · 칸 = 그날 출·입고 합계(t) · 합계 '+num(grand)+'t',8.5,EMUT,false,'l'),'ctr');
-          const sumTitleY=legY+230000;
-          s4+=txt(nid(),M,sumTitleY,0,W,200000,para('품목별 요약 (상위 '+Math.min(8,items.length)+'개'+(items.length>8?' / 전체 '+items.length+'개':'')+' · 단위 TON · 기간 합계 · 일자별 금액)',9.5,'18181B',true,'l'),'ctr');
-          const cardY=sumTitleY+230000, cardGap=60000, cgap=60000, cardW=Math.floor((W-cgap*3)/4), cardH=Math.floor((6340000-cardY-60000)/2);
+          const sumTitleY=legY+225000;
+          s4+=txt(nid(),M,sumTitleY,0,W,200000,para('품목별 비중 (Pareto) — 상위 '+Math.min(8,items.length)+'개'+(items.length>8?' / 전체 '+items.length+'개':'')+' · 단위 TON · 막대 = 기간 합계 · 누적 = 상위 합산 비중',9.5,'18181B',true,'l'),'ctr');
+          const blockY=sumTitleY+230000, blockH=6400000-blockY;
+          s4+=box(nid(),M,blockY,W,blockH,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
           if(items.length){
-            items.slice(0,8).forEach((it,i)=>{
-              const row=Math.floor(i/4), col=i%4, x=M+col*(cardW+cgap), yy=cardY+row*(cardH+cardGap);
+            const n=Math.min(8,items.length), maxS=Math.max(1e-9,items[0].sum);
+            const rowH=Math.min(156000,Math.floor((blockH-80000)/n));
+            const rx=M+110000, rw3=W-220000;
+            for(let i=0;i<n;i++){
+              const it=items[i], zc2=zc(it.zone), ry=blockY+40000+i*rowH;
+              if(i%2===1) s4+=bar(nid(),rx,ry+6000,rw3,rowH-8000,EPN2,null,0,6000);
+              s4+=txt(nid(),rx+30000,ry,0,280000,rowH,para(String(i+1),8,'7B5645',true,'ctr'),'ctr');
+              s4+=txt(nid(),rx+320000,ry,0,2000000,rowH,para(it.label,7.6,zc2.dark,true,'l'),'ctr');
+              const tw2=3050000, tx=rx+2360000, ty=ry+Math.round((rowH-110000)/2);
+              s4+=box(nid(),tx,ty,tw2,110000,EPN2,'<a:p/>',ELN,45000,null,{padX:0,padY:0});
+              s4+=box(nid(),tx,ty,Math.max(45000,Math.round(tw2*it.sum/maxS)),110000,zc2.bar,'<a:p/>',null,45000,null,{padX:0,padY:0});
+              s4+=txt(nid(),rx+5480000,ry,0,760000,rowH,para(num(it.sum)+'t',8.0,'18181B',true,'r'),'ctr');
+              s4+=txt(nid(),rx+6300000,ry,0,700000,rowH,para(r1(grand>0?it.sum/grand*100:0)+'%',7.4,'18181B',true,'r'),'ctr');
+              s4+=txt(nid(),rx+7060000,ry,0,920000,rowH,para('누적 '+r1(cumShare[i])+'%',7.0,EMUT,false,'r'),'ctr');
               const days=Object.keys(it.byDay).filter(k=>it.byDay[k]>0).sort();
               const hasHi=days.some(k=>it.hiDay[k]);
               const dtxt=days.slice(0,2).map(k=>md(k)+' '+num(it.byDay[k])+'t'+(it.hiDay[k]?'▲':'')).join(' · ')+(days.length>2?' 외 '+(days.length-2)+'일':'');
-              const bg=hasHi?'FEF3C7':(it.zone==='outbound'?'EFF6FF':'FFF7ED');
-              const ln=hasHi?'FDE68A':(it.zone==='outbound'?'BFDBFE':'FED7AA');
-              const share=grand>0?r1(it.sum/grand*100)+'%':'0%';
-              s4+=box(nid(),x,yy,cardW,cardH,bg,
-                para(it.label+'  '+num(it.sum)+'t  ('+share+')',7.5,(it.zone==='outbound'?'1E40AF':'9A3412'),true,'l')
-                +para(dtxt||'기록 없음',7,(hasHi?'B45309':ESOIL),hasHi,'l'),
-                ln,8000,'ctr',{padX:70000,padY:15000});
-            });
+              s4+=txt(nid(),rx+8040000,ry,0,rx+rw3-(rx+8040000),rowH,para(dtxt||'기록이 없습니다',7.0,(hasHi?'B45309':ESOIL),hasHi,'l'),'ctr');
+            }
           }else{
-            s4+=box(nid(),M,cardY,W,cardH,ESUB,para('해당 기간 출·입고 물량 기록이 없습니다.',9,'64748B',false,'ctr'),ELN,8000,'ctr');
+            s4+=box(nid(),M+140000,blockY+120000,W-280000,400000,EPN2,para('해당 기간 출·입고 물량 기록이 없습니다.',9.5,EMUT,false,'ctr'),ELN,8000,'ctr');
           }
         }
       })();
-      s4+=footNote('달력형 7칸 그리드(월~일) · 출고(블루)/입고(오렌지) · 앰버(#FEF3C7) = 이월·미완료·긴급 · 입고 중량일지가 있는 날은 일지 톤(입고일지) · 품목별 상세 = 상위 8개(월간 2×4 카드)');
+      s4+=footNote('달력형 7칸 그리드(월~일) · 출고(블루)/입고(오렌지) · 앰버 = 이월·미완료·긴급 · 상위 품목 비중 = 기간 합계(막대 길이 = 1위 대비, 누적 = 상위 합산)');
 
       /* ── 05) 구역별 목표 달성률 & 출·입고 물량 비중 ── */
       let s5=head(5,'02 ZONE PERFORMANCE',false,2)+titleBlock('구역별 목표 달성률 및 물량 비중',
@@ -24492,8 +24528,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       s5+=footNote('색상 기준: 데이터 팔레트 — 출고 블루 / 입고 오렌지 / 생산 핑크 / 포장 슬레이트 / 피치 브라운 / 환경 그린 (달성률 95%↑ 그린)');
 
       /* ── 06) 4조 2교대 운영 밸런스 (Bento 2-Column + 세밀 KPI + 양방향 밸런스 + 다크 인사이트 카드) ── */
-      let s6=head(9,'03 SHIFT BALANCE',false,3)+titleBlock('4조 2교대 운영 밸런스 (등록 · 완료율 · 이월률 · 긴급 · 주·야간 세밀 KPI)',
-        '조별 업무 부하(등록·완료·이월·긴급·주·야간)와 주력 구역 Top 2, 조별 핵심 자동 인사이트를 한 화면에서 정리합니다.',null,sumWorkTxt(cur));
+      let s6=head(9,'03 SHIFT BALANCE',false,3)+titleBlock('4조 2교대 운영 밸런스',
+        '조별 업무 부하(등록·완료·이월·긴급)와 주력 구역, 주간·야간 비중, 조별 핵심 자동 인사이트를 한 화면에 정리했습니다.',null,sumWorkTxt(cur));
       (()=>{
         const ciCrew=crewInsights(cur);
         const pY=1740000, pH=4540000;
@@ -24540,8 +24576,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         /* 우: 조별 핵심 자동 인사이트 · 요약 (09 우측 밸런스 차트 제거 — 완료율/이월률 밸런스 차트는 10장이 단일 담당, P1-9) */
         s6+=box(nid(),rx,pY,rw,pH,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         s6+=txt(nid(),rx+170000,pY+120000,0,rw-340000,260000,para('조별 핵심 자동 인사이트',11.5,'18181B',true,'l'),'ctr');
-        const ins1=ciCrew.total?('최다 처리: '+(ciCrew.best?(ciCrew.best.key+' — 완료 '+ciCrew.best.done+'건 / 등록 '+ciCrew.best.n+'건 ('+r1(ciCrew.best.pct)+'%) · 주력 '+crewTopZones(ciCrew.best,2).map(z=>z.name).join('·')):'기록 없음')):'등록 기록이 없습니다.';
-        const ins2=ciCrew.total?('이월 집중: '+(ciCrew.hot?(ciCrew.hot.key+' — 이월 '+ciCrew.hot.carry+'건 ('+r1(ciCrew.hot.carryRate)+'%) · 누적 '+ciCrew.hot.carrySum+'회 · 평균 '+ciCrew.hot.avgCarry+'회'):'없음 — 1~4조 이월 0건')):'-';
+        const ins1=ciCrew.total?('최다 처리: '+(ciCrew.best?(ciCrew.best.key+' — 완료 '+ciCrew.best.done+'건 / 등록 '+ciCrew.best.n+'건 ('+r1(ciCrew.best.pct)+'%) · 주력 '+crewTopZones(ciCrew.best,2).map(z=>z.name).join('·')):'기록이 없습니다')):'등록 기록이 없습니다.';
+        const ins2=ciCrew.total?('이월 집중: '+(ciCrew.hot?(ciCrew.hot.key+' — 이월 '+ciCrew.hot.carry+'건 ('+r1(ciCrew.hot.carryRate)+'%) · 누적 '+ciCrew.hot.carrySum+'회 · 평균 '+ciCrew.hot.avgCarry+'회'):'해당 없음 — 1~4조 이월 0건')):'-';
         const ins3=ciCrew.total?('미지정 비율 '+r1(ciCrew.unassignedRate)+'% ('+ciCrew.unassigned.n+'/'+ciCrew.total+'건) · 주간 '+ciCrew.daySum+'건 / 야간 '+ciCrew.nightSum+'건'+(ciCrew.unknownSum?' / 시간 미상 '+ciCrew.unknownSum+'건':'')+' · 긴급 '+ciCrew.urgentSum+'건'):'-';
         s6+=box(nid(),rx+150000,pY+520000,rw-300000,1800000,EESP,
           para('최다 처리 조',9.5,EGREEN,true,'l')
@@ -24550,22 +24586,42 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           +para(ins2,9,TT('F5EFE4'),false,'l')+para(' ',4,'FFFFFF',false,'l')
           +para('미지정·시간대·긴급',9.5,ELN2,true,'l')
           +para(ins3,9,ELN2,false,'l'),ELN2,8000,'t');
-        const stands=[
-          ['주간 08:00~18:00', ciCrew.daySum+'건'],
-          ['야간 18:00~08:00', ciCrew.nightSum+'건'],
-          ['미지정 비율', r1(ciCrew.unassignedRate)+'% ('+ciCrew.unassigned.n+'/'+ciCrew.total+'건)'],
-          ['기간 합계', '총 '+cur.work.length+'건 · 완료 '+cur.done+'건 · 이월 '+cur.carry+'건']
-        ];
-        stands.forEach((st,i)=>{
-          const sy=pY+2470000+i*490000;
-          s6+=box(nid(),rx+150000,sy,rw-300000,420000,EPN2,para(st[0]+'  ·  '+st[1],9,EESP,true,'l'),ELN,8000,'ctr');
-        });
+        /* 2027-01-01: 조별 주간 vs 야간 업무 비중 그룹 막대 + 100% 기준선 (등록 시각 자동 태깅 기준) */
+        const chX=rx+150000, chW=rw-300000, chTop=4210000, chH=2010000;
+        s6+=box(nid(),chX,chTop,chW,chH,EPN2,'<a:p/>',ELN,8000,'ctr',{padX:0,padY:0});
+        s6+=txt(nid(),chX+140000,chTop+70000,0,chW-860000,220000,para('조별 주간 vs 야간 업무 비중 (%)',10,'18181B',true,'l'),'ctr');
+        s6+=box(nid(),chX+chW-620000,chTop+70000,480000,210000,EPN,para('등록 시각',7,EMUT,true,'ctr'),ELN,45000,'ctr',{padX:20000,padY:5000});
+        const gx0=chX+600000, gx1=chX+chW-200000, gyTop=chTop+520000, gyBase=chTop+1200000, gH=gyBase-gyTop;
+        s6+=vline(nid(),gyBase,gx0,gx1,ELN2,9525);
+        s6+=vline(nid(),Math.round(gyTop+gH/2),gx0,gx1,ELN2,6350,'dash');
+        s6+=vline(nid(),gyTop,gx0,gx1,EESP,19050,'dash');
+        s6+=txt(nid(),chX+70000,gyTop-100000,0,480000,200000,para('100%',7.8,EESP,true,'r'),'ctr');
+        s6+=txt(nid(),chX+70000,Math.round(gyTop+gH/2)-100000,0,480000,200000,para('50%',7.4,EMUT,false,'r'),'ctr');
+        s6+=txt(nid(),chX+70000,gyBase-100000,0,480000,200000,para('0',7.4,EMUT,false,'r'),'ctr');
+        const gN=Math.max(1,crews.length), gSlot=(gx1-gx0)/gN, gbw=Math.min(230000,gSlot*0.26), gGap=36000;
+        if(crews.length){
+          crews.forEach((c,i)=>{
+            const tot=c.shiftDay+c.shiftNight, dP=tot?Math.round(c.shiftDay/tot*1000)/10:0, nP=tot?Math.round(c.shiftNight/tot*1000)/10:0;
+            const mid=gx0+gSlot*(i+0.5), lx2=mid-(gbw*2+gGap)/2;
+            const dh=tot?Math.max(0,Math.round(gH*dP/100)):0, nh=tot?Math.max(0,Math.round(gH*nP/100)):0;
+            if(tot){
+              if(dh>0) s6+=bar(nid(),lx2,gyBase-dh,gbw,dh,'F59E0B',null,0,8000);
+              if(nh>0) s6+=bar(nid(),lx2+gbw+gGap,gyBase-nh,gbw,nh,'475569',null,0,8000);
+            }
+            s6+=txt(nid(),mid-(gbw+gGap/2)-70000,gyBase-Math.max(dh,nh)-220000,0,(gbw*2+gGap)+140000,190000,para(tot?(r1(dP)+' / '+r1(nP)+'%'):'기록이 없습니다',7.4,(tot?'18181B':EMUT),true,'ctr'),'ctr');
+            s6+=txt(nid(),mid-400000,gyBase+30000,0,800000,190000,para(c.key,8.6,'18181B',true,'ctr'),'ctr');
+          });
+        }else{
+          s6+=txt(nid(),gx0,gyTop+200000,0,gx1-gx0,300000,para('조별 주간·야간 기록이 없습니다.',9.5,EMUT,false,'ctr'),'ctr');
+        }
+        s6+=txt(nid(),chX+140000,chTop+1480000,0,chW-280000,190000,paraRuns([{t:'● ',c:'F59E0B'},{t:'주간 08:00~18:00  ',c:EMUT},{t:'● ',c:'475569'},{t:'야간 18:00~08:00',c:EMUT},{t:'  (막대 = 조별 등록 건수 중 비중)',c:EMUT}],7.4,false,'l'),'ctr');
+        s6+=txt(nid(),chX+140000,chTop+1700000,0,chW-280000,190000,para('주간 '+ciCrew.daySum+'건 · 야간 '+ciCrew.nightSum+'건'+(ciCrew.unknownSum?' · 시간 미상 '+ciCrew.unknownSum+'건':'')+' · 미지정 비율 '+r1(ciCrew.unassignedRate)+'% ('+ciCrew.unassigned.n+'/'+ciCrew.total+'건)',7.4,EMUT,false,'l'),'ctr');
       })();
-      s6+=footNote('조 색상 = 1조 블루 · 2조 그린 · 3조 오렌지 · 4조 퍼플 (모달 미리보기와 100% 동일) · 완료 처리된 이월은 이월 건수에서 자동 제외 · 이월률 = 이월÷등록 · 완료율·이월률 밸런스 차트는 10장 참조 · 주간 08:00~18:00 / 야간 18:00~08:00');
+      s6+=footNote('조 색상 = 1조 블루 · 2조 그린 · 3조 오렌지 · 4조 퍼플 · 완료 처리된 이월은 이월 건수에서 자동 제외 · 이월률 = 이월÷등록 · 완료율·이월률 밸런스 차트는 10장 참조 · 주간 08:00~18:00 / 야간 18:00~08:00(등록 시각 기준)');
 
       /* ── 07) 생산 A~H 8개 라인 세부 실적 및 Bento 상태 카드 ── */
       let s7=head(11,'04 PRODUCTION LINES',false,4)+titleBlock('생산 A~H 8개 라인 세부 실적 및 가동 현황',
-        '8개 전용 라인(production-a~h)에서 총 '+prodDone+'건이 완료되었으며 100% 달성 라인은 진한 핑크(#EC4899)로 강조됩니다.',null,'100% 달성 '+lines.filter(l=>l.n>0&&l.done>=l.n).length+'/8라인 | 완료 '+prodDone+'건 | 이월 '+lines.reduce((a,l)=>a+l.carry,0)+'건');
+        '8개 전용 라인(production-a~h)에서 총 '+prodDone+'건이 완료되었으며 100% 달성 라인은 진한 핑크로 강조됩니다.',null,'100% 달성 '+lines.filter(l=>l.n>0&&l.done>=l.n).length+'/8라인 | 완료 '+prodDone+'건 | 이월 '+lines.reduce((a,l)=>a+l.carry,0)+'건');
       (()=>{
         s7+=box(nid(),M,1740000,SW-2*M,2240000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         const x0=M+420000, x1=SW-M-240000, baseY=3560000, topY=2100000;
@@ -24588,7 +24644,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const x=M+colIdx*(cardW+gGap), y=4140000+row*(cardH+120000);
           const p=l.n?Math.round(l.done/l.n*100):0;
           const isFull=l.n>0&&p>=100;
-          const stText=l.n===0?'기록 없음':(isFull?'100% 달성':'진행·점검 ('+p+'%)');
+          const stText=l.n===0?'기록이 없습니다':(isFull?'100% 달성':'진행·점검 ('+p+'%)');
           const accBar=isFull?'16A34A':(l.n?'EC4899':ELN2);
           s7+=box(nid(),x,y,cardW,cardH,EPN,'<a:p/>',ELN,8000,'ctr',{shadow:8000});
           s7+=bar(nid(),x+90000,y+150000,60000,cardH-300000,accBar,null,0,45000);
@@ -24597,7 +24653,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             +para('완료 '+l.done+' / 등록 '+l.n+'건'+(l.carry?' · 이월 '+l.carry+'건':''),9.5,ESOIL,false,'l'),'ctr');
         });
       })();
-      s7+=footNote('색상 기준: 생산 구역 핑크(#EC4899) — 진한 핑크 100% 달성 · 연한 핑크 진행 중 · Pebble(#C9C4B8) 기록 없음 · 카드는 Warm Cream(#F5EFE4)');
+      s7+=footNote('색상 기준: 생산 구역 핑크 — 진한 핑크 100% 달성 · 연한 핑크 진행 중 · 회색 기록이 없습니다 · 카드는 Warm Cream');
 
       /* ── 08) 다크 이월·지연 리스크 스포트라이트 (Google Cloud Security/KPI 다크 카드 감성) ── */
       let s8='';
@@ -24664,27 +24720,42 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         const rows=[['구역 버튼','핵심 실적 (품목 · 수량)','달성률','최근 작성자','특이사항 및 인수인계']];
         s9Rows.forEach(g=>{
           const recs=zoneRecs(cur,g), au=lastAuthor(recs);
-          const mem=memoOf(cur,g.test), memShort=mem.length>42?mem.slice(0,40)+'…':mem;
+          const memoRaw=memoOf(cur,g.test), mem=(memoRaw==='특이사항 없음'?'특이사항이 없습니다':memoRaw), memShort=mem.length>42?mem.slice(0,40)+'…':mem;
           const pz=GZC(g.key);
           rows.push([
             {dot:pz?hx(pz.c):'94A3B8', text:g.label},
-            zoneSummaryText(cur, g),
+            String(zoneSummaryText(cur, g)).replace(/기록 없음/g,'기록이 없습니다'),
             g.n?r1(g.pct)+'%':'—',
-            au.name+(au.crew?' ('+au.crew+')':''),
+            (au.name==='기록 없음'?'기록이 없습니다':au.name)+(au.crew?' ('+au.crew+')':''),
             memShort||'—'
           ]);
         });
         if(!s9Rows.length) rows.push(['—',{text:'기간 내 등록된 구역 실적이 없습니다.', fg:'64748B', bold:false},'—','—','—']);
         s9+=box(nid(),M-40000,1740000,SW-2*M+80000,4420000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         s9+=tbl(nid(),M+80000,1860000,SW-2*M-160000,4180000,rows,2,{weights:[1.3,3.3,0.95,1.55,3.1],rowH:Math.min(540000,Math.floor(4180000/Math.max(2,rows.length))),align:['l','l','ctr','l','l'],font:9.5,hdrBg:EESP,hdrFg:'FFFFFF'});
+        /* 2027-01-01: 달성률 열 인라인 미니 바 — 표와 같은 열 폭·행 높이 계산으로 셀 안쪽 아래에 겹쳐 그린다(레이아웃 불변) */
+        if(s9Rows.length){
+          const s9w=SW-2*M-160000, s9wt=[1.3,3.3,0.95,1.55,3.1], s9sum=s9wt.reduce((a,c)=>a+c,0);
+          const s9cw=s9wt.map(v=>Math.floor(s9w*v/s9sum));
+          const s9rh=Math.min(540000,Math.floor(4180000/Math.max(2,rows.length)));
+          const s9cx=M+80000+s9cw[0]+s9cw[1], s9cW=s9cw[2];
+          s9Rows.forEach((g,i)=>{
+            const ry=1860000+(i+1)*s9rh;
+            const tw=s9cW-180000, bx=s9cx+90000, by=ry+s9rh-150000;
+            const pz9=GZC(g.key);
+            s9+=box(nid(),bx,by,tw,65000,EPN2,'<a:p/>',null,45000,null,{padX:0,padY:0});
+            const fw=Math.round(tw*Math.max(0,Math.min(100,g.pct))/100);
+            if(fw>0) s9+=box(nid(),bx,by,Math.max(30000,Math.min(tw,fw)),65000,(pz9?hx(pz9.c):'2563EB'),'<a:p/>',null,45000,null,{padX:0,padY:0});
+          });
+        }
       })();
-      s9+=footNote('작성자 = 해당 구역 최근 기록 등록자 · 조 표기 존재 시 괄호 배지 자동 표시');
+      s9+=footNote('작성자 = 해당 구역 최근 기록 등록자 · 조 표기 존재 시 괄호 배지 자동 표시 · 달성률 미니 바 = 100% 기준(막대 색 = 구역 버튼 색)');
 
       /* ── 10) 다크 에디토리얼 현장 사진 증거 보드 (<p:pic> 자동 삽입 · 갤러리 스타일) ── */
       let s10='';
       s10+=glowOrb(nid(),8000000,900000,3600000,3400000,'9CA3AF','D1D5DB',18000,5000);
       s10+=glowOrb(nid(),400000,3600000,3200000,2600000,'9CA3AF','D1D5DB',14000,4000);
-      s10+=head(16,'06 FIELD EVIDENCE',true,6)+titleBlock('현장 사진 증거 보드 (대시보드 사진 자동 삽입)',
+      s10+=head(16,'06 FIELD EVIDENCE',true,6)+titleBlock('현장 사진 증빙 보드',
         photos.length?('기간 내 수집된 대표 현장 사진 '+photos.length+'장을 4:3 비율 고정으로 자동 배치했습니다.'):'기간 내 등록된 현장 사진이 없을 경우 빈 상태 카드가 안전하게 표시됩니다.',true);
       const slide10Rels=[];
       const mediaEntries=[];
@@ -24739,21 +24810,28 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
             para('달력에 등록된 차기 예정 일정이 없습니다. 대시보드 달력에 일정을 추가하면 자동 반영됩니다.',10.5,EMUT,false,'ctr'),ELN,8000,'ctr');
         }
         /* #71424: 액션 카드는 밝은 무채색 카드로 (색은 데이터 표시에만) */
+        const dlTxt=(()=>{ try{
+          const e=new Date(String(cur.e)+'T00:00:00Z');
+          if(mode==='week') e.setUTCDate(e.getUTCDate()+7); else e.setUTCMonth(e.getUTCMonth()+2,0);
+          return (e.getUTCMonth()+1)+'/'+e.getUTCDate()+' ('+(mode==='week'?'차기 주간':'차기 월간')+' 마감)';
+        }catch(_){ return '차기 마감'; } })();
         const acts=[
-          ['P1 PRIORITY', carryRecs[0]?('미완료 이월 우선 해소: '+String(carryRecs[0].text||'').slice(0,22)):'전 구역 미완료 이월 0건 유지', '담당: '+(carryRecs[0]&&carryRecs[0].author?carryRecs[0].author:author), '목표: 이월 건수 0건 달성',[EPN,EPN2],'18181B'],
-          ['P2 PRIORITY', lowG&&lowG.pct<100?(lowG.label+' 구역 달성률 회복 ('+r1(lowG.pct)+'% → 95%↑)'):'핵심 고객사 출하 정시율 수성', '담당: '+(lowG?lowG.label:'출고')+' 담당조', '목표: 전 구역 95% 이상',[EPN,EPN2],'18181B'],
-          ['P3 PRIORITY', '18:00 자동마감 & 현장 사진 기록 표준화', '담당: 전 구역 교대조 공통', '목표: 무재해·무클레임 지속',[EPN,EPN2],'18181B']
+          ['P1 PRIORITY', carryRecs[0]?('미완료 이월 우선 해소: '+String(carryRecs[0].text||'').slice(0,22)):'전 구역 미완료 이월 0건 유지', (carryRecs[0]&&carryRecs[0].author?carryRecs[0].author:author), dlTxt, '이월 건수 0건 달성'],
+          ['P2 PRIORITY', lowG&&lowG.pct<100?(lowG.label+' 구역 달성률 회복 ('+r1(lowG.pct)+'% → 95%↑)'):'핵심 고객사 출하 정시율 수성', ((lowG?lowG.label:'출고')+' 담당조'), dlTxt, '전 구역 95% 이상'],
+          ['P3 PRIORITY', '18:00 자동마감 & 현장 사진 기록 표준화', '전 구역 교대조 공통', '매일 18:00 마감 (상시)', '무재해·무클레임 지속']
         ];
         const aGap=180000, aW=Math.floor((SW-2*M-aGap*2)/3);
         acts.forEach((a,i)=>{
           const x=M+i*(aW+aGap);
-          s11+=box(nid(),x,4000000,aW,2200000,a[4][0],
+          const meta=(lbl,val)=>paraRuns([{t:lbl,c:EMUT,b:true},{t:val,c:ESOIL,b:false}],9.3,false,'l');
+          s11+=box(nid(),x,4000000,aW,2200000,EPN,
             para(a[0],9.5,EMUT,true,'l')
             +para(' ',4,'FFFFFF',false,'l')
             +para(a[1],12,EESP,true,'l')
-            +para(a[2],9.5,ESOIL,false,'l')
-            +para(' ',6,'FFFFFF',false,'l')
-            +para(a[3],10,ESOIL,true,'l'),ELN,10000,'t',{grad:a[4],ang:2700000,shadow:8000});
+            +para(' ',5,'FFFFFF',false,'l')
+            +meta('담당   ',a[2])
+            +meta('기한   ',a[3])
+            +meta('목표   ',a[4]),ELN,10000,'t',{grad:[EPN,EPN2],ang:2700000,shadow:8000});
         });
       })();
       s11+=footNote('대시보드 차기 예정 일정(명령 sched · 달력 예약 date, '+cur.e+' 이후) + 미완료 이월/저달성 구역 기반 자동 액션 생성');
@@ -24767,10 +24845,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       s12+=txt(nid(),M,1480000,0,SW-2*M,320000,para('EXECUTIVE TAKEAWAY',11.5,ESIENNA,true,'ctr'),'ctr');
       s12+=txt(nid(),M,1920000,0,SW-2*M,1220000,para('데이터 기반 18시 자동 마감으로\n무지연 출하 · 무재해 현장을 이어갑니다',29,EESP,true,'ctr'),'ctr');
       const kGap=220000, kW=Math.floor((SW-2*M-1400000-kGap*2)/3), kX0=M+700000;
+      const recapGoalSub=hasPrevWork?(periodWord()+' '+r1(prevPct)+'% 대비 '+((pct-prevPct)>0?'+':'')+r1(pct-prevPct)+'%p'+(pct===prevPct?' (변동 없음)':'')):('총 출·입고 '+num(curV.flow)+' TON');
+      const recapCarrySub=hasPrevWork?(periodWord()+' '+prev.carry+'건 대비 '+(cur.carry===prev.carry?'변동 없음':((cur.carry-prev.carry>0?'+':'')+r1(cur.carry-prev.carry)+'건'))):('완료 '+cur.done+'건 · 이월 '+cur.carry+'건 인계');
       const recaps=[
-        ['목표 달성률', r1(pct)+'%', '총 출·입고 '+num(curV.flow)+' TON', TINT.goal],
+        ['목표 달성률', r1(pct)+'%', recapGoalSub, TINT.goal],
         ['총 출·입고 물량', num(curV.flow)+' TON', '출고 '+num(curV.out)+'t · 입고 '+num(curV.inT)+'t', TINT.flow],
-        ['미완료 이월', cur.carry+'건', periodWord()+' '+prev.carry+'건 대비', TINT.carry]
+        ['미완료 이월', cur.carry+'건', recapCarrySub, TINT.carry]
       ];
       recaps.forEach((rc,i)=>{
         const x=kX0+i*(kW+kGap), tn=rc[3];
@@ -24803,12 +24883,12 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       let sStack='';
       (()=>{
         sStack+=head(6,'02 VOLUME STACK',false,2)+titleBlock('주차별 구역별 출·입고 누적 물량 추이',
-          '출고가 전체 물량의 '+(curV.total>0?r1(curV.out/curV.total*100):0)+'%를 차지하며, '+(firstLabel||'첫 구간')+' '+num(firstTot)+' TON에서 최근 집계 주차 '+num(lastTot)+' TON까지 '+(flChg!=null?chgText(flChg):'비교 기록 없음')+' 흐름을 보였습니다.'+(mode==='week'&&wChg!=null?' ('+wChgLabel+' 대비 총량 '+chgText(wChg)+')':''),null,sumVolTxt(curV,cur));
+          '출고가 전체 물량의 '+(curV.total>0?r1(curV.out/curV.total*100):0)+'%를 차지하며, '+(firstLabel||'첫 구간')+' '+num(firstTot)+' TON에서 최근 집계 주차 '+num(lastTot)+' TON까지 '+(flChg!=null?(chgText(flChg)+' 흐름을 보였습니다.'):'흐름을 보였습니다. 구간 간 증감률은 비교 기록이 없어 산출하지 않았습니다.')+(mode==='week'&&wChg!=null?' ('+wChgLabel+' 대비 총량 '+chgText(wChg)+')':''),null,sumVolTxt(curV,cur));
         const eLW=Math.round((SW-2*M)*0.62), eGap=180000, eRX=M+eLW+eGap, eRW=SW-M-eRX;
         sStack+=box(nid(),M,1740000,eLW,4100000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         sStack+=txt(nid(),M+180000,1860000,0,2800000,260000,para('주차별 출·입고 누적 물량 (단위 TON)',11,'18181B',true,'l'),'ctr');
         const stackMax=Math.max(1,...bkVol.map(v=>v.total));
-        const x0=M+560000, x1=M+eLW-260000, baseY=5150000, topY=2280000;
+        const x0=M+560000, x1=M+eLW-260000, baseY=5150000, topY=2440000;   /* 2027-01-01: 최상단 막대 값 라벨이 차트 제목과 겹치지 않도록 플롯 상단을 160000 내림 */
         const nb=Math.max(1,buckets.length), slot=(x1-x0)/nb, bw=Math.min(620000,slot*0.5);
         sStack+=vline(nid(),baseY,x0,x1,ELN2,9525);
         buckets.forEach((b,i)=>{
@@ -24853,8 +24933,8 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           const rp=[];
           if(dim) rp.push({t:'예정 전',c:EMUT});
           else{
-            (zoneStack(v).filter(p=>p.v>0.005)).slice(0,4).forEach(p=>{ rp.push({t:'●',c:hx(p.color)}); rp.push({t:({outbound:'출',inbound:'입',production:'생',packaging:'포',pitch:'피'}[p.zone]||'')+num(p.v)+' ',c:'18181B'}); });
-            if(!rp.length) rp.push({t:'기록 없음',c:EMUT});
+            (zoneStack(v).filter(p=>p.v>0.005)).slice(0,4).forEach(p=>{ rp.push({t:'●',c:hx(p.color)}); rp.push({t:({outbound:'출고',inbound:'입고',production:'생산',packaging:'포장',pitch:'피치'}[p.zone]||'')+num(p.v)+' ',c:'18181B'}); });
+            if(!rp.length) rp.push({t:'기록이 없습니다',c:EMUT});
           }
           sStack+=txt(nid(),eRX+190000,yy+320000,0,eRW-380000,bkH-340000,paraRuns(rp,7.6,false,'l'),'t');
         });
@@ -24864,7 +24944,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
       let sCmp='';
       (()=>{
         sCmp+=head(7,'03 OUTBOUND & CARRY',false,3)+titleBlock('출고 물량 및 이월 건수 '+periodWord()+' 비교',
-          '출고 물량은 '+(deltaPct(curV.out,prevV.out)!=null?(periodWord()+' 대비 '+chgText(deltaPct(curV.out,prevV.out))+' ('+num(curV.out)+' TON)'):(periodWord()+' 비교 기록 없음 — '+num(curV.out)+' TON'))+', 미완료 이월은 '+prev.carry+'건 → '+cur.carry+'건('+((cur.carry-prev.carry)<0?(r1(prev.carry-cur.carry)+'건 감소'):((cur.carry-prev.carry)>0?('+'+r1(cur.carry-prev.carry)+'건 증가'):'변동 없음'))+')입니다.',null,'출고 '+num(curV.out)+'t'+(deltaPct(curV.out,prevV.out)!=null?' ('+chgText(deltaPct(curV.out,prevV.out))+')':'')+' | 이월 '+cur.carry+'건 | '+md(cur.s)+'→'+md(cur.e));
+          '출고 물량은 '+(deltaPct(curV.out,prevV.out)!=null?(periodWord()+' 대비 '+chgText(deltaPct(curV.out,prevV.out))+' ('+num(curV.out)+' TON)'):(periodWord()+' 비교 기록이 없습니다 — '+num(curV.out)+' TON'))+', 미완료 이월은 '+prev.carry+'건 → '+cur.carry+'건('+((cur.carry-prev.carry)<0?(r1(prev.carry-cur.carry)+'건 감소'):((cur.carry-prev.carry)>0?('+'+r1(cur.carry-prev.carry)+'건 증가'):'변동 없음'))+')입니다.',null,'출고 '+num(curV.out)+'t'+(deltaPct(curV.out,prevV.out)!=null?' ('+chgText(deltaPct(curV.out,prevV.out))+')':'')+' | 이월 '+cur.carry+'건 | '+md(cur.s)+'→'+md(cur.e));
         const half=Math.round((SW-2*M-200000)/2), lx=M, rx=M+half+200000, rw=SW-M-rx;
         const cmpPanel=(x,w,title,rows,footTxt,cMain,cPrev)=>{
           let o=box(nid(),x,1760000,w,4420000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
@@ -24926,7 +25006,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         }
         sBal+=footNote('완료율 = 완료÷등록(그린) · 이월률 = 이월÷등록(앰버, 하단 눈금 최대 50%) · 조 정보가 없는 기록은 미지정으로 따로 셉니다');
       })();
-      /* 13) TBM 전자서명 이행률 */
+      /* 13) TBM 전자서명 이행률 — 2027-01-01: 조별(A~D) 서명률 가로 막대 + 전체 완료/누락 100% 누적 바 */
       let sTbm='';
       (()=>{
         const t=tbmD;
@@ -24939,18 +25019,58 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           '서명 완료율',rateTxt,(t?(t.signedSlots+' / '+t.totalSlots+'명분'):'집계 없음'),(t&&t.rate!=null&&t.rate>=100?TINT.goal:TINT.carry),
           '대상 교대',(t?t.dueShifts:0)+'교대','미완료 '+(t?t.incompleteShifts:0)+'교대',TINT.flow,
           '미서명',(t?Math.max(0,t.totalSlots-t.signedSlots):0)+'명분','고정 명단 기준',TINT.risk);
-        sTbm+=box(nid(),M-40000,3060000,SW-2*M+80000,3000000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
+        /* 조별(A~D) 서명률 가로 막대 */
+        const bY=3000000, bH=1480000, bLW=6200000, bRX=M+bLW+160000, bRW=SW-M-bRX;
+        sTbm+=box(nid(),M,bY,bLW,bH,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
+        sTbm+=txt(nid(),M+140000,bY+70000,0,bLW-280000,240000,para('조별 서명률'+((t&&Array.isArray(t.crews)&&t.crews.length>1)?' ('+String(t.crews[0].crew)+'~'+String(t.crews[t.crews.length-1].crew)+')':''),10.5,'18181B',true,'l'),'ctr');
+        const crewsT=(t&&Array.isArray(t.crews))?t.crews:[];
+        if(crewsT.length){
+          const crX=M+140000, lbW=520000, valW=1280000, trW=bLW-140000*2-lbW-valW-120000, trX=crX+lbW;
+          const rowT=bY+400000, rowSt=Math.max(150000,Math.min(270000,Math.floor((bH-440000)/crewsT.length)));
+          crewsT.forEach((c,i)=>{
+            const ry=rowT+i*rowSt, cp2=c.total?pctOf(c.signed,c.total):null, by2=ry+Math.round(rowSt/2)-90000;
+            sTbm+=txt(nid(),crX,ry,0,lbW-40000,rowSt-40000,para(String(c.crew),8.8,'18181B',true,'l'),'ctr');
+            sTbm+=box(nid(),trX,by2,trW,180000,(c.total?'E4DACB':'CBD5E1'),'<a:p/>',null,45000,null,{padX:0,padY:0});
+            if(cp2!=null&&cp2>0){
+              const bc2=(cp2>=100?'16A34A':(cp2>=50?'2563EB':'D97706'));
+              sTbm+=box(nid(),trX,by2,Math.max(50000,Math.round(trW*Math.min(100,cp2)/100)),180000,bc2,'<a:p/>',null,45000,null,{padX:0,padY:0});
+            }
+            sTbm+=txt(nid(),trX+trW+80000,ry,0,valW,rowSt-40000,para(cp2==null?'대상 없음':(r1(cp2)+'%  ('+c.signed+'/'+c.total+'명분)'),8.4,(cp2==null?EMUT:(cp2>=100?'166534':(cp2>=50?'1E40AF':'92400E'))),true,'l'),'ctr');
+          });
+        }else{
+          sTbm+=txt(nid(),M+140000,bY+640000,0,bLW-280000,320000,para('대상 없음 — 기간 내 TBM 전자서명 대상 교대가 없습니다.',10,EMUT,false,'ctr'),'ctr');
+        }
+        /* 전체 완료 / 누락 100% 누적 바 */
+        sTbm+=box(nid(),bRX,bY,bRW,bH,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
+        sTbm+=txt(nid(),bRX+140000,bY+70000,0,bRW-280000,240000,para('전체 완료 / 누락 (명분 기준)',10.5,'18181B',true,'l'),'ctr');
+        const tsTot=t?Math.max(0,t.totalSlots):0, tsSig=t?Math.min(tsTot,Math.max(0,t.signedSlots)):0, tsMis=tsTot-tsSig;
+        const barX=bRX+140000, barW=bRW-280000, barY=bY+570000, barH=320000;
+        if(tsTot>0){
+          const pSig=Math.round(tsSig/tsTot*1000)/10, pMis=Math.round((100-pSig)*10)/10;
+          sTbm+=txt(nid(),barX,bY+380000,0,Math.floor(barW*0.5),190000,para('완료 '+tsSig+'명분 · '+r1(pSig)+'%',8.8,'166534',true,'l'),'ctr');
+          sTbm+=txt(nid(),barX+Math.floor(barW*0.5),bY+380000,0,barW-Math.floor(barW*0.5),190000,para('누락 '+tsMis+'명분 · '+r1(pMis)+'%',8.8,'991B1B',true,'r'),'ctr');
+          const wSig=Math.round(barW*tsSig/tsTot), wMis=barW-wSig;
+          if(wSig>0) sTbm+=box(nid(),barX,barY,wSig,barH,'16A34A',para(r1(pSig)+'%',10,'FFFFFF',true,'ctr'),null,45000,'ctr',{padX:30000,padY:0});
+          if(wMis>0) sTbm+=box(nid(),barX+wSig,barY,wMis,barH,'DC2626',para(r1(pMis)+'%',10,'FFFFFF',true,'ctr'),null,45000,'ctr',{padX:30000,padY:0});
+          sTbm+=txt(nid(),barX,bY+960000,0,barW,200000,para(tsMis===0?'대상 교대 전원 서명 완료':('대상 교대 '+(t?t.dueShifts:0)+'개 중 '+((t?t.dueShifts:0)-(t?t.incompleteShifts:0))+'개 완료 · 미완료 '+(t?t.incompleteShifts:0)+'교대'),8.2,ESOIL,true,'l'),'ctr');
+          sTbm+=txt(nid(),barX,bY+1180000,0,barW,200000,para('■ 완료(녹색)  ■ 누락(빨강) · 100% 누적 바 · 고정 명단 기준',7.6,EMUT,false,'l'),'ctr');
+        }else{
+          sTbm+=box(nid(),barX,barY,barW,barH,'CBD5E1',para('대상 없음',9.4,'4B5563',true,'ctr'),null,45000,'ctr',{padX:30000,padY:0});
+          sTbm+=txt(nid(),barX,bY+960000,0,barW,200000,para('기간 내 TBM 전자서명 대상 교대가 없어 집계하지 않았습니다.',8.2,EMUT,false,'l'),'ctr');
+        }
+        /* 하단: 조별·일자별 상세 표 + 미서명자 목록 */
+        sTbm+=box(nid(),M-40000,4560000,SW-2*M+80000,1840000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         const cRows=[['조','총원','대상 교대','서명','완료율','누락']];
         if(t&&Array.isArray(t.crews)) t.crews.forEach(c=>{ const cp=c.total?pctOf(c.signed,c.total):null; const cpal=mCrewPal(c.crew); cRows.push([{text:c.crew, dot:hx(cpal.c)}, c.roster+'명', (c.shifts||0)+'교대', c.signed+'/'+c.total, {text:(cp==null?'—':r1(cp)+'%'), fg:cp==null?EMUT:(cp>=100?'16A34A':'D97706'), bold:true}, {text:(c.total?c.missing+'명분':'—'), fg:(c.missing>0?'DC2626':EMUT), bold:c.missing>0}]); });
-        sTbm+=tbl(nid(),M+60000,3160000,Math.round((SW-2*M)*0.5),2500000,cRows,-1,{weights:[1.0,0.9,1.0,0.9,0.9,1.0],align:['l','ctr','ctr','ctr','ctr','ctr'],rowH:300000,font:9,hdrBg:EESP,hdrFg:'FFFFFF'});
+        sTbm+=tbl(nid(),M+60000,4650000,Math.round((SW-2*M)*0.5),1500000,cRows,-1,{weights:[1.0,0.9,1.0,0.9,0.9,1.0],align:['l','ctr','ctr','ctr','ctr','ctr'],rowH:Math.min(290000,Math.floor(1500000/Math.max(2,cRows.length))),font:8.6,hdrBg:EESP,hdrFg:'FFFFFF'});
         const mX=M+Math.round((SW-2*M)*0.5)+180000, mW=SW-M-mX;
-        sTbm+=txt(nid(),mX,3180000,0,mW,250000,para('일자별 미서명자 ('+((t&&t.missing)?t.missing.length:0)+'건)',10,'18181B',true,'l'),'ctr');
+        sTbm+=txt(nid(),mX,4650000,0,mW,230000,para('일자별 미서명자 ('+((t&&t.missing)?t.missing.length:0)+'건)',10,'18181B',true,'l'),'ctr');
         let mlines='';
         const ms=(t&&t.missing)?t.missing:[];
-        if(!ms.length) mlines=para(t&&t.dueShifts?'대상 교대가 모두 서명 완료되었습니다.':'대상 교대가 없습니다.',9,ESOIL,false,'l');
-        else ms.slice(0,8).forEach(m=>{ mlines+=para('['+(m.noRecord?'기록 없음':'서명 누락')+'] '+String(m.date||'').slice(5)+' ('+(m.shift==='night'?'야':'주')+') '+m.crew+' · 미서명: '+String((m.names||[]).join(', ')).slice(0,40),8.8,'DC2626',false,'l')+para(' ',3,'FFFFFF',false,'l'); });
-        if(ms.length>8) mlines+=para('외 '+(ms.length-8)+'건',8.8,EMUT,false,'l');
-        sTbm+=txt(nid(),mX,3540000,0,mW,2400000,mlines,'t');
+        if(!ms.length) mlines=para(t&&t.dueShifts?'대상 교대가 모두 서명 완료되었습니다.':'대상 교대가 없습니다.',8.6,ESOIL,false,'l');
+        else ms.slice(0,4).forEach(m=>{ mlines+=para('['+(m.noRecord?'미기록':'서명 누락')+'] '+String(m.date||'').slice(5)+' ('+(m.shift==='night'?'야':'주')+') '+m.crew+' · 미서명: '+String((m.names||[]).join(', ')).slice(0,40),8.2,'DC2626',false,'l')+para(' ',2,'FFFFFF',false,'l'); });
+        if(ms.length>4) mlines+=para('외 '+(ms.length-4)+'건',8.2,EMUT,false,'l');
+        sTbm+=txt(nid(),mX,4930000,0,mW,1440000,mlines,'t');
         sTbm+=footNote('고정 명단(tbm_roster) 기준 · 각 날짜에 그 조가 근무하는 교대만 대상 · TBM 전자서명 일지(tbm_logs) 읽기 전용 집계');
       })();
       /* 14) 환경·청소 호기별 설비 완료율 */
@@ -24970,17 +25090,21 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
         sEnv+=txt(nid(),M+140000,pY+80000,0,eLW-900000,240000,para('호기별 설비 완료율',10.5,'18181B',true,'l'),'ctr');
         sEnv+=txt(nid(),M+eLW-740000,pY+80000,0,600000,240000,para('현재 회차',8.5,EMUT,false,'r'),'ctr');
         sEnv+=txt(nid(),M+140000,pY+320000,0,eLW-280000,200000,para('분체 · 충진기 · 포장기 · 소성로 (호기 4칸 · 메인통로 2칸)',8.2,EMUT,false,'l'),'ctr');
+        /* 2027-01-01: 호기별 3색 게이지 — 완료(녹색) · 작업중(앰버) · 미완료(슬레이트) */
+        const gPal={done:'16A34A',work:'D97706',rest:'CBD5E1'};
         E.units.forEach((u,i)=>{
           const ey=pY+560000+i*300000;
-          const lblW=900000, valW=1150000, trX=M+lblW, trW=eLW-lblW-valW-260000;
-          const bc=(u.pct>=100?'16A34A':(u.work>0?'D97706':'94A3B8'));
+          const lblW=980000, valW=1180000, trX=M+lblW, trW=eLW-lblW-valW-260000;
+          const tot=Math.max(1,u.total), dn=Math.max(0,Math.min(u.total,u.done)), wk=Math.max(0,Math.min(u.total-dn,u.work));
+          const wDone=Math.round(trW*dn/tot), wWork=Math.round(trW*wk/tot), wRest=Math.max(0,trW-wDone-wWork);
           sEnv+=txt(nid(),M+140000,ey,0,lblW-60000,200000,para(u.label,8.8,'18181B',true,'l'),'ctr');
-          sEnv+=box(nid(),trX,ey+30000,trW,140000,EPN2,'<a:p/>',ELN,45000,null,{padX:0,padY:0});
-          if(u.pct>0) sEnv+=box(nid(),trX,ey+30000,Math.max(50000,Math.round(trW*Math.min(100,u.pct)/100)),140000,bc,'<a:p/>',null,45000,null,{padX:0,padY:0});
+          if(wDone>0) sEnv+=box(nid(),trX,ey+25000,wDone,180000,gPal.done,'<a:p/>',null,30000,null,{padX:0,padY:0});
+          if(wWork>0) sEnv+=box(nid(),trX+wDone,ey+25000,wWork,180000,gPal.work,'<a:p/>',null,30000,null,{padX:0,padY:0});
+          if(wRest>0) sEnv+=box(nid(),trX+wDone+wWork,ey+25000,wRest,180000,gPal.rest,'<a:p/>',null,30000,null,{padX:0,padY:0});
           sEnv+=txt(nid(),trX+trW+90000,ey,0,valW,200000,para(u.done+'/'+u.total+' · '+r1(u.pct)+'%',8.5,(u.pct>=100?'166534':(u.work>0?'92400E':EMUT)),true,'l'),'ctr');
         });
         sEnv+=txt(nid(),M+140000,pY+pH-430000,0,eLW-280000,200000,para('설비별 완료: '+E.byEq.map(e=>e.e+' '+e.done+'/'+e.total).join('  ·  '),8.2,ESOIL,true,'l'),'ctr');
-        sEnv+=txt(nid(),M+140000,pY+pH-240000,0,eLW-280000,180000,para('● 완료  ◐ 작업중  ○ 대기  ·  기간 내 기록 '+E.periodLog+'건',7.8,EMUT,false,'l'),'ctr');
+        sEnv+=txt(nid(),M+140000,pY+pH-240000,0,eLW-280000,180000,paraRuns([{t:'● ',c:gPal.done},{t:'완료 ',c:EMUT},{t:'● ',c:gPal.work},{t:'작업중 ',c:EMUT},{t:'● ',c:gPal.rest},{t:'미완료   ',c:EMUT},{t:'기간 내 기록 '+E.periodLog+'건',c:EMUT}],7.8,false,'l'),'ctr');
         /* 우: 호기별 상세 표 */
         sEnv+=box(nid(),eRX,pY,eRW,pH,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
         sEnv+=txt(nid(),eRX+140000,pY+80000,0,eRW-280000,240000,para('호기별 상세 (설비 상태 · 기간 내 기록)',10.5,'18181B',true,'l'),'ctr');
@@ -25002,19 +25126,40 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
           '특이사항',I.memos+'건','기간 내 등록된 특이사항',TINT.cumul,
           '긴급',I.urgent+'건','긴급 특이사항 '+I.urgentMemo+' · 긴급 작업 '+I.urgentWork,TINT.risk,
           '미확인 특이사항',I.unacked+'건','[확인] 처리 전',TINT.carry);
-        /* 2단 페어링 — 좌: 구분별 건수 분포 · 우: 특이사항·긴급 이슈 목록 표 */
+        /* 2단 페어링 — 좌: 유형별 구성 비율(미니 스택 바) + 구분별 건수 분포 · 우: 특이사항·긴급 이슈 목록 표 */
         const sLW=3350000, sRX=M+sLW+160000, sRW=SW-M-sRX;
         sIss+=box(nid(),M,3060000,sLW,3000000,EPN,'<a:p/>',ELN,10000,'ctr',{shadow:10000});
-        sIss+=txt(nid(),M+140000,3140000,0,sLW-280000,240000,para('구분별 건수 분포',10.5,'18181B',true,'l'),'ctr');
+        /* 2027-01-01: 상단 유형별 건수 미니 스택 바 — 긴급 특이사항 · 일반 특이사항 · 긴급 작업지시 (상호 배타 = 총 건수) */
+        const typ=[['긴급 특이사항',I.urgentMemo,'DC2626'],['일반 특이사항',Math.max(0,I.memos-I.urgentMemo),'7C3AED'],['긴급 작업지시',I.urgentWork,'D97706']];
+        const typTot=typ.reduce((a,x)=>a+x[1],0);
+        sIss+=txt(nid(),M+140000,3140000,0,sLW-1020000,240000,para('유형별 구성 비율',10.5,'18181B',true,'l'),'ctr');
+        sIss+=txt(nid(),M+sLW-860000,3140000,0,720000,240000,para(typTot?('총 '+typTot+'건'):'0건',8.6,EMUT,true,'r'),'ctr');
+        const sbX=M+140000, sbW=sLW-280000, sbY=3410000, sbH=150000;
+        if(typTot>0){
+          let accT=0;
+          typ.forEach(x=>{
+            if(x[1]<=0) return;
+            const s0=accT; accT+=x[1];
+            const x0=sbX+Math.round(sbW*s0/typTot), x1=(accT===typTot)?(sbX+sbW):(sbX+Math.round(sbW*accT/typTot)), w2=x1-x0;
+            if(w2<=0) return;
+            sIss+=box(nid(),x0,sbY,w2,sbH,x[2],(w2>=430000?para(r1(x[1]/typTot*100)+'%',7.6,'FFFFFF',true,'ctr'):'<a:p/>'),null,30000,'ctr',{padX:10000,padY:0});
+          });
+          sIss+=txt(nid(),M+140000,3570000,0,sbW,170000,paraRuns([{t:'● ',c:'DC2626'},{t:'긴급 특이사항 '+I.urgentMemo+'건 ('+r1(I.urgentMemo/typTot*100)+'%)',c:'18181B'}],7.4,false,'l'),'ctr');
+          sIss+=txt(nid(),M+140000,3745000,0,sbW,170000,paraRuns([{t:'● ',c:'7C3AED'},{t:'일반 특이사항 '+typ[1][1]+'건 ('+r1(typ[1][1]/typTot*100)+'%)',c:'18181B'},{t:'   ',c:EMUT},{t:'● ',c:'D97706'},{t:'긴급 작업지시 '+I.urgentWork+'건 ('+r1(I.urgentWork/typTot*100)+'%)',c:'18181B'}],7.4,false,'l'),'ctr');
+        }else{
+          sIss+=box(nid(),sbX,sbY,sbW,sbH,'E4DACB','<a:p/>',null,30000,null,{padX:0,padY:0});
+          sIss+=txt(nid(),sbX,3570000,0,sbW,190000,para('기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)',7.6,EMUT,false,'l'),'ctr');
+        }
+        sIss+=txt(nid(),M+140000,3950000,0,sLW-280000,230000,para('구분별 건수 분포',10,'18181B',true,'l'),'ctr');
         const ackN=I.items.filter(x=>x.ack).length;
         const dist=[['특이사항',I.memos,'7C3AED'],['긴급 특이사항',I.urgentMemo,'DC2626'],['긴급 작업지시',I.urgentWork,'DC2626'],['미확인',I.unacked,'D97706'],['확인·완료',ackN,'16A34A']];
         const dMax=Math.max(1,...dist.map(x=>x[1]));
         dist.forEach((x,i)=>{
-          const yy=3470000+i*440000;
-          sIss+=txt(nid(),M+140000,yy,0,1150000,220000,para(x[0],8.5,'18181B',true,'l'),'ctr');
+          const yy=4240000+i*295000;
+          sIss+=txt(nid(),M+140000,yy,0,1150000,220000,para(x[0],8.2,'18181B',true,'l'),'ctr');
           sIss+=box(nid(),M+1400000,yy+25000,1300000,130000,EPN2,'<a:p/>',ELN,45000,null,{padX:0,padY:0});
           if(x[1]>0) sIss+=box(nid(),M+1400000,yy+25000,Math.max(40000,Math.round(1300000*x[1]/dMax)),130000,x[2],'<a:p/>',null,45000,null,{padX:0,padY:0});
-          sIss+=txt(nid(),M+2760000,yy,0,480000,220000,para(x[1]+'건',8.8,'18181B',true,'r'),'ctr');
+          sIss+=txt(nid(),M+2760000,yy+25000,0,480000,130000,para(x[1]+'건',8.6,'18181B',true,'r'),'ctr');
         });
         const dMap={}; I.items.forEach(x=>{ const k=String(x.day||'').slice(5)||'-'; dMap[k]=(dMap[k]||0)+1; });
         const dKeys=Object.keys(dMap).sort();
