@@ -373,7 +373,7 @@
     }
 
     /* 2027-01-01 수뽕 님 지시 — 카드 왼쪽 형광 상태 액센트(4px 왼쪽 띠·글로우)는 넣지 않는다("사각형 앞에 왼쪽선에 색상은 넣지마").
-       근무 상태는 오른쪽 형광 상태 배지(근무중·대기·휴무)로만 표시한다. */
+       근무 상태는 오른쪽 형광 상태 배지(근무중·대기·퇴근·휴무)로만 표시한다. */
     .sup-card:hover {
       background: var(--surface-elevated);
       border-color: var(--border-strong);
@@ -497,7 +497,8 @@
     }
 
     /* ===== 2027-01-01 형광(네온) 근무조·근무상태 배지 =====
-       상주=앰버골드 · 주간=라임옐로 · 야간=일렉트릭 바이올렛 · 대기=일렉트릭 시안 · 휴무=핫 코랄 */
+       상주=앰버골드 · 주간=라임옐로 · 야간=일렉트릭 바이올렛 · 대기=일렉트릭 시안 · 휴무=핫 코랄
+       상태 배지: 근무중=네온 민트 · 대기=일렉트릭 시안 · 퇴근=네온 앰버/오렌지(#FF9E2C) · 휴무=네온 로즈 */
     .shift-badge {
       font-size: 10px;
       font-weight: 800;
@@ -590,6 +591,14 @@
       color: #002230;
       border-color: #B3F4FF;
       box-shadow: 0 0 13px rgba(0, 229, 255, 0.60), 0 0 2px rgba(0, 229, 255, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.50);
+    }
+
+    /* 퇴근 — 형광 네온 앰버/오렌지 (#FF9E2C) · 근무중 민트·대기 시안·휴무 로즈와 확실히 구분 */
+    .status-btn[data-status="퇴근"] {
+      background: linear-gradient(135deg, #FF9E2C 0%, #FFC46B 100%);
+      color: #2B1500;
+      border-color: #FFE0B3;
+      box-shadow: 0 0 13px rgba(255, 158, 44, 0.64), 0 0 2px rgba(255, 158, 44, 0.98), inset 0 1px 0 rgba(255, 255, 255, 0.48);
     }
 
     /* 휴무 — 형광 핫 코랄/네온 레드 */
@@ -1791,7 +1800,7 @@
       const AVATAR_FALLBACK_SRC = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f2838"/><circle cx="32" cy="24" r="11" fill="#52627d"/><path d="M12 58c3-13 11-20 20-20s17 7 20 20" fill="#52627d"/></svg>'
       );
-      const STATUS_CYCLE = ["근무중", "대기", "휴무"];
+      const STATUS_CYCLE = ["근무중", "대기", "퇴근", "휴무"];
       /* 2027-01-01 리더 자동 연동 — 상주: '현장 관리 책임'·'파트장' / 교대조: '주임' 역할의 배정 근무자를 리더로 미러링 */
       const LEADER_ROLE_FIXED_RE = /(현장\s*관리\s*책임|파트장)/;
       const LEADER_ROLE_SHIFT_RE = /주임/;
@@ -2359,25 +2368,32 @@
       function shiftConfigKeyOf(ctx) {
         return ctx.shiftDate + "_" + (ctx.shift === "day" ? "DAY" : "NIGHT");
       }
-      /* 조·상주별 자동 편성 — index.html 의 shiftCrewStatus 와 같은 판정(현재 교대와 일치할 때만 근무중) */
+      /* 조·상주별 자동 편성 (2027-01-01 수뽕 님 지시 "평일야간 퇴근 그리고 근무끝난데는 퇴근으로 표시해줘")
+         · 상주: 평일 주간=근무중 · 평일 야간(퇴근시간 지난 근무일 밤)=퇴근 · 주말=휴무
+           주말 판정은 지금 시각이 아니라 '교대일(shiftDate)' 기준 — 금요일 야간(금 18:00~토 07:59)은 평일 교대라 퇴근,
+           일요일 야간(일 18:00~월 07:59)은 주말 교대라 휴무.
+         · 주간조(주): 주간=근무중 · 야간(이미 근무 끝남)=퇴근
+         · 야간조(야): 주간(출근 전)=대기 · 야간=근무중
+         · 휴무조(휴): 휴무 */
       function shiftAutoForSupervisor(sup, ctx, cfg) {
         if (!sup || sup.kind === "fixed") {
-          const weekend = ctx.dow === 0 || ctx.dow === 6;
+          const sdDow = new Date(shiftParseYmd(ctx.shiftDate)).getUTCDay();
+          const weekend = sdDow === 0 || sdDow === 6;
           return {
             label: "상주",
-            status: weekend ? "휴무" : (ctx.shift === "day" ? "근무중" : "대기"),
+            status: weekend ? "휴무" : (ctx.shift === "day" ? "근무중" : "퇴근"),
             stateLabel: weekend ? "주말" : (ctx.shift === "day" ? "주간" : "야간"),
           };
         }
         const crew = String(sup.shift || "") + "조";
         if (SHIFT_CREWS.indexOf(crew) < 0) return { label: sup.shiftLabel || "대기", status: sup.status || "대기", stateLabel: "" };
         const st = shiftStateAt(cfg, crew, ctx.shiftDate);
-        if (st.code === "주") return { label: "주간", status: ctx.shift === "day" ? "근무중" : "대기", stateLabel: st.label };
+        if (st.code === "주") return { label: "주간", status: ctx.shift === "day" ? "근무중" : "퇴근", stateLabel: st.label };
         if (st.code === "야") return { label: "야간", status: ctx.shift === "night" ? "근무중" : "대기", stateLabel: st.label };
         return { label: "휴무", status: "휴무", stateLabel: st.label };
       }
       let shiftViewCache = null;
-      /* 지금 KST 시각 기준으로 1~4조·상주의 배지(주간/야간/휴무·상주)와 상태(근무중/대기/휴무)를 다시 계산한다.
+      /* 지금 KST 시각 기준으로 1~4조·상주의 배지(주간/야간/휴무·상주)와 상태(근무중/대기/퇴근/휴무)를 다시 계산한다.
          수동 변경(manualStatus)은 그 교대(shiftKey) 안에서만 유효하고 다음 08:00/18:00 경계가 오면 자동 해제한다. */
       function refreshShiftSchedule(nowDate) {
         const now = nowDate instanceof Date ? nowDate : new Date();
@@ -2724,10 +2740,11 @@
         `;
       }
 
-      /* 2027-01-01 형광 상태 액센트 — 근무 상태(근무중·대기·휴무)를 카드 왼쪽 액센트 클래스로 */
+      /* 2027-01-01 형광 상태 액센트 — 근무 상태(근무중·대기·퇴근·휴무)별 클래스(왼쪽 띠 CSS 없음 — 띠 0 유지) */
       function statusAccentClass(status) {
         if (status === "근무중") return "status-on";
         if (status === "대기") return "status-standby";
+        if (status === "퇴근") return "status-offwork";
         if (status === "휴무") return "status-off";
         return "";
       }
@@ -3603,7 +3620,7 @@
       }
 
       /* 2027-01-01 자동 교대 갱신 — 30초마다 + 화면이 다시 보일 때/포커스될 때 KST 08:00·18:00 경계를 넘으면
-         날짜·시간 칩과 조 배지(주간/야간/휴무)·상태 배지(근무중/대기/휴무)를 새로고침 없이 바로 바꾼다 */
+         날짜·시간 칩과 조 배지(주간/야간/휴무)·상태 배지(근무중/대기/퇴근/휴무)를 새로고침 없이 바로 바꾼다 */
       function autoShiftTick() {
         const rec = refreshShiftSchedule(new Date());
         if (rec.changed) {
