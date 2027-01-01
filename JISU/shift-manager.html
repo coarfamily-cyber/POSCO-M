@@ -150,11 +150,44 @@
       flex-wrap: wrap;
     }
 
+    /* 2027-01-01 날짜·시간·교대 칩 — KST 현재 시각과 주간/야간 근무를 30초마다 자동 갱신 */
     .live-date {
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+    }
+    .live-date::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .live-date[data-shift="day"] {
+      color: #E7FBB0;
+      border-color: rgba(210, 255, 46, 0.36);
+    }
+    .live-date[data-shift="day"]::before {
+      background: #D2FF2E;
+      box-shadow: 0 0 8px rgba(222, 255, 62, 0.9);
+    }
+    .live-date[data-shift="night"] {
+      color: #E3CCFF;
+      border-color: rgba(168, 85, 247, 0.42);
+    }
+    .live-date[data-shift="night"]::before {
+      background: #A855F7;
+      box-shadow: 0 0 8px rgba(168, 85, 247, 0.95);
     }
 
     .summary-counts {
@@ -537,6 +570,11 @@
 
     .status-btn:hover { filter: brightness(1.08); }
     .status-btn:active { transform: scale(0.97); }
+    /* 수동 임시 변경 — 다음 08:00/18:00 교대 경계에서 자동 해제된다. 형광 배지·왼쪽 띠 없음 유지, 옅은 점선 링만 표시 */
+    .status-btn[data-override="1"] {
+      outline: 1.5px dashed rgba(255, 255, 255, 0.62);
+      outline-offset: 2px;
+    }
 
     /* 근무중 — 형광 네온 민트 그린 */
     .status-btn[data-status="근무중"] {
@@ -1571,7 +1609,7 @@
       </div>
 
       <div class="topbar-right">
-        <span class="live-date" id="liveDate">2027.01.01 (금)</span>
+        <span class="live-date" id="liveDate" role="status" aria-live="polite">2027.01.01 (금) 18:54 · 야간 근무</span>
         <div class="summary-counts" id="summaryCounts" aria-label="팀별 인원 현황"></div>
         <button type="button" class="btn-reset" id="btnReset" title="초기 편성 상태로 복원">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1597,7 +1635,7 @@
             <h2 class="panel-title">근무조 리더</h2>
             <span class="panel-meta">상주 파트장 · 교대 4조</span>
           </div>
-          <span class="panel-meta">상태 클릭 변경</span>
+          <span class="panel-meta" title="08:00·18:00 KST 교대 자동 전환 · 상태 배지를 누르면 이번 교대만 임시 변경">상태 클릭 변경</span>
         </div>
         <div id="supervisorList"></div>
       </section>
@@ -2233,7 +2271,7 @@
           .replace(/'/g, "&#39;");
       }
 
-      function formatKoreanDate() {
+      function formatKoreanDate(nowDate) {
         try {
           const parts = new Intl.DateTimeFormat("ko-KR", {
             timeZone: "Asia/Seoul",
@@ -2241,12 +2279,167 @@
             month: "2-digit",
             day: "2-digit",
             weekday: "short",
-          }).formatToParts(new Date());
+          }).formatToParts(nowDate instanceof Date ? nowDate : new Date());
           const get = (t) => (parts.find((p) => p.type === t) || {}).value || "";
           return `${get("year")}.${get("month")}.${get("day")} (${get("weekday")})`;
         } catch (err) {
           return "2027.01.01 (금)";
         }
+      }
+
+      /* ══════════════════════════════════════════════════════════════════════
+         2027-01-01 4조 2교대 (주주휴휴야야 · KST 08:00/18:00) 자동 교대 엔진
+         — JISU/index.html 의 shiftContext · shiftStateAt · DEFAULT_SHIFT_CONFIG 와
+           100% 동일한 패턴·기준일(anchorDate)·조별 offset 을 사용해 두 화면이 항상 일치한다.
+         · 교대일(shiftDate)과 교대(shift)는 KST 기준 — 08:00~17:59 주간, 18:00~익일 07:59 야간.
+           00:00~07:59 는 전날을 shiftDate 로 계산해 밤 근무가 한 교대로 이어진다.
+         · 설정은 index.html 과 같은 localStorage(jisu-shift-config-v1) · RTDB(/jisu/shift_config)를 쓴다.
+         ══════════════════════════════════════════════════════════════════════ */
+      const SHIFT_CONFIG_KEY = "jisu-shift-config-v1";
+      const SHIFT_CREWS = ["1조", "2조", "3조", "4조"];
+      const DEFAULT_SHIFT_CONFIG = { pattern: "주주휴휴야야", anchorDate: "2026-12-21", offsets: { "1조": 0, "2조": 2, "3조": 4, "4조": 5 } };
+      function shiftPad2(n) { return n < 10 ? "0" + n : "" + n; }
+      function shiftKstParts(nowDate) {
+        const d = nowDate instanceof Date ? nowDate : (nowDate != null ? new Date(nowDate) : new Date());
+        const src = isFinite(d.getTime()) ? d : new Date();
+        const kst = new Date(src.getTime() + (9 * 60 + src.getTimezoneOffset()) * 60000);
+        return { y: kst.getFullYear(), m: kst.getMonth() + 1, d: kst.getDate(), hh: kst.getHours(), mm: kst.getMinutes(), dow: kst.getDay() };
+      }
+      function shiftYmd(y, m, d) { return y + "-" + shiftPad2(m) + "-" + shiftPad2(d); }
+      function shiftIsYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")); }
+      function shiftParseYmd(s) {
+        const p = String(s || "").split("-");
+        return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      }
+      function shiftDayDiff(a, b) { return Math.round((shiftParseYmd(a) - shiftParseYmd(b)) / 86400000); }
+      function shiftDateAdd(ymd, n) {
+        const t = shiftParseYmd(ymd) + Number(n || 0) * 86400000;
+        const d = new Date(t);
+        return shiftYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+      }
+      function shiftContext(nowDate) {
+        const p = shiftKstParts(nowDate);
+        const today = shiftYmd(p.y, p.m, p.d);
+        if (p.hh < 8) return { shiftDate: shiftDateAdd(today, -1), shift: "night", today: today, hhmm: shiftPad2(p.hh) + ":" + shiftPad2(p.mm), dow: p.dow };
+        if (p.hh < 18) return { shiftDate: today, shift: "day", today: today, hhmm: shiftPad2(p.hh) + ":" + shiftPad2(p.mm), dow: p.dow };
+        return { shiftDate: today, shift: "night", today: today, hhmm: shiftPad2(p.hh) + ":" + shiftPad2(p.mm), dow: p.dow };
+      }
+      function shiftNormalizeConfig(c) {
+        const raw = c && typeof c === "object" ? c : {};
+        let pat = String(raw.pattern || DEFAULT_SHIFT_CONFIG.pattern).replace(/\s+/g, "");
+        if (!/^[주야휴]{2,}$/.test(pat)) pat = DEFAULT_SHIFT_CONFIG.pattern;
+        const anchor = shiftIsYmd(raw.anchorDate) ? String(raw.anchorDate) : DEFAULT_SHIFT_CONFIG.anchorDate;
+        const offsets = {};
+        SHIFT_CREWS.forEach(function (cr) {
+          let v = raw.offsets && raw.offsets[cr] != null ? Number(raw.offsets[cr]) : DEFAULT_SHIFT_CONFIG.offsets[cr];
+          if (!isFinite(v)) v = 0;
+          v = Math.round(v);
+          offsets[cr] = ((v % pat.length) + pat.length) % pat.length;
+        });
+        return { pattern: pat, anchorDate: anchor, offsets: offsets };
+      }
+      function shiftLoadConfig() {
+        try {
+          const raw = localStorage.getItem(SHIFT_CONFIG_KEY);
+          if (raw) { const v = JSON.parse(raw); if (v && typeof v === "object") return shiftNormalizeConfig(v); }
+        } catch (err) {}
+        return shiftNormalizeConfig(DEFAULT_SHIFT_CONFIG);
+      }
+      function shiftStateAt(config, crew, shiftDate) {
+        const cfg = shiftNormalizeConfig(config);
+        const pat = cfg.pattern.split("");
+        const off = cfg.offsets[crew] || 0;
+        const delta = shiftDayDiff(shiftDate || shiftContext().shiftDate, cfg.anchorDate);
+        const idx = ((delta + off) % pat.length + pat.length) % pat.length;
+        const ch = pat[idx];
+        let n = 0;
+        for (let i = 0; i <= idx; i++) if (pat[i] === ch) n++;
+        return { code: ch, label: ch + n, idx: idx };
+      }
+      function shiftConfigKeyOf(ctx) {
+        return ctx.shiftDate + "_" + (ctx.shift === "day" ? "DAY" : "NIGHT");
+      }
+      /* 조·상주별 자동 편성 — index.html 의 shiftCrewStatus 와 같은 판정(현재 교대와 일치할 때만 근무중) */
+      function shiftAutoForSupervisor(sup, ctx, cfg) {
+        if (!sup || sup.kind === "fixed") {
+          const weekend = ctx.dow === 0 || ctx.dow === 6;
+          return {
+            label: "상주",
+            status: weekend ? "휴무" : (ctx.shift === "day" ? "근무중" : "대기"),
+            stateLabel: weekend ? "주말" : (ctx.shift === "day" ? "주간" : "야간"),
+          };
+        }
+        const crew = String(sup.shift || "") + "조";
+        if (SHIFT_CREWS.indexOf(crew) < 0) return { label: sup.shiftLabel || "대기", status: sup.status || "대기", stateLabel: "" };
+        const st = shiftStateAt(cfg, crew, ctx.shiftDate);
+        if (st.code === "주") return { label: "주간", status: ctx.shift === "day" ? "근무중" : "대기", stateLabel: st.label };
+        if (st.code === "야") return { label: "야간", status: ctx.shift === "night" ? "근무중" : "대기", stateLabel: st.label };
+        return { label: "휴무", status: "휴무", stateLabel: st.label };
+      }
+      let shiftViewCache = null;
+      /* 지금 KST 시각 기준으로 1~4조·상주의 배지(주간/야간/휴무·상주)와 상태(근무중/대기/휴무)를 다시 계산한다.
+         수동 변경(manualStatus)은 그 교대(shiftKey) 안에서만 유효하고 다음 08:00/18:00 경계가 오면 자동 해제한다. */
+      function refreshShiftSchedule(nowDate) {
+        const now = nowDate instanceof Date ? nowDate : new Date();
+        const ctx = shiftContext(now);
+        const cfg = shiftLoadConfig();
+        const shiftKey = shiftConfigKeyOf(ctx);
+        const autoBySupId = {};
+        let changed = false;
+        (state.supervisors || []).forEach(function (sup) {
+          if (!sup || typeof sup !== "object") return;
+          const auto = shiftAutoForSupervisor(sup, ctx, cfg);
+          autoBySupId[sup.id] = auto;
+          if (sup.manualStatus && sup.manualShiftKey !== shiftKey) {
+            sup.manualStatus = "";
+            sup.manualShiftKey = "";
+            changed = true;
+          }
+          const overridden = !!(sup.manualStatus && sup.manualShiftKey === shiftKey && STATUS_CYCLE.indexOf(sup.manualStatus) >= 0);
+          const wantStatus = overridden ? sup.manualStatus : auto.status;
+          if (sup.status !== wantStatus) { sup.status = wantStatus; changed = true; }
+          if (sup.shiftLabel !== auto.label) { sup.shiftLabel = auto.label; changed = true; }
+        });
+        shiftViewCache = { now: now, ctx: ctx, cfg: cfg, shiftKey: shiftKey, autoBySupId: autoBySupId };
+        return { now: now, ctx: ctx, cfg: cfg, shiftKey: shiftKey, autoBySupId: autoBySupId, changed: changed };
+      }
+      function isManualOverride(sup, view) {
+        const v = view || shiftViewCache;
+        return !!(sup && v && sup.manualStatus && sup.manualShiftKey === v.shiftKey && STATUS_CYCLE.indexOf(sup.manualStatus) >= 0);
+      }
+      /* index.html 이 RTDB(/jisu/shift_config)에 저장한 관리자 설정을 그대로 따라간다(로그인·SDK 준비 시에만) */
+      let shiftConfigSyncBound = false;
+      function shiftDbIfReady() {
+        try {
+          if (!window.firebase || typeof window.firebase.database !== "function") return null;
+          if (!window.firebase.apps || !window.firebase.apps.length) return null;
+          if (typeof window.firebase.auth === "function") {
+            const a = window.firebase.auth();
+            if (!a || !a.currentUser) return null;
+          }
+          return window.firebase.database();
+        } catch (err) { return null; }
+      }
+      function bindShiftConfigSync() {
+        if (shiftConfigSyncBound) return;
+        const db = shiftDbIfReady();
+        if (!db) return;
+        try {
+          const root = String(window.JISU_DB_ROOT || "jisu").replace(/^\/+|\/+$/g, "");
+          shiftConfigSyncBound = true;
+          db.ref(root + "/shift_config").on("value", function (snap) {
+            try {
+              const v = snap && snap.val ? snap.val() : null;
+              if (v && typeof v === "object") {
+                const norm = shiftNormalizeConfig(v);
+                try { localStorage.setItem(SHIFT_CONFIG_KEY, JSON.stringify(norm)); } catch (err) {}
+                refreshShiftSchedule(new Date());
+                renderSupervisors();
+                renderHeader();
+              }
+            } catch (err) {}
+          }, function () { shiftConfigSyncBound = false; });
+        } catch (err) { shiftConfigSyncBound = false; }
       }
 
       function getSupervisor(id) {
@@ -2513,7 +2706,15 @@
       }
 
       function renderHeader() {
-        document.getElementById("liveDate").textContent = formatKoreanDate();
+        const now = new Date();
+        const ctx = shiftContext(now);
+        const chip = document.getElementById("liveDate");
+        if (chip) {
+          chip.textContent = `${formatKoreanDate(now)} ${ctx.hhmm} · ${ctx.shift === "day" ? "주간 근무" : "야간 근무"}`;
+          chip.setAttribute("data-shift", ctx.shift);
+          chip.setAttribute("data-shift-date", ctx.shiftDate);
+          chip.title = `${ctx.shiftDate} 교대일 · ${ctx.shift === "day" ? "주간(08:00~18:00)" : "야간(18:00~08:00)"} · KST`;
+        }
         document.getElementById("summaryCounts").innerHTML = `
           <span class="summary-item"><span class="dot dot-fixed"></span>상주 <strong>${countByGroup("fixed")}</strong></span>
           <span class="summary-sep">·</span>
@@ -2532,6 +2733,8 @@
       }
 
       function renderSupervisors() {
+        const view = refreshShiftSchedule(new Date());
+        const overrideHint = "수동 임시 변경 — 다음 08:00/18:00 교대 전환에 자동으로 되돌아갑니다";
         const container = document.getElementById("supervisorList");
         const fixedSup = state.supervisors.find((s) => s.kind === "fixed");
         const shiftSups = state.supervisors.filter((s) => s.kind === "shift");
@@ -2548,20 +2751,20 @@
                 <span class="section-count">${fixedWorkers.length}명</span>
               </div>
               <div class="sup-stack">
-                <div class="sup-card ${fixedSelected ? "selected" : ""} ${statusAccentClass(fixedSup.status)}" data-sup-id="${fixedSup.id}" data-kind="fixed" role="button" tabindex="0" aria-pressed="${fixedSelected}">
+                <div class="sup-card ${fixedSelected ? "selected" : ""} ${statusAccentClass(fixedSup.status)}" data-sup-id="${fixedSup.id}" data-kind="fixed" data-shift-state="${esc((view.autoBySupId[fixedSup.id] || {}).stateLabel || "")}" role="button" tabindex="0" aria-pressed="${fixedSelected}">
                   <div class="sup-top">
                     <div class="sup-identity">
                       <button type="button" class="sup-avatar-btn" data-action="edit-supervisor" data-sup-id="${fixedSup.id}" title="터치하여 초상화·이름 변경" aria-label="${esc(fixedSup.name)} 초상화·이름 편집"><span class="sup-avatar">${buildAvatarHtml(fixedSup)}</span><span class="sup-photo-badge" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>
                       <div class="sup-info">
                         <div class="sup-name-row">
                           <span class="sup-name">${esc(fixedSup.name)}</span>
-                          <span class="shift-badge fixed">상주</span>
+                          <span class="shift-badge fixed" title="${esc(view.ctx.shiftDate)} 교대일 · 상주(고정 근무)">상주</span>
                           <button type="button" class="sup-edit-btn" data-action="edit-supervisor" data-sup-id="${fixedSup.id}" title="초상화·이름 편집" aria-label="${esc(fixedSup.name)} 편집"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                         </div>
                         <div class="sup-sub">고정 근무 · ${fixedWorkers.length}명</div>
                       </div>
                     </div>
-                    <button type="button" class="status-btn" data-action="cycle-status" data-sup-id="${fixedSup.id}" data-status="${esc(fixedSup.status)}" title="클릭하여 근무 상태 변경">${esc(fixedSup.status)}</button>
+                    <button type="button" class="status-btn" data-action="cycle-status" data-sup-id="${fixedSup.id}" data-status="${esc(fixedSup.status)}" data-override="${isManualOverride(fixedSup, view) ? "1" : "0"}" title="${isManualOverride(fixedSup, view) ? overrideHint : "클릭하여 근무 상태 임시 변경 (다음 08:00/18:00 교대에 자동 전환)"}">${esc(fixedSup.status)}</button>
                   </div>
                   <div class="sup-bottom">
                     <div class="avatar-row-left">
@@ -2596,22 +2799,24 @@
           if (sup.shiftLabel === "야간") badgeClass = "night";
           else if (sup.shiftLabel === "휴무") badgeClass = "off";
           else if (sup.shiftLabel === "대기") badgeClass = "standby";
+          const autoInfo = view.autoBySupId[sup.id] || { stateLabel: "" };
+          const overridden = isManualOverride(sup, view);
 
           html += `
-            <div class="sup-card ${isSelected ? "selected" : ""} ${statusAccentClass(sup.status)}" data-sup-id="${sup.id}" data-kind="shift" role="button" tabindex="0" aria-pressed="${isSelected}">
+            <div class="sup-card ${isSelected ? "selected" : ""} ${statusAccentClass(sup.status)}" data-sup-id="${sup.id}" data-kind="shift" data-shift-state="${esc(autoInfo.stateLabel || "")}" role="button" tabindex="0" aria-pressed="${isSelected}">
               <div class="sup-top">
                 <div class="sup-identity">
                   <button type="button" class="sup-avatar-btn" data-action="edit-supervisor" data-sup-id="${sup.id}" title="터치하여 초상화·이름 변경" aria-label="${esc(sup.name)} 초상화·이름 편집"><span class="sup-avatar">${buildAvatarHtml(sup)}</span><span class="sup-photo-badge" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></button>
                   <div class="sup-info">
                     <div class="sup-name-row">
                       <span class="sup-name">${esc(sup.name)}</span>
-                      <span class="shift-badge ${badgeClass}">${esc(sup.shiftLabel)}</span>
+                      <span class="shift-badge ${badgeClass}" title="${esc(view.ctx.shiftDate)} 교대일 · ${esc(sup.shift)}조 ${esc(autoInfo.stateLabel || sup.shiftLabel)}">${esc(sup.shiftLabel)}</span>
                       <button type="button" class="sup-edit-btn" data-action="edit-supervisor" data-sup-id="${sup.id}" title="초상화·이름 편집" aria-label="${esc(sup.name)} 편집"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
                     </div>
                     <div class="sup-sub">생산 ${prodList.length} · 포장 ${packList.length} (총 ${totalInShift}명)</div>
                   </div>
                 </div>
-                <button type="button" class="status-btn" data-action="cycle-status" data-sup-id="${sup.id}" data-status="${esc(sup.status)}" title="클릭하여 근무 상태 변경">${esc(sup.status)}</button>
+                <button type="button" class="status-btn" data-action="cycle-status" data-sup-id="${sup.id}" data-status="${esc(sup.status)}" data-override="${overridden ? "1" : "0"}" title="${overridden ? overrideHint : "클릭하여 근무 상태 임시 변경 (다음 08:00/18:00 교대에 자동 전환)"}">${esc(sup.status)}</button>
               </div>
               <div class="subteam-list">
                 <div class="subteam-row">
@@ -2752,6 +2957,8 @@
       }
 
       function renderAll() {
+        const rec = refreshShiftSchedule(new Date());
+        if (rec.changed) { try { saveState(true); } catch (err) {} }
         renderHeader();
         renderSupervisors();
         renderRightControls();
@@ -3121,11 +3328,24 @@
         if (statusBtn) {
           e.stopPropagation();
           const sup = getSupervisor(statusBtn.dataset.supId);
+          const now = new Date();
+          const rec = refreshShiftSchedule(now);
+          const auto = rec.autoBySupId[sup.id] || shiftAutoForSupervisor(sup, rec.ctx, rec.cfg);
           const idx = STATUS_CYCLE.indexOf(sup.status);
-          sup.status = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+          const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+          /* 자동 편성과 같아지면 수동 변경 해제, 다르면 이번 교대(08:00/18:00 경계까지)만 임시 유지 */
+          if (next === auto.status) {
+            sup.manualStatus = "";
+            sup.manualShiftKey = "";
+          } else {
+            sup.manualStatus = next;
+            sup.manualShiftKey = rec.shiftKey;
+          }
+          sup.status = next;
           saveState();
           renderSupervisors();
-          showToast(`${sup.name} 상태가 '${sup.status}'(으)로 변경되었습니다`, sup.kind === "fixed" ? "fixed" : "neutral");
+          const boundary = rec.ctx.shift === "day" ? "18:00" : "08:00";
+          showToast(`${sup.name} 상태가 '${next}'(으)로 변경되었습니다${next === auto.status ? " · 자동 편성 유지" : ` · 임시 변경(다음 ${boundary} 교대에 자동 전환)`}`, sup.kind === "fixed" ? "fixed" : "neutral");
           return;
         }
 
@@ -3327,6 +3547,12 @@
       }
       window.addEventListener("storage", (ev) => {
         if (ev && ev.key === STORAGE_KEY) reloadFromSharedStorage();
+        /* index.html 관리자 화면에서 4조 2교대 설정을 바꾸면 이 화면도 즉시 같은 편성으로 맞춘다 */
+        if (ev && ev.key === SHIFT_CONFIG_KEY) {
+          refreshShiftSchedule(new Date());
+          renderSupervisors();
+          renderHeader();
+        }
       });
       window.addEventListener("message", (ev) => {
         if (ev.origin !== window.location.origin) return;
@@ -3376,6 +3602,18 @@
         });
       }
 
+      /* 2027-01-01 자동 교대 갱신 — 30초마다 + 화면이 다시 보일 때/포커스될 때 KST 08:00·18:00 경계를 넘으면
+         날짜·시간 칩과 조 배지(주간/야간/휴무)·상태 배지(근무중/대기/휴무)를 새로고침 없이 바로 바꾼다 */
+      function autoShiftTick() {
+        const rec = refreshShiftSchedule(new Date());
+        if (rec.changed) {
+          try { saveState(true); } catch (err) {}
+          renderSupervisors();
+        }
+        renderHeader();
+        bindShiftConfigSync();
+      }
+      refreshShiftSchedule(new Date());
       renderAll();
       /* 기존 저장분(avatarSrc 없던 근무자)에 초상화 소스 필드를 채워 구역 대시보드와 공유 */
       saveState(true);
@@ -3383,6 +3621,10 @@
       try {
         if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.recheck === "function") window.JISU_ROSTER_SYNC.recheck();
       } catch (err) {}
+      try { bindShiftConfigSync(); } catch (err) {}
+      setInterval(autoShiftTick, 30000);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) autoShiftTick(); });
+      window.addEventListener("focus", function () { autoShiftTick(); });
     })();
   </script>
 </body>
