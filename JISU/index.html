@@ -54541,7 +54541,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var now = Date.now();
     var pass = {
       workerKey: worker.key,
-      fromZone: worker.zone || '',
+      fromZone: worker.zone || worker.groupLabel || '',
       toZone: toZone,
       mode: mode === 'extra' ? 'support' : 'cover',
       grantedBy: actor.id || 'admin',
@@ -54549,6 +54549,14 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       expiresAt: getShiftExpiresAt(new Date(now)),
       active: true
     };
+    /* [2027-01-01 #75783] 편성관리(로스터) 근무자를 대근·임시로 지정한 경우 — auth_users 로그인 계정은 절대 건드리지 않고
+       임시 패스에 표시 정보만 작게 남긴다(다른 기기가 로스터를 아직 못 받았을 때도 이름·역할 표시). */
+    if (worker.roster) {
+      pass.rosterId = String(worker.rosterWorkerId || '').slice(0, 40);
+      pass.name = String(worker.name || '').slice(0, 40);
+      if (worker.role) pass.role = String(worker.role).slice(0, 40);
+      if (worker.groupLabel) pass.groupLabel = String(worker.groupLabel).slice(0, 20);
+    }
     var audit = {
       actor: pass.grantedBy,
       target: worker.key,
@@ -54564,7 +54572,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     /* 2026-12-21 버그 2 — RTDB 규칙(v2/$part·photos/$zone)이 읽을 수 있는 인덱스.
        규칙은 교대키($shiftKey)를 알 수 없어 temp_zone_passes 를 직접 찾을 수 없으므로,
        작업자 auth.uid('worker:' + key) 경로에 현재 패스를 둔다. 같은 쓰기 안에 함께 저장된다. */
-    updates[root + '/temp_zone_active/worker:' + worker.key] = pass;
+    /* 로스터 근무자는 로그인 계정(auth uid)이 없다 — 데이터 접근용 active 경로에는 넣지 않는다 */
+    if (String(worker.key || '').indexOf('roster:') !== 0) updates[root + '/temp_zone_active/worker:' + worker.key] = pass;
     return db.ref().update(updates);
   }
   function syncShiftAdminUI() {
@@ -54720,6 +54729,48 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
   function rosterGroupForZone(zoneKey) {
     return ZONE_ROSTER_GROUP[String(zoneKey || '')] || '';
   }
+  /* [2027-01-01 #75783] 편성관리 근무자 표시 이름 — 상주 / 생산 N조 / 포장 N조 */
+  function rosterCrewLabelOf(w) {
+    if (!w || typeof w !== 'object') return '';
+    var grp = String(w.group || '');
+    var sh = String(w.shift == null ? '' : w.shift);
+    if (grp === 'fixed') return '상주';
+    var g = grp === 'prod' ? '생산' : (grp === 'pack' ? '포장' : '');
+    var c = /^[1-4]$/.test(sh) ? (' ' + sh + '조') : '';
+    return (g + c).trim();
+  }
+  function rosterWorkerById(id) {
+    if (!id) return null;
+    var roster = readShiftRoster(); if (!roster) return null;
+    for (var i = 0; i < roster.workers.length; i++) {
+      var w = roster.workers[i];
+      if (w && typeof w === 'object' && String(w.id || ('idx-' + i)) === String(id)) return w;
+    }
+    return null;
+  }
+  /* 대근 교체·임시 추가 시트에 함께 보여 줄 편성관리 근무자 후보 — 승인 계정(auth_users)이 아니라
+     편성관리 로스터(factory_shift_roster_v3, roster-sync 로 실시간 공유)를 읽기만 한다. */
+  function rosterSheetCandidates(zoneKey) {
+    var roster = readShiftRoster(); if (!roster) return [];
+    var out = [];
+    for (var i = 0; i < roster.workers.length; i++) {
+      var w = roster.workers[i];
+      if (!w || typeof w !== 'object') continue;
+      var id = String(w.id || ('idx-' + i));
+      var name = String(w.name || '').trim();
+      if (!name) continue;
+      var org = rosterCrewLabelOf(w) || '편성관리';
+      var role = String(w.role || '').trim();
+      var photo = rosterSafeAvatar(w.avatarSrc || w.avatar);
+      out.push({
+        key: 'roster:' + id, name: name, zone: '', photo: photo, status: 'approved',
+        roster: true, rosterWorkerId: id, role: role, group: String(w.group || ''),
+        shift: String(w.shift == null ? '' : w.shift), groupLabel: org,
+        subText: org + (role ? ' · ' + role : '')
+      });
+    }
+    return out;
+  }
   function shiftRosterWorkers(zoneKey, nowMs) {
     var roster = readShiftRoster();
     if (!roster) return [];
@@ -54823,6 +54874,30 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     var passes = currentShiftPassMap(zoneKey);
     Object.keys(passes).forEach(function (wk) {
       var p = passes[wk];
+      if (!p) return;
+      /* [2027-01-01 #75783] 편성관리(로스터) 근무자를 이 구역 대근·임시로 지정한 경우 — auth_users 에 없는 근무자 */
+      if (String(wk).indexOf('roster:') === 0 && p.active === true && Number(p.expiresAt || 0) > Date.now() && String(p.toZone || '') === String(zoneKey)) {
+        var rwid = String(p.rosterId || String(wk).slice(7));
+        /* 이미 이 구역 편성(로스터)으로 자동 표시 중인 근무자면 중복 추가 대신 대근·임시 표시로 승격 */
+        for (var ri = 0; ri < rosterList.length; ri++) {
+          if (String(rosterList[ri].rosterWorkerId || '') === rwid) {
+            rosterList[ri].temp = true;
+            rosterList[ri].mode = p.mode || 'cover';
+            rosterList[ri].fromZone = p.fromZone || rosterList[ri].crew || '';
+            rosterList[ri].fromLabel = rosterList[ri].crew || String(p.groupLabel || '');
+            return;
+          }
+        }
+        if (list.some(function (x) { return x.key === wk; })) return;
+        var rw = rosterWorkerById(rwid);
+        var rname = String((rw && rw.name) || p.name || '').trim();
+        if (!rname) return;
+        var rorg = rosterCrewLabelOf(rw) || String(p.groupLabel || '');
+        list.push({ key: wk, name: rname, photo: rw ? rosterSafeAvatar(rw.avatarSrc || rw.avatar) : '', at: Number(p.grantedAt) || 0, me: false, temp: true,
+                    mode: p.mode || 'cover', fromZone: String(p.fromZone || rorg || ''), fromLabel: rorg || String(p.groupLabel || ''),
+                    crew: rorg, role: String((rw && rw.role) || p.role || ''), rosterWorkerId: rwid, source: 'roster-temp' });
+        return;
+      }
       var u = users[wk];
       if (!u || u.status !== 'approved') return;
       if (String(u.zone || '') === zoneKey) return; /* 원래 소속이면 위에서 이미 표시 */
@@ -54830,6 +54905,13 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       /* 관리자가 발급한 유효한 임시 패스(대근·지원)는 소속 조와 무관하게 기존처럼 표시한다 */
       list.push({ key: wk, name: String(u.name || ''), photo: avSafePhoto(u.photo), at: Number(p.grantedAt) || 0, me: false, temp: true, mode: p.mode || 'cover', fromZone: p.fromZone || u.zone || '', crew: shiftNormCrew(u.crew) });
     });
+    /* 대근·임시로 투입된 작업자를 앞쪽(아바타 스택에 바로 보이게)으로 — 원래 순서는 유지 */
+    (function () {
+      var tempFirst = [], rest = [];
+      list.forEach(function (x) { if (x.temp) tempFirst.push(x); else rest.push(x); });
+      rest.forEach(function (x) { tempFirst.push(x); });
+      list = tempFirst;
+    })();
     var w = null;
     try { w = api && typeof api.workerSession === 'function' ? api.workerSession() : null; } catch (_) { w = null; }
     if (w && w.key) {
@@ -54845,7 +54927,10 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         }
       }
     }
-    return rosterList.concat(list);
+    /* 대근·임시로 투입된 작업자(로스터 자동 표시에서 승격된 경우 포함)를 아바타 스택 앞쪽으로 */
+    var combined = rosterList.concat(list), tFirst = [], restList = [];
+    combined.forEach(function (x) { if (x.temp) tFirst.push(x); else restList.push(x); });
+    return tFirst.concat(restList);
   }
 
   var avPop = null;
@@ -54895,8 +54980,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       }
       if (w.temp) {
         var tc = document.createElement('span');
-        tc.className = 'zone-av-pop-me zone-av-pop-temp';
-        tc.textContent = '임시';
+        tc.className = 'zone-av-pop-me zone-av-pop-temp' + (w.mode === 'support' ? '' : ' is-cover');
+        tc.textContent = w.mode === 'support' ? '임시' : '대근';
         row.appendChild(tc);
       }
       if (w.me) {
@@ -54936,7 +55021,9 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       shown.forEach(function (w) {
         var item = document.createElement('span');
         item.className = 'shift-avatar-item' + (w.temp ? ' is-temp' : '');
-        item.title = w.name + (w.me ? ' (나)' : '') + (w.temp ? ' (임시 · ' + zoneLabelOf(w.fromZone) + '→' + label + ')' : '');
+        var tempKind = w.temp ? (w.mode === 'support' ? '임시' : '대근') : '';
+        if (w.temp) item.setAttribute('data-temp-badge', tempKind);
+        item.title = w.name + (w.me ? ' (나)' : '') + (w.temp ? ' (' + tempKind + ' · ' + (w.fromLabel || zoneLabelOf(w.fromZone) || '지원') + '→' + label + ')' : '');
         if (w.photo) {
           var im = document.createElement('img');
           im.src = w.photo; im.alt = w.name; im.draggable = false;
@@ -55028,6 +55115,8 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     closeShiftSheet();
     var label = zoneLabelOf(zoneKey);
     var cands = shiftCandidates(zoneKey);
+    var rosterCands = rosterSheetCandidates(zoneKey);   /* [2027-01-01 #75783] 편성관리 근무자 명단도 함께 */
+    var allCands = cands.concat(rosterCands);
     var sk = shiftKeyOf(new Date());
     var exp = getShiftExpiresAt(new Date());
     var expD = new Date(exp);
@@ -55085,18 +55174,19 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
 
     var listWrap = document.createElement('div');
     listWrap.className = 'shift-sheet-list';
-    if (!cands.length) {
+    if (!allCands.length) {
       var empty = document.createElement('div');
       empty.className = 'shift-sheet-empty';
-      empty.textContent = '다른 구역에 승인된 작업자가 없습니다.';
+      empty.textContent = '대근·임시로 투입할 승인 작업자나 편성관리 근무자가 없습니다.';
       listWrap.appendChild(empty);
     }
-    cands.forEach(function (w) {
+    var renderCandidateRow = function (w) {
       var row = document.createElement('button');
       row.type = 'button';
-      row.className = 'shift-worker-row';
+      row.className = 'shift-worker-row' + (w.roster ? ' is-roster' : '');
       row.setAttribute('data-worker-key', w.key);
-      row.setAttribute('data-worker-zone', w.zone);
+      row.setAttribute('data-worker-zone', w.zone || w.groupLabel || '');
+      if (w.roster) row.setAttribute('data-roster', '1');
       row.setAttribute('aria-pressed', 'false');
       var av = document.createElement('span');
       av.className = 'shift-worker-av';
@@ -55114,7 +55204,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       row.appendChild(nm);
       var zn = document.createElement('span');
       zn.className = 'shift-worker-zone';
-      zn.textContent = '원래 소속 · ' + zoneLabelOf(w.zone);
+      zn.textContent = w.roster ? (w.subText || '편성관리') : ('원래 소속 · ' + zoneLabelOf(w.zone));
       row.appendChild(zn);
       row.addEventListener('click', function (ev) {
         ev.preventDefault(); ev.stopPropagation();
@@ -55129,7 +55219,18 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         msg.textContent = '';
       });
       listWrap.appendChild(row);
-    });
+    };
+    /* ① 승인 로그인 계정(auth_users) — 기존 그대로 맨 위 */
+    cands.forEach(renderCandidateRow);
+    /* ② 편성관리(로스터) 근무자 — 구분 제목 아래에 초상화·소속 조·역할과 함께 */
+    if (rosterCands.length) {
+      var sec = document.createElement('div');
+      sec.className = 'shift-sheet-sec';
+      sec.setAttribute('data-roster-sec', '1');
+      sec.textContent = '편성관리 근무자 ' + rosterCands.length + '명';
+      listWrap.appendChild(sec);
+      rosterCands.forEach(renderCandidateRow);
+    }
     sheet.appendChild(listWrap);
 
     var foot = document.createElement('div');
@@ -55147,7 +55248,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
       var actor = getStrictAdminSession();
       if (!canGrantTempPass(actor)) { msg.textContent = '관리자만 적용할 수 있습니다.'; return; }
       var worker = null;
-      for (var i = 0; i < cands.length; i++) if (cands[i].key === sheetState.selected) worker = cands[i];
+      for (var i = 0; i < allCands.length; i++) if (allCands[i].key === sheetState.selected) worker = allCands[i];
       if (!worker) { applyBtn.disabled = true; return; }
       var shiftKey = shiftKeyOf(new Date());
       var db = persistDbAdapter(liveDbOrNull());
@@ -55161,7 +55262,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
           /* 2026-12-21 — 저장 결과 ok 확인. 실패({ok:false}·미반환)면 시트를 닫거나 성공 토스트·아바타·이벤트를 내보내지 않는다 */
           if (!out || out.ok !== true) { msg.textContent = saveErrMsg; restoreApply(); return; }
           var passMode = modeArg === 'extra' ? 'support' : 'cover';
-          shiftToast('[' + shiftKey + '] ' + (actor.id || 'admin') + ' → ' + worker.name + ' (' + zoneLabelOf(worker.zone) + ' → ' + label + ' · ' + passMode + ')');
+          shiftToast('[' + shiftKey + '] ' + (actor.id || 'admin') + ' → ' + worker.name + ' (' + (worker.roster ? (worker.groupLabel || '편성관리') : zoneLabelOf(worker.zone)) + ' → ' + label + ' · ' + (worker.roster ? ((passMode === 'support' ? '임시' : '대근') + (worker.role ? ' · ' + worker.role : '')) : passMode) + ')');
           closeShiftSheet();
           renderZoneAvatars();
           try { document.dispatchEvent(new CustomEvent('jisu-temp-pass-changed', { detail: { zone: zoneKey, worker: worker.key, mode: passMode, shiftKey: shiftKey } })); } catch (_) {}
@@ -61429,6 +61530,25 @@ html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdLi
     radial-gradient(ellipse at 46% 48%, rgba(224,242,254,0) 54%, rgba(186,230,253,.13) 86%, rgba(240,249,255,.26) 100%),
     linear-gradient(180deg, rgba(212,236,255,.09) 0%, rgba(198,226,252,.03) 45%, rgba(188,220,250,.09) 100%) !important;
 }
+
+/* ── [#75783] 근무자 선택 시트 — 편성관리 근무자 구분 제목·행, 대근/임시 태그 ── */
+.shift-sheet-sec{
+  margin: 8px 2px 2px; padding-top: 10px; border-top: 1px dashed #d9d5c6;
+  font-size: 11.5px; font-weight: 800; letter-spacing: -.01em; color: #6b7280;
+}
+.shift-worker-row.is-roster{ background: #eef3f8; }
+.shift-worker-row.is-roster .shift-worker-zone{ color: #2f5d86; }
+.shift-worker-row.is-roster.is-selected{ background: #e3f2fd; }
+.zone-av-pop .zone-av-pop-temp.is-cover{ background: #1e90e6; }
+/* 임시·대근 작업자 아바타 아래 작은 배지 (원형 안쪽 하단 — overflow:hidden 에 잘리지 않게 안쪽에 둔다) */
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-item.is-temp::after{
+  content: attr(data-temp-badge);
+  position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%);
+  padding: 0 3px; border-radius: 999px; background: #f59e0b; color: #fff;
+  font-size: 7.5px; font-weight: 900; line-height: 1.25; letter-spacing: -.03em;
+  white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+}
+html.pastel-ui body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper[id^="hotspot-"] .enscape-header .shift-avatar-pill .shift-avatar-item.is-temp[data-temp-badge="대근"]::after{ background: #1e90e6; }
 
 /* ── 사무동 유리 아트리움·창문 띠 (색온도 판 — mix-blend-mode:color) ──────────── */
 .map-stage .rl-glass-t{
