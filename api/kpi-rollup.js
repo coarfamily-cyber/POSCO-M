@@ -108,19 +108,29 @@ async function collectCommands(read) {
 }
 
 /**
- * jisu/temp_zone_passes/{shiftKey}/{workerKey} 중 해당 날짜(KST)에 발급된 패스 수.
+ * jisu/temp_zone_passes/{shiftKey}/{workerKey} 중 해당 교대일(08:00 KST 기준 opDate)에 발급된 패스 수.
+ * 2027-01-02 P1-10 — 자정 기준 날짜(toKstDateString) 대신 교대일(getKstShiftBucket().opDate)로 맞추고,
+ * 비활성(active === false) 패스는 세지 않는다. 발급 시각이 없으면 교대키 앞 날짜(YYYY-MM-DD)로 판단한다.
  */
 function countTempPasses(passesVal, dateStr) {
   let n = 0;
   if (!passesVal || typeof passesVal !== 'object') return 0;
+  const want = String(dateStr || '');
   for (const shiftKey of Object.keys(passesVal)) {
     const bucket = passesVal[shiftKey];
     if (!bucket || typeof bucket !== 'object') continue;
+    const keyDate = String(shiftKey).slice(0, 10);
+    const keyMatch = YMD_RE.test(keyDate) && keyDate === want;
     for (const wk of Object.keys(bucket)) {
       const p = bucket[wk];
       if (!p || typeof p !== 'object') continue;
+      if (p.active === false) continue;
       const ts = parseKstLocalTime(p.grantedAt != null ? p.grantedAt : (p.ts != null ? p.ts : p.at), dateStr);
-      if (ts != null && toKstDateString(ts) === dateStr) n += 1;
+      if (ts != null) {
+        if (getKstShiftBucket(ts).opDate === want) n += 1;
+      } else if (keyMatch) {
+        n += 1;
+      }
     }
   }
   return n;

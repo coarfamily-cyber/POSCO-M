@@ -1860,6 +1860,7 @@
       if (badge && badge.getAttribute('data-jg-base') !== null) {
         badge.classList.remove('jg-wbadge');
         badge.innerHTML = badge.getAttribute('data-jg-base');
+        badge.removeAttribute('data-jg-photo'); badge.removeAttribute('data-jg-name');
         badge.removeAttribute('title'); badge.removeAttribute('role'); badge.removeAttribute('tabindex');
         ['background', 'box-shadow', 'border', 'overflow'].forEach(function (p) { badge.style.removeProperty(p); });
       }
@@ -1873,22 +1874,42 @@
     var name = u.name || w.name || '';
 
     /* 1) 아이콘 박스 자리에 작업자 사진 (같은 44×44 · 둥근 사각, object-fit:cover) */
-    if (badge && safePhotoUrl(photo) && !badge.classList.contains('jg-wbadge')) {
-      badge.classList.add('jg-wbadge');
-      /* 구역 아이콘 박스의 주황/초록 그라데이션·발광은 페이지 규칙이 !important 로 세게 잡고 있어,
-         사진 상자에서는 인라인 !important 로 덮어 조용한 사진 모서리만 남긴다. */
-      badge.style.setProperty('background', '#dbe6f3', 'important');
-      badge.style.setProperty('box-shadow', '0 4px 12px rgba(2,10,24,.35), 0 0 0 1px rgba(255,255,255,.55)', 'important');
-      badge.style.setProperty('border', '1px solid rgba(255,255,255,.90)', 'important');
-      badge.style.setProperty('overflow', 'hidden', 'important');
-      badge.innerHTML = '<img class="jg-wph" src="' + safePhotoUrl(photo) + '" alt="">';
+    if (badge && safePhotoUrl(photo)) {
+      /* 2027-01-02 P1-8 — 재로그인 때마다 click/keydown 리스너가 겹쳐 붙던 문제.
+         단일 바인딩 가드(data-jg-bound) + 지금 세션을 다시 읽는 리스너 + 최신 사진·이름을 담는 data-jg-* 속성으로 교체. */
+      var jgPhotoUrl = safePhotoUrl(photo);
+      var jgPrevPhoto = badge.getAttribute('data-jg-photo');
+      badge.setAttribute('data-jg-photo', jgPhotoUrl);
+      badge.setAttribute('data-jg-name', name);
+      if (!badge.classList.contains('jg-wbadge')) {
+        badge.classList.add('jg-wbadge');
+        /* 구역 아이콘 박스의 주황/초록 그라데이션·발광은 페이지 규칙이 !important 로 세게 잡고 있어,
+           사진 상자에서는 인라인 !important 로 덮어 조용한 사진 모서리만 남긴다. */
+        badge.style.setProperty('background', '#dbe6f3', 'important');
+        badge.style.setProperty('box-shadow', '0 4px 12px rgba(2,10,24,.35), 0 0 0 1px rgba(255,255,255,.55)', 'important');
+        badge.style.setProperty('border', '1px solid rgba(255,255,255,.90)', 'important');
+        badge.style.setProperty('overflow', 'hidden', 'important');
+        badge.innerHTML = '<img class="jg-wph" src="' + safePhotoUrl(photo) + '" alt="">';
+      } else if (jgPrevPhoto !== jgPhotoUrl || !badge.querySelector('img.jg-wph')) {
+        badge.innerHTML = '<img class="jg-wph" src="' + jgPhotoUrl + '" alt="">';
+      }
       badge.title = name + ' 님 사진 · 누르면 크게 보기';
       badge.setAttribute('role', 'button');
       badge.setAttribute('tabindex', '0');
-      badge.addEventListener('click', function () { openPhotoView((S.users[w.key] || {}).photo || photo, name); });
-      badge.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPhotoView(photo, name); }
-      });
+      if (badge.getAttribute('data-jg-bound') !== '1') {
+        badge.setAttribute('data-jg-bound', '1');
+        var jgOpenCurrentPhoto = function () {
+          /* 로그아웃 뒤에는 닫힌 상태여야 한다 — 지금 세션의 승인 작업자만 연다 */
+          var ws = workerSession();
+          var uu = (ws && S.users[ws.key]) || null;
+          if (!ws || !uu || uu.status !== 'approved') return;
+          openPhotoView(badge.getAttribute('data-jg-photo') || uu.photo || '', badge.getAttribute('data-jg-name') || uu.name || '');
+        };
+        badge.addEventListener('click', function (e) { try { e.stopPropagation(); } catch (_) {} jgOpenCurrentPhoto(); });
+        badge.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jgOpenCurrentPhoto(); }
+        });
+      }
     }
 
     /* 2) 구역명(INBOUND) 바로 밑에 작업자 이름 */
@@ -2056,6 +2077,21 @@
     if (S.adminTab === 'qr') drawPanelQr();
   }
 
+  /* 2027-01-02 P2-2 — 교대 주기 문구·오프셋 범례를 하드코딩 대신 SH.STATE_LABELS 에서 만든다 */
+  function shiftStateLabels(SH) {
+    try { return (SH && Array.isArray(SH.STATE_LABELS) && SH.STATE_LABELS.length) ? SH.STATE_LABELS.map(String) : []; } catch (_) { return []; }
+  }
+  function shiftPeriodText(SH) {
+    var labels = shiftStateLabels(SH);
+    if (!labels.length) return '6일 주기 주주휴휴야야(주·주·휴·휴·야·야)';
+    var base = labels.map(function (l) { return l.replace(/[0-9]/g, ''); });
+    return labels.length + '일 주기 ' + base.join('') + '(' + base.join('·') + ')';
+  }
+  function shiftOffsetLegend(SH) {
+    var labels = shiftStateLabels(SH);
+    if (!labels.length) return '0=주1 · 1=주2 · 2=야1 · 3=야2 · 4=휴1 · 5=휴2';
+    return labels.map(function (l, i) { return i + '=' + l; }).join(' · ');
+  }
   /* 4조 2교대 편성 설정 — #jgAdmin (가입 승인 탭 안의 접이식 설정 블록) */
   function shiftPanelHtml() {
     var SH = window.JISU_SHIFT || null;
@@ -2071,7 +2107,7 @@
     var shiftTxt = shCtx.shift === 'day' ? '주간 (08:00~18:00)' : '야간 (18:00~08:00)';
     var h = '<details class="jg-shift-details" open><summary>4조 2교대 편성 · 오늘 기준 ' + esc(shCtx.shiftDate) + ' ' + esc(shiftTxt) + '</summary>' +
       '<div class="jg-shift-head"><div class="t">각 조가 오늘(교대일) 현재 어떤 상태인지 고르고 저장하세요</div>' +
-      '<div class="d">6일 주기 주주휴휴야야(주·주·휴·휴·야·야)로 순환하며, 저장하면 기준일과 조별 시작 위치가 즉시 다시 계산되어 아바타·히어로·근무조 배지에 반영됩니다.</div></div>';
+      '<div class="d">' + shiftPeriodText(SH) + '로 순환하며, 저장하면 기준일과 조별 시작 위치가 즉시 다시 계산되어 아바타·히어로·근무조 배지에 반영됩니다.</div></div>';
     SH.CREWS.forEach(function (cr) {
       h += '<div class="jg-shift-row" data-crew="' + esc(cr) + '"><div class="jg-shift-crew">' + esc(cr) + '</div><div class="jg-shift-opts">';
       SH.STATE_LABELS.forEach(function (lbl) {
@@ -2081,7 +2117,7 @@
       h += '</div></div>';
     });
     h += '<button type="button" class="jg-shift-save" data-jg-act="shift-save">저장하고 바로 적용</button>';
-    h += '<div class="jg-shift-prev">저장된 기준일 ' + esc(shCfg.anchorDate) + ' · ' + SH.CREWS.map(function (cr) { return cr + ' ' + shCfg.offsets[cr]; }).join(' / ') + '  (0=주1 · 1=주2 · 2=야1 · 3=야2 · 4=휴1 · 5=휴2)<br>' +
+    h += '<div class="jg-shift-prev">저장된 기준일 ' + esc(shCfg.anchorDate) + ' · ' + SH.CREWS.map(function (cr) { return cr + ' ' + shCfg.offsets[cr]; }).join(' / ') + '  (' + shiftOffsetLegend(SH) + ')<br>' +
       SH.nextDays(6).map(function (r) { return esc(r.date) + '  ' + SH.CREWS.map(function (cr) { return cr + ' ' + r.states[cr].label; }).join(' · '); }).join('\n') + '</div></details>';
     return h;
   }

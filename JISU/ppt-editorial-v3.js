@@ -301,9 +301,9 @@
         { p: 'P3 PRIORITY', title: 'TBM 서명 100%', sub: '교대 직후 5분 내 확인', pct: 100 },
       ],
       finance: [
-        { title: 'Monthly Revenue', value: '미입력', sub: '월 매출 수동 입력' },
-        { title: 'Monthly Expenses', value: '미입력', sub: '월 지출 수동 입력' },
-        { title: 'Monthly Operating Income', value: '미입력', sub: '매출 − 지출 수동 입력' },
+        { title: 'Monthly Revenue', value: 'Jisu needs to study our key performance indicators.', sub: '월 매출 수동 입력' },
+        { title: 'Monthly Expenses', value: 'Jisu needs to study our key performance indicators.', sub: '월 지출 수동 입력' },
+        { title: 'Monthly Operating Income', value: 'Jisu needs to study our key performance indicators.', sub: '매출 − 지출 수동 입력' },
       ],
     };
   }
@@ -725,9 +725,9 @@
       schedules: futureScheds.length ? futureScheds : [{ date: '예정 일정', text: '달력에 등록된 차기 예약 일정이 없습니다.' }],
       actions: actions,
       finance: [
-        { title: 'Monthly Revenue', value: '미입력', sub: '월 매출 수동 입력 (✏️ 편집 가능)' },
-        { title: 'Monthly Expenses', value: '미입력', sub: '월 지출 수동 입력 (✏️ 편집 가능)' },
-        { title: 'Monthly Operating Income', value: '미입력', sub: '매출 − 지출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Revenue', value: 'Jisu needs to study our key performance indicators.', sub: '월 매출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Expenses', value: 'Jisu needs to study our key performance indicators.', sub: '월 지출 수동 입력 (✏️ 편집 가능)' },
+        { title: 'Monthly Operating Income', value: 'Jisu needs to study our key performance indicators.', sub: '매출 − 지출 수동 입력 (✏️ 편집 가능)' },
       ],
     };
   }
@@ -1509,7 +1509,8 @@
         '<div class="ed-crew4">' +
           M.crews.map((c, ci) => {
             const cc = crewColor(c.key, ci);
-            return '<div class="ed-crew-card" style="box-shadow:inset 0 0 0 1px #C9C4B8,inset 4px 0 0 ' + cc + '">' +
+            /* 2027-01-02 수뽕 님 #77216 — 카드 왼쪽 컬러 띠 제거, 1px 전체 테두리만 유지 (점·진행률 바 색은 그대로) */
+            return '<div class="ed-crew-card">' +
               '<div class="ed-crew-top"><b><i class="ed-cdot" style="background:' + cc + '"></i>' + esc(c.key) + '</b><em style="color:' + cc + '">' + fmtPct(c.pct) + '</em></div>' +
               '<div class="ed-crew-sub">등록 ' + c.n + ' · 완료 ' + c.done + ' · 이월 ' + c.carry + '</div>' +
               '<div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div>' +
@@ -1663,7 +1664,7 @@
         '<div class="ed-kcard terra"><div class="ed-klbl">미완료 이월</div><div class="ed-kval sm">' + M.kpi.carry + '건</div><div class="ed-ksub">' + esc(M.kpi.carryDeltaText) + '</div></div>' +
       '</div>' +
       '<div class="ed-fin3">' +
-        M.finance.map((f) => '<div class="ed-fin-card"><div class="ed-fin-en">' + esc(f.title) + '</div><div class="ed-fin-val">' + esc(f.value) + '</div><div class="ed-fin-sub">' + esc(f.sub) + '</div></div>').join('') +
+        M.finance.map((f) => { const finNote = String(f.value).length > 12; return '<div class="ed-fin-card"><div class="ed-fin-en">' + esc(f.title) + '</div><div class="ed-fin-val' + (finNote ? ' note' : '') + '">' + esc(f.value) + '</div><div class="ed-fin-sub">' + esc(f.sub) + '</div></div>'; }).join('') +
       '</div>' +
       '<div class="ed-chart-box">' + cImg('s19', '6대 구역 달성률 요약') + '</div>' +
       edFoot(M.closingFoot, 19)
@@ -2112,7 +2113,7 @@
       const fx = MG + i * 3766000;
       s19 += box(fx, 3060000, 3540000, 1460000, 'FAF7F0', C.rule, 8000, '<a:p/>') +
         txt(fx + 160000, 3180000, 3220000, 220000, para(f.title, 9, C.ochreDark, true, 'l', 'Arial Narrow')) +
-        txt(fx + 160000, 3520000, 3220000, 460000, para(f.value, 18, C.ink, true, 'l')) +
+        txt(fx + 160000, 3520000, 3220000, 460000, para(f.value, (String(f.value).length > 12 ? 11 : 18), C.ink, String(f.value).length > 12 ? false : true, 'l')) +
         txt(fx + 160000, 4120000, 3220000, 220000, para(f.sub, 8.5, C.muted, false, 'l'));
     });
     s19 += addChart(18, 's19', MG + 600000, 4740000, 9872000, 1460000) + foot(M.closingFoot, 19);
@@ -2127,16 +2128,84 @@
       if (!m || !ov || !ov.o || !ov.t || ov.o === ov.t) return;
       const sn = parseInt(m[1], 10);
       if (!edBySlide[sn]) edBySlide[sn] = [];
-      edBySlide[sn].push(ov);
+      edBySlide[sn].push(Object.assign({ __k: k }, ov));
     });
     let editHits = 0;
+    /* 2027-01-02 P0-3 — 같은 원문이 여러 번 나오는 슬라이드(예: 19장 재무 카드 '미입력' 3개)에서
+       일부만 고쳤을 때 문자열 일치만으로 모든 동일 텍스트를 덮어쓰던 버그 수정.
+       · DOM 출현 순서(occ): 지금 그려진 슬라이드의 편집 가능 요소를 순서대로 읽어(자동 원문 __pfAuto 기준),
+         수정 키(s{장}e{순번})의 원문이 그 슬라이드에서 몇 번째 같은 원문인지(ord)를 구한다.
+       · used: 수정 항목 하나가 XML 의 <a:t> 한 곳만 바꾸도록 1회 사용 플래그를 둔다.
+       · DOM 이 없거나 순번을 확인할 수 없으면 종전처럼 <a:t> 순번(e 인덱스) 기준으로 보수적으로 맞춘다. */
+    const edNormPlain_ = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const edDomAuto_ = (() => {
+      try {
+        const sheets = Array.from(document.querySelectorAll('#pfSlide .ed-sheet'));
+        if (!sheets.length) return {};
+        const SKIP = 'svg,button,select,textarea,input,script,style,noscript,[aria-hidden="true"],.jpr-steps,.jpr-pg,.jpr-cov-bars,.jpr-zdot,.jpr-cb,.jpr-src,.jpr-srcgrp,.jpr-hdr-sum,.jpr-cbase,.jpr-evtbl';
+        const out = {};
+        sheets.forEach((sh, si) => {
+          const arr = [];
+          sh.querySelectorAll('*').forEach((el) => {
+            if (!el || el.nodeType !== 1 || el.childElementCount !== 0) return;
+            try { if (el.closest(SKIP)) return; } catch (_) { return; }
+            /* 편집된 칸도 '원래 자동 문구'로 순번을 센다(edApply 가 심어 둔 __pfAuto) */
+            const auto = (el.__pfAuto != null) ? el.__pfAuto : edNormPlain_(el.textContent);
+            const t = edNormPlain_(auto);
+            if (!t || /^[·•∙\-–—|/:：,.()\[\]\s]+$/.test(t)) return;
+            arr.push(t);
+          });
+          out[si + 1] = arr;
+        });
+        return out;
+      } catch (_) { return {}; }
+    })();
     const applyEd = (xml, sn) => {
       const list = edBySlide[sn];
       if (!list || !list.length) return xml;
+      const domTexts = edDomAuto_[sn] || [];
+      const plan = [];
+      list.forEach((ov, li) => {
+        const o = edNormPlain_(ov.o);
+        if (!o) return;
+        const key = String(ov.__k || '');
+        const km = /^s(\d+)e(\d+)$/.exec(key);
+        let ord = -1, byIdx = -1;
+        if (km) {
+          const idx = parseInt(km[2], 10);
+          byIdx = idx;
+          if (domTexts.length && idx < domTexts.length && domTexts[idx] === o) {
+            let c = 0;
+            for (let j = 0; j < idx; j++) if (domTexts[j] === o) c++;
+            ord = c;
+          }
+        }
+        plan.push({ o: o, t: String(ov.t), ord: ord, idx: (byIdx >= 0 ? byIdx : li), used: false });
+      });
+      if (!plan.length) return xml;
+      const occ = {};
+      let tIdx = 0;
       return xml.replace(/<a:t>([^<]*)<\/a:t>/g, (full, inner) => {
         const plain = inner.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-        const hit = list.find((ov) => String(ov.o).replace(/\s+/g, ' ').trim() === plain);
-        if (hit) { editHits++; return '<a:t>' + xEsc(hit.t) + '</a:t>'; }
+        const myIdx = tIdx++;
+        const myOcc = (occ[plain] || 0);
+        occ[plain] = myOcc + 1;
+        let hit = null;
+        /* 1순위: 원문 출현 순번(ord)이 맞는 미사용 항목 */
+        for (let i = 0; i < plan.length; i++) {
+          const p = plan[i];
+          if (p.used || p.o !== plain || p.ord < 0) continue;
+          if (p.ord === myOcc) { hit = p; break; }
+        }
+        /* 2순위(순번 미확인 시): <a:t> 순번(e 인덱스)이 정확히 맞는 미사용 항목 */
+        if (!hit) {
+          for (let i = 0; i < plan.length; i++) {
+            const p = plan[i];
+            if (p.used || p.o !== plain || p.ord >= 0) continue;
+            if (p.idx === myIdx) { hit = p; break; }
+          }
+        }
+        if (hit) { hit.used = true; editHits++; return '<a:t>' + xEsc(hit.t) + '</a:t>'; }
         return full;
       });
     };
@@ -2307,9 +2376,9 @@
       .ed-sched-card span{font-size:11.5px;font-weight:800;color:#8B3F2E;}
       .ed-sched-card b{font-size:13.5px;color:#2A211B;}
       .ed-act-card{background:#F0E8DD;border-radius:10px;padding:12px 15px;box-shadow:inset 0 0 0 1px #C9C4B8;display:flex;flex-direction:column;gap:4px;}
-      .ed-act-card.p1{background:#EEDFD3;box-shadow:inset 0 0 0 1px #C9C4B8,inset 4px 0 0 #8B3F2E;}
-      .ed-act-card.p2{background:#F0E8DD;box-shadow:inset 0 0 0 1px #C9C4B8,inset 4px 0 0 #C8872B;}
-      .ed-act-card.p3{background:#E3E1D6;box-shadow:inset 0 0 0 1px #C9C4B8,inset 4px 0 0 #4A5635;}
+      .ed-act-card.p1{background:#EEDFD3;box-shadow:inset 0 0 0 1px #C9C4B8;}
+      .ed-act-card.p2{background:#F0E8DD;box-shadow:inset 0 0 0 1px #C9C4B8;}
+      .ed-act-card.p3{background:#E3E1D6;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-act-p{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#8B3F2E;}
       .ed-act-card.p3 .ed-act-p{color:#4A5635;}
       .ed-act-card b{font-size:14px;color:#2A211B;}
@@ -2319,6 +2388,8 @@
       .ed-fin-card{background:#FAF7F0;border-radius:10px;padding:13px 15px;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-fin-en{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#7D4F0C;}
       .ed-fin-val{font-size:18px;font-weight:800;color:#2A211B;margin:6px 0 4px;}
+      /* 2027-01-02 #77216 — S19 재무 카드 장문 안내 문구(미입력 대체): 큰 숫자급보다 확연히 작고 차분하게 */
+      .ed-fin-val.note{font-size:13.5px;font-weight:600;line-height:1.38;letter-spacing:-.005em;color:#3E362E;margin:7px 0 5px;white-space:normal;overflow-wrap:break-word;}
       .ed-fin-sub{font-size:11px;color:#5D5249;}
       .ed-empty{padding:24px 12px;text-align:center;color:#5D5249;font-size:12.5px;}
       @media (max-width:860px){

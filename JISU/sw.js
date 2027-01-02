@@ -17,6 +17,17 @@ function clearAppBadgeSafe(){
   }catch(_){}
   return Promise.resolve();
 }
+/* 2027-01-02 P1-7 — 메인 대시보드 탭(/POSCO-M/JISU/ · /POSCO-M/JISU/index.html)만 대상으로 한다.
+   독립 서브페이지(admin.html·signup.html·admin-kpi-kakao.html·shift-manager.html·warehouse-3d.html) 탭을
+   대시보드로 가로채 알림 팝업·이동을 시키지 않는다. */
+function isJisuDashboardPath(pathname) {
+  try {
+    var p = String(pathname || '');
+    if (p.indexOf('/POSCO-M/JISU/') !== 0) return false;
+    var rest = p.slice('/POSCO-M/JISU/'.length);
+    return rest === '' || rest === 'index.html';
+  } catch (_) { return false; }
+}
 /* 열려 있는 관리자 창에 바로 알린다 — 새로고침 없이 통화 알림 팝업이 뜨게 (2026-12-05) */
 function tellAdminClients(message) {
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -25,7 +36,7 @@ function tellAdminClients(message) {
           if (!client.url.includes('/POSCO-M/JISU/')) continue;
           var cu = new URL(client.url);
           if (cu.origin !== self.location.origin) continue;              /* 다른 출처 주소를 쓰는 창은 건너뛴다 (2026-12-17) */
-          if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;     /* 관리자·가입 탭은 대시보드 창이 아니다 */
+          if (!isJisuDashboardPath(cu.pathname)) continue;               /* 2027-01-02 P1-7 — 메인 대시보드 탭만 (서브페이지 탭 제외) */
           if (cu.searchParams.get('zone')) continue;   /* 작업자 구역 창에는 띄우지 않는다 */
           client.postMessage(message);
         } catch (_) {}
@@ -149,8 +160,8 @@ function tellAdminClients(message) {
           let cu = null;
           try { cu = new URL(client.url); } catch (_) { continue; }
           if (cu.origin !== self.location.origin) continue;              /* 다른 출처 주소를 쓰는 창은 건너뛴다 (2026-12-17) */
-          /* 관리자 승인(admin.html)·가입(signup.html) 탭을 대시보드 창으로 오인해 포커스하지 않는다 */
-          if (/\/(admin|signup)\.html$/.test(cu.pathname)) continue;
+          /* 2027-01-02 P1-7 — 관리자·가입·KPI카카오·편성관리·창고3D 같은 서브페이지 탭은 대시보드 창이 아니다 */
+          if (!isJisuDashboardPath(cu.pathname)) continue;
           const cz = cu.searchParams.get('zone');
           /* 통화 알림은 관리자 화면(?zone= 없는 창)에서만 연다. 구역 작업자 창에는 띄우지 않는다. */
           if (chiefCall && !cz) return chiefCallInClient(client, targetUrl);
@@ -164,3 +175,5 @@ function tellAdminClients(message) {
     ])
   );
 });
+/* 테스트·검증용 (ServiceWorker 전역에는 영향 없음) */
+if (typeof self !== 'undefined') { self.__jisuIsDashboardPath = isJisuDashboardPath; }

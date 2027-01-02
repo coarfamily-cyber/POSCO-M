@@ -1884,7 +1884,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="./roster-sync.js?v=202701020846"></script>
+  <script src="./roster-sync.js?v=202701021400"></script>
 
   <script>
     (function () {
@@ -2484,7 +2484,8 @@
           if (ovRole) ov.role = ovRole;
           else delete ov.role;
           ov.metaUpdatedAt = Number(w.metaUpdatedAt) || 0;
-          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ovRole) delete out[key];
+          /* 2027-01-02 P0-1 — 미배정(group·shift 비움)도 metaUpdatedAt 이 있으면 override 를 남겨 RTDB 로 삭제 전파가 되게 한다 */
+          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ovRole && !(Number(ov.metaUpdatedAt) > 0)) delete out[key];
           else out[key] = ov;
         });
         /* 승인 목록을 받은 상태면 목록에 없는 계정의 덮어쓰기는 정리 */
@@ -3971,7 +3972,8 @@
           if (w.roleOverride) ov.role = w.roleOverride;
           else delete ov.role;
           ov.metaUpdatedAt = Math.max(Number(ov.metaUpdatedAt) || 0, now);
-          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ov.role) delete state.authOverrides[key];
+          /* 2027-01-02 P0-1 — 미배정 해제도 metaUpdatedAt 이 있으면 override 를 유지해 다른 기기로 전파한다 */
+          if (!ov.group && !(Number(ov.avatarUpdatedAt) > 0) && !ov.role && !(Number(ov.metaUpdatedAt) > 0)) delete state.authOverrides[key];
           else state.authOverrides[key] = ov;
         }
         syncLeaderLinks(); /* 2027-01-01 리더로 연동된 근무자의 초상화·역할이 바뀌면 리더 카드도 즉시 갱신 */
@@ -4357,6 +4359,12 @@
         try {
           if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.clearDeletions === "function") {
             window.JISU_ROSTER_SYNC.clearDeletions();
+          }
+        } catch (err) {}
+        /* 2027-01-02 P0-2 — 초기화 시 원격 RTDB 로스터도 함께 비워 재동기화로 기존 편성이 되살아나지 않게 한다 */
+        try {
+          if (window.JISU_ROSTER_SYNC && typeof window.JISU_ROSTER_SYNC.clearRemote === "function") {
+            window.JISU_ROSTER_SYNC.clearRemote();
           }
         } catch (err) {}
         resetModal.classList.remove("open");
