@@ -1,5 +1,5 @@
 const webpush = require('web-push');
-const { verifyIdToken, checkTokenAccount, dbAccessToken } = require('../lib/jisu-auth');
+const { verifyIdToken, checkTokenAccount, dbAccessToken, dbUrl } = require('../lib/jisu-auth');
 
 // 구독 목록 읽기: 서비스 계정 토큰이 있으면 붙이고, 없거나 거부되면 기존처럼 인증 없이 다시 시도
 async function readDb(url, tok) {
@@ -15,8 +15,8 @@ async function readDb(url, tok) {
   return (await r2.json()) || {};
 }
 
-const RTDB_SUBS = 'https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app/jisu/pushSubs';
-const RTDB_FLAT = 'https://posco-m-jisu-default-rtdb.asia-southeast1.firebasedatabase.app/jisu/push_subs';
+const RTDB_SUBS = dbUrl() + '/jisu/pushSubs';
+const RTDB_FLAT = dbUrl() + '/jisu/push_subs';
 
 const ALLOWED_ORIGIN = 'https://coarfamily-cyber.github.io';
 const ALLOWED_URL_PREFIX = 'https://coarfamily-cyber.github.io/POSCO-M/';

@@ -2249,10 +2249,22 @@
       function bootAuthMirror() {
         if (authMirrorBound) return;
         authMirrorBound = true;
+        var parentDoc = null;
+        var onParentAuthRefresh = function () { try { refreshAuthFromLiveSources(); } catch (err) {} };
         try {
           if (window.parent && window.parent !== window && window.parent.document) {
-            window.parent.document.addEventListener("jisu-auth-changed", function () { try { refreshAuthFromLiveSources(); } catch (err) {} });
-            window.parent.document.addEventListener("visibilitychange", function () { try { refreshAuthFromLiveSources(); } catch (err) {} });
+            parentDoc = window.parent.document;
+            parentDoc.addEventListener("jisu-auth-changed", onParentAuthRefresh);
+            parentDoc.addEventListener("visibilitychange", onParentAuthRefresh);
+            window.addEventListener("pagehide", function () {
+              try {
+                if (parentDoc) {
+                  parentDoc.removeEventListener("jisu-auth-changed", onParentAuthRefresh);
+                  parentDoc.removeEventListener("visibilitychange", onParentAuthRefresh);
+                }
+                if (authPollTimer) { clearInterval(authPollTimer); authPollTimer = null; }
+              } catch (_) {}
+            }, { once: true });
           }
         } catch (err) {}
         window.addEventListener("storage", function (ev) {
