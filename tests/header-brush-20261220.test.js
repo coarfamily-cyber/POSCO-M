@@ -111,7 +111,8 @@ test('④ CSS — 실제 붓터치 WebP 레이어(cover) · 주간/야간 자동
   assert.match(body, /\.enscape-header \.enscape-logo-badge \{ position: relative !important; z-index: 3 !important; \}/, '로고 배지 z3 규칙이 없다');
   assert.match(body, /html\.svg-no-filter body[^{]*\.inb-hdr-brush-svg \{ display: none !important; filter: none !important; \}/, 'svg-no-filter 폴백이 없다');
   /* 주간 토큰 (루트) — day.webp + 크림/피치 그라데이션 폴백 · multiply 0.16 */
-  assert.match(body, /html\.pastel-ui \{ --ib-hdr-brush-img: url\("\.\/assets\/inbound-hdr-brush-day\.webp\?v=20261220"\); --ib-hdr-brush-bg: radial-gradient\([^;]*rgba\(252, 224, 198, 0\.72\)[^;]*rgba\(238, 223, 200, 0\.66\)[^;]*linear-gradient\(128deg, #faf2e1 0%, #f8e5cf 42%, #f1e6d2 74%, #faf7e6 100%\); --ib-hdr-brush-blend: multiply; --ib-hdr-brush-opacity: 0\.16; \}/, '주간 붓터치 토큰이 다르다');
+  /* 2027-01-02 주간 팝업 배경 = 달력 모달 리넨 베이지(#ece8dc → #e0d6c6) — 웨이브 토큰(--ib-wave-c1/c2)도 같은 톤 */
+  assert.match(body, /html\.pastel-ui \{ --ib-wave-c1: #ece8dc; --ib-wave-c2: #eae5d8; --ib-hdr-brush-img: url\("\.\/assets\/inbound-hdr-brush-day\.webp\?v=20261220"\); --ib-hdr-brush-bg: radial-gradient\([^;]*rgba\(252, 224, 198, 0\.72\)[^;]*rgba\(238, 223, 200, 0\.66\)[^;]*linear-gradient\(128deg, #faf2e1 0%, #f8e5cf 42%, #f1e6d2 74%, #ece8dc 100%\); --ib-hdr-brush-blend: multiply; --ib-hdr-brush-opacity: 0\.16; \}/, '주간 붓터치 토큰이 다르다');
   /* 야간 토큰 (야간 테마 루트 블록) — night.webp · screen 0.14 */
   const nightTok = INDEX.match(/html\.pastel-ui\.ib-night-glow \{([\s\S]*?)\}/);
   assert.ok(nightTok, '야간 테마 토큰 블록이 없다');

@@ -215,7 +215,9 @@ test('② 전 구역 히어로 — 공통 CSS(.hotspot-wrapper[id^="hotspot-"]) 
   assert.equal(/0 0 480 42|M0,18 C90,4 165,36 270,22/.test(INDEX), false, '예전 납작한 물결(viewBox 480 42)이 남아 있다');
   assert.equal(/class="inb-hero-file"[^>]*capture/.test(INDEX), false, '히어로 파일 입력에 capture 가 있다');
   /* 파스텔 카드 배경 공유 확인 — 웨이브 색상이 모든 구역 카드에 맞는다 */
-  assert.ok(/html\.pastel-ui\s*\{[^}]*--pv-bg-top:\s*#faf7e6;/.test(INDEX), '--pv-bg-top #faf7e6 토큰이 없다');
+  /* 2027-01-02 수뽕 님 "아니 달력 배경색으로" — 주간 카드 배경 = 달력 모달 리넨 베이지(#ece8dc → #e0d6c6) */
+  assert.ok(/html\.pastel-ui\s*\{[^}]*--pv-bg-top:\s*#ece8dc;/.test(INDEX), '--pv-bg-top #ece8dc 토큰이 없다');
+  assert.ok(/html\.pastel-ui\s*\{[^}]*--pv-bg-bottom:\s*#e0d6c6;/.test(INDEX), '--pv-bg-bottom #e0d6c6 토큰이 없다');
   assert.ok(INDEX.includes('.hotspot-wrapper[id^="hotspot-"] > .expand-card {\n  background: linear-gradient(180deg, var(--pv-bg-top) 0%, var(--pv-bg-bottom) 100%) !important;'), '전 구역 카드 공통 배경 그라디언트 규칙이 없다');
   /* 기본 이미지: 480px 투명 WebP */
   const buf = fs.readFileSync(path.join(ROOT, 'JISU', 'assets', 'inbound-hero-default.webp'));
