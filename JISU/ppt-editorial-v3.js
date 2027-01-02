@@ -30,6 +30,17 @@
     brown: '#6B4E3D',
   };
 
+  /* ── 2027-01-02 WCAG AA 글자 대비 보정 — 슬라이드 배경 #F3EEE3 기준 4.5:1 이상 (#78006 수뽕 님 "[글자 대비 5색만]").
+     채움·배경·막대·테두리·테마 색은 기존 값을 그대로 두고, 글자(color·fillText·.pptx para)에만 아래 진한 파생색을 쓴다. */
+  const INK_AA = {
+    '#9AA17A': '#5A6242', /* 2.34:1 → 5.57:1 (보조 세이지) */
+    '#C8872B': '#7D4F0C', /* 2.61:1 → 6.06:1 (2조 오커) */
+    '#B9837D': '#824F4A', /* 2.75:1 → 5.73:1 (4조 로즈) */
+    '#737C5A': '#4A5635', /* 3.81:1 → 6.79:1 (올리브) */
+    '#B65D37': '#8B3F2E', /* 3.94:1 → 6.37:1 (3조 테라코타) */
+  };
+  const inkAA = (c) => INK_AA[String(c || '').toUpperCase()] || c;
+
   /* ── 2027-01-02 수뽕 님 승인 '작업(구역)별 공식 10색 — 2안 DOPELY 뮤트' — index.html #cal-zone-palette(.c-*)·달력 범례와 같은 값.
      출고 #D99B66 · 입고 #78A3C4 · 포장 #CBD0C9(테두리 #9AA098·글자 #3F4640) · 생산 #D399A9 · 환경 #7FA08A ·
      피치 #9E785D · 특이사항 #9B8AAE · 공지 #F0E6C8(경계 #C8B978·글자 #4A3F20) · 긴급 #CC7368 · 기록 #545861
@@ -972,7 +983,7 @@
         /* 2027-01-02 2안 DOPELY 뮤트 — 구역별 공식 10색: 출고 #D99B66 · 입고 #78A3C4 · 포장 #CBD0C9(테두리 #9AA098) · 생산 #D399A9 · 환경 #7FA08A · 피치 #9E785D */
         const zst = zoneSty(z.key, z.label);
         const col = zst ? zst.c : (df >= 0 ? C.sage : (df >= -3 ? C.ochre : C.terra));
-        const ink = zst ? zst.ink : col;
+        const ink = zst ? zst.ink : inkAA(col); /* 글자색만 AA 보정 — 막대 채움(col)은 기존 색 유지 */
         const bx = Math.min(zx, x1), bw = Math.max(3, Math.abs(x1 - zx));
         ctx.fillStyle = col;
         ctx.fillRect(bx, cy - bh / 2, bw, bh);
@@ -1037,7 +1048,7 @@
         [[x1, y1, v1, 'right', -18], [x2, y2, v2, 'left', 18]].forEach((pt) => {
           ctx.fillStyle = C.bg; ctx.strokeStyle = col; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(pt[0], pt[1], 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = pt[3] === 'left' ? col : C.ink;
+          ctx.fillStyle = pt[3] === 'left' ? inkAA(col) : C.ink; /* 글자색만 AA 보정 — 선·원 stroke(col)은 기존 색 유지 */
           ctx.font = fSans(22, true); ctx.textAlign = pt[3];
           ctx.fillText(fmtN(pt[2]) + unit, pt[0] + pt[4], pt[1]);
         });
@@ -1141,9 +1152,9 @@
           ctx.fillStyle = C.terra;
           ctx.fillRect(lx, cy - bh / 2, Math.max(3, zx - lx), bh);
         }
-        ctx.fillStyle = cc; ctx.font = fSans(18, true); ctx.textAlign = 'right';
+        ctx.fillStyle = inkAA(cc); ctx.font = fSans(18, true); ctx.textAlign = 'right';
         ctx.fillText(c.key, L - 16, cy);
-        ctx.fillStyle = cc; ctx.font = fSans(16, true); ctx.textAlign = 'left';
+        ctx.fillStyle = inkAA(cc); ctx.font = fSans(16, true); ctx.textAlign = 'left';
         ctx.fillText('+' + fmtPct(c.pct), rx + 10, cy);
         ctx.fillStyle = c.carryRate > 0 ? C.terra : C.muted; ctx.textAlign = 'right';
         ctx.fillText((c.carryRate > 0 ? '-' : '') + fmtPct(c.carryRate), (c.carryRate > 0 ? lx : zx) - 10, cy);
@@ -1511,7 +1522,7 @@
             const cc = crewColor(c.key, ci);
             /* 2027-01-02 수뽕 님 #77216 — 카드 왼쪽 컬러 띠 제거, 1px 전체 테두리만 유지 (점·진행률 바 색은 그대로) */
             return '<div class="ed-crew-card">' +
-              '<div class="ed-crew-top"><b><i class="ed-cdot" style="background:' + cc + '"></i>' + esc(c.key) + '</b><em style="color:' + cc + '">' + fmtPct(c.pct) + '</em></div>' +
+              '<div class="ed-crew-top"><b><i class="ed-cdot" style="background:' + cc + '"></i>' + esc(c.key) + '</b><em style="color:' + inkAA(cc) + '">' + fmtPct(c.pct) + '</em></div>' +
               '<div class="ed-crew-sub">등록 ' + c.n + ' · 완료 ' + c.done + ' · 이월 ' + c.carry + '</div>' +
               '<div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div>' +
             '</div>';
@@ -1520,7 +1531,7 @@
         '<div class="ed-panel center">' +
           '<div class="ed-ptitle">주·야간 교대 비중</div>' +
           cImg('s10', '주야간 교대 비중 도넛') +
-          '<div class="ed-dn-legend"><span style="color:' + CREW_DAY + '"><i style="background:' + CREW_DAY + '"></i>주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)</span><span style="color:' + CREW_NIGHT + '"><i style="background:' + CREW_NIGHT + '"></i>야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)</span></div>' +
+          '<div class="ed-dn-legend"><span style="color:' + inkAA(CREW_DAY) + '"><i style="background:' + CREW_DAY + '"></i>주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)</span><span style="color:' + inkAA(CREW_NIGHT) + '"><i style="background:' + CREW_NIGHT + '"></i>야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)</span></div>' +
         '</div>' +
       '</div>' +
       edFoot(M.footNote, 10)
@@ -1568,7 +1579,7 @@
             (M.tbm.crews.length
               ? M.tbm.crews.map((c, ci) => {
                   const cc = crewColor(c.key, ci);
-                  return '<div class="ed-tbm-row"><div class="ed-tbm-hd"><span style="color:' + cc + '">' + esc(c.key) + ' (' + c.signed + '/' + c.total + ')</span><b style="color:' + cc + '">' + fmtPct(c.pct) + '</b></div><div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div></div>';
+                  return '<div class="ed-tbm-row"><div class="ed-tbm-hd"><span style="color:' + inkAA(cc) + '">' + esc(c.key) + ' (' + c.signed + '/' + c.total + ')</span><b style="color:' + inkAA(cc) + '">' + fmtPct(c.pct) + '</b></div><div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div></div>';
                 }).join('')
               : '<div class="ed-empty">기간 내 TBM 서명 집계 기록이 없습니다.</div>') +
           '</div>' +
@@ -1957,8 +1968,8 @@
       const cc = crewColor(c.key, i);
       s10 += box(cx, cy, 3180000, 1960000, C.card, C.rule, 8000, '<a:p/>') +
         box(cx + 160000, cy + 230000, 130000, 130000, cc, null, 50000, '<a:p/>') +
-        txt(cx + 330000, cy + 160000, 1040000, 320000, para(c.key, 15, cc, true, 'l')) +
-        txt(cx + 1500000, cy + 160000, 1520000, 320000, para(fmtPct(c.pct), 16, cc, true, 'r')) +
+        txt(cx + 330000, cy + 160000, 1040000, 320000, para(c.key, 15, inkAA(cc), true, 'l')) +
+        txt(cx + 1500000, cy + 160000, 1520000, 320000, para(fmtPct(c.pct), 16, inkAA(cc), true, 'r')) +
         txt(cx + 160000, cy + 640000, 2860000, 260000, para('등록 ' + c.n + ' · 완료 ' + c.done + ' · 이월 ' + c.carry, 9.5, C.muted, false, 'l')) +
         box(cx + 160000, cy + 1140000, 2860000, 160000, C.stone, null, 45000, '<a:p/>') +
         (c.pct > 0 ? box(cx + 160000, cy + 1140000, Math.max(120000, Math.round(2860000 * Math.min(100, c.pct) / 100)), 160000, cc, null, 45000, '<a:p/>') : '') +
@@ -1967,8 +1978,8 @@
     s10 += box(MG + 6860000, 1560000, 4212000, 4140000, C.card, C.rule, 8000, '<a:p/>') +
       txt(MG + 7060000, 1720000, 3812000, 260000, para('주·야간 교대 비중', 11, C.ink, true, 'ctr')) +
       addChart(9, 's10', MG + 7120000, 2120000, 3692000, 2550000) +
-      txt(MG + 7060000, 4860000, 3812000, 240000, para('주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)', 10, CREW_DAY, true, 'ctr')) +
-      txt(MG + 7060000, 5180000, 3812000, 240000, para('야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)', 10, CREW_NIGHT, true, 'ctr')) +
+      txt(MG + 7060000, 4860000, 3812000, 240000, para('주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)', 10, inkAA(CREW_DAY), true, 'ctr')) +
+      txt(MG + 7060000, 5180000, 3812000, 240000, para('야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)', 10, inkAA(CREW_NIGHT), true, 'ctr')) +
       foot(M.footNote, 10);
     slides.push(s10);
 
@@ -2016,8 +2027,8 @@
     M.tbm.crews.forEach((c, i) => {
       const ty = 2900000 + i * 720000;
       const cc = crewColor(c.key, i);
-      s14 += txt(MG + 4840000, ty, 3800000, 240000, para(c.key + ' (' + c.signed + '/' + c.total + ')', 10, cc, true, 'l')) +
-        txt(MG + 9200000, ty, 1652000, 240000, para(fmtPct(c.pct), 10.5, cc, true, 'r')) +
+      s14 += txt(MG + 4840000, ty, 3800000, 240000, para(c.key + ' (' + c.signed + '/' + c.total + ')', 10, inkAA(cc), true, 'l')) +
+        txt(MG + 9200000, ty, 1652000, 240000, para(fmtPct(c.pct), 10.5, inkAA(cc), true, 'r')) +
         box(MG + 4840000, ty + 300000, 6012000, 150000, C.stone, null, 45000, '<a:p/>') +
         (c.pct > 0 ? box(MG + 4840000, ty + 300000, Math.max(120000, Math.round(6012000 * Math.min(100, c.pct) / 100)), 150000, cc, null, 45000, '<a:p/>') : '');
     });
@@ -2086,8 +2097,8 @@
       const ac = i === 0 ? C.terra : (i === 1 ? C.ochre : C.olive);
       const abg = i === 0 ? C.cardSoft : (i === 1 ? C.card : C.cardSage);
       s18 += box(MG + 4860000, ay, 6212000, 1340000, abg, C.rule, 8000, '<a:p/>') +
-        txt(MG + 5060000, ay + 120000, 2400000, 220000, para(a.p, 8.5, ac, true, 'l', 'Arial Narrow')) +
-        txt(MG + 8800000, ay + 120000, 2072000, 220000, para('목표 강도 ' + a.pct + '%', 9, ac, true, 'r')) +
+        txt(MG + 5060000, ay + 120000, 2400000, 220000, para(a.p, 8.5, inkAA(ac), true, 'l', 'Arial Narrow')) +
+        txt(MG + 8800000, ay + 120000, 2072000, 220000, para('목표 강도 ' + a.pct + '%', 9, inkAA(ac), true, 'r')) +
         txt(MG + 5060000, ay + 400000, 5812000, 300000, para(a.title, 13, C.ink, true, 'l')) +
         txt(MG + 5060000, ay + 740000, 5812000, 240000, para(a.sub, 9.5, C.muted, false, 'l')) +
         box(MG + 5060000, ay + 1060000, 5812000, 120000, C.stone, null, 45000, '<a:p/>') +
