@@ -30,21 +30,21 @@
     brown: '#6B4E3D',
   };
 
-  /* ── 2027-01-02 수뽕 님 지정 '작업(구역)별 공식 10색' — index.html #cal-zone-palette(.c-*)·달력 범례와 같은 값.
-     출고 #FF8A00 · 입고 #0686EF · 포장 #CBD5E1(테두리 #64748B·글자 #475569) · 생산 #EC4899 · 환경 #059669 ·
-     피치 #9A5219 · 특이사항 #7C3AED · 공지 #FBF6D3(경계 #C8B978·글자 #5A4A18) · 긴급 #FB433A · 기록 #0B0E14
+  /* ── 2027-01-02 수뽕 님 승인 '작업(구역)별 공식 10색 — 2안 DOPELY 뮤트' — index.html #cal-zone-palette(.c-*)·달력 범례와 같은 값.
+     출고 #D99B66 · 입고 #78A3C4 · 포장 #CBD0C9(테두리 #9AA098·글자 #3F4640) · 생산 #D399A9 · 환경 #7FA08A ·
+     피치 #9E785D · 특이사항 #9B8AAE · 공지 #F0E6C8(경계 #C8B978·글자 #4A3F20) · 긴급 #CC7368 · 기록 #545861
      모달(HTML)·캔버스 차트·.pptx(OOXML)가 모두 이 표 하나를 쓴다. */
   const ZC = {
-    outbound:    { c: '#FF8A00', ink: '#FF8A00', base: '#FF8A00', fg: '#0B1200' },
-    inbound:     { c: '#0686EF', ink: '#0686EF', base: '#0686EF', fg: '#FFFFFF' },
-    packaging:   { c: '#CBD5E1', ink: '#475569', base: '#CBD5E1', fg: '#0B1200', edge: '#64748B' },
-    production:  { c: '#EC4899', ink: '#EC4899', base: '#EC4899', fg: '#FFFFFF' },
-    environment: { c: '#059669', ink: '#059669', base: '#059669', fg: '#FFFFFF' },
-    pitch:       { c: '#9A5219', ink: '#9A5219', base: '#9A5219', fg: '#FFFFFF' },
-    memo:        { c: '#7C3AED', ink: '#7C3AED', base: '#7C3AED', fg: '#FFFFFF' },
-    notice:      { c: '#FBF6D3', ink: '#5A4A18', base: '#FBF6D3', fg: '#5A4A18', edge: '#C8B978' },
-    urgent:      { c: '#FB433A', ink: '#FB433A', base: '#FB433A', fg: '#FFFFFF' },
-    record:      { c: '#0B0E14', ink: '#0B0E14', base: '#0B0E14', fg: '#F8FAFC' },
+    outbound:    { c: '#D99B66', ink: '#D99B66', base: '#D99B66', fg: '#FFFFFF' },
+    inbound:     { c: '#78A3C4', ink: '#78A3C4', base: '#78A3C4', fg: '#FFFFFF' },
+    packaging:   { c: '#CBD0C9', ink: '#3F4640', base: '#CBD0C9', fg: '#3F4640', edge: '#9AA098' },
+    production:  { c: '#D399A9', ink: '#D399A9', base: '#D399A9', fg: '#FFFFFF' },
+    environment: { c: '#7FA08A', ink: '#7FA08A', base: '#7FA08A', fg: '#FFFFFF' },
+    pitch:       { c: '#9E785D', ink: '#9E785D', base: '#9E785D', fg: '#FFFFFF' },
+    memo:        { c: '#9B8AAE', ink: '#9B8AAE', base: '#9B8AAE', fg: '#FFFFFF' },
+    notice:      { c: '#F0E6C8', ink: '#4A3F20', base: '#F0E6C8', fg: '#4A3F20', edge: '#C8B978' },
+    urgent:      { c: '#CC7368', ink: '#CC7368', base: '#CC7368', fg: '#FFFFFF' },
+    record:      { c: '#545861', ink: '#545861', base: '#545861', fg: '#FFFFFF' },
   };
   /* 합산 분류(생산·포장·피치 = 기타) — DOPELY 05 Botanical Warm MUSHROOM 계열 뉴트럴 */
   const ZOTHER = { c: '#B8A99A', ink: '#6B6157' };
@@ -969,7 +969,7 @@
         const cy = T + slot * (i + 0.5);
         const df = r1(z.pct - 95);
         const x1 = xOf(df);
-        /* 2027-01-02 — 구역별 공식 10색: 출고 #FF8A00 · 입고 #0686EF · 포장 #CBD5E1(테두리 #64748B) · 생산 #EC4899 · 환경 #059669 · 피치 #9A5219 */
+        /* 2027-01-02 2안 DOPELY 뮤트 — 구역별 공식 10색: 출고 #D99B66 · 입고 #78A3C4 · 포장 #CBD0C9(테두리 #9AA098) · 생산 #D399A9 · 환경 #7FA08A · 피치 #9E785D */
         const zst = zoneSty(z.key, z.label);
         const col = zst ? zst.c : (df >= 0 ? C.sage : (df >= -3 ? C.ochre : C.terra));
         const ink = zst ? zst.ink : col;
@@ -1203,14 +1203,14 @@
       const { cv, ctx, w, h } = mkCanvas(1180, 490);
       const zs = M.zones.slice(0, 6);
       const gap = 22, cw = (w - gap * 2) / 3, ch = (h - gap) / 2;
-      /* 구역별 공식 10색(선·배경·채움) — 출고 FF8A00 · 입고 0686EF · 포장 CBD5E1 · 생산 EC4899 · 환경 059669 · 피치 9A5219 */
+      /* 구역별 2안 DOPELY 뮤트 10색(선·배경·채움) — 출고 D99B66 · 입고 78A3C4 · 포장 CBD0C9(선 9AA098) · 생산 D399A9 · 환경 7FA08A · 피치 9E785D */
       const cols = {
-        outbound:    ['#FF8A00', '#FDEEDD', 'rgba(255,138,0,0.16)'],
-        inbound:     ['#0686EF', '#E4F1FC', 'rgba(6,134,239,0.15)'],
-        packaging:   ['#64748B', '#EDF0F4', 'rgba(203,213,225,0.45)'],
-        production:  ['#EC4899', '#FCE6F3', 'rgba(236,72,153,0.15)'],
-        environment: ['#059669', '#E1F3EC', 'rgba(5,150,105,0.15)'],
-        pitch:       ['#9A5219', '#F3E7DB', 'rgba(154,82,25,0.15)'],
+        outbound:    ['#D99B66', '#F6E6D9', 'rgba(217,155,102,0.20)'],
+        inbound:     ['#78A3C4', '#DDE8F0', 'rgba(120,163,196,0.20)'],
+        packaging:   ['#9AA098', '#EDEFEA', 'rgba(203,208,201,0.55)'],
+        production:  ['#D399A9', '#F4E6EA', 'rgba(211,153,169,0.20)'],
+        environment: ['#7FA08A', '#DFE7E2', 'rgba(127,160,138,0.20)'],
+        pitch:       ['#9E785D', '#E7DDD6', 'rgba(158,120,93,0.20)'],
       };
       const palFallback = [C.olive, '#E4E2D8', 'rgba(74,86,53,0.18)'];
       const lblFirst = M.daily.length ? M.daily[0].label : '';
@@ -1601,7 +1601,7 @@
     /* 16 Issues & Memo — 모달·PPTX 공용 issueBarSegs()로 분모·조각 폭·색을 일치시킨다 */
     const iss16 = issueBarSegs(M.issues);
     const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
-    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #7C3AED · 미완료(긴급) #FB433A · 확인·완료 */
+    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #9B8AAE · 미완료(긴급) #CC7368 · 확인·완료 */
     const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
     const iss16Keys = ['unacked', 'pending', 'done'];
     const s16 = edSheet(16,
@@ -1749,7 +1749,7 @@
       const trs = rows.map((r, ri) =>
         '<a:tr h="' + rh + '">' + r.map((cell, ci) => {
           const bg = ri === 0 ? hx(C.ink) : (ri % 2 ? 'FAF7F0' : hx(C.bg));
-          /* 셀에 { t:'문구', c:'#FF8A00' } 를 주면 그 칸 글자색만 바꾼다(2027-01-02 구역색 비중 숫자) */
+          /* 셀에 { t:'문구', c:'#D99B66' } 를 주면 그 칸 글자색만 바꾼다(2027-01-02 2안 구역색 비중 숫자) */
           const cellC = (cell && typeof cell === 'object') ? cell.c : null;
           const cellT = (cell && typeof cell === 'object') ? cell.t : cell;
           const fg = ri === 0 ? 'F3EEE3' : hx(cellC || C.ink);
@@ -2046,7 +2046,7 @@
     /* 16 Issues & Memo — 모달과 같은 issueBarSegs(): 같은 분모·같은 조각 폭(%)·같은 색 */
     const iss16 = issueBarSegs(M.issues);
     const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
-    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #7C3AED · 미완료(긴급) #FB433A · 확인·완료 */
+    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #9B8AAE · 미완료(긴급) #CC7368 · 확인·완료 */
     const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
     const iRows = [['구분', '구역', '이슈 내용', '상태']].concat(
       M.issues.rows.length ? M.issues.rows.map((r) => [r.kind, r.zone, r.text, r.state]) : [['—', '—', '기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)', '—']]
@@ -2284,10 +2284,10 @@
       .ed-env-card{background:#F0E8DD;border-radius:10px;padding:14px 16px;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-env-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
       .ed-env-hd b{font-size:14px;color:#2A211B;}
-      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#059669;}
+      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#7FA08A;}
       .ed-segs{display:flex;gap:6px;height:14px;margin-bottom:8px;}
       .ed-segs i{flex:1;border-radius:4px;background:#DDD6C8;}
-      .ed-segs i.done{background:#059669;}
+      .ed-segs i.done{background:#7FA08A;}
       .ed-segs i.work{background:#C8872B;}
       .ed-env-sub{font-size:11.5px;color:#5D5249;}
       .ed-iss-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#DDD6C8;}
@@ -2299,9 +2299,9 @@
       .ed-tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:800;}
       .ed-tag.terra{background:#EEDFD3;color:#8B3F2E;}
       .ed-tag.sage{background:#E3E1D6;color:#4A5635;}
-      .ed-tag.k-urgent{background:#FB433A;color:#FFFFFF;}
-      .ed-tag.k-memo{background:#7C3AED;color:#FFFFFF;}
-      .ed-tag.k-environment{background:#059669;color:#FFFFFF;}
+      .ed-tag.k-urgent{background:#CC7368;color:#FFFFFF;}
+      .ed-tag.k-memo{background:#9B8AAE;color:#FFFFFF;}
+      .ed-tag.k-environment{background:#7FA08A;color:#FFFFFF;}
       .ed-sched-list,.ed-act-list{display:flex;flex-direction:column;gap:10px;}
       .ed-sched-card{background:#F0E8DD;border-radius:10px;padding:12px 14px;box-shadow:inset 0 0 0 1px #C9C4B8;display:flex;flex-direction:column;gap:4px;}
       .ed-sched-card span{font-size:11.5px;font-weight:800;color:#8B3F2E;}
