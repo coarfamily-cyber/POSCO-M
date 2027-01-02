@@ -31,7 +31,7 @@ test('② 오른쪽 위 모서리 닫기 × — PC 에서 스크롤해도 고정
   assert.match(HTML, /<div id="calModal" class="cal-modal" hidden><div class="cal-box"[^>]*>\s*<!--[^>]*-->\s*<div class="cal-corner-wrap"><button type="button" class="cal-corner-close" id="calCornerClose" aria-label="달력 닫기" title="닫기">✕<\/button><\/div>\s*<div class="cal-head">/, '달력 창 첫 자식으로 모서리 닫기 버튼이 없다');
   assert.match(STYLE, /#calModal \.cal-corner-wrap\{\s*display:none; \}/, '기본(모바일)에서 모서리 버튼을 숨기지 않는다');
   assert.match(STYLE, /#calModal \.cal-corner-wrap\{\s*display:flex; position:sticky; top:10px; height:0; z-index:30;/, '모서리 버튼이 sticky 로 고정되지 않는다');
-  assert.match(STYLE, /#calModal \.cal-corner-close\{[\s\S]*?color:#1e1b18 !important;[\s\S]*?rgba\(255,253,250,\.86\)/, '차콜 × + 라이트 샌드 글래스 톤이 아니다');
+  assert.match(STYLE, /#calModal \.cal-corner-close\{[\s\S]*?color:#1e1b18 !important;[\s\S]*?background: #f5f2eb !important/, '차콜 × + 리넨 베이지 톤이 아니다');
   assert.match(STYLE, /#calModal \.cal-head \.cal-close\{ display:none !important; \}/, '헤더의 기존 × 를 PC 에서 숨기지 않아 두 개가 겹쳐 보인다');
   assert.match(HTML, /if\(\$\('calCornerClose'\)\) \$\('calCornerClose'\)\.addEventListener\('click',close\);/, '모서리 닫기 버튼에 기존 닫기(close)가 연결되지 않았다');
   assert.match(HTML, /\$\('calClose'\)\.addEventListener\('click',close\);/, '기존 헤더 닫기 버튼 연결이 깨졌다');

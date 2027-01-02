@@ -24,11 +24,11 @@ test('① 샌드+라임 테마 블록이 한 번만, 달력 팔레트 뒤에 있
 });
 
 test('① 라이트 샌드 글래스 배경 + 차콜 글씨', () => {
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?linear-gradient\(180deg, rgba\(218,204,190,\.76\) 0%, rgba\(197,181,165,\.78\) 48%, rgba\(176,158,142,\.80\) 100%\) !important/);
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?backdrop-filter: blur\(28px\) saturate\(140%\) !important/);
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?color: #1e1b18 !important/);
-  assert.match(block, /#calModal \.cal-box \.cal-cell\{[\s\S]*?rgba\(255,252,247,\.52\)/);
-  assert.match(block, /#calModal \.cal-side\{[\s\S]*?rgba\(255,252,247,\.46\)/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?linear-gradient\(180deg, #ece8dc 0%, #e0d6c6 100%\) !important/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?background-color: #e0d6c6 !important/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?color: #2a211b !important/);
+  assert.match(block, /#calModal \.cal-box \.cal-cell\{[\s\S]*?background: #f5f2eb !important/);
+  assert.match(block, /#calModal \.cal-side\{[\s\S]*?background: #f5f2eb !important/);
 });
 
 test('① 형광 연두 유지 — 오늘 칸·[오늘] 배지·저장 버튼', () => {

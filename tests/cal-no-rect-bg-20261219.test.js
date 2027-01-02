@@ -19,9 +19,9 @@ test('① #calModal.cal-modal 배경은 transparent — 딤 사각형 규칙 제
 });
 
 test('② .cal-box 라이트 샌드 글래스·달력 정렬·모바일 레이아웃은 그대로', () => {
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?linear-gradient\(180deg, rgba\(218,204,190,\.76\) 0%, rgba\(197,181,165,\.78\) 48%, rgba\(176,158,142,\.80\) 100%\) !important/);
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?backdrop-filter: blur\(28px\) saturate\(140%\) !important/);
-  assert.match(block, /#calModal \.cal-box\{[\s\S]*?box-shadow:[\s\S]*?0 30px 70px rgba\(30,20,12,\.38\)/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?linear-gradient\(180deg, #ece8dc 0%, #e0d6c6 100%\) !important/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?backdrop-filter: none !important/);
+  assert.match(block, /#calModal \.cal-box\{[\s\S]*?box-shadow:[\s\S]*?0 30px 70px rgba\(30,20,12,\.32\)/);
   assert.ok(html.includes('<style id="cal-pc-top-align-20261218">'), 'PC 상단 정렬 스타일 블록 유지');
   assert.match(html, /html body\.map-modals #calModal\.cal-modal\{\s*top: var\(--side-t, var\(--map-t\)\) !important;/);
   assert.match(html, /html body\.map-modals #calModal\.cal-modal > \.cal-box\{\s*max-height: calc\(\(var\(--map-t\) \+ var\(--map-h\) - var\(--side-t, var\(--map-t\)\) - 12px\) \/ var\(--ui-z, 1\)\) !important;/);

@@ -18,8 +18,8 @@ test('① 크림 테마 — 가이드 토큰 8종 + TBM 루트 스코프(#tbmMod
   assert.ok(t0 >= 0, '크림 테마 블록이 없다');
   assert.ok(scrI >= 0 && (printI < 0 || printI > scrI), '크림 테마는 @media screen 안에 있어야 인쇄(@media print)에 닿지 않는다');
   const tokens = {
-    '--tbm-bg-top:#faf7e6': '배경 상단', '--tbm-bg-bottom:#f9f8e6': '배경 하단', '--tbm-surface:#ffffff': '표면',
-    '--tbm-border:#e8e3cd': '경계', '--tbm-text:#1f1d1a': '본문 글자', '--tbm-text-muted:#4a453c': '보조 글자',
+    '--tbm-bg-top:#ece8dc': '배경 상단', '--tbm-bg-bottom:#e0d6c6': '배경 하단', '--tbm-surface:#ffffff': '표면',
+    '--tbm-border:#c9c2b2': '경계', '--tbm-text:#2a211b': '본문 글자', '--tbm-text-muted:#5b5045': '보조 글자',
     '--tbm-badge-lavender:#eadcf5': '배지', '--tbm-shadow-card:0 2px 10px rgba(31,29,26,.05)': '카드 그림자'
   };
   Object.keys(tokens).forEach(k => assert.ok(css.includes(k), '가이드 토큰 누락: ' + k));
