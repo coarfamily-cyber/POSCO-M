@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202701021845">
+  <meta name="jisu-build" content="202701022020">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -7058,54 +7058,77 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
     background-repeat: no-repeat, no-repeat, no-repeat;
     filter: blur(3.5px) brightness(1.02) contrast(.97) saturate(.74) hue-rotate(-8deg);
   }
-  /* ── 비(1안 마법공학 숲) — 젖고 어두운 깊은 숲 + 차가운 딥 슬레이트-블루 비네팅/안개 ── */
+  /* ── 비(1안 마법공학 숲) — 젖고 어두운 깊은 숲 + 우천 지도와 동일한 다크 슬레이트 톤 ── */
   html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
     background-image:
-      linear-gradient(180deg, rgba(72,104,148,.16) 0%, rgba(20,36,62,.10) 18%, rgba(8,18,36,.20) 55%, rgba(3,9,20,.46) 100%),
-      radial-gradient(125% 125% at 50% 46%, rgba(8,18,34,0) 42%, rgba(3,8,18,.52) 100%),
+      linear-gradient(180deg, rgba(16,32,58,.46) 0%, rgba(10,22,44,.42) 32%, rgba(6,14,30,.50) 68%, rgba(3,8,18,.68) 100%),
+      radial-gradient(125% 125% at 50% 46%, rgba(6,14,28,.18) 38%, rgba(3,8,18,.64) 100%),
       url('./assets/forest-bg-real-rain.webp?v=20270101real');
     background-position: 50% 50%, 50% 50%, 50% 50%;
     background-size: 100% 100%, 100% 100%, cover;
     background-repeat: no-repeat, no-repeat, no-repeat;
-    filter: blur(1px) brightness(.80) contrast(1.06) saturate(.94);
+    filter: blur(1.5px) brightness(.52) contrast(1.08) saturate(.68) hue-rotate(-6deg);
   }
-  /* ── 비(2안 실사 숲) — 비 내리는 숲 사진(forest-bg-rain)에 같은 비네팅/안개 ── */
+  /* ── 비(2안 실사 숲) — 비 내리는 숲 사진(forest-bg-rain)을 우천 지도 톤과 동일하게 맞춤 ── */
   html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
     background-image:
-      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
-      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
+      linear-gradient(180deg, rgba(16,32,58,.46) 0%, rgba(10,22,44,.42) 32%, rgba(6,14,30,.50) 68%, rgba(3,8,18,.68) 100%),
+      radial-gradient(120% 120% at 50% 44%, rgba(6,14,28,.18) 40%, rgba(3,8,18,.66) 100%),
       url('./assets/forest-bg-real-rain.webp?v=20270101real');
     background-position: 50% 50%, 50% 50%, 50% 50%;
     background-size: 100% 100%, 100% 100%, cover;
     background-repeat: no-repeat, no-repeat, no-repeat;
-    filter: blur(5px) brightness(.88) contrast(1.05) saturate(.80) hue-rotate(-8deg);
+    filter: blur(3.5px) brightness(.56) contrast(1.06) saturate(.66) hue-rotate(-8deg);
   }
 }
 </style>
 <style id="outer-forest-weather-tone-mobile-css">
-/* ═══ 폰(≤900px) 바깥 숲 배경 — 눈·비 날씨 톤 연동 (2026-12-25) ═══════════════════════════════════
-   [수뽕 님 "지수대시보드 비오는효과시 지도 말고 주변도 어두워지지 같은색상으로 자연스럽게" → "ㅇㅇ 모바일도 모두 적용해줘"]
-   PC(outer-forest-weather-tone-css)는 body::before 톤 판으로 바깥 숲을 지도와 같은 날씨로 맞췄지만,
-   폰(≤900px)에서는 그 규칙이 @media (min-width:901px) 안이라 지도 카드(#mapStage)만 비·눈이 되고
-   지도 바깥 배경(html·body 의 고정 숲 판)은 맑은 톤 그대로 남아 카드 둘레에서 톤이 뚝 끊겼다.
-   → 폰에서는 html·body 의 **배경 layers(background-image)만** 날씨에 맞춰 바꾼다.
-     · filter 는 쓰지 않는다(body 에 걸면 사이드바·헤더 글씨까지 흐려진다) — 어둡게/서리 효과는 그라데이션 층으로 낸다.
-     · filter 대신 PC 의 brightness(.80) 어둡기를 맑음 톤 위에 어두운 그라데이션 층으로 흉내 낸다.
-     · 맑음(clear)은 이 규칙이 아예 걸리지 않아 기존 모습 그대로.
-     · 키오스크(html.kiosk)·작업자 구역(html.worker-zone-only)은 제외.
-     · 눈 롤백(data-snow-disabled="true")은 PC 와 같은 3위치(html / body / #mapStage)에서 존중 —
-       롤백이면 규칙이 꺼져 맑은 배경(1안 forest-bg-real.webp · 2안 forest-bg-real.webp)으로 돌아간다.
-     · 1안: 12-25 진짜 그림(forest-bg-real-rain.webp · forest-bg-real-snow.webp)을 cover center top 그대로.
-     · 2안: 모바일 숲 띠(forest-bg-real.webp)에는 날씨 판이 없어, 같은 12-16 실사 날씨 숲 사진(forest-bg-rain/snow.jpg)의
-       **왼쪽 숲 구역만** 보이게 잘라 쓴다(auto 130% · 0% 50%) — 공장 건물이 배경에 비치지 않는다. */
+/* ═══ 폰(≤900px) 바깥 숲 배경 — 눈·비 날씨 톤 연동 (2026-12-25 · 2027-01-02 우천 배경 전면 통일) ═══
+   [수뽕 님 "비올때 왜 지도만 어두워져 배경에도 모두 적용해달라고 했는데"]
+   기존 폰(≤900px)에서는 body::before 톤 판이 꺼져 있고 .atmo-overlay·.weather-fx 가 #mapStage 안에만
+   position:absolute 로 갇혀 있어, 지도 사각형만 어둡고 바깥 숲 배경은 밝은 초록 그대로 떠 보였다.
+   → 폰·태블릿(≤900px)에서도 비(weather-rain)일 때:
+     ① body::before 고정 배경 판(z-index:0, pointer-events:none)으로 바깥 숲을 우천 지도와 동일한 어둠·채도로 통일
+     ② #mapStage > .atmo-overlay · .weather-fx · .lightning-flash 를 position:fixed 100vw×100vh 로 확장해
+        지도뿐 아니라 화면 전체 배경에 똑같이 어두운 우천 대기와 빗줄기가 적용되도록 통일
+     ③ 헤더(z-index:20)·사이드바(z-index:10)는 그 위에서 선명하게 유지. */
 @media (max-width:900px){
-  /* ── 비(1안 마법공학 숲) — 진짜 빗속 숲 + 슬레이트-블루 비네팅 + 가독성 어두운 톤 ── */
+  /* ── 비(1안·2안 공통): 배경 레이어 body::before + 전체 화면 대기·빗줄기 ── */
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only)::before{
+    content:'';
+    position:fixed; inset:-8px; z-index:0;
+    pointer-events:none;
+    background-image:
+      linear-gradient(180deg, rgba(16,32,58,.46) 0%, rgba(10,22,44,.42) 32%, rgba(6,14,30,.50) 68%, rgba(3,8,18,.68) 100%),
+      radial-gradient(125% 125% at 50% 46%, rgba(6,14,28,.18) 38%, rgba(3,8,18,.64) 100%),
+      url('./assets/forest-bg-real-rain.webp?v=20270101real');
+    background-position: 50% 50%, 50% 50%, center top;
+    background-size: 100% 100%, 100% 100%, cover;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    filter: brightness(.50) contrast(1.08) saturate(.68) hue-rotate(-6deg);
+  }
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) > header{
+    position:relative; z-index:20;
+  }
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) aside#cmdSide.cmd-side{
+    position:relative; z-index:10;
+  }
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .atmo-overlay,
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .weather-fx,
+  html.weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .lightning-flash{
+    position:fixed !important;
+    inset:0 !important; left:0 !important; top:0 !important;
+    width:100vw !important; height:100vh !important;
+    border-radius:0 !important;
+    -webkit-mask-image:none !important;
+    mask-image:none !important;
+  }
+  /* ── 비(1안 마법공학 숲) 폴백 배경 ── */
   html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only),
   html[data-map-style="1"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-color:#07101c !important;
     background-image:
-      linear-gradient(180deg, rgba(72,104,148,.16) 0%, rgba(20,36,62,.10) 18%, rgba(8,18,36,.20) 55%, rgba(3,9,20,.46) 100%),
-      radial-gradient(125% 125% at 50% 46%, rgba(8,18,34,0) 42%, rgba(3,8,18,.52) 100%),
-      linear-gradient(180deg, rgba(6,14,24,.30) 0%, rgba(6,14,24,.46) 100%),
+      linear-gradient(180deg, rgba(10,20,38,.58) 0%, rgba(6,14,28,.64) 52%, rgba(3,8,18,.76) 100%),
       url('./assets/forest-bg-real-rain.webp?v=20270101real') !important;
   }
   /* ── 눈(1안 마법공학 숲) — 진짜 설경 숲 + 옅은 서리 + 가독성 톤 ── */
@@ -7116,15 +7139,14 @@ html:not(.kiosk) body:not(.worker-zone-only) #cmdSide .jisu-ver{color:rgba(203,2
       linear-gradient(180deg, rgba(6,14,24,.26) 0%, rgba(6,14,24,.18) 45%, rgba(6,14,24,.36) 100%),
       url('./assets/forest-bg-real-snow.webp?v=20270101real') !important;
   }
-  /* ── 비(2안 실사 숲) — 비 내리는 실사 숲 왼쪽 숲 구역 + 같은 비네팅 ── */
+  /* ── 비(2안 실사 숲) 폴백 배경 ── */
   html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only),
   html[data-map-style="2"].weather-rain:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only){
+    background-color:#07101c !important;
     background-position: 0% 50% !important;
     background-size: auto 130% !important;
     background-image:
-      linear-gradient(180deg, rgba(88,120,162,.22) 0%, rgba(26,44,74,.10) 14%, rgba(10,20,40,.12) 45%, rgba(5,12,26,.44) 100%),
-      radial-gradient(120% 120% at 50% 44%, rgba(8,18,34,0) 46%, rgba(4,10,24,.58) 100%),
-      linear-gradient(180deg, rgba(6,14,24,.22) 0%, rgba(6,14,24,.34) 100%),
+      linear-gradient(180deg, rgba(10,20,38,.58) 0%, rgba(6,14,28,.64) 52%, rgba(3,8,18,.76) 100%),
       url('./assets/forest-bg-real-rain.webp?v=20270101real') !important;
   }
   /* ── 눈(2안 실사 숲) — 눈 덮인 실사 숲 왼쪽 숲 구역 + 같은 서리 ── */
@@ -25854,7 +25876,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     };
   })();
   </script>
-  <script src="./ppt-editorial-v3.js?v=202701021845"></script>
+  <script src="./ppt-editorial-v3.js?v=202701022020"></script>
   <script>
   /* 키오스크: K 키로 공장 화면 / 일반 화면 전환, 3초 동안 마우스 안 움직이면 커서 숨김 */
   (function(){
@@ -28452,10 +28474,10 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="./roster-sync.js?v=202701021845"></script>
+<script src="./roster-sync.js?v=202701022020"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202701021845"></script>
+<script src="./login-gate.js?v=202701022020"></script>
 <script>
 (function(){
   'use strict';
@@ -52465,11 +52487,11 @@ paint()})();</script>
   }
   #jisuShiftMgrShell{
     position:relative; width:min(1460px,100%); height:min(900px,92dvh);
-    background:#10151e; border-radius:16px; overflow:hidden;
+    background:#23373D; border-radius:16px; overflow:hidden;
     box-shadow:0 24px 64px rgba(0,0,0,.68), inset 0 0 0 1px rgba(148,163,184,.28);
     display:flex; flex-direction:column;
   }
-  #jisuShiftMgrFrame{flex:1; width:100%; height:100%; border:0; background:#10151e; display:block;}
+  #jisuShiftMgrFrame{flex:1; width:100%; height:100%; border:0; background:#23373D; display:block;}
   html.jisu-sm-open body{overflow:hidden !important;}
   @media (max-width:720px){
     #jisuShiftMgrModal{padding:0;}
@@ -52491,7 +52513,7 @@ paint()})();</script>
   var frame = document.getElementById('jisuShiftMgrFrame');
   if (!trigger || !modal || !frame) return;
 
-  var FRAME_URL = './shift-manager.html?v=20270102pills';
+  var FRAME_URL = './shift-manager.html?v=20270102impasto';
   function isOpen() { return !modal.hasAttribute('hidden'); }
   function open() {
     if (frame.getAttribute('src') !== FRAME_URL) frame.setAttribute('src', FRAME_URL);
@@ -62063,11 +62085,11 @@ html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdLi
     border:0 !important; border-radius:0 !important; box-shadow:none !important; background:transparent !important;
   }
   html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > img.map-bg,
-  html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .atmo-overlay,
+  html:not(.kiosk):not(.worker-zone-only):not(.weather-rain) body:not(.worker-zone-only) #mapStage > .atmo-overlay,
   html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .rain-tint-overlay,
   html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .rain-lighting-overlay,
-  html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .weather-fx,
-  html:not(.kiosk):not(.worker-zone-only) body:not(.worker-zone-only) #mapStage > .lightning-flash{
+  html:not(.kiosk):not(.worker-zone-only):not(.weather-rain) body:not(.worker-zone-only) #mapStage > .weather-fx,
+  html:not(.kiosk):not(.worker-zone-only):not(.weather-rain) body:not(.worker-zone-only) #mapStage > .lightning-flash{
     border-radius:0 !important;
     -webkit-mask-image:linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 5%, #000 95%, rgba(0,0,0,0) 100%),
       linear-gradient(90deg, rgba(0,0,0,0) 0%, #000 4.2%, #000 95.8%, rgba(0,0,0,0) 100%) !important;
@@ -62092,13 +62114,16 @@ html[data-map-style="1"]:not(.kiosk) body:not(.worker-zone-only) #cmdSide #cmdLi
 /* ── [2027-01-01 #75875] 대기 비네팅(눈 서리 · 비 어둠)에서 사무동 자리를 비운다 ──────────
    · 사무동(지도 오른쪽 건물 열)은 원본 실사 지도의 조명이 그대로 보여야 한다 —
      눈 서리(흰 베일)가 덮거나 비 어둠이 가라앉지 않게, 오른쪽 건물 자리만 투명한 타원 마스크.
-   · 데스크탑은 .atmo-overlay 가 화면 전체(fixed 100vw×100vh), 폰은 지도 카드 안 —
-     둘 다 오버레이 자기 박스 기준 % 라 같은 타원이 사무동 자리를 덮는다.
-   · 나머지(숲·다른 동·가로)의 눈·비 분위기는 그대로 남는다. */
-#mapStage[data-weather="snow"] > .atmo-overlay,
-#mapStage[data-weather="rain"] > .atmo-overlay{
+   · [2027-01-02] 비(rain)에서는 우측 상단 바깥 숲까지 밝게 뚫리지 않도록 PC 사무동 영역에만 타이트하게 적용. */
+#mapStage[data-weather="snow"] > .atmo-overlay{
   -webkit-mask-image: radial-gradient(ellipse 19% 62% at 96% 58%, rgba(0,0,0,0) 58%, #000 100%);
   mask-image: radial-gradient(ellipse 19% 62% at 96% 58%, rgba(0,0,0,0) 58%, #000 100%);
+}
+@media (min-width:901px){
+  #mapStage[data-weather="rain"] > .atmo-overlay{
+    -webkit-mask-image: radial-gradient(ellipse 11% 34% at 95% 63%, rgba(0,0,0,0) 52%, #000 100%);
+    mask-image: radial-gradient(ellipse 11% 34% at 95% 63%, rgba(0,0,0,0) 52%, #000 100%);
+  }
 }
 
 /* ── [#75783] 근무자 선택 시트 — 편성관리 근무자 구분 제목·행, 대근/임시 태그 ── */
