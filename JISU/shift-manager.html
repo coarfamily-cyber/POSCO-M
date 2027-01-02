@@ -1884,7 +1884,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-  <script src="./roster-sync.js?v=202701022045"></script>
+  <script src="./roster-sync.js?v=202701022335"></script>
 
   <script>
     (function () {
@@ -4513,257 +4513,660 @@
       window.addEventListener("focus", function () { autoShiftTick(); });
     })();
   </script>
-<!-- IMPASTO-SHIFT-THEME-START -->
-<style id="jisuShiftImpastoCss">
+<!-- VINTAGE-CABINET-THEME-START -->
+<style id="jisuShiftCabinetCss">
   :root {
-    /* Palette: Deep Slate Teal outer & per-team dark oil slabs */
-    --imp-bg-base: #23373D;
-    --imp-bg-hi: #2E4A52;
-    --imp-bg-deep: #19292E;
+    /* Harmonize entire Shift Manager UI tokens to Soft Cream & Charcoal Brown */
+    --bg: #F3EEE3;
+    --surface: #EAE3D5;
+    --surface-elevated: #E2D9C7;
+    --surface-deep: #EFE9DC;
+    --border: rgba(49, 38, 32, 0.16);
+    --border-strong: rgba(49, 38, 32, 0.28);
+    --text: #312620;
+    --text-secondary: #5B4C42;
+    --text-muted: #7C6B60;
 
-    --imp-sangju-a: #273C41;
-    --imp-sangju-b: #324E54;
+    --cab-cream: #F3EEE3;
+    --cab-ink: #312620;
+    --cab-ink-soft: rgba(49, 38, 32, 0.84);
 
-    --imp-t1-a: #4D3A2A;
-    --imp-t1-b: #624831;
+    /* 5 matte steel cabinet door colors (Dopely Vintage) */
+    --cab-fixed: #E4C9A8;   /* 상주 파트장: Wheat Beige */
+    --cab-t1: #E0B96E;      /* 1조 주임: Golden Sand */
+    --cab-t2: #9AA58D;      /* 2조 주임: Sage Gray */
+    --cab-t3: #B8A99A;      /* 3조 주임: Mushroom */
+    --cab-t4: #B9837D;      /* 4조 주임: Muted Rose */
 
-    --imp-t2-a: #3D482A;
-    --imp-t2-b: #4F5D37;
+    /* Riveted matte enamel status badge colors */
+    --cab-badge-off: #8B3F2E;
+    --cab-badge-leave: #C8872B;
+    --cab-badge-active: #5E6B4A;
 
-    --imp-t3-a: #4F403D;
-    --imp-t3-b: #63504B;
-
-    --imp-t4-a: #2F394A;
-    --imp-t4-b: #3E4B62;
-
-    --imp-ink: #F4EFE6;
-    --imp-ink-soft: #E8E2D6;
-    --imp-ridge-light: rgba(244, 239, 230, 0.16);
-    --imp-ridge-dark: rgba(10, 16, 18, 0.56);
-
-    /* Zero-asset inline SVG impasto relief texture (knife-stroke noise + diffuse lighting) */
-    --imp-noise-coarse: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.018 0.085' numOctaves='4' seed='11' stitchTiles='stitch' result='t'/%3E%3CfeDiffuseLighting in='t' lighting-color='%23F4EFE6' surfaceScale='3.2' diffuseConstant='1.15' result='l'%3E%3CfeDistantLight azimuth='225' elevation='42'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)' opacity='0.58'/%3E%3C/svg%3E");
-    --imp-noise-fine: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.045 0.16' numOctaves='3' seed='7' stitchTiles='stitch' result='t'/%3E%3CfeDiffuseLighting in='t' lighting-color='%23E8E2D6' surfaceScale='2.4' diffuseConstant='1.05'%3E%3CfeDistantLight azimuth='230' elevation='46'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)' opacity='0.44'/%3E%3C/svg%3E");
-
-    /* Optional WebP image-texture swap slots (leave 'none' for zero-asset mode) */
-    --imp-img-bg: none;
-    --imp-img-sangju: none;
-    --imp-img-t1: none;
-    --imp-img-t2: none;
-    --imp-img-t3: none;
-    --imp-img-t4: none;
+    /* Per-card defaults */
+    --cab-door: var(--cab-fixed);
+    --cab-handle: #D4B996;
+    --cab-handle-hi: #EFE0C9;
+    --cab-handle-edge: #8C7052;
+    --cab-plus-bg: rgba(243, 238, 227, 0.34);
+    --cab-plus-bd: rgba(49, 38, 32, 0.38);
+    --cab-patina: none;
   }
 
-  /* 1) Preserve exact original dark navy colors (#10151e / #131924) — apply sculptural palette-knife impasto relief texture ONLY */
+  /* 1) Soft Cream outer background & calm cabinet panels */
   html, body {
-    background-color: #10151e !important;
-    background-image: url("./assets/shift-bg-impasto-navy.webp?v=20270102tex") !important;
-    background-size: cover !important;
-    background-position: center center !important;
-    background-repeat: no-repeat !important;
-    background-attachment: fixed !important;
+    background-color: var(--cab-cream) !important;
+    background-image:
+      radial-gradient(110% 80% at 15% 0%, rgba(255, 252, 245, 0.72) 0%, transparent 62%),
+      linear-gradient(180deg, #F6F2E9 0%, #EFE9DC 100%) !important;
+    color: var(--cab-ink) !important;
+  }
+
+  .topbar {
+    border-bottom-color: rgba(49, 38, 32, 0.14) !important;
+  }
+
+  .brand-mark {
+    background: #E4C9A8 !important;
+    border-color: rgba(49, 38, 32, 0.24) !important;
+    color: #312620 !important;
+  }
+
+  .brand-sub {
+    background: #EAE3D5 !important;
+    border-color: rgba(49, 38, 32, 0.18) !important;
+    color: #5B4C42 !important;
+  }
+
+  .live-date,
+  .summary-counts {
+    background: #EAE3D5 !important;
+    color: #312620 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .live-date[data-shift="day"] {
+    color: #4A5635 !important;
+  }
+  .live-date[data-shift="day"]::before {
+    background: #6B7E43 !important;
+    box-shadow: none !important;
+  }
+
+  .live-date[data-shift="night"] {
+    color: #4E3A68 !important;
+  }
+  .live-date[data-shift="night"]::before {
+    background: #7D5BA6 !important;
+    box-shadow: none !important;
+  }
+
+  .btn-reset,
+  .btn-close-modal {
+    background: #EAE3D5 !important;
+    border: 1px solid rgba(49, 38, 32, 0.22) !important;
+    color: #312620 !important;
+  }
+  .btn-reset:hover,
+  .btn-close-modal:hover {
+    background: #E0D6C3 !important;
+    border-color: rgba(49, 38, 32, 0.36) !important;
   }
 
   .panel {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    background-color: rgba(19, 25, 36, 0.84) !important;
+    background: rgba(246, 242, 233, 0.88) !important;
+    border: 1px solid rgba(49, 38, 32, 0.14) !important;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      inset 0 -2px 5px rgba(5, 8, 14, 0.58),
-      0 8px 24px rgba(4, 7, 12, 0.42);
+      0 8px 22px rgba(49, 38, 32, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.78) !important;
   }
 
-  .panel::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-image: url("./assets/shift-relief-overlay.webp?v=20270102tex");
-    background-size: cover;
-    background-position: center;
-    opacity: 0.34;
-    mix-blend-mode: soft-light;
+  .panel-title,
+  .topbar h1,
+  .topbar .title,
+  .section-label,
+  .section-label.fixed,
+  .section-label.shift,
+  .section-count,
+  .panel-meta,
+  .footer-hint {
+    color: var(--cab-ink) !important;
+    text-shadow: none !important;
   }
 
-  .panel > * {
-    position: relative;
-    z-index: 1;
+  .panel-meta,
+  .footer-hint {
+    color: #6B5B50 !important;
   }
 
-  /* 2) Base supervisor card texture rules (keep avatars, badges, buttons & layout intact) */
+  /* Harmonize Right Panel: tabs, filter pills, search, register & worker cards on Soft Cream */
+  .active-target-pill {
+    background: #EAE3D5 !important;
+    border-color: rgba(49, 38, 32, 0.24) !important;
+    color: #312620 !important;
+  }
+  .team-tabs {
+    border-bottom-color: rgba(49, 38, 32, 0.14) !important;
+  }
+  .team-tab {
+    color: #7C6B60 !important;
+  }
+  .team-tab:hover {
+    color: #312620 !important;
+  }
+  .team-tab.active {
+    color: #312620 !important;
+    border-bottom-color: #312620 !important;
+  }
+  .team-tab.active[data-tab="fixed"] { color: #8A5A12 !important; border-bottom-color: #B47B2B !important; }
+  .team-tab.active[data-tab="prod"] { color: #4A5635 !important; border-bottom-color: #5E6B4A !important; }
+  .team-tab.active[data-tab="pack"] { color: #2D5A74 !important; border-bottom-color: #467896 !important; }
+
+  .shift-pill {
+    background: #EAE3D5 !important;
+    border-color: rgba(49, 38, 32, 0.18) !important;
+    color: #5B4C42 !important;
+  }
+  .shift-pill:hover,
+  .shift-pill.active {
+    background: #312620 !important;
+    border-color: #312620 !important;
+    color: #F3EEE3 !important;
+  }
+
+  .search-input {
+    background: #FAF7F0 !important;
+    border-color: rgba(49, 38, 32, 0.22) !important;
+    color: #312620 !important;
+  }
+  .search-input:focus {
+    border-color: #5E6B4A !important;
+    background: #FFFFFF !important;
+  }
+  .btn-register {
+    background: #312620 !important;
+    border-color: #312620 !important;
+    color: #F3EEE3 !important;
+  }
+  .btn-register:hover {
+    background: #46372F !important;
+  }
+
+  .worker-card {
+    background: #FAF7F0 !important;
+    border: 1px solid rgba(49, 38, 32, 0.16) !important;
+    box-shadow: 0 2px 6px rgba(49, 38, 32, 0.06) !important;
+    color: #312620 !important;
+  }
+  .worker-card:hover {
+    background: #FFFFFF !important;
+    border-color: rgba(49, 38, 32, 0.34) !important;
+  }
+  .worker-card.in-selected[data-group="fixed"] {
+    border-color: #B47B2B !important;
+    background: linear-gradient(180deg, rgba(228, 201, 168, 0.36) 0%, #FAF7F0 65%) !important;
+  }
+  .worker-card.in-selected[data-group="prod"] {
+    border-color: #5E6B4A !important;
+    background: linear-gradient(180deg, rgba(154, 165, 141, 0.34) 0%, #FAF7F0 65%) !important;
+  }
+  .worker-card.in-selected[data-group="pack"] {
+    border-color: #467896 !important;
+    background: linear-gradient(180deg, rgba(120, 163, 196, 0.28) 0%, #FAF7F0 65%) !important;
+  }
+  .worker-name { color: #312620 !important; }
+  .worker-role { color: #6B5B50 !important; }
+  .worker-corner-badge.fixed {
+    color: #7A4F10 !important;
+    background: rgba(224, 185, 110, 0.36) !important;
+    border-color: rgba(180, 123, 43, 0.42) !important;
+  }
+  .worker-corner-badge.prod {
+    color: #3D4A2A !important;
+    background: rgba(154, 165, 141, 0.34) !important;
+    border-color: rgba(94, 107, 74, 0.42) !important;
+  }
+  .worker-corner-badge.pack {
+    color: #254F68 !important;
+    background: rgba(120, 163, 196, 0.28) !important;
+    border-color: rgba(70, 120, 150, 0.42) !important;
+  }
+  .worker-corner-badge.unassigned {
+    color: #6B5B50 !important;
+    background: #EAE3D5 !important;
+    border-color: rgba(49, 38, 32, 0.20) !important;
+  }
+  .worker-corner-badge.auth {
+    color: #1F5B54 !important;
+    background: rgba(94, 180, 168, 0.22) !important;
+    border-color: rgba(31, 91, 84, 0.34) !important;
+  }
+  .worker-leader-tag,
+  .worker-status-pill,
+  .worker-leader-toggle {
+    background: #EAE3D5 !important;
+    color: #4A3C34 !important;
+    border-color: rgba(49, 38, 32, 0.24) !important;
+  }
+  .worker-leader-toggle[data-kind="fixed"] {
+    background: rgba(224, 185, 110, 0.28) !important;
+    color: #7A4F10 !important;
+    border-color: rgba(180, 123, 43, 0.42) !important;
+  }
+  .worker-leader-toggle[data-kind="shift"] {
+    background: rgba(154, 165, 141, 0.28) !important;
+    color: #3D4A2A !important;
+    border-color: rgba(94, 107, 74, 0.42) !important;
+  }
+  .worker-leader-toggle.on {
+    background: #312620 !important;
+    color: #F3EEE3 !important;
+    border-color: #312620 !important;
+  }
+  .worker-photo-badge {
+    background: #EFE9DC !important;
+    color: #312620 !important;
+    border-color: rgba(49, 38, 32, 0.28) !important;
+  }
+  .worker-check {
+    background: #5E6B4A !important;
+    color: #F3EEE3 !important;
+  }
+  .worker-card[data-group="pack"] .worker-check {
+    background: #467896 !important;
+  }
+  .worker-card[data-group="fixed"] .worker-check {
+    background: #B47B2B !important;
+  }
+  .dot-fixed { background: #C8872B !important; }
+  .dot-prod { background: #C8CA44 !important; }
+  .dot-pack { background: #3E92CC !important; }
+
+  /* 2) Matte painted steel cabinet door cards (matches reference images idgreo.png & ejggp2.png) */
   .sup-card {
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    color: var(--imp-ink) !important;
-    border: 1px solid rgba(244, 239, 230, 0.16) !important;
-    border-left-width: 1px !important; /* 수뽕 님 지시 준수: 왼쪽 4px 색상 띠 금지 */
+    background-color: var(--cab-door) !important;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 24%, rgba(49, 38, 32, 0.08) 100%) !important;
+    border: 1.5px solid rgba(49, 38, 32, 0.30) !important;
+    border-left-width: 1.5px !important; /* 왼쪽 4px 형광 띠 미적용 */
+    border-radius: 11px !important;
+    padding: 13px 22px 13px 38px !important; /* Extra left space for sculpted vertical bolted handle */
+    color: var(--cab-ink) !important;
     box-shadow:
-      inset 0 1px 0 var(--imp-ridge-light),
-      inset 0 -2px 4px var(--imp-ridge-dark),
-      inset 1px 0 0 rgba(244, 239, 230, 0.08),
-      0 4px 12px rgba(8, 12, 14, 0.34) !important;
-    transition: filter 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+      0 6px 15px rgba(49, 38, 32, 0.16),
+      0 2px 4px rgba(49, 38, 32, 0.12),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -2.5px 0 rgba(49, 38, 32, 0.18),
+      inset 2px 0 0 rgba(255, 255, 255, 0.24),
+      inset -2px 0 0 rgba(49, 38, 32, 0.14) !important;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease !important;
   }
 
+  /* Hardware layer: Vertical bolted color-matched D-handle (left edge) + two 3-knuckle barrel hinges (right edge) */
   .sup-card::before {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    z-index: 0;
-    background-image: url("./assets/shift-relief-overlay.webp?v=20270102tex"), var(--imp-noise-fine);
-    background-size: cover, 240px 240px;
-    background-position: center, 0 0;
-    opacity: 0.44;
-    mix-blend-mode: soft-light;
+    z-index: 2;
+    background-repeat: no-repeat;
+    background-image:
+      /* Top handle slotted screw head (must end with transparent so it never fills card!) */
+      radial-gradient(circle 2.6px at 15px calc(50% - 26px), #F3EEE3 0%, #9E8D7B 55%, #312620 88%, transparent 100%),
+      /* Bottom handle slotted screw head */
+      radial-gradient(circle 2.6px at 15px calc(50% + 26px), #F3EEE3 0%, #9E8D7B 55%, #312620 88%, transparent 100%),
+      /* Top rounded bolt plate */
+      radial-gradient(circle 5.6px at 15px calc(50% - 26px), var(--cab-handle-hi) 0%, var(--cab-handle) 62%, var(--cab-handle-edge) 90%, transparent 100%),
+      /* Bottom rounded bolt plate */
+      radial-gradient(circle 5.6px at 15px calc(50% + 26px), var(--cab-handle-hi) 0%, var(--cab-handle) 62%, var(--cab-handle-edge) 90%, transparent 100%),
+      /* Vertical rounded metal handle grip bar */
+      linear-gradient(90deg, var(--cab-handle-hi) 0%, var(--cab-handle) 46%, var(--cab-handle-edge) 100%),
+      /* Soft drop shadow of handle onto painted steel door */
+      linear-gradient(90deg, rgba(49, 38, 32, 0.28) 0%, rgba(49, 38, 32, 0.08) 65%, transparent 100%),
+      /* Upper-right 3-knuckle barrel hinge */
+      linear-gradient(180deg,
+        #C7BEB2 0%, #8E8276 26%, #312620 32%,
+        #C7BEB2 36%, #8E8276 62%, #312620 68%,
+        #C7BEB2 72%, #74685D 94%, #312620 100%),
+      /* Lower-right 3-knuckle barrel hinge */
+      linear-gradient(180deg,
+        #C7BEB2 0%, #8E8276 26%, #312620 32%,
+        #C7BEB2 36%, #8E8276 62%, #312620 68%,
+        #C7BEB2 72%, #74685D 94%, #312620 100%);
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      100% 100%,
+      7px 46px,
+      11px 58px,
+      6px 26px,
+      6px 26px;
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      11.5px center,
+      14px calc(50% + 2px),
+      right 0 top 18px,
+      right 0 bottom 18px;
   }
 
-  .sup-card[data-sup-id="fixed"]::before,
-  .sup-card[data-impasto-team="sangju"]::before { background-position: 10% 15%, 0 0; }
-  .sup-card[data-sup-id="shift-1"]::before,
-  .sup-card[data-impasto-team="team1"]::before { background-position: 75% 25%, 0 0; }
-  .sup-card[data-sup-id="shift-2"]::before,
-  .sup-card[data-impasto-team="team2"]::before { background-position: 25% 70%, 0 0; }
-  .sup-card[data-sup-id="shift-3"]::before,
-  .sup-card[data-impasto-team="team3"]::before { background-position: 85% 80%, 0 0; }
-  .sup-card[data-sup-id="shift-4"]::before,
-  .sup-card[data-impasto-team="team4"]::before { background-position: 50% 45%, 0 0; }
+  /* Unique asymmetric weathered rust/patina layer (outer rims, hinges & handle bolts only) */
+  .sup-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background-image: var(--cab-patina);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    opacity: 0.94;
+  }
 
   .sup-card > * {
     position: relative;
-    z-index: 1;
+    z-index: 3;
   }
 
   .sup-card:hover {
-    filter: brightness(1.06);
-    border-color: rgba(244, 239, 230, 0.28) !important;
+    border-color: rgba(49, 38, 32, 0.46) !important;
+    box-shadow:
+      0 8px 18px rgba(49, 38, 32, 0.20),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.46),
+      inset 0 -2.5px 0 rgba(49, 38, 32, 0.20) !important;
   }
 
   .sup-card.selected,
   .sup-card.selected[data-kind="fixed"],
   .sup-card.selected[data-kind="shift"] {
-    border-color: rgba(244, 239, 230, 0.56) !important;
+    border-color: #312620 !important;
     box-shadow:
-      inset 0 1px 0 rgba(244, 239, 230, 0.28),
-      inset 0 -2px 5px rgba(8, 12, 14, 0.62),
-      0 0 0 1px rgba(244, 239, 230, 0.18),
-      0 8px 18px rgba(8, 12, 14, 0.42) !important;
+      0 0 0 2px rgba(49, 38, 32, 0.22),
+      0 8px 20px rgba(49, 38, 32, 0.22),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.40),
+      inset 0 -2.5px 0 rgba(49, 38, 32, 0.20) !important;
   }
 
-  /* High-contrast cream text inside cards (preserve status badge colors!) */
+  /* 3) Unified Charcoal Brown typography & stamped cabinet divider groove (matching images) */
   .sup-card .sup-name,
+  .sup-card .sup-sub,
   .sup-card .subteam-count,
+  .sup-card .empty-stack-text,
+  .sup-card .subteam-tag,
   .sup-card .sup-role,
   .sup-card .sup-meta {
-    color: var(--imp-ink) !important;
-    text-shadow: 0 1px 2px rgba(10, 12, 14, 0.42);
+    color: var(--cab-ink) !important;
+    text-shadow: none !important;
+  }
+
+  .sup-card .sup-sub,
+  .sup-card .empty-stack-text {
+    color: var(--cab-ink-soft) !important;
+    font-weight: 500;
+  }
+
+  /* Stamped horizontal groove line separating top leader row from bottom subteam rows */
+  .sup-card .subteam-list {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid rgba(49, 38, 32, 0.20) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+    gap: 5px !important;
   }
 
   .sup-card .subteam-row {
-    background-color: rgba(16, 22, 24, 0.24) !important;
-    border-color: rgba(244, 239, 230, 0.12) !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 3px 2px !important;
   }
 
-  /* 3) Per-team impasto oil fills (verified data-sup-id + fallback data-impasto-team) */
-  .sup-card[data-sup-id="fixed"],
-  .sup-card[data-impasto-team="sangju"] {
-    background-color: var(--imp-sangju-a) !important;
-    background-image:
-      var(--imp-img-sangju),
-      linear-gradient(135deg, var(--imp-sangju-b) 0%, var(--imp-sangju-a) 62%, #1D2D31 100%) !important;
-    background-size: cover, 100% 100% !important;
+  /* Shift-type pills next to leader name (matching reference image pastel pills) */
+  .sup-card .shift-badge {
+    border: 1px solid rgba(49, 38, 32, 0.14) !important;
+    box-shadow: 0 1px 2px rgba(49, 38, 32, 0.10) !important;
+    font-weight: 700 !important;
+    color: #312620 !important;
+  }
+  .sup-card .shift-badge.fixed { background: #E9C85D !important; color: #312620 !important; }
+  .sup-card .shift-badge.day { background: #E3E174 !important; color: #312620 !important; }
+  .sup-card .shift-badge.off { background: #E47D75 !important; color: #312620 !important; }
+  .sup-card .shift-badge.night { background: #C79FF2 !important; color: #312620 !important; }
+  .sup-card .shift-badge.standby { background: #D8CFC2 !important; color: #312620 !important; }
+
+  .sup-card .sup-edit-btn {
+    background: transparent !important;
+    border: 0 !important;
+    color: #312620 !important;
+    box-shadow: none !important;
+    opacity: 0.82;
+  }
+  .sup-card .sup-edit-btn:hover {
+    opacity: 1;
+    background: rgba(243, 238, 227, 0.45) !important;
   }
 
-  .sup-card[data-sup-id="shift-1"],
-  .sup-card[data-impasto-team="team1"] {
-    background-color: var(--imp-t1-a) !important;
-    background-image:
-      var(--imp-img-t1),
-      linear-gradient(135deg, var(--imp-t1-b) 0%, var(--imp-t1-a) 64%, #3B2C20 100%) !important;
-    background-size: cover, 100% 100% !important;
+  .sup-card .sup-photo-badge {
+    background-color: #EFE9DC !important;
+    color: var(--cab-ink) !important;
+    border-color: rgba(49, 38, 32, 0.28) !important;
+    box-shadow: 0 1px 2px rgba(49, 38, 32, 0.18) !important;
   }
 
-  .sup-card[data-sup-id="shift-2"],
-  .sup-card[data-impasto-team="team2"] {
-    background-color: var(--imp-t2-a) !important;
-    background-image:
-      var(--imp-img-t2),
-      linear-gradient(135deg, var(--imp-t2-b) 0%, var(--imp-t2-a) 64%, #2E361F 100%) !important;
-    background-size: cover, 100% 100% !important;
+  .sup-card .sup-avatar,
+  .sup-card .mini-avatar {
+    border-color: #F3EEE3 !important;
+    box-shadow: 0 1px 3px rgba(49, 38, 32, 0.24) !important;
   }
 
-  .sup-card[data-sup-id="shift-3"],
-  .sup-card[data-impasto-team="team3"] {
-    background-color: var(--imp-t3-a) !important;
-    background-image:
-      var(--imp-img-t3),
-      linear-gradient(135deg, var(--imp-t3-b) 0%, var(--imp-t3-a) 64%, #3B2F2D 100%) !important;
-    background-size: cover, 100% 100% !important;
+  /* Soft translucent color-matched thin-outlined '+' circle buttons */
+  .sup-card .btn-add-circle {
+    background-color: var(--cab-plus-bg) !important;
+    border: 1.5px solid var(--cab-plus-bd) !important;
+    color: var(--cab-ink) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+    font-weight: 700 !important;
   }
 
-  .sup-card[data-sup-id="shift-4"],
-  .sup-card[data-impasto-team="team4"] {
-    background-color: var(--imp-t4-a) !important;
-    background-image:
-      var(--imp-img-t4),
-      linear-gradient(135deg, var(--imp-t4-b) 0%, var(--imp-t4-a) 64%, #232B38 100%) !important;
-    background-size: cover, 100% 100% !important;
+  .sup-card .btn-add-circle:hover {
+    background-color: rgba(243, 238, 227, 0.72) !important;
+    border-color: var(--cab-ink) !important;
+  }
+
+  /* 4) Riveted matte enamel status pill badges (zero neon glow + left/right screw rivets) */
+  .sup-card .status-btn {
+    position: relative;
+    padding: 5px 18px !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.01em !important;
+    text-shadow: none !important;
+    border: 1px solid rgba(49, 38, 32, 0.42) !important;
+    box-shadow:
+      0 2px 4px rgba(49, 38, 32, 0.24),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.26),
+      inset 0 -1.5px 0 rgba(0, 0, 0, 0.24) !important;
+    filter: none !important;
+  }
+
+  .sup-card .status-btn::before,
+  .sup-card .status-btn::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    background: radial-gradient(circle at 35% 35%, #F3EEE3 0%, #92877B 64%, #312620 100%);
+    box-shadow: 0 0 0 0.7px rgba(49, 38, 32, 0.48);
+  }
+  .sup-card .status-btn::before { left: 7px; }
+  .sup-card .status-btn::after { right: 7px; }
+
+  .sup-card .status-btn[data-status="휴무"],
+  .sup-card .status-btn[data-cabinet-status="off"] {
+    background: var(--cab-badge-off) !important;
+    color: #F3EEE3 !important;
+  }
+
+  .sup-card .status-btn[data-status="퇴근"],
+  .sup-card .status-btn[data-cabinet-status="leave"] {
+    background: var(--cab-badge-leave) !important;
+    color: #312620 !important;
+  }
+
+  .sup-card .status-btn[data-status="근무중"],
+  .sup-card .status-btn[data-cabinet-status="active"] {
+    background: var(--cab-badge-active) !important;
+    color: #F3EEE3 !important;
+  }
+
+  .sup-card .status-btn[data-status="대기"],
+  .sup-card .status-btn[data-cabinet-status="standby"] {
+    background: #7A6E63 !important;
+    color: #F3EEE3 !important;
+  }
+
+  /* 5) Per-card steel colors, matched handles & unique asymmetric rust patina */
+
+  /* 상주 파트장: Wheat Beige (#E4C9A8) */
+  .sup-card[data-sup-id="fixed"] {
+    --cab-door: var(--cab-fixed);
+    --cab-handle: #D4B894;
+    --cab-handle-hi: #F0DFC7;
+    --cab-handle-edge: #8E7354;
+    --cab-plus-bg: rgba(243, 238, 227, 0.42);
+    --cab-patina:
+      radial-gradient(ellipse 14px 18px at calc(100% - 4px) calc(100% - 22px), rgba(139,63,46,0.28) 0%, rgba(107,54,36,0.12) 48%, transparent 78%),
+      radial-gradient(circle 4.5px at 20px calc(50% - 28px), rgba(107,54,36,0.28) 0%, transparent 75%);
+  }
+
+  /* 1조 주임: Golden Sand (#E0B96E) */
+  .sup-card[data-sup-id="shift-1"] {
+    --cab-door: var(--cab-t1);
+    --cab-handle: #CFA85E;
+    --cab-handle-hi: #EED59F;
+    --cab-handle-edge: #8C6E36;
+    --cab-plus-bg: rgba(243, 238, 227, 0.36);
+    --cab-patina:
+      radial-gradient(ellipse 26px 14px at calc(100% - 14px) 5px, rgba(139,63,46,0.36) 0%, rgba(107,54,36,0.18) 46%, transparent 80%),
+      radial-gradient(circle 7px at calc(100% - 34px) 10px, rgba(107,54,36,0.22) 0%, transparent 74%),
+      radial-gradient(ellipse 26px 6px at 64% calc(100% - 2px), rgba(107,54,36,0.28) 0%, transparent 76%);
+  }
+
+  /* 2조 주임: Sage Gray (#9AA58D) */
+  .sup-card[data-sup-id="shift-2"] {
+    --cab-door: var(--cab-t2);
+    --cab-handle: #8B967E;
+    --cab-handle-hi: #B8C2AB;
+    --cab-handle-edge: #5C6552;
+    --cab-plus-bg: rgba(243, 238, 227, 0.32);
+    --cab-patina:
+      radial-gradient(ellipse 14px 20px at 16px calc(50% + 36px), rgba(107,54,36,0.28) 0%, rgba(139,63,46,0.12) 52%, transparent 80%),
+      radial-gradient(ellipse 22px 12px at 65% 2px, rgba(107,54,36,0.26) 0%, rgba(139,63,46,0.12) 52%, transparent 80%);
+  }
+
+  /* 3조 주임: Mushroom (#B8A99A) */
+  .sup-card[data-sup-id="shift-3"] {
+    --cab-door: var(--cab-t3);
+    --cab-handle: #A69788;
+    --cab-handle-hi: #CFC3B6;
+    --cab-handle-edge: #6E6155;
+    --cab-plus-bg: rgba(243, 238, 227, 0.34);
+    --cab-patina:
+      radial-gradient(ellipse 22px 12px at 12px 5px, rgba(139,63,46,0.34) 0%, rgba(107,54,36,0.16) 45%, transparent 78%),
+      radial-gradient(ellipse 16px 24px at calc(100% - 3px) 48%, rgba(107,54,36,0.30) 0%, rgba(139,63,46,0.12) 54%, transparent 80%);
+  }
+
+  /* 4조 주임: Muted Rose (#B9837D) */
+  .sup-card[data-sup-id="shift-4"] {
+    --cab-door: var(--cab-t4);
+    --cab-handle: #A8746E;
+    --cab-handle-hi: #D2A39E;
+    --cab-handle-edge: #734A46;
+    --cab-plus-bg: rgba(243, 238, 227, 0.30);
+    --cab-patina:
+      radial-gradient(ellipse 16px 9px at 18% calc(100% - 3px), rgba(107,54,36,0.34) 0%, transparent 76%),
+      radial-gradient(ellipse 14px 18px at calc(100% - 3px) calc(100% - 20px), rgba(139,63,46,0.28) 0%, rgba(107,54,36,0.12) 48%, transparent 78%);
+  }
+
+  /* Mobile (<=900px): protect left handle padding so avatars/dots never collide */
+  @media (max-width: 900px) {
+    .sup-card {
+      padding: 11px 18px 11px 34px !important;
+    }
+    .sup-card .status-btn {
+      padding: 4px 15px !important;
+      font-size: 11.5px !important;
+    }
   }
 </style>
-<!-- IMPASTO-SHIFT-THEME-END -->
-<!-- IMPASTO-SHIFT-HELPER-START -->
-<script id="jisuShiftImpastoHelper">
+<!-- VINTAGE-CABINET-THEME-END -->
+<!-- VINTAGE-CABINET-HELPER-START -->
+<script id="jisuShiftCabinetHelper">
 (function () {
   'use strict';
-  var TEAM_RULES = [
-    { key: 'sangju', id: 'fixed',   re: /상주/ },
-    { key: 'team1',  id: 'shift-1', re: /1조/ },
-    { key: 'team2',  id: 'shift-2', re: /2조/ },
-    { key: 'team3',  id: 'shift-3', re: /3조/ },
-    { key: 'team4',  id: 'shift-4', re: /4조/ }
+  var STATUS_MAP = [
+    { re: /휴무/, key: 'off' },
+    { re: /퇴근/, key: 'leave' },
+    { re: /근무중/, key: 'active' },
+    { re: /대기/, key: 'standby' }
   ];
 
-  function detectTeam(card) {
-    var supId = card.getAttribute('data-sup-id') || '';
-    for (var i = 0; i < TEAM_RULES.length; i++) {
-      if (supId === TEAM_RULES[i].id) return TEAM_RULES[i].key;
-    }
-    var text = (card.textContent || '').replace(/\s+/g, ' ');
-    for (var j = 0; j < TEAM_RULES.length; j++) {
-      if (TEAM_RULES[j].re.test(text)) return TEAM_RULES[j].key;
-    }
-    return '';
-  }
-
-  function tagImpastoCards(root) {
+  function tagCabinetCardsAndBadges(root) {
     var scope = root && root.querySelectorAll ? root : document;
+
     var cards = scope.querySelectorAll('.sup-card');
     for (var i = 0; i < cards.length; i++) {
-      var team = detectTeam(cards[i]);
-      if (team && cards[i].getAttribute('data-impasto-team') !== team) {
-        cards[i].setAttribute('data-impasto-team', team);
+      var card = cards[i];
+      var id = card.getAttribute('data-sup-id') || '';
+      if (!id) {
+        var txt = (card.textContent || '').replace(/\s+/g, ' ');
+        if (/상주/.test(txt)) id = 'fixed';
+        else if (/1조/.test(txt)) id = 'shift-1';
+        else if (/2조/.test(txt)) id = 'shift-2';
+        else if (/3조/.test(txt)) id = 'shift-3';
+        else if (/4조/.test(txt)) id = 'shift-4';
+        if (id) card.setAttribute('data-sup-id', id);
+      }
+    }
+
+    var btns = scope.querySelectorAll('.sup-card .status-btn');
+    for (var j = 0; j < btns.length; j++) {
+      var btn = btns[j];
+      var label = (btn.getAttribute('data-status') || btn.textContent || '').trim();
+      for (var k = 0; k < STATUS_MAP.length; k++) {
+        if (STATUS_MAP[k].re.test(label)) {
+          if (btn.getAttribute('data-cabinet-status') !== STATUS_MAP[k].key) {
+            btn.setAttribute('data-cabinet-status', STATUS_MAP[k].key);
+          }
+          break;
+        }
       }
     }
   }
 
   function init() {
-    tagImpastoCards(document);
+    tagCabinetCardsAndBadges(document);
     var host = document.querySelector('.workspace') || document.body;
     if (!host || typeof MutationObserver !== 'function') return;
-    var scheduled = false;
-    var observer = new MutationObserver(function () {
-      if (scheduled) return;
-      scheduled = true;
+    var queued = false;
+    var obs = new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
       window.requestAnimationFrame(function () {
-        scheduled = false;
-        tagImpastoCards(host);
+        queued = false;
+        tagCabinetCardsAndBadges(host);
       });
     });
-    observer.observe(host, { childList: true, subtree: true });
+    obs.observe(host, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
@@ -4773,6 +5176,6 @@
   }
 })();
 </script>
-<!-- IMPASTO-SHIFT-HELPER-END -->
+<!-- VINTAGE-CABINET-HELPER-END -->
 </body>
 </html>
