@@ -38,6 +38,15 @@
     '#B9837D': '#824F4A', /* 2.75:1 → 5.73:1 (4조 로즈) */
     '#737C5A': '#4A5635', /* 3.81:1 → 6.79:1 (올리브) */
     '#B65D37': '#8B3F2E', /* 3.94:1 → 6.37:1 (3조 테라코타) */
+    /* 2027-01-02 구역 파스텔 ink 글자 전수 보정 (#78067 수뽕 님 "글자만 진하게해줘") — 슬라이드 배경 #F3EEE3·카드 #F0E8DD·강조행 #EEDFD3 기준 4.5:1↑. 채움·점·막대 색은 원본 유지. */
+    '#D99B66': '#875021', /* 2.06:1 → 5.67:1 (출고 파스텔) */
+    '#78A3C4': '#335875', /* 2.32:1 → 6.50:1 (입고 파스텔) */
+    '#9AA098': '#3F4640', /* 2.31:1 → 8.40:1 (포장 테두리 라벨 → 포장 잉크) */
+    '#D399A9': '#8F3D54', /* 2.04:1 → 6.12:1 (생산 파스텔) */
+    '#7FA08A': '#326744', /* 2.49:1 → 5.75:1 (환경 파스텔) */
+    '#9E785D': '#724F37', /* 3.43:1 → 6.28:1 (피치 파스텔) */
+    '#9B8AAE': '#64428A', /* 2.73:1 → 6.75:1 (특이사항 파스텔) */
+    '#CC7368': '#983F34', /* 2.92:1 → 5.86:1 (긴급 파스텔) */
   };
   const inkAA = (c) => INK_AA[String(c || '').toUpperCase()] || c;
 
@@ -46,15 +55,16 @@
      피치 #9E785D · 특이사항 #9B8AAE · 공지 #F0E6C8(경계 #C8B978·글자 #4A3F20) · 긴급 #CC7368 · 기록 #545861
      모달(HTML)·캔버스 차트·.pptx(OOXML)가 모두 이 표 하나를 쓴다. */
   const ZC = {
-    outbound:    { c: '#D99B66', ink: '#D99B66', base: '#D99B66', fg: '#FFFFFF' },
-    inbound:     { c: '#78A3C4', ink: '#78A3C4', base: '#78A3C4', fg: '#FFFFFF' },
+    /* fg = 파스텔 칩(배경 base) 위 글자색 — 2027-01-02 #78067 글자만 진하게: 흰 글자(2.4~3.4:1)를 짙은 먹색으로(4.5:1↑), base 채움색은 그대로. */
+    outbound:    { c: '#D99B66', ink: '#D99B66', base: '#D99B66', fg: '#2A211B' },
+    inbound:     { c: '#78A3C4', ink: '#78A3C4', base: '#78A3C4', fg: '#2A211B' },
     packaging:   { c: '#CBD0C9', ink: '#3F4640', base: '#CBD0C9', fg: '#3F4640', edge: '#9AA098' },
-    production:  { c: '#D399A9', ink: '#D399A9', base: '#D399A9', fg: '#FFFFFF' },
-    environment: { c: '#7FA08A', ink: '#7FA08A', base: '#7FA08A', fg: '#FFFFFF' },
-    pitch:       { c: '#9E785D', ink: '#9E785D', base: '#9E785D', fg: '#FFFFFF' },
-    memo:        { c: '#9B8AAE', ink: '#9B8AAE', base: '#9B8AAE', fg: '#FFFFFF' },
+    production:  { c: '#D399A9', ink: '#D399A9', base: '#D399A9', fg: '#2A211B' },
+    environment: { c: '#7FA08A', ink: '#7FA08A', base: '#7FA08A', fg: '#2A211B' },
+    pitch:       { c: '#9E785D', ink: '#9E785D', base: '#9E785D', fg: '#16100C' },
+    memo:        { c: '#9B8AAE', ink: '#9B8AAE', base: '#9B8AAE', fg: '#2A211B' },
     notice:      { c: '#F0E6C8', ink: '#4A3F20', base: '#F0E6C8', fg: '#4A3F20', edge: '#C8B978' },
-    urgent:      { c: '#CC7368', ink: '#CC7368', base: '#CC7368', fg: '#FFFFFF' },
+    urgent:      { c: '#CC7368', ink: '#CC7368', base: '#CC7368', fg: '#2A211B' },
     record:      { c: '#545861', ink: '#545861', base: '#545861', fg: '#FFFFFF' },
   };
   /* 합산 분류(생산·포장·피치 = 기타) — DOPELY 05 Botanical Warm MUSHROOM 계열 뉴트럴 */
@@ -983,7 +993,7 @@
         /* 2027-01-02 2안 DOPELY 뮤트 — 구역별 공식 10색: 출고 #D99B66 · 입고 #78A3C4 · 포장 #CBD0C9(테두리 #9AA098) · 생산 #D399A9 · 환경 #7FA08A · 피치 #9E785D */
         const zst = zoneSty(z.key, z.label);
         const col = zst ? zst.c : (df >= 0 ? C.sage : (df >= -3 ? C.ochre : C.terra));
-        const ink = zst ? zst.ink : inkAA(col); /* 글자색만 AA 보정 — 막대 채움(col)은 기존 색 유지 */
+        const ink = zst ? inkAA(zst.ink) : inkAA(col); /* 글자색만 AA 보정 — 막대 채움(col)은 기존 색 유지 */
         const bx = Math.min(zx, x1), bw = Math.max(3, Math.abs(x1 - zx));
         ctx.fillStyle = col;
         ctx.fillRect(bx, cy - bh / 2, bw, bh);
@@ -1171,7 +1181,7 @@
         const cx = cw * col + cw / 2, cy = ch * row + ch / 2 + 12;
         const ro = 74, ri = 56;
         const ringCol = ZC.production.c;
-        ctx.fillStyle = ZC.production.ink; ctx.font = fSans(16, true); ctx.textAlign = 'center';
+        ctx.fillStyle = inkAA(ZC.production.ink); ctx.font = fSans(16, true); ctx.textAlign = 'center';
         ctx.fillText(l.short, cx, cy - ro - 18);
         /* track */
         ctx.beginPath(); ctx.arc(cx, cy, ro, 0, Math.PI * 2); ctx.arc(cx, cy, ri, 0, Math.PI * 2, true);
@@ -1183,7 +1193,7 @@
           ctx.arc(cx, cy, ri, -Math.PI / 2 + ang, -Math.PI / 2, true); ctx.closePath();
           ctx.fillStyle = ringCol; ctx.fill();
         }
-        ctx.fillStyle = ZC.production.ink;
+        ctx.fillStyle = inkAA(ZC.production.ink);
         ctx.font = fSans(24, true); ctx.fillText(l.pct + '%', cx, cy - 6);
         ctx.fillStyle = C.ink; ctx.font = fSans(14, true);
         ctx.fillText(l.ton > 0 ? fmtN(l.ton) + 't' : l.done + '/' + l.n + '건', cx, cy + 20);
@@ -1231,7 +1241,7 @@
         const col = i % 3, row = Math.floor(i / 3);
         const ox = col * (cw + gap), oy = row * (ch + gap);
         const pal = cols[z.key] || palFallback;
-        ctx.fillStyle = pal[0]; ctx.font = fSans(16, true); ctx.textAlign = 'left';
+        ctx.fillStyle = inkAA(pal[0]); ctx.font = fSans(16, true); ctx.textAlign = 'left'; /* 글자색만 AA 보정 — 스파크라인 선·점 stroke(pal[0])은 기존 색 유지 */
         const suffix = z.key === 'environment' ? '(점검)' : '(' + fmtN(z.ton) + 't)';
         ctx.fillText(z.label + '  ·  ' + fmtPct(z.pct) + '  ' + suffix, ox + 2, oy + 14);
         const bx = ox, by = oy + 30, bw = cw, bh = ch - 56;
@@ -1276,7 +1286,7 @@
       if (zst && zst.edge) { ctx.strokeStyle = zst.edge; ctx.lineWidth = 1.8; ctx.strokeRect(cx - bw / 2 + 0.9, base - bh + 0.9, bw - 1.8, bh - 1.8); }
       ctx.fillStyle = C.ink; ctx.font = fSans(16, true); ctx.textAlign = 'center';
       ctx.fillText(fmtPct(z.pct), cx, base - bh - 14);
-      ctx.fillStyle = zst ? zst.ink : C.ink; ctx.font = fSans(15, false);
+      ctx.fillStyle = zst ? inkAA(zst.ink) : C.ink; ctx.font = fSans(15, false);
       ctx.fillText(z.label.replace('(A~H)', ''), cx, h - 14);
     });
     return cv;
@@ -1443,7 +1453,7 @@
       '<div class="ed-split-55">' +
         '<table class="ed-tbl"><thead><tr><th>구역 · 품목</th><th class="r">합계</th><th>상태</th><th class="r">비중</th></tr></thead><tbody>' +
           (M.pareto.length
-            ? M.pareto.map((p) => { const pz = p.kind === 'in' ? ZC.inbound : ZC.outbound; const pm = /^\[(출고|입고)\]\s*(.*)$/.exec(String(p.name || '')); return '<tr' + (p.hi ? ' class="hi"' : '') + '><td>' + (pm ? '<span class="ed-itag" style="background:' + pz.base + ';color:' + pz.fg + '">' + esc(pm[1]) + '</span> ' + esc(pm[2]) : esc(p.name)) + '</td><td class="r"><b>' + fmtN(p.ton) + 't</b></td><td>' + esc(p.status) + '</td><td class="r"><b style="color:' + pz.ink + '">' + fmtPct(p.share) + '</b></td></tr>'; }).join('')
+            ? M.pareto.map((p) => { const pz = p.kind === 'in' ? ZC.inbound : ZC.outbound; const pm = /^\[(출고|입고)\]\s*(.*)$/.exec(String(p.name || '')); return '<tr' + (p.hi ? ' class="hi"' : '') + '><td>' + (pm ? '<span class="ed-itag" style="background:' + pz.base + ';color:' + pz.fg + '">' + esc(pm[1]) + '</span> ' + esc(pm[2]) : esc(p.name)) + '</td><td class="r"><b>' + fmtN(p.ton) + 't</b></td><td>' + esc(p.status) + '</td><td class="r"><b style="color:' + inkAA(pz.ink) + '">' + fmtPct(p.share) + '</b></td></tr>'; }).join('')
             : '<tr><td colspan="4" class="c">기간 내 출·입고 품목 기록이 없습니다.</td></tr>') +
         '</tbody></table>' +
         '<div class="ed-chart-box">' + cImg('s05', '상위 품목 파레토') + '</div>' +
@@ -1461,7 +1471,7 @@
           '<div class="ed-zshare-list">' +
             M.zones.map((z) => {
               const zst = zoneSty(z.key, z.label);
-              const zc = zst ? zst.c : C.olive, zi = zst ? zst.ink : C.olive;
+              const zc = zst ? zst.c : C.olive, zi = zst ? inkAA(zst.ink) : C.olive;
               const zd = zst ? '<i class="ed-zdot" style="background:' + zc + (zst.edge ? ';box-shadow:inset 0 0 0 1px ' + zst.edge : '') + '"></i>' : '';
               return '<div class="ed-zrow"><b>' + zd + esc(z.label.replace('(A~H)', '')) + '</b><span>' + (z.key === 'environment' ? '상시' : fmtN(z.ton) + 't') + '</span><em style="color:' + zi + '">' + (z.key === 'environment' ? '점검' : fmtPct(z.share)) + '</em></div>';
             }).join('') +
@@ -1650,7 +1660,7 @@
       edHead('06 / NEXT SCHEDULE & ACTION', M.ymTag, 'NEXT ACTION', '차기 스케줄 및 중점 액션 플랜', 'Roadmap & Priorities') +
       '<div class="ed-split-46">' +
         '<div class="ed-sched-list">' +
-          M.schedules.map((sc) => { const sst = zoneSty('', sc.date); return '<div class="ed-sched-card"><span style="color:' + (sst ? sst.ink : C.terra) + '">' + esc(sc.date) + '</span><b>' + esc(sc.text) + '</b></div>'; }).join('') +
+          M.schedules.map((sc) => { const sst = zoneSty('', sc.date); return '<div class="ed-sched-card"><span style="color:' + (sst ? inkAA(sst.ink) : C.terra) + '">' + esc(sc.date) + '</span><b>' + esc(sc.text) + '</b></div>'; }).join('') +
         '</div>' +
         '<div class="ed-act-list">' +
           M.actions.map((a, i) =>
@@ -1896,7 +1906,7 @@
         txt(cx + 60000, 1860000, scW - 120000, 380000, para(c.val, 14, c.hi ? C.terra : C.ink, true, 'ctr'));
     });
     const pRows = [['구역 · 품목', '합계', '상태', '비중']].concat(
-      M.pareto.length ? M.pareto.map((p) => [p.name, fmtN(p.ton) + 't', p.status, { t: fmtPct(p.share), c: (p.kind === 'in' ? ZC.inbound : ZC.outbound).ink }]) : [['기록 없음', '0t', '—', '0%']]
+      M.pareto.length ? M.pareto.map((p) => [p.name, fmtN(p.ton) + 't', p.status, { t: fmtPct(p.share), c: inkAA((p.kind === 'in' ? ZC.inbound : ZC.outbound).ink) }]) : [['기록 없음', '0t', '—', '0%']]
     );
     s5 += tbl(MG, 2660000, 5780000, 3360000, pRows, [2.2, 0.9, 1.1, 0.8], ['l', 'r', 'ctr', 'r'], 9) +
       addChart(4, 's05', MG + 5980000, 2660000, 5092000, 3360000) +
@@ -1911,7 +1921,7 @@
     M.zones.forEach((z, i) => {
       const zy = 2120000 + i * 600000;
       const zst = zoneSty(z.key, z.label);
-      const zc = zst ? zst.c : C.olive, zi = zst ? zst.ink : C.olive;
+      const zc = zst ? zst.c : C.olive, zi = zst ? inkAA(zst.ink) : C.olive;
       s6 += box(MG + 6280000, zy, 4592000, 480000, 'FAF7F0', C.rule, 6000, '<a:p/>') +
         box(MG + 6420000, zy + 180000, 140000, 120000, zc, zst && zst.edge ? zst.edge : null, 28000, '<a:p/>') +
         txt(MG + 6620000, zy + 90000, 1400000, 300000, para(z.label.replace('(A~H)', ''), 11, C.ink, true, 'l')) +
@@ -1999,7 +2009,7 @@
 
     /* 13 Zone Summary Master Table */
     const zRows = [['구역', '등록', '완료', '이월', '물량(TON)', '목표 달성률', '최근 작성자']].concat(
-      M.zones.map((z) => { const zst = zoneSty(z.key, z.label); return [{ t: z.label, c: (zst ? zst.ink : C.ink) }, String(z.n), String(z.done), String(z.carry), z.key === 'environment' ? '–' : fmtN(z.ton), fmtPct(z.pct), z.owner]; })
+      M.zones.map((z) => { const zst = zoneSty(z.key, z.label); return [{ t: z.label, c: (zst ? inkAA(zst.ink) : C.ink) }, String(z.n), String(z.done), String(z.carry), z.key === 'environment' ? '–' : fmtN(z.ton), fmtPct(z.pct), z.owner]; })
     );
     let s13 = head('04 / ZONE SUMMARY', 'MASTER TABLE', '6대 핵심 구역 실적 총괄표', 'Zone & Owner Log') +
       box(MG, 1460000, 3540000, 1060000, C.card, C.rule, 8000, '<a:p/>') +
@@ -2045,7 +2055,7 @@
       const ex = MG + col * (ew15 + 200000), ey = 1600000 + row * (eh15 + 200000);
       s15 += box(ex, ey, ew15, eh15, C.card, C.rule, 8000, '<a:p/>') +
         txt(ex + 160000, ey + 180000, ew15 - 1200000, 300000, para(u.label, 12, C.ink, true, 'l')) +
-        txt(ex + ew15 - 1020000, ey + 180000, 860000, 300000, para(u.pct + '%', 14, u.pct >= 100 ? ZC.environment.c : C.ochreDark, true, 'r'));
+        txt(ex + ew15 - 1020000, ey + 180000, 860000, 300000, para(u.pct + '%', 14, u.pct >= 100 ? inkAA(ZC.environment.c) : C.ochreDark, true, 'r'));
       const segGap = 70000, segW = Math.floor((ew15 - 320000 - (u.total - 1) * segGap) / Math.max(1, u.total));
       for (let k = 0; k < u.total; k++) {
         const sc = k < u.done ? ZC.environment.c : (k < u.done + u.work ? C.ochre : C.stone);
@@ -2071,7 +2081,7 @@
       (iss16.total > 0
         ? iss16.pct.map((p, i) => (p > 0 ? box(bar16X + seg16W.slice(0, i).reduce((a, b) => a + b, 0), bar16Y, seg16W[i], 180000, iss16Cols[i], null, 30000, '<a:p/>') : '')).join('')
         : box(bar16X, bar16Y, bar16W, 180000, C.stone, null, 30000, '<a:p/>')) +
-      iss16.counts.map((n, i) => txt(bar16X + i * 3400000, 2168000, 3300000, 180000, para('■ ' + iss16Names[i] + ' ' + n + '건', 8.5, iss16Cols[i], true, 'l'))).join('') +
+      iss16.counts.map((n, i) => txt(bar16X + i * 3400000, 2168000, 3300000, 180000, para('■ ' + iss16Names[i] + ' ' + n + '건', 8.5, inkAA(iss16Cols[i]), true, 'l'))).join('') +
       tbl(MG, 2600000, SW - 2 * MG, 3440000, iRows, [0.9, 1.4, 4.2, 1.0], ['ctr', 'l', 'l', 'ctr'], 9.5) +
       (iss16More > 0 ? txt(MG, 5720000, SW - 2 * MG, 240000, para('표에는 최근 ' + M.issues.rows.length + '건만 표시 · 외 ' + iss16More + '건 (전체 ' + iss16.total + '건)', 9, C.muted, true, 'l')) : '') +
       foot(M.footNote, 16);
@@ -2089,7 +2099,7 @@
     M.schedules.slice(0, 4).forEach((sc, i) => {
       const sy = 1560000 + i * 1140000;
       s18 += box(MG, sy, 4600000, 960000, C.card, C.rule, 8000, '<a:p/>') +
-        txt(MG + 180000, sy + 140000, 4240000, 240000, para(sc.date, 9.5, (zoneSty('', sc.date) ? zoneSty('', sc.date).ink : C.terra), true, 'l')) +
+        txt(MG + 180000, sy + 140000, 4240000, 240000, para(sc.date, 9.5, (zoneSty('', sc.date) ? inkAA(zoneSty('', sc.date).ink) : C.terra), true, 'l')) +
         txt(MG + 180000, sy + 440000, 4240000, 360000, para(sc.text, 11.5, C.ink, true, 'l'));
     });
     M.actions.slice(0, 3).forEach((a, i) => {
@@ -2364,7 +2374,7 @@
       .ed-env-card{background:#F0E8DD;border-radius:10px;padding:14px 16px;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-env-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
       .ed-env-hd b{font-size:14px;color:#2A211B;}
-      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#7FA08A;}
+      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#326744;}
       .ed-segs{display:flex;gap:6px;height:14px;margin-bottom:8px;}
       .ed-segs i{flex:1;border-radius:4px;background:#DDD6C8;}
       .ed-segs i.done{background:#7FA08A;}
@@ -2379,9 +2389,9 @@
       .ed-tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:800;}
       .ed-tag.terra{background:#EEDFD3;color:#8B3F2E;}
       .ed-tag.sage{background:#E3E1D6;color:#4A5635;}
-      .ed-tag.k-urgent{background:#CC7368;color:#FFFFFF;}
-      .ed-tag.k-memo{background:#9B8AAE;color:#FFFFFF;}
-      .ed-tag.k-environment{background:#7FA08A;color:#FFFFFF;}
+      .ed-tag.k-urgent{background:#CC7368;color:#2A211B;}
+      .ed-tag.k-memo{background:#9B8AAE;color:#2A211B;}
+      .ed-tag.k-environment{background:#7FA08A;color:#2A211B;}
       .ed-sched-list,.ed-act-list{display:flex;flex-direction:column;gap:10px;}
       .ed-sched-card{background:#F0E8DD;border-radius:10px;padding:12px 14px;box-shadow:inset 0 0 0 1px #C9C4B8;display:flex;flex-direction:column;gap:4px;}
       .ed-sched-card span{font-size:11.5px;font-weight:800;color:#8B3F2E;}
