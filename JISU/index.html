@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" data-map-style="1">
 <head>
-  <meta name="jisu-build" content="202701021400">
+  <meta name="jisu-build" content="202701021520">
   <script>
   /* KST(UTC+9) 날짜 YYYY-MM-DD — Intl 'en-CA' 로케일이 없는 WebView·키오스크에서는
      Intl.DateTimeFormat('en-CA') 가 다른 표기로 폴백할 수 있다. 로케일과 무관하게 같은 값을 준다 (2026-12-05) */
@@ -25853,7 +25853,7 @@ window.jisuPitchArchive={all:()=>run('readonly',s=>s.getAll()),put:v=>run('readw
     };
   })();
   </script>
-  <script src="./ppt-editorial-v3.js?v=202701021400"></script>
+  <script src="./ppt-editorial-v3.js?v=202701021520"></script>
   <script>
   /* 키오스크: K 키로 공장 화면 / 일반 화면 전환, 3초 동안 마우스 안 움직이면 커서 숨김 */
   (function(){
@@ -28451,10 +28451,10 @@ paint()})();</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="./roster-sync.js?v=202701021400"></script>
+<script src="./roster-sync.js?v=202701021520"></script>
 <script src="./auth.js?v=202612161040"></script>
 <script src="./qr-gen.js?v=202612161040"></script>
-<script src="./login-gate.js?v=202701021400"></script>
+<script src="./login-gate.js?v=202701021520"></script>
 <script>
 (function(){
   'use strict';
@@ -55243,6 +55243,70 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
     }
     return out;
   }
+  /* [2027-01-02 #77383] 구역별 인원 담당 공정 엄격 분리 — 편성관리 근무자의 담당 공정(role·roleOverride·authZone)이
+     이 구역과 맞을 때만 자동 표시한다. 편성관리 목록·총 인원·리더 표시는 그대로 두고 구역 대시보드 표시만 거른다.
+     · 상주(출고·입고·환경·피치): 해당 공정이 명시된 근무자만. 파트장·현장 관리 책임·미지정·무관한 공정은 제외.
+     · 생산A~H: 특정 라인(A~H)이 명시되면 그 라인에만(품목 코드 RAS·C3B 같은 영문 글자 오탐 금지).
+       라인 미지정 일반 생산 근무자는 기존처럼 현재 근무 조의 생산 구역 전체, 라인 없는 주임·파트장은 제외.
+     · 포장 2·3동: 2동/3동이 명시되면 그 동에만, 둘 다 없거나 2·3동이면 양쪽 모두. */
+  var ROSTER_FIXED_ZONE_RE = {
+    outbound: /출고|출하|상차/,
+    inbound: /입고|하차/,
+    environment: /환경|청소|호퍼/,
+    pitch: /피치/
+  };
+  function rosterRoleText(w) {
+    if (!w || typeof w !== 'object') return '';
+    return [w.role, w.roleOverride, w.authZone].filter(function (v) { return v != null && String(v).trim() !== ''; })
+      .map(function (v) { return String(v).trim(); }).join(' ');
+  }
+  function rosterProdLineLetters(text) {
+    var s = String(text || '');
+    var out = {};
+    var m, re;
+    /* "생산A" · "생산 B" — 생산 바로 뒤 한 글자, 앞뒤 영문·숫자 금지(CP16G1·RAS 등 오탐 방지) */
+    re = /(?:^|[^A-Za-z0-9])생산\s*([A-Ha-h])(?![A-Za-z0-9])/g;
+    while ((m = re.exec(s))) out[m[1].toUpperCase()] = true;
+    /* "A라인" · "A호기" · "A·B라인" — 라인/호기 바로 앞 라인 문자(들)만 */
+    re = /(?:^|[^A-Za-z0-9])([A-Ha-h](?:\s*[·,\/&]\s*[A-Ha-h])*)\s*(?:라인|호기)/g;
+    while ((m = re.exec(s))) {
+      String(m[1]).split(/[^A-Ha-h]+/).forEach(function (ch) { if (ch) out[ch.toUpperCase()] = true; });
+    }
+    /* "라인 A" · "호기 A" */
+    re = /(?:라인|호기)\s*([A-Ha-h])(?![A-Za-z0-9])/g;
+    while ((m = re.exec(s))) out[m[1].toUpperCase()] = true;
+    return Object.keys(out);
+  }
+  function rosterZoneMatch(zoneKey, group, w) {
+    var roleText = [w.role, w.roleOverride].filter(function (v) { return v != null && String(v).trim() !== ''; })
+      .map(function (v) { return String(v).trim(); }).join(' ');
+    var text = rosterRoleText(w);
+    if (group === 'fixed') {
+      /* 상주 파트장·현장 관리 책임·담당 공정 미지정·무관한 공정은 어느 구역에도 자동 표시하지 않는다 */
+      if (/파트장|현장\s*관리\s*책임/.test(roleText)) return false;
+      var fre = ROSTER_FIXED_ZONE_RE[String(zoneKey || '')];
+      return !!(fre && text && fre.test(text));
+    }
+    if (group === 'prod') {
+      var letters = rosterProdLineLetters(text);
+      if (letters.length) {
+        var lm = /^production-([a-h])$/.exec(String(zoneKey || ''));
+        return !!(lm && letters.indexOf(lm[1].toUpperCase()) >= 0);
+      }
+      /* 라인 미지정: 주임·파트장 같은 리더 단독 표시는 무관한 라인에 섞지 않는다. 일반 생산 근무자는 기존처럼 현재 조의 생산 구역 전체 */
+      if (/주임|파트장|현장\s*관리\s*책임/.test(roleText)) return false;
+      return true;
+    }
+    if (group === 'pack') {
+      var both = /2\s*[·,~\/&]\s*3\s*동/.test(text);
+      var has2 = both || /2\s*동/.test(text);
+      var has3 = both || /3\s*동/.test(text);
+      if (has2 && !has3) return zoneKey === 'packaging';
+      if (has3 && !has2) return zoneKey === 'packaging-d';
+      return true;
+    }
+    return true;
+  }
   function shiftRosterWorkers(zoneKey, nowMs) {
     var roster = readShiftRoster();
     if (!roster) return [];
@@ -55267,6 +55331,7 @@ html.pastel-ui.ib-night-glow body:not(#z1#z2#z3#z4#z5):not(#zz) .hotspot-wrapper
         if (working.indexOf(crew) < 0) continue; /* 지금 근무 중인 조만 */
         crewLabel = (w.group === 'pack' ? '포장 ' : '생산 ') + crew;
       }
+      if (!rosterZoneMatch(zoneKey, group, w)) continue;
       out.push({
         key: 'shift:' + String(w.id || ('idx-' + i)),
         rosterWorkerId: String(w.id || ('idx-' + i)),
