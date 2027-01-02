@@ -30,6 +30,52 @@
     brown: '#6B4E3D',
   };
 
+  /* ── 2027-01-02 수뽕 님 지정 '작업(구역)별 공식 10색' — index.html #cal-zone-palette(.c-*)·달력 범례와 같은 값.
+     출고 #FF8A00 · 입고 #0686EF · 포장 #CBD5E1(테두리 #64748B·글자 #475569) · 생산 #EC4899 · 환경 #059669 ·
+     피치 #9A5219 · 특이사항 #7C3AED · 공지 #FBF6D3(경계 #C8B978·글자 #5A4A18) · 긴급 #FB433A · 기록 #0B0E14
+     모달(HTML)·캔버스 차트·.pptx(OOXML)가 모두 이 표 하나를 쓴다. */
+  const ZC = {
+    outbound:    { c: '#FF8A00', ink: '#FF8A00', base: '#FF8A00', fg: '#0B1200' },
+    inbound:     { c: '#0686EF', ink: '#0686EF', base: '#0686EF', fg: '#FFFFFF' },
+    packaging:   { c: '#CBD5E1', ink: '#475569', base: '#CBD5E1', fg: '#0B1200', edge: '#64748B' },
+    production:  { c: '#EC4899', ink: '#EC4899', base: '#EC4899', fg: '#FFFFFF' },
+    environment: { c: '#059669', ink: '#059669', base: '#059669', fg: '#FFFFFF' },
+    pitch:       { c: '#9A5219', ink: '#9A5219', base: '#9A5219', fg: '#FFFFFF' },
+    memo:        { c: '#7C3AED', ink: '#7C3AED', base: '#7C3AED', fg: '#FFFFFF' },
+    notice:      { c: '#FBF6D3', ink: '#5A4A18', base: '#FBF6D3', fg: '#5A4A18', edge: '#C8B978' },
+    urgent:      { c: '#FB433A', ink: '#FB433A', base: '#FB433A', fg: '#FFFFFF' },
+    record:      { c: '#0B0E14', ink: '#0B0E14', base: '#0B0E14', fg: '#F8FAFC' },
+  };
+  /* 합산 분류(생산·포장·피치 = 기타) — DOPELY 05 Botanical Warm MUSHROOM 계열 뉴트럴 */
+  const ZOTHER = { c: '#B8A99A', ink: '#6B6157' };
+  /* 구역 이름 문자열('출고', '생산 D라인', '포장 구역' …)로 구역 키 찾기 */
+  function zoneKeyOfLabel(label) {
+    const t = String(label || '');
+    if (/출고/.test(t)) return 'outbound';
+    if (/입고/.test(t)) return 'inbound';
+    if (/포장/.test(t)) return 'packaging';
+    if (/생산/.test(t)) return 'production';
+    if (/환경/.test(t)) return 'environment';
+    if (/피치/.test(t)) return 'pitch';
+    if (/긴급/.test(t)) return 'urgent';
+    if (/특이/.test(t)) return 'memo';
+    return '';
+  }
+  const zoneSty = (key, label) => ZC[key] || ZC[zoneKeyOfLabel(label)] || null;
+  /* ── 2027-01-02 조별 색 — DOPELY 어스톤: 1조 #5E6B4A MOSS GREEN · 2조 #C8872B AMBER · 3조 #B65D37 RUST ORANGE · 4조 #B9837D MUTED ROSE
+     (4조는 기본안 #7B5645 ROASTED BROWN으로 렌더 후 3조 Rust와 구분이 약해, DOPELY 06 Cocoa & Rose MUTED ROSE로 미세 선택) */
+  const CREW_C = { '1조': '#5E6B4A', '2조': '#C8872B', '3조': '#B65D37', '4조': '#B9837D' };
+  const CREW_ORDER = ['#5E6B4A', '#C8872B', '#B65D37', '#B9837D'];
+  const crewColor = (key, i) => CREW_C[String(key || '').replace(/\s+/g, '')] || CREW_ORDER[(i || 0) % 4];
+  const CREW_DAY = '#5E6B4A', CREW_NIGHT = '#B65D37'; /* 주간·야간 도넛 */
+  /* ── 2027-01-02 성과·리스크·즉시 조치 배지 — 각각 다른 연한 파스텔(DOPELY 02 Olive Meadow · 09 Amber Dune · 07 Rust Editorial) */
+  const TAG_C = {
+    '성과':      { bg: '#E5ECDC', fg: '#4A5635' },
+    '리스크':    { bg: '#F6E9CE', fg: '#8B5A12' },
+    '즉시 조치': { bg: '#F5DDD6', fg: '#8B3F2E' },
+  };
+  const tagColor = (t) => TAG_C[String(t || '').trim()] || TAG_C['성과'];
+
   const SLIDE_TITLES_19 = [
     '표지 (The Weekly Operations Report)',
     '금주 운영 요약 (Executive Snapshot)',
@@ -78,6 +124,13 @@
   const signFmt = (n, suf) => {
     const v = r1(n);
     return (v > 0 ? '+' : '') + v + (suf || '');
+  };
+  /* 품목 약칭 두 줄 표기 — 'CP16G1 (C3B)' → 'CP16G1\n(C3B)', 'L1' → 'L1' (2027-01-02 실제 현장 품목명) */
+  const shortItemName = (nm) => {
+    const t = String(nm == null ? '' : nm).trim();
+    const m = /^(\S+)\s*(\([^)]*\))\s*$/.exec(t);
+    if (m) return m[1] + '\n' + m[2];
+    return t.length > 5 ? t.slice(0, 4) + '\n' + t.slice(4, 8) : t;
   };
 
   /* ── 1. 업로드 PPTX 원본 기반 예시(샘플) 19장 데이터 모델 ──────────────── */
@@ -137,10 +190,10 @@
         { day: '일 01/03', val: '–', hi: false },
       ],
       pareto: [
-        { name: '[출고] 열연 코일 A', short: '열연\n코일A', ton: 382, status: '정상 출하', share: 26.8, cum: 27, kind: 'out', hi: false },
-        { name: '[출고] 냉연 강판 B', short: '냉연\n강판B', ton: 294, status: '▲ 이월 1건', share: 20.6, cum: 47, kind: 'out', hi: true },
-        { name: '[입고] 원료 슬래브', short: '원료\n슬래브', ton: 268, status: '정상 입고', share: 18.8, cum: 66, kind: 'in', hi: false },
-        { name: '[출고] 특수강 환봉', short: '특수강\n환봉', ton: 188, status: '정상 출하', share: 13.2, cum: 79, kind: 'out', hi: false },
+        { name: '[출고] CN19O1 (RAS)', short: 'CN19O1\n(RAS)', ton: 382, status: '정상 출하', share: 26.8, cum: 27, kind: 'out', hi: false },
+        { name: '[출고] CP16G1 (C3B)', short: 'CP16G1\n(C3B)', ton: 294, status: '▲ 이월 1건', share: 20.6, cum: 47, kind: 'out', hi: true },
+        { name: '[입고] CP16S1 (HN·TD)', short: 'CP16S1\n(HN·TD)', ton: 268, status: '정상 입고', share: 18.8, cum: 66, kind: 'in', hi: false },
+        { name: '[출고] L1', short: 'L1', ton: 188, status: '정상 출하', share: 13.2, cum: 79, kind: 'out', hi: false },
         { name: '[입고] 입고 중량일지', short: '입고\n일지', ton: 164, status: '자동 연동', share: 11.5, cum: 91, kind: 'in', hi: false },
       ],
       zones: [
@@ -173,7 +226,7 @@
         note2: '이월 — 전주 5건 → 금주 3건 (-2건 개선) · 반복 이월 추적',
       },
       repeatTop3: [
-        { no: '01', zone: '생산 D라인', text: '냉연 코일 포장 대기 지연', meta: '3회 · 야간' },
+        { no: '01', zone: '생산 D라인', text: 'CP16G1(C3B) 포장 대기 지연', meta: '3회 · 야간' },
         { no: '02', zone: '포장 구역', text: '특수 규격 밴딩 자재 수급', meta: '2회 · 주간' },
         { no: '03', zone: '출고 2도크', text: '배차 대기 및 상차 순연', meta: '2회 · 야간' },
       ],
@@ -230,7 +283,7 @@
         pending: 1,
         acked: 2,
         rows: [
-          { kind: '긴급', zone: '생산 D라인', text: '냉연 코일 포장 대기 지연 · 야간조 인계 필요', state: '미완료' },
+          { kind: '긴급', zone: '생산 D라인', text: 'CP16G1(C3B) 포장 대기 지연 · 야간조 인계 필요', state: '미완료' },
           { kind: '특이', zone: '포장 구역', text: '특수 규격 밴딩 자재 하루 순연 · 대체 확보', state: '확인' },
           { kind: '특이', zone: '출고 2도크', text: '12/30 배차 도착 지연 40분 · 고객사 통보', state: '확인' },
           { kind: '환경', zone: '3호기', text: '호퍼 하부 잔여 분진 청소 연장 · 재점검', state: '미확인' },
@@ -238,7 +291,7 @@
       },
       schedules: [
         { date: '01/02 · 생산', text: 'D라인 집중 가동 점검' },
-        { date: '01/04 · 출고', text: '월초 대형 코일 출하' },
+        { date: '01/04 · 출고', text: '월초 CP16G1(C3B) 출하' },
         { date: '01/05 · 환경', text: '3호기 호퍼 합동 청소' },
         { date: '01/06 · 안전', text: '전 조 TBM 서명 감사' },
       ],
@@ -347,7 +400,7 @@
       if (!itemMap[key]) {
         itemMap[key] = {
           name: (z === 'outbound' ? '[출고] ' : '[입고] ') + rawNm,
-          short: rawNm.length > 5 ? rawNm.slice(0, 4) + '\n' + rawNm.slice(4, 8) : rawNm,
+          short: shortItemName(rawNm),
           ton: 0,
           carry: 0,
           kind: z === 'outbound' ? 'out' : 'in',
@@ -700,7 +753,7 @@
       const maxBar = Math.max(10, ...pts.map((p) => Math.max(p.out, p.inT, p.other))) * 1.25;
       const maxTot = Math.max(10, ...pts.map((p) => p.total)) * 1.22;
       /* legend */
-      [['출고', C.sage], ['입고', C.terra2], ['생산·포장·피치', C.sand]].forEach((lg, i) => {
+      [['출고', ZC.outbound.c], ['입고', ZC.inbound.c], ['생산·포장·피치', ZOTHER.c]].forEach((lg, i) => {
         ctx.fillStyle = lg[1];
         ctx.fillRect(L + i * 118, 14, 18, 12);
         ctx.fillStyle = C.ink;
@@ -725,7 +778,7 @@
       const linePts = [];
       pts.forEach((p, i) => {
         const cx = L + slot * (i + 0.5);
-        const vals = [[p.out, C.sage], [p.inT, C.terra2], [p.other, C.sand]];
+        const vals = [[p.out, ZC.outbound.c], [p.inT, ZC.inbound.c], [p.other, ZOTHER.c]];
         vals.forEach((v, vi) => {
           const bh = Math.max(0, (v[0] / maxBar) * ph);
           ctx.fillStyle = v[1];
@@ -795,15 +848,15 @@
       ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(L + 15, 20, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = C.ink; ctx.font = fSans(15, true); ctx.textAlign = 'left'; ctx.fillText('총 처리량', L + 38, 20);
 
-      ctx.strokeStyle = C.sage; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ZC.outbound.c; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(L + 128, 20); ctx.lineTo(L + 156, 20); ctx.stroke();
-      ctx.fillStyle = C.sage; ctx.beginPath(); ctx.arc(L + 142, 20, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ZC.outbound.c; ctx.beginPath(); ctx.arc(L + 142, 20, 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = C.ink; ctx.fillText('출고', L + 164, 20);
 
-      ctx.strokeStyle = C.terra2; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = ZC.inbound.c; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(L + 220, 20); ctx.lineTo(L + 248, 20); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = C.terra2; ctx.beginPath(); ctx.arc(L + 234, 20, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ZC.inbound.c; ctx.beginPath(); ctx.arc(L + 234, 20, 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = C.ink; ctx.fillText('입고', L + 256, 20);
 
       for (let g = 0; g <= 4; g++) {
@@ -824,14 +877,14 @@
       ctx.lineTo(xAt(pts.length - 1), T + ph);
       ctx.closePath(); ctx.fill();
       /* inT dashed */
-      ctx.strokeStyle = C.terra2; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
+      ctx.strokeStyle = ZC.inbound.c; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
       ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(p.inT)) : ctx.lineTo(xAt(i), yAt(p.inT)))); ctx.stroke();
       ctx.setLineDash([]);
-      pts.forEach((p, i) => { ctx.fillStyle = C.terra2; ctx.beginPath(); ctx.arc(xAt(i), yAt(p.inT), 5, 0, Math.PI * 2); ctx.fill(); });
+      pts.forEach((p, i) => { ctx.fillStyle = ZC.inbound.c; ctx.beginPath(); ctx.arc(xAt(i), yAt(p.inT), 5, 0, Math.PI * 2); ctx.fill(); });
       /* out solid */
-      ctx.strokeStyle = C.sage; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ZC.outbound.c; ctx.lineWidth = 2.5;
       ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(p.out)) : ctx.lineTo(xAt(i), yAt(p.out)))); ctx.stroke();
-      pts.forEach((p, i) => { ctx.fillStyle = C.sage; ctx.beginPath(); ctx.arc(xAt(i), yAt(p.out), 5, 0, Math.PI * 2); ctx.fill(); });
+      pts.forEach((p, i) => { ctx.fillStyle = ZC.outbound.c; ctx.beginPath(); ctx.arc(xAt(i), yAt(p.out), 5, 0, Math.PI * 2); ctx.fill(); });
       /* total bold */
       ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5;
       ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(p.total)) : ctx.lineTo(xAt(i), yAt(p.total)))); ctx.stroke();
@@ -868,7 +921,7 @@
       items.forEach((it, i) => {
         const cx = L + slot * (i + 0.5);
         const bh = Math.max(0, (it.ton / mx) * ph);
-        ctx.fillStyle = it.kind === 'in' ? C.terra2 : C.sage;
+        ctx.fillStyle = it.kind === 'in' ? ZC.inbound.c : ZC.outbound.c;
         ctx.fillRect(cx - bw / 2, T + ph - bh, bw, bh);
         const ly = T + ph - (Math.min(100, it.cum) / 100) * ph;
         lpts.push([cx, ly, it.cum]);
@@ -916,12 +969,17 @@
         const cy = T + slot * (i + 0.5);
         const df = r1(z.pct - 95);
         const x1 = xOf(df);
-        const col = df >= 0 ? C.sage : (df >= -3 ? C.ochre : C.terra);
+        /* 2027-01-02 — 구역별 공식 10색: 출고 #FF8A00 · 입고 #0686EF · 포장 #CBD5E1(테두리 #64748B) · 생산 #EC4899 · 환경 #059669 · 피치 #9A5219 */
+        const zst = zoneSty(z.key, z.label);
+        const col = zst ? zst.c : (df >= 0 ? C.sage : (df >= -3 ? C.ochre : C.terra));
+        const ink = zst ? zst.ink : col;
+        const bx = Math.min(zx, x1), bw = Math.max(3, Math.abs(x1 - zx));
         ctx.fillStyle = col;
-        ctx.fillRect(Math.min(zx, x1), cy - bh / 2, Math.max(3, Math.abs(x1 - zx)), bh);
+        ctx.fillRect(bx, cy - bh / 2, bw, bh);
+        if (zst && zst.edge) { ctx.strokeStyle = zst.edge; ctx.lineWidth = 1.8; ctx.strokeRect(bx + 0.9, cy - bh / 2 + 0.9, bw - 1.8, bh - 1.8); }
         ctx.fillStyle = C.ink; ctx.font = fSans(16, true); ctx.textAlign = 'right';
         ctx.fillText(z.label, L - 14, cy);
-        ctx.fillStyle = col; ctx.font = fSans(15, true);
+        ctx.fillStyle = ink; ctx.font = fSans(15, true);
         if (df >= 0) { ctx.textAlign = 'left'; ctx.fillText(signFmt(df, '%p'), x1 + 8, cy); }
         else { ctx.textAlign = 'right'; ctx.fillText(signFmt(df, '%p'), x1 - 8, cy); }
       });
@@ -933,7 +991,7 @@
       const ws = M.weeks.length ? M.weeks : [{ label: '-', out: 0, inT: 0, other: 0, total: 0 }];
       const L = 66, R = 24, T = 56, B = 48, pw = w - L - R, ph = h - T - B;
       const mx = Math.max(10, ...ws.map((x) => x.total)) * 1.18;
-      [['출고', C.sage], ['입고', C.terra2], ['생산·포장·피치', C.sand]].forEach((lg, i) => {
+      [['출고', ZC.outbound.c], ['입고', ZC.inbound.c], ['생산·포장·피치', ZOTHER.c]].forEach((lg, i) => {
         ctx.fillStyle = lg[1]; ctx.fillRect(L + i * 116, 16, 22, 13);
         ctx.fillStyle = C.ink; ctx.font = fSans(15, true); ctx.textAlign = 'left';
         ctx.fillText(lg[0], L + i * 116 + 28, 22);
@@ -949,7 +1007,7 @@
       ws.forEach((it, i) => {
         const cx = L + slot * (i + 0.5);
         let y = T + ph;
-        [[it.out, C.sage], [it.inT, C.terra2], [it.other, C.sand]].forEach((seg) => {
+        [[it.out, ZC.outbound.c], [it.inT, ZC.inbound.c], [it.other, ZOTHER.c]].forEach((seg) => {
           const sh = Math.max(0, (seg[0] / mx) * ph);
           if (sh > 0) { ctx.fillStyle = seg[1]; ctx.fillRect(cx - bw / 2, y - sh, bw, sh); y -= sh; }
         });
@@ -989,7 +1047,7 @@
       };
       const outTitle = '출고 물량 (TON)  ·  ' + (S.outDiff >= 0 ? '+' : '') + fmtN(S.outDiff) + 't' + (S.outPct != null ? ' (' + signFmt(S.outPct, '%') + ')' : '');
       const carTitle = '미완료 이월 (건)  ·  ' + (S.carryDiff <= 0 ? S.carryDiff + '건 개선' : '+' + S.carryDiff + '건 증가');
-      drawHalf(0, w / 2, outTitle, S.prevOut, S.curOut, 't', C.sage, S.prevLabel, S.curLabel);
+      drawHalf(0, w / 2, outTitle, S.prevOut, S.curOut, 't', ZC.outbound.c, S.prevLabel, S.curLabel);
       drawHalf(w / 2, w / 2, carTitle, S.prevCarry, S.curCarry, '건', C.terra2, S.prevLabel, S.curLabel);
       return cv;
     }
@@ -1012,10 +1070,12 @@
       bs.forEach((b, i) => {
         const cy = T + slot * (i + 0.5);
         const xx = L + (Math.min(realMx, b.rate) / realMx) * pw;
+        const bst = zoneSty('', b.label);
         ctx.strokeStyle = C.sand; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(L, cy); ctx.lineTo(xx, cy); ctx.stroke();
-        ctx.fillStyle = C.terra;
+        ctx.fillStyle = bst ? bst.c : C.terra;
         ctx.beginPath(); ctx.arc(xx, cy, 11, 0, Math.PI * 2); ctx.fill();
+        if (bst && bst.edge) { ctx.strokeStyle = bst.edge; ctx.lineWidth = 2; ctx.stroke(); }
         ctx.fillStyle = C.ink; ctx.font = fSans(17, true); ctx.textAlign = 'right';
         ctx.fillText(b.label, L - 14, cy);
         ctx.textAlign = 'left'; ctx.fillText(fmtPct(b.rate), xx + 18, cy);
@@ -1032,10 +1092,10 @@
       if (dn.total > 0) {
         ctx.beginPath(); ctx.arc(cx, cy, ro, -Math.PI / 2, -Math.PI / 2 + dAng);
         ctx.arc(cx, cy, ri, -Math.PI / 2 + dAng, -Math.PI / 2, true); ctx.closePath();
-        ctx.fillStyle = C.sage; ctx.fill();
+        ctx.fillStyle = CREW_DAY; ctx.fill();
         ctx.beginPath(); ctx.arc(cx, cy, ro, -Math.PI / 2 + dAng, Math.PI * 1.5);
         ctx.arc(cx, cy, ri, Math.PI * 1.5, -Math.PI / 2 + dAng, true); ctx.closePath();
-        ctx.fillStyle = C.terra2; ctx.fill();
+        ctx.fillStyle = CREW_NIGHT; ctx.fill();
       } else {
         ctx.beginPath(); ctx.arc(cx, cy, ro, 0, Math.PI * 2); ctx.arc(cx, cy, ri, 0, Math.PI * 2, true);
         ctx.fillStyle = C.stone; ctx.fill();
@@ -1054,11 +1114,12 @@
       const minV = -32, maxV = 120, span = maxV - minV;
       const xOf = (v) => L + ((v - minV) / span) * pw;
       const zx = xOf(0);
-      /* legend */
-      ctx.fillStyle = C.sage; ctx.fillRect(w / 2 - 110, 14, 24, 12);
-      ctx.fillStyle = C.ink; ctx.font = fSans(15, true); ctx.textAlign = 'left'; ctx.fillText('완료율 (+)', w / 2 - 80, 20);
-      ctx.fillStyle = C.terra2; ctx.fillRect(w / 2 + 24, 14, 24, 12);
-      ctx.fillStyle = C.ink; ctx.fillText('이월률 (-)', w / 2 + 54, 20);
+      /* legend — 완료율 막대는 조별 색(1조 #5E6B4A · 2조 #C8872B · 3조 #B65D37 · 4조 #B9837D), 이월률(-)은 공통 위험색 */
+      const lgx = w / 2 - 168;
+      cs.slice(0, 4).forEach((c, k) => { ctx.fillStyle = crewColor(c.key, k); ctx.fillRect(lgx + k * 20, 14, 14, 12); });
+      ctx.fillStyle = C.ink; ctx.font = fSans(15, true); ctx.textAlign = 'left'; ctx.fillText('완료율 (+) 조별 색', lgx + 88, 20);
+      ctx.fillStyle = C.terra; ctx.fillRect(w / 2 + 76, 14, 24, 12);
+      ctx.fillStyle = C.ink; ctx.fillText('이월률 (-)', w / 2 + 106, 20);
       [-20, 0, 20, 40, 60, 80, 100, 120].forEach((t) => {
         const xx = xOf(t);
         ctx.strokeStyle = t === 0 ? C.ink : '#DFD9CE'; ctx.lineWidth = t === 0 ? 2 : 1;
@@ -1073,15 +1134,16 @@
         const cy = T + slot * (i + 0.5);
         const rx = xOf(Math.min(100, c.pct));
         const lx = xOf(-Math.min(30, c.carryRate));
-        ctx.fillStyle = C.sage;
+        const cc = crewColor(c.key, i);
+        ctx.fillStyle = cc;
         ctx.fillRect(zx, cy - bh / 2, Math.max(0, rx - zx), bh);
         if (c.carryRate > 0) {
-          ctx.fillStyle = C.terra2;
+          ctx.fillStyle = C.terra;
           ctx.fillRect(lx, cy - bh / 2, Math.max(3, zx - lx), bh);
         }
-        ctx.fillStyle = C.ink; ctx.font = fSans(18, true); ctx.textAlign = 'right';
+        ctx.fillStyle = cc; ctx.font = fSans(18, true); ctx.textAlign = 'right';
         ctx.fillText(c.key, L - 16, cy);
-        ctx.fillStyle = C.olive; ctx.font = fSans(16, true); ctx.textAlign = 'left';
+        ctx.fillStyle = cc; ctx.font = fSans(16, true); ctx.textAlign = 'left';
         ctx.fillText('+' + fmtPct(c.pct), rx + 10, cy);
         ctx.fillStyle = c.carryRate > 0 ? C.terra : C.muted; ctx.textAlign = 'right';
         ctx.fillText((c.carryRate > 0 ? '-' : '') + fmtPct(c.carryRate), (c.carryRate > 0 ? lx : zx) - 10, cy);
@@ -1097,8 +1159,8 @@
         const col = i % 4, row = Math.floor(i / 4);
         const cx = cw * col + cw / 2, cy = ch * row + ch / 2 + 12;
         const ro = 74, ri = 56;
-        const ringCol = l.pct >= 100 ? C.sage : (l.pct >= 95 ? C.sageLight : (l.pct >= 90 ? C.ochre : C.terra2));
-        ctx.fillStyle = C.ink; ctx.font = fSans(16, true); ctx.textAlign = 'center';
+        const ringCol = ZC.production.c;
+        ctx.fillStyle = ZC.production.ink; ctx.font = fSans(16, true); ctx.textAlign = 'center';
         ctx.fillText(l.short, cx, cy - ro - 18);
         /* track */
         ctx.beginPath(); ctx.arc(cx, cy, ro, 0, Math.PI * 2); ctx.arc(cx, cy, ri, 0, Math.PI * 2, true);
@@ -1110,7 +1172,7 @@
           ctx.arc(cx, cy, ri, -Math.PI / 2 + ang, -Math.PI / 2, true); ctx.closePath();
           ctx.fillStyle = ringCol; ctx.fill();
         }
-        ctx.fillStyle = l.pct >= 95 ? C.olive : (l.pct >= 90 ? C.ochreDark : C.terra2);
+        ctx.fillStyle = ZC.production.ink;
         ctx.font = fSans(24, true); ctx.fillText(l.pct + '%', cx, cy - 6);
         ctx.fillStyle = C.ink; ctx.font = fSans(14, true);
         ctx.fillText(l.ton > 0 ? fmtN(l.ton) + 't' : l.done + '/' + l.n + '건', cx, cy + 20);
@@ -1141,22 +1203,24 @@
       const { cv, ctx, w, h } = mkCanvas(1180, 490);
       const zs = M.zones.slice(0, 6);
       const gap = 22, cw = (w - gap * 2) / 3, ch = (h - gap) / 2;
-      const cols = [
-        [C.olive, '#E4E2D8', 'rgba(74,86,53,0.18)'],
-        [C.terra, '#EAE0D7', 'rgba(139,63,46,0.18)'],
-        [C.terra2, '#ECE2DA', 'rgba(182,93,55,0.18)'],
-        [C.ochre, '#EFE6D8', 'rgba(200,135,43,0.18)'],
-        [C.brown, '#E9E0D6', 'rgba(107,78,61,0.18)'],
-        [C.sage, '#E4E2D8', 'rgba(115,124,90,0.18)'],
-      ];
+      /* 구역별 공식 10색(선·배경·채움) — 출고 FF8A00 · 입고 0686EF · 포장 CBD5E1 · 생산 EC4899 · 환경 059669 · 피치 9A5219 */
+      const cols = {
+        outbound:    ['#FF8A00', '#FDEEDD', 'rgba(255,138,0,0.16)'],
+        inbound:     ['#0686EF', '#E4F1FC', 'rgba(6,134,239,0.15)'],
+        packaging:   ['#64748B', '#EDF0F4', 'rgba(203,213,225,0.45)'],
+        production:  ['#EC4899', '#FCE6F3', 'rgba(236,72,153,0.15)'],
+        environment: ['#059669', '#E1F3EC', 'rgba(5,150,105,0.15)'],
+        pitch:       ['#9A5219', '#F3E7DB', 'rgba(154,82,25,0.15)'],
+      };
+      const palFallback = [C.olive, '#E4E2D8', 'rgba(74,86,53,0.18)'];
       const lblFirst = M.daily.length ? M.daily[0].label : '';
       const lblMid = M.daily.length ? M.daily[Math.floor(M.daily.length / 2)].label : '';
       const lblLast = M.daily.length ? M.daily[M.daily.length - 1].label : '';
       zs.forEach((z, i) => {
         const col = i % 3, row = Math.floor(i / 3);
         const ox = col * (cw + gap), oy = row * (ch + gap);
-        const pal = cols[i % cols.length];
-        ctx.fillStyle = C.ink; ctx.font = fSans(16, true); ctx.textAlign = 'left';
+        const pal = cols[z.key] || palFallback;
+        ctx.fillStyle = pal[0]; ctx.font = fSans(16, true); ctx.textAlign = 'left';
         const suffix = z.key === 'environment' ? '(점검)' : '(' + fmtN(z.ton) + 't)';
         ctx.fillText(z.label + '  ·  ' + fmtPct(z.pct) + '  ' + suffix, ox + 2, oy + 14);
         const bx = ox, by = oy + 30, bw = cw, bh = ch - 56;
@@ -1188,7 +1252,6 @@
     /* s19: 6-zone achievement bars */
     const { cv, ctx, w, h } = mkCanvas(1120, 165);
     const zs = M.zones.slice(0, 6);
-    const barCols = [C.olive, C.sage, C.ochre, C.terra, '#5B6746', C.brown];
     const base = h - 34, topY = 30, ph = base - topY;
     ctx.strokeStyle = C.rule; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(10, base); ctx.lineTo(w - 10, base); ctx.stroke();
@@ -1196,11 +1259,13 @@
     zs.forEach((z, i) => {
       const cx = 20 + slot * (i + 0.5);
       const bh = Math.max(z.pct > 0 ? 6 : 0, (Math.min(100, z.pct) / 100) * ph);
-      ctx.fillStyle = barCols[i % barCols.length];
+      const zst = zoneSty(z.key, z.label);
+      ctx.fillStyle = zst ? zst.c : C.olive;
       ctx.fillRect(cx - bw / 2, base - bh, bw, bh);
+      if (zst && zst.edge) { ctx.strokeStyle = zst.edge; ctx.lineWidth = 1.8; ctx.strokeRect(cx - bw / 2 + 0.9, base - bh + 0.9, bw - 1.8, bh - 1.8); }
       ctx.fillStyle = C.ink; ctx.font = fSans(16, true); ctx.textAlign = 'center';
       ctx.fillText(fmtPct(z.pct), cx, base - bh - 14);
-      ctx.font = fSans(15, false);
+      ctx.fillStyle = zst ? zst.ink : C.ink; ctx.font = fSans(15, false);
       ctx.fillText(z.label.replace('(A~H)', ''), cx, h - 14);
     });
     return cv;
@@ -1307,9 +1372,9 @@
       '<div class="ed-sub-meta"><span>현장 운영 실적 및 고객사 출하·품질 ' + esc(M.modeKr) + ' 경영보고서</span><b>' + esc(M.periodLabel) + '  |  POSCO-M 지수 운영팀</b></div>' +
       '<div class="ed-chart-box">' + cImg('s02', '운영 요약 차트') + '</div>' +
       '<div class="ed-pill3">' +
-        '<div class="ed-pill sage"><span>출고</span><b>' + fmtN(M.kpi.out) + 't</b></div>' +
-        '<div class="ed-pill terra"><span>입고</span><b>' + fmtN(M.kpi.inT) + 't</b></div>' +
-        '<div class="ed-pill sand"><span>생산·포장·피치</span><b>' + fmtN(M.kpi.other) + 't</b></div>' +
+        '<div class="ed-pill zone" style="background:' + ZC.outbound.base + ';color:' + ZC.outbound.fg + '"><span>출고</span><b>' + fmtN(M.kpi.out) + 't</b></div>' +
+        '<div class="ed-pill zone" style="background:' + ZC.inbound.base + ';color:' + ZC.inbound.fg + '"><span>입고</span><b>' + fmtN(M.kpi.inT) + 't</b></div>' +
+        '<div class="ed-pill zone other"><span><i class="ed-cdot" style="background:' + ZC.production.c + '"></i><i class="ed-cdot" style="background:' + ZC.packaging.c + ';box-shadow:inset 0 0 0 1px ' + ZC.packaging.edge + '"></i><i class="ed-cdot" style="background:' + ZC.pitch.c + '"></i>생산·포장·피치</span><b>' + fmtN(M.kpi.other) + 't</b></div>' +
       '</div>' +
       edFoot('달성률 ' + fmtPct(M.kpi.pct) + '  ·  이월 ' + M.kpi.carry + '건  ·  ' + M.footNote, 2)
     );
@@ -1332,7 +1397,7 @@
         '<div class="ed-panel">' +
           '<div class="ed-ptitle">핵심 포인트 (3줄 요약)</div>' +
           '<div class="ed-pt-list">' +
-            M.highlights.map((h) => '<div class="ed-pt"><span class="ed-pt-n">' + esc(h.n) + '</span><span class="ed-pt-tag">' + esc(h.tag) + '</span><span class="ed-pt-txt">' + esc(h.text) + '</span></div>').join('') +
+            M.highlights.map((h) => { const tc = tagColor(h.tag); return '<div class="ed-pt"><span class="ed-pt-n">' + esc(h.n) + '</span><span class="ed-pt-tag" style="background:' + tc.bg + ';color:' + tc.fg + '">' + esc(h.tag) + '</span><span class="ed-pt-txt">' + esc(h.text) + '</span></div>'; }).join('') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1367,7 +1432,7 @@
       '<div class="ed-split-55">' +
         '<table class="ed-tbl"><thead><tr><th>구역 · 품목</th><th class="r">합계</th><th>상태</th><th class="r">비중</th></tr></thead><tbody>' +
           (M.pareto.length
-            ? M.pareto.map((p) => '<tr' + (p.hi ? ' class="hi"' : '') + '><td>' + esc(p.name) + '</td><td class="r"><b>' + fmtN(p.ton) + 't</b></td><td>' + esc(p.status) + '</td><td class="r">' + fmtPct(p.share) + '</td></tr>').join('')
+            ? M.pareto.map((p) => { const pz = p.kind === 'in' ? ZC.inbound : ZC.outbound; const pm = /^\[(출고|입고)\]\s*(.*)$/.exec(String(p.name || '')); return '<tr' + (p.hi ? ' class="hi"' : '') + '><td>' + (pm ? '<span class="ed-itag" style="background:' + pz.base + ';color:' + pz.fg + '">' + esc(pm[1]) + '</span> ' + esc(pm[2]) : esc(p.name)) + '</td><td class="r"><b>' + fmtN(p.ton) + 't</b></td><td>' + esc(p.status) + '</td><td class="r"><b style="color:' + pz.ink + '">' + fmtPct(p.share) + '</b></td></tr>'; }).join('')
             : '<tr><td colspan="4" class="c">기간 내 출·입고 품목 기록이 없습니다.</td></tr>') +
         '</tbody></table>' +
         '<div class="ed-chart-box">' + cImg('s05', '상위 품목 파레토') + '</div>' +
@@ -1383,9 +1448,12 @@
         '<div class="ed-panel">' +
           '<div class="ed-ptitle">전체 처리 물량 비중 (' + fmtN(M.kpi.total) + ' TON 기준)</div>' +
           '<div class="ed-zshare-list">' +
-            M.zones.map((z) =>
-              '<div class="ed-zrow"><b>' + esc(z.label.replace('(A~H)', '')) + '</b><span>' + (z.key === 'environment' ? '상시' : fmtN(z.ton) + 't') + '</span><em>' + (z.key === 'environment' ? '점검' : fmtPct(z.share)) + '</em></div>'
-            ).join('') +
+            M.zones.map((z) => {
+              const zst = zoneSty(z.key, z.label);
+              const zc = zst ? zst.c : C.olive, zi = zst ? zst.ink : C.olive;
+              const zd = zst ? '<i class="ed-zdot" style="background:' + zc + (zst.edge ? ';box-shadow:inset 0 0 0 1px ' + zst.edge : '') + '"></i>' : '';
+              return '<div class="ed-zrow"><b>' + zd + esc(z.label.replace('(A~H)', '')) + '</b><span>' + (z.key === 'environment' ? '상시' : fmtN(z.ton) + 't') + '</span><em style="color:' + zi + '">' + (z.key === 'environment' ? '점검' : fmtPct(z.share)) + '</em></div>';
+            }).join('') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1439,18 +1507,19 @@
       edHead('03 / SHIFT BALANCE', M.ymTag, 'SHIFT ROSTER', '4조 2교대 운영 밸런스', 'Crew & Shift Ratio') +
       '<div class="ed-split-64">' +
         '<div class="ed-crew4">' +
-          M.crews.map((c) =>
-            '<div class="ed-crew-card">' +
-              '<div class="ed-crew-top"><b>' + esc(c.key) + '</b><em>' + fmtPct(c.pct) + '</em></div>' +
+          M.crews.map((c, ci) => {
+            const cc = crewColor(c.key, ci);
+            return '<div class="ed-crew-card" style="box-shadow:inset 0 0 0 1px #C9C4B8,inset 4px 0 0 ' + cc + '">' +
+              '<div class="ed-crew-top"><b><i class="ed-cdot" style="background:' + cc + '"></i>' + esc(c.key) + '</b><em style="color:' + cc + '">' + fmtPct(c.pct) + '</em></div>' +
               '<div class="ed-crew-sub">등록 ' + c.n + ' · 완료 ' + c.done + ' · 이월 ' + c.carry + '</div>' +
-              '<div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + (c.pct >= 95 ? C.olive : (c.pct >= 85 ? C.sage : C.terra2)) + '"></i></div>' +
-            '</div>'
-          ).join('') +
+              '<div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div>' +
+            '</div>';
+          }).join('') +
         '</div>' +
         '<div class="ed-panel center">' +
           '<div class="ed-ptitle">주·야간 교대 비중</div>' +
           cImg('s10', '주야간 교대 비중 도넛') +
-          '<div class="ed-dn-legend"><span><i style="background:' + C.sage + '"></i>주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)</span><span><i style="background:' + C.terra2 + '"></i>야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)</span></div>' +
+          '<div class="ed-dn-legend"><span style="color:' + CREW_DAY + '"><i style="background:' + CREW_DAY + '"></i>주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)</span><span style="color:' + CREW_NIGHT + '"><i style="background:' + CREW_NIGHT + '"></i>야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)</span></div>' +
         '</div>' +
       '</div>' +
       edFoot(M.footNote, 10)
@@ -1480,7 +1549,7 @@
       '</div>' +
       '<div class="ed-tbl-wrap" style="margin-top:12px;"><table class="ed-tbl"><thead><tr><th>구역</th><th class="r">등록</th><th class="r">완료</th><th class="r">이월</th><th class="r">물량(TON)</th><th class="r">목표 달성률</th><th>최근 작성자</th></tr></thead><tbody>' +
         M.zones.map((z) =>
-          '<tr><td><b>' + esc(z.label) + '</b></td><td class="r">' + z.n + '</td><td class="r">' + z.done + '</td><td class="r">' + z.carry + '</td><td class="r">' + (z.key === 'environment' ? '–' : fmtN(z.ton)) + '</td><td class="r"><b>' + fmtPct(z.pct) + '</b></td><td>' + esc(z.owner) + '</td></tr>'
+          (() => { const zst = zoneSty(z.key, z.label); const zc = zst ? zst.c : C.olive; const zd = zst ? '<i class="ed-zdot" style="background:' + zc + (zst.edge ? ';box-shadow:inset 0 0 0 1px ' + zst.edge : '') + '"></i>' : ''; return '<tr><td><b>' + zd + esc(z.label) + '</b></td><td class="r">' + z.n + '</td><td class="r">' + z.done + '</td><td class="r">' + z.carry + '</td><td class="r">' + (z.key === 'environment' ? '–' : fmtN(z.ton)) + '</td><td class="r"><b>' + fmtPct(z.pct) + '</b></td><td>' + esc(z.owner) + '</td></tr>'; })()
         ).join('') +
       '</tbody></table></div>' +
       edFoot(M.footNote, 13)
@@ -1496,9 +1565,10 @@
           '<div class="ed-ptitle">조별 전자서명 이행률 (%)</div>' +
           '<div class="ed-tbm-list">' +
             (M.tbm.crews.length
-              ? M.tbm.crews.map((c) =>
-                  '<div class="ed-tbm-row"><div class="ed-tbm-hd"><span>' + esc(c.key) + ' (' + c.signed + '/' + c.total + ')</span><b>' + fmtPct(c.pct) + '</b></div><div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + (c.pct >= 95 ? C.olive : C.terra2) + '"></i></div></div>'
-                ).join('')
+              ? M.tbm.crews.map((c, ci) => {
+                  const cc = crewColor(c.key, ci);
+                  return '<div class="ed-tbm-row"><div class="ed-tbm-hd"><span style="color:' + cc + '">' + esc(c.key) + ' (' + c.signed + '/' + c.total + ')</span><b style="color:' + cc + '">' + fmtPct(c.pct) + '</b></div><div class="ed-bar-trk"><i style="width:' + Math.min(100, c.pct) + '%;background:' + cc + '"></i></div></div>';
+                }).join('')
               : '<div class="ed-empty">기간 내 TBM 서명 집계 기록이 없습니다.</div>') +
           '</div>' +
         '</div>' +
@@ -1531,7 +1601,7 @@
     /* 16 Issues & Memo — 모달·PPTX 공용 issueBarSegs()로 분모·조각 폭·색을 일치시킨다 */
     const iss16 = issueBarSegs(M.issues);
     const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
-    const iss16Cols = [C.terra2, C.ochre, C.sage];
+    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #7C3AED · 미완료(긴급) #FB433A · 확인·완료 */
     const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
     const iss16Keys = ['unacked', 'pending', 'done'];
     const s16 = edSheet(16,
@@ -1549,7 +1619,7 @@
       '</div>' +
       '<div class="ed-tbl-wrap"><table class="ed-tbl"><thead><tr><th>구분</th><th>구역</th><th>이슈 내용</th><th>상태</th></tr></thead><tbody>' +
         (M.issues.rows.length
-          ? M.issues.rows.map((r) => '<tr><td><span class="ed-tag ' + (r.kind === '긴급' ? 'terra' : 'sage') + '">' + esc(r.kind) + '</span></td><td><b>' + esc(r.zone) + '</b></td><td>' + esc(r.text) + '</td><td>' + esc(r.state) + '</td></tr>').join('')
+          ? M.issues.rows.map((r) => { const kk = r.kind === '긴급' ? 'urgent' : (r.kind === '환경' ? 'environment' : 'memo'); const zst = zoneSty('', r.zone); const zd = zst ? '<i class="ed-zdot" style="background:' + zst.c + (zst.edge ? ';box-shadow:inset 0 0 0 1px ' + zst.edge : '') + '"></i>' : ''; return '<tr><td><span class="ed-tag k-' + kk + '">' + esc(r.kind) + '</span></td><td><b>' + zd + esc(r.zone) + '</b></td><td>' + esc(r.text) + '</td><td>' + esc(r.state) + '</td></tr>'; }).join('')
           : '<tr><td colspan="4" class="c">기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)</td></tr>') +
       '</tbody></table></div>' +
       (iss16More > 0 ? '<div class="ed-iss-more">표에는 최근 ' + M.issues.rows.length + '건만 표시 · 외 ' + iss16More + '건 (전체 ' + iss16.total + '건)</div>' : '') +
@@ -1568,7 +1638,7 @@
       edHead('06 / NEXT SCHEDULE & ACTION', M.ymTag, 'NEXT ACTION', '차기 스케줄 및 중점 액션 플랜', 'Roadmap & Priorities') +
       '<div class="ed-split-46">' +
         '<div class="ed-sched-list">' +
-          M.schedules.map((sc) => '<div class="ed-sched-card"><span>' + esc(sc.date) + '</span><b>' + esc(sc.text) + '</b></div>').join('') +
+          M.schedules.map((sc) => { const sst = zoneSty('', sc.date); return '<div class="ed-sched-card"><span style="color:' + (sst ? sst.ink : C.terra) + '">' + esc(sc.date) + '</span><b>' + esc(sc.text) + '</b></div>'; }).join('') +
         '</div>' +
         '<div class="ed-act-list">' +
           M.actions.map((a, i) =>
@@ -1679,10 +1749,13 @@
       const trs = rows.map((r, ri) =>
         '<a:tr h="' + rh + '">' + r.map((cell, ci) => {
           const bg = ri === 0 ? hx(C.ink) : (ri % 2 ? 'FAF7F0' : hx(C.bg));
-          const fg = ri === 0 ? 'F3EEE3' : hx(C.ink);
+          /* 셀에 { t:'문구', c:'#FF8A00' } 를 주면 그 칸 글자색만 바꾼다(2027-01-02 구역색 비중 숫자) */
+          const cellC = (cell && typeof cell === 'object') ? cell.c : null;
+          const cellT = (cell && typeof cell === 'object') ? cell.t : cell;
+          const fg = ri === 0 ? 'F3EEE3' : hx(cellC || C.ink);
           const al = (aligns && aligns[ci]) || 'l';
           return '<a:tc><a:txBody><a:bodyPr wrap="square" lIns="55000" rIns="55000" tIns="25000" bIns="25000" anchor="ctr"/><a:lstStyle/>' +
-            para(cell, fs, fg, ri === 0 || ci === 0, al) +
+            para(cellT, fs, fg, ri === 0 || ci === 0, al) +
             '</a:txBody><a:tcPr anchor="ctr"><a:lnL w="6350"><a:solidFill><a:srgbClr val="' + hx(C.rule) + '"/></a:solidFill></a:lnL><a:lnR w="6350"><a:solidFill><a:srgbClr val="' + hx(C.rule) + '"/></a:solidFill></a:lnR><a:lnT w="6350"><a:solidFill><a:srgbClr val="' + hx(C.rule) + '"/></a:solidFill></a:lnT><a:lnB w="6350"><a:solidFill><a:srgbClr val="' + hx(C.rule) + '"/></a:solidFill></a:lnB><a:solidFill><a:srgbClr val="' + bg + '"/></a:solidFill></a:tcPr></a:tc>';
         }).join('') + '</a:tr>'
       ).join('');
@@ -1744,8 +1817,8 @@
       txt(MG, 1400000, 6600000, 260000, para('현장 운영 실적 및 고객사 출하·품질 ' + M.modeKr + ' 경영보고서', 10.5, C.ink, true, 'l')) +
       txt(SW - MG - 4400000, 1400000, 4400000, 260000, para(M.periodLabel + '  |  POSCO-M 지수 운영팀', 9.5, C.muted, false, 'r')) +
       addChart(1, 's02', 560000, 1780000, 11072000, 3280000) +
-      box(MG, 5260000, 3540000, 820000, C.cardSage, C.rule, 8000, para('출고  ' + fmtN(M.kpi.out) + 't', 14, C.olive, true, 'ctr')) +
-      box(MG + 3766000, 5260000, 3540000, 820000, C.cardSoft, C.rule, 8000, para('입고  ' + fmtN(M.kpi.inT) + 't', 14, C.terra, true, 'ctr')) +
+      box(MG, 5260000, 3540000, 820000, ZC.outbound.base, null, 8000, para('출고  ' + fmtN(M.kpi.out) + 't', 14, ZC.outbound.fg, true, 'ctr')) +
+      box(MG + 3766000, 5260000, 3540000, 820000, ZC.inbound.base, null, 8000, para('입고  ' + fmtN(M.kpi.inT) + 't', 14, ZC.inbound.fg, true, 'ctr')) +
       box(MG + 7532000, 5260000, 3540000, 820000, C.card, C.rule, 8000, para('생산·포장·피치  ' + fmtN(M.kpi.other) + 't', 14, C.ink, true, 'ctr')) +
       foot('달성률 ' + fmtPct(M.kpi.pct) + '  ·  이월 ' + M.kpi.carry + '건  ·  ' + M.footNote, 2);
     slides.push(s2);
@@ -1776,9 +1849,11 @@
       txt(MG + 5800000, 3320000, 5000000, 260000, para('핵심 포인트 (3줄 요약)', 11.5, C.ink, true, 'l'));
     M.highlights.forEach((h, i) => {
       const hy = 3740000 + i * 740000;
+      const hc = tagColor(h.tag);
       s3 += box(MG + 5800000, hy, 5080000, 620000, 'FAF7F0', C.rule, 6000, '<a:p/>') +
-        txt(MG + 5920000, hy + 80000, 960000, 460000, para(h.n + ' ' + h.tag, 9.5, i === 1 ? C.terra : C.olive, true, 'l')) +
-        txt(MG + 6940000, hy + 80000, 3840000, 460000, para(h.text, 9.5, C.ink, false, 'l'));
+        txt(MG + 5900000, hy + 180000, 420000, 260000, para(h.n, 10, C.olive, true, 'l')) +
+        box(MG + 6300000, hy + 180000, 1080000, 260000, hc.bg, null, 20000, para(h.tag, 8.5, hc.fg, true, 'ctr')) +
+        txt(MG + 7480000, hy + 80000, 3300000, 460000, para(h.text, 9.5, C.ink, false, 'l'));
     });
     slides.push(s3 + foot(M.footNote, 3));
 
@@ -1809,7 +1884,7 @@
         txt(cx + 60000, 1860000, scW - 120000, 380000, para(c.val, 14, c.hi ? C.terra : C.ink, true, 'ctr'));
     });
     const pRows = [['구역 · 품목', '합계', '상태', '비중']].concat(
-      M.pareto.length ? M.pareto.map((p) => [p.name, fmtN(p.ton) + 't', p.status, fmtPct(p.share)]) : [['기록 없음', '0t', '—', '0%']]
+      M.pareto.length ? M.pareto.map((p) => [p.name, fmtN(p.ton) + 't', p.status, { t: fmtPct(p.share), c: (p.kind === 'in' ? ZC.inbound : ZC.outbound).ink }]) : [['기록 없음', '0t', '—', '0%']]
     );
     s5 += tbl(MG, 2660000, 5780000, 3360000, pRows, [2.2, 0.9, 1.1, 0.8], ['l', 'r', 'ctr', 'r'], 9) +
       addChart(4, 's05', MG + 5980000, 2660000, 5092000, 3360000) +
@@ -1823,10 +1898,13 @@
       txt(MG + 6280000, 1680000, 4600000, 260000, para('전체 처리 물량 비중 (' + fmtN(M.kpi.total) + ' TON 기준)', 10.5, C.ink, true, 'l'));
     M.zones.forEach((z, i) => {
       const zy = 2120000 + i * 600000;
+      const zst = zoneSty(z.key, z.label);
+      const zc = zst ? zst.c : C.olive, zi = zst ? zst.ink : C.olive;
       s6 += box(MG + 6280000, zy, 4592000, 480000, 'FAF7F0', C.rule, 6000, '<a:p/>') +
-        txt(MG + 6420000, zy + 90000, 1600000, 300000, para(z.label.replace('(A~H)', ''), 11, C.ink, true, 'l')) +
+        box(MG + 6420000, zy + 180000, 140000, 120000, zc, zst && zst.edge ? zst.edge : null, 28000, '<a:p/>') +
+        txt(MG + 6620000, zy + 90000, 1400000, 300000, para(z.label.replace('(A~H)', ''), 11, C.ink, true, 'l')) +
         txt(MG + 8120000, zy + 90000, 1400000, 300000, para(z.key === 'environment' ? '상시' : fmtN(z.ton) + 't', 10.5, C.muted, false, 'r')) +
-        txt(MG + 9600000, zy + 90000, 1140000, 300000, para(z.key === 'environment' ? '점검' : fmtPct(z.share), 11, C.olive, true, 'r'));
+        txt(MG + 9600000, zy + 90000, 1140000, 300000, para(z.key === 'environment' ? '점검' : fmtPct(z.share), 11, zi, true, 'r'));
     });
     slides.push(s6 + foot(M.footNote, 6));
 
@@ -1875,19 +1953,21 @@
     M.crews.forEach((c, i) => {
       const col = i % 2, row = Math.floor(i / 2);
       const cx = MG + col * 3380000, cy = 1560000 + row * 2180000;
+      const cc = crewColor(c.key, i);
       s10 += box(cx, cy, 3180000, 1960000, C.card, C.rule, 8000, '<a:p/>') +
-        txt(cx + 160000, cy + 160000, 1200000, 320000, para(c.key, 15, C.ink, true, 'l')) +
-        txt(cx + 1500000, cy + 160000, 1520000, 320000, para(fmtPct(c.pct), 16, c.pct >= 95 ? C.olive : C.terra2, true, 'r')) +
+        box(cx + 160000, cy + 230000, 130000, 130000, cc, null, 50000, '<a:p/>') +
+        txt(cx + 330000, cy + 160000, 1040000, 320000, para(c.key, 15, cc, true, 'l')) +
+        txt(cx + 1500000, cy + 160000, 1520000, 320000, para(fmtPct(c.pct), 16, cc, true, 'r')) +
         txt(cx + 160000, cy + 640000, 2860000, 260000, para('등록 ' + c.n + ' · 완료 ' + c.done + ' · 이월 ' + c.carry, 9.5, C.muted, false, 'l')) +
         box(cx + 160000, cy + 1140000, 2860000, 160000, C.stone, null, 45000, '<a:p/>') +
-        (c.pct > 0 ? box(cx + 160000, cy + 1140000, Math.max(120000, Math.round(2860000 * Math.min(100, c.pct) / 100)), 160000, c.pct >= 95 ? C.olive : (c.pct >= 85 ? C.sage : C.terra2), null, 45000, '<a:p/>') : '') +
+        (c.pct > 0 ? box(cx + 160000, cy + 1140000, Math.max(120000, Math.round(2860000 * Math.min(100, c.pct) / 100)), 160000, cc, null, 45000, '<a:p/>') : '') +
         txt(cx + 160000, cy + 1440000, 2860000, 240000, para('완료율 ' + fmtPct(c.pct), 9, C.muted, false, 'l'));
     });
     s10 += box(MG + 6860000, 1560000, 4212000, 4140000, C.card, C.rule, 8000, '<a:p/>') +
       txt(MG + 7060000, 1720000, 3812000, 260000, para('주·야간 교대 비중', 11, C.ink, true, 'ctr')) +
       addChart(9, 's10', MG + 7120000, 2120000, 3692000, 2550000) +
-      txt(MG + 7060000, 4860000, 3812000, 240000, para('주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)', 10, C.olive, true, 'ctr')) +
-      txt(MG + 7060000, 5180000, 3812000, 240000, para('야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)', 10, C.terra, true, 'ctr')) +
+      txt(MG + 7060000, 4860000, 3812000, 240000, para('주간 ' + r1((M.dayNight.day / dnTot) * 100) + '% (' + M.dayNight.day + '건)', 10, CREW_DAY, true, 'ctr')) +
+      txt(MG + 7060000, 5180000, 3812000, 240000, para('야간 ' + r1((M.dayNight.night / dnTot) * 100) + '% (' + M.dayNight.night + '건)', 10, CREW_NIGHT, true, 'ctr')) +
       foot(M.footNote, 10);
     slides.push(s10);
 
@@ -1907,7 +1987,7 @@
 
     /* 13 Zone Summary Master Table */
     const zRows = [['구역', '등록', '완료', '이월', '물량(TON)', '목표 달성률', '최근 작성자']].concat(
-      M.zones.map((z) => [z.label, String(z.n), String(z.done), String(z.carry), z.key === 'environment' ? '–' : fmtN(z.ton), fmtPct(z.pct), z.owner])
+      M.zones.map((z) => { const zst = zoneSty(z.key, z.label); return [{ t: z.label, c: (zst ? zst.ink : C.ink) }, String(z.n), String(z.done), String(z.carry), z.key === 'environment' ? '–' : fmtN(z.ton), fmtPct(z.pct), z.owner]; })
     );
     let s13 = head('04 / ZONE SUMMARY', 'MASTER TABLE', '6대 핵심 구역 실적 총괄표', 'Zone & Owner Log') +
       box(MG, 1460000, 3540000, 1060000, C.card, C.rule, 8000, '<a:p/>') +
@@ -1934,10 +2014,11 @@
       txt(MG + 4840000, 2480000, 6012000, 260000, para('조별 전자서명 이행률 (%)', 11, C.ink, true, 'l'));
     M.tbm.crews.forEach((c, i) => {
       const ty = 2900000 + i * 720000;
-      s14 += txt(MG + 4840000, ty, 3800000, 240000, para(c.key + ' (' + c.signed + '/' + c.total + ')', 10, C.ink, true, 'l')) +
-        txt(MG + 9200000, ty, 1652000, 240000, para(fmtPct(c.pct), 10.5, c.pct >= 95 ? C.olive : C.terra2, true, 'r')) +
+      const cc = crewColor(c.key, i);
+      s14 += txt(MG + 4840000, ty, 3800000, 240000, para(c.key + ' (' + c.signed + '/' + c.total + ')', 10, cc, true, 'l')) +
+        txt(MG + 9200000, ty, 1652000, 240000, para(fmtPct(c.pct), 10.5, cc, true, 'r')) +
         box(MG + 4840000, ty + 300000, 6012000, 150000, C.stone, null, 45000, '<a:p/>') +
-        (c.pct > 0 ? box(MG + 4840000, ty + 300000, Math.max(120000, Math.round(6012000 * Math.min(100, c.pct) / 100)), 150000, c.pct >= 95 ? C.olive : C.terra2, null, 45000, '<a:p/>') : '');
+        (c.pct > 0 ? box(MG + 4840000, ty + 300000, Math.max(120000, Math.round(6012000 * Math.min(100, c.pct) / 100)), 150000, cc, null, 45000, '<a:p/>') : '');
     });
     slides.push(s14 + foot(M.footNote, 14));
 
@@ -1952,10 +2033,10 @@
       const ex = MG + col * (ew15 + 200000), ey = 1600000 + row * (eh15 + 200000);
       s15 += box(ex, ey, ew15, eh15, C.card, C.rule, 8000, '<a:p/>') +
         txt(ex + 160000, ey + 180000, ew15 - 1200000, 300000, para(u.label, 12, C.ink, true, 'l')) +
-        txt(ex + ew15 - 1020000, ey + 180000, 860000, 300000, para(u.pct + '%', 14, u.pct >= 100 ? C.olive : C.ochreDark, true, 'r'));
+        txt(ex + ew15 - 1020000, ey + 180000, 860000, 300000, para(u.pct + '%', 14, u.pct >= 100 ? ZC.environment.c : C.ochreDark, true, 'r'));
       const segGap = 70000, segW = Math.floor((ew15 - 320000 - (u.total - 1) * segGap) / Math.max(1, u.total));
       for (let k = 0; k < u.total; k++) {
-        const sc = k < u.done ? C.olive : (k < u.done + u.work ? C.ochre : C.stone);
+        const sc = k < u.done ? ZC.environment.c : (k < u.done + u.work ? C.ochre : C.stone);
         s15 += box(ex + 160000 + k * (segW + segGap), ey + Math.round(eh15 * 0.48), segW, 200000, sc, null, 30000, '<a:p/>');
       }
       s15 += txt(ex + 160000, ey + eh15 - 380000, ew15 - 320000, 240000, para('완료 설비 ' + u.done + ' / ' + u.total, 9.5, C.muted, false, 'l'));
@@ -1965,7 +2046,7 @@
     /* 16 Issues & Memo — 모달과 같은 issueBarSegs(): 같은 분모·같은 조각 폭(%)·같은 색 */
     const iss16 = issueBarSegs(M.issues);
     const iss16More = Math.max(0, (M.issues.total || 0) - M.issues.rows.length);
-    const iss16Cols = [C.terra2, C.ochre, C.sage];
+    const iss16Cols = [ZC.memo.c, ZC.urgent.c, C.olive]; /* 미확인(특이사항) #7C3AED · 미완료(긴급) #FB433A · 확인·완료 */
     const iss16Names = ['미확인 (특이사항)', '미완료 (긴급 작업)', '확인·완료'];
     const iRows = [['구분', '구역', '이슈 내용', '상태']].concat(
       M.issues.rows.length ? M.issues.rows.map((r) => [r.kind, r.zone, r.text, r.state]) : [['—', '—', '기간 내 등록된 특이사항·긴급 이슈가 없습니다. (0건)', '—']]
@@ -1996,7 +2077,7 @@
     M.schedules.slice(0, 4).forEach((sc, i) => {
       const sy = 1560000 + i * 1140000;
       s18 += box(MG, sy, 4600000, 960000, C.card, C.rule, 8000, '<a:p/>') +
-        txt(MG + 180000, sy + 140000, 4240000, 240000, para(sc.date, 9.5, C.terra, true, 'l')) +
+        txt(MG + 180000, sy + 140000, 4240000, 240000, para(sc.date, 9.5, (zoneSty('', sc.date) ? zoneSty('', sc.date).ink : C.terra), true, 'l')) +
         txt(MG + 180000, sy + 440000, 4240000, 360000, para(sc.text, 11.5, C.ink, true, 'l'));
     });
     M.actions.slice(0, 3).forEach((a, i) => {
@@ -2130,6 +2211,10 @@
       .ed-pill{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-radius:10px;background:#F0E8DD;box-shadow:inset 0 0 0 1px #C9C4B8;font-size:13px;}
       .ed-pill.sage{background:#E3E1D6;color:#4A5635;}
       .ed-pill.terra{background:#EEDFD3;color:#8B3F2E;}
+      .ed-pill.zone{box-shadow:none !important;font-weight:800;}
+      .ed-pill.zone.other{background:#F0E8DD !important;color:#2A211B !important;box-shadow:inset 0 0 0 1px #C9C4B8 !important;}
+      .ed-pill.zone.other .ed-cdot{margin-right:3px;}
+      .ed-itag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:800;line-height:1.5;}
       .ed-pill b{font-size:16px;font-weight:800;}
       .ed-kcard{background:#F0E8DD;border-radius:10px;padding:13px 15px;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-kcard.sage{background:#E3E1D6;}
@@ -2154,7 +2239,9 @@
       .ed-pt{display:grid;grid-template-columns:28px 66px 1fr;gap:8px;align-items:center;padding:10px 12px;border-radius:8px;background:#FAF7F0;box-shadow:inset 0 0 0 1px #D8D1C4;font-size:12.5px;}
       .ed-pt-n{font-family:Georgia,serif;font-weight:700;font-size:14px;color:#4A5635;}
       .ed-pt-n.terra{color:#8B3F2E;}
-      .ed-pt-tag{font-size:11px;font-weight:800;color:#8B3F2E;background:#EEDFD3;padding:2px 6px;border-radius:4px;text-align:center;}
+      .ed-pt-tag{font-size:11px;font-weight:800;color:#4A5635;background:#E5ECDC;padding:2px 6px;border-radius:4px;text-align:center;white-space:nowrap;}
+      .ed-zdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:-1px;}
+      .ed-cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0;}
       .ed-pt-txt{color:#2A211B;line-height:1.4;}
       .ed-col-stack{display:flex;flex-direction:column;gap:12px;}
       .ed-mini2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
@@ -2197,10 +2284,10 @@
       .ed-env-card{background:#F0E8DD;border-radius:10px;padding:14px 16px;box-shadow:inset 0 0 0 1px #C9C4B8;}
       .ed-env-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
       .ed-env-hd b{font-size:14px;color:#2A211B;}
-      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#4A5635;}
+      .ed-env-hd em{font-style:normal;font-size:15px;font-weight:800;color:#059669;}
       .ed-segs{display:flex;gap:6px;height:14px;margin-bottom:8px;}
       .ed-segs i{flex:1;border-radius:4px;background:#DDD6C8;}
-      .ed-segs i.done{background:#4A5635;}
+      .ed-segs i.done{background:#059669;}
       .ed-segs i.work{background:#C8872B;}
       .ed-env-sub{font-size:11.5px;color:#5D5249;}
       .ed-iss-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#DDD6C8;}
@@ -2212,6 +2299,9 @@
       .ed-tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:800;}
       .ed-tag.terra{background:#EEDFD3;color:#8B3F2E;}
       .ed-tag.sage{background:#E3E1D6;color:#4A5635;}
+      .ed-tag.k-urgent{background:#FB433A;color:#FFFFFF;}
+      .ed-tag.k-memo{background:#7C3AED;color:#FFFFFF;}
+      .ed-tag.k-environment{background:#059669;color:#FFFFFF;}
       .ed-sched-list,.ed-act-list{display:flex;flex-direction:column;gap:10px;}
       .ed-sched-card{background:#F0E8DD;border-radius:10px;padding:12px 14px;box-shadow:inset 0 0 0 1px #C9C4B8;display:flex;flex-direction:column;gap:4px;}
       .ed-sched-card span{font-size:11.5px;font-weight:800;color:#8B3F2E;}
