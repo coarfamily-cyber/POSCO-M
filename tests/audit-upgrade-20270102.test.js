@@ -24,13 +24,13 @@ const version = JSON.parse(fs.readFileSync(J('version.json'), 'utf8'));
 test('① 빌드 토큰 — version.json == meta jisu-build == 새 토큰 · 변경 스크립트 캐시 버스터 통일', () => {
   const m = html.match(/<meta name="jisu-build" content="([^"]+)">/);
   assert.ok(m, 'jisu-build meta 없음');
-  assert.equal(version.build, '202701022035');
+  assert.equal(version.build, '202701022045');
   assert.equal(m[1], version.build, 'meta jisu-build 와 version.json 불일치');
   assert.ok(!html.includes('202701021400'), '옛 빌드 토큰(202701021400) 잔존');
-  assert.ok(html.includes('roster-sync.js?v=202701022035'), 'roster-sync 캐시 버스터 미갱신');
-  assert.ok(shiftMgr.includes('roster-sync.js?v=202701022035'), 'shift-manager roster-sync 캐시 버스터 미갱신');
-  assert.ok(html.includes('login-gate.js?v=202701022035'), 'login-gate 캐시 버스터 미갱신');
-  assert.ok(html.includes('ppt-editorial-v3.js?v=202701022035'), 'ppt-editorial-v3 캐시 버스터 미갱신');
+  assert.ok(html.includes('roster-sync.js?v=202701022045'), 'roster-sync 캐시 버스터 미갱신');
+  assert.ok(shiftMgr.includes('roster-sync.js?v=202701022045'), 'shift-manager roster-sync 캐시 버스터 미갱신');
+  assert.ok(html.includes('login-gate.js?v=202701022045'), 'login-gate 캐시 버스터 미갱신');
+  assert.ok(html.includes('ppt-editorial-v3.js?v=202701022045'), 'ppt-editorial-v3 캐시 버스터 미갱신');
 });
 
 /* ───────────────────── ② 최신 커밋 자산 보존 ───────────────────── */
