@@ -24,13 +24,13 @@ const version = JSON.parse(fs.readFileSync(J('version.json'), 'utf8'));
 test('① 빌드 토큰 — version.json == meta jisu-build == 새 토큰 · 변경 스크립트 캐시 버스터 통일', () => {
   const m = html.match(/<meta name="jisu-build" content="([^"]+)">/);
   assert.ok(m, 'jisu-build meta 없음');
-  assert.equal(version.build, '202701021600');
+  assert.equal(version.build, '202701021640');
   assert.equal(m[1], version.build, 'meta jisu-build 와 version.json 불일치');
   assert.ok(!html.includes('202701021400'), '옛 빌드 토큰(202701021400) 잔존');
-  assert.ok(html.includes('roster-sync.js?v=202701021600'), 'roster-sync 캐시 버스터 미갱신');
-  assert.ok(shiftMgr.includes('roster-sync.js?v=202701021600'), 'shift-manager roster-sync 캐시 버스터 미갱신');
-  assert.ok(html.includes('login-gate.js?v=202701021600'), 'login-gate 캐시 버스터 미갱신');
-  assert.ok(html.includes('ppt-editorial-v3.js?v=202701021600'), 'ppt-editorial-v3 캐시 버스터 미갱신');
+  assert.ok(html.includes('roster-sync.js?v=202701021640'), 'roster-sync 캐시 버스터 미갱신');
+  assert.ok(shiftMgr.includes('roster-sync.js?v=202701021640'), 'shift-manager roster-sync 캐시 버스터 미갱신');
+  assert.ok(html.includes('login-gate.js?v=202701021640'), 'login-gate 캐시 버스터 미갱신');
+  assert.ok(html.includes('ppt-editorial-v3.js?v=202701021640'), 'ppt-editorial-v3 캐시 버스터 미갱신');
 });
 
 /* ───────────────────── ② 최신 커밋 자산 보존 ───────────────────── */
@@ -171,8 +171,8 @@ test('⑧ 업그레이드 C — 비서실장 RISK_RE·메일 카드·실시간 �
   assert.ok(html.includes("keepDaily = document.getElementById('chiefDailyCheck')"), 'C clearChat 카드 보존 누락');
   assert.ok(html.includes('utterance.rate = (tone.rate || 0.90) * (Number(chiefVoiceRate) || 1);'), 'C Web Speech 말속도 누락');
   /* jisu-build·JISU_AUTH_GATE 보존과 html 태그 구성 */
-  assert.equal((html.match(/<script\b/gi) || []).length, 106, '<script> 열린 태그 수가 HEAD 기준과 다르다');
-  assert.equal((html.match(/<\/script>/gi) || []).length, 103, '</script> 닫힌 태그 수가 HEAD 기준과 다르다');
+  assert.equal((html.match(/<script\b/gi) || []).length, 107, '<script> 열린 태그 수가 HEAD 기준과 다르다');
+  assert.equal((html.match(/<\/script>/gi) || []).length, 104, '</script> 닫힌 태그 수가 HEAD 기준과 다르다');
   assert.equal((html.match(/<style\b/gi) || []).length, (html.match(/<\/style>/gi) || []).length, '<style> 태그 불균형');
 });
 
